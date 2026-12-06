@@ -2,19 +2,12 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import SectionHeading from '../components/common/SectionHeading';
 import ProductCard from '../components/shop/ProductCard';
-import ProgramCard from '../components/programs/ProgramCard';
 import TrainingCard from '../components/training/TrainingCard';
 import { products, featuredProducts, newArrivals } from '../data/products';
-import { featuredPrograms, enabledPrograms } from '../data/programs';
 import { featuredTraining, onlineTraining } from '../data/onlineTraining';
 
 export default function HomeDeferredContent() {
   const { t, pick } = useLanguage();
-
-  const recommendedPrograms = featuredPrograms();
-  const programs = (recommendedPrograms.length ? recommendedPrograms : enabledPrograms())
-    .filter((program) => program.available !== false)
-    .slice(0, 3);
 
   const availableTraining = onlineTraining.filter((program) => program.available !== false);
   const featuredTrainingIds = new Set(
@@ -44,29 +37,6 @@ export default function HomeDeferredContent() {
 
   return (
     <div className="home-deferred-content home-v2-deferred">
-      {programs.length > 0 && (
-        <section
-          className="section home-v2-catalog-section"
-          aria-labelledby="home-programs-heading"
-        >
-          <div className="container">
-            <div id="home-programs-heading">
-              <SectionHeading
-                label={t.home.programsTitle}
-                title={t.home.programsSub}
-                link="/programs"
-                linkLabel={t.common.viewAll}
-              />
-            </div>
-            <div className="card-grid card-grid--3">
-              {programs.map((program) => (
-                <ProgramCard key={program.id} program={program} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
       {training.length > 0 && (
         <section
           className="section section--muted home-v2-catalog-section"
@@ -137,20 +107,25 @@ export default function HomeDeferredContent() {
 
       <section
         className="section cta-band home-v2-cta"
-        aria-label={pick({ en: 'Join the academy', ar: 'انضم إلى الأكاديمية' })}
+        aria-label={pick({ en: 'Start online training', ar: 'ابدأ التدريب أونلاين' })}
       >
         <div className="container cta-inner">
           <p className="section-label">
             {pick({ en: 'THE NEXT STEP IS YOURS', ar: 'الخطوة الجاية عليك' })}
           </p>
           <h2 className="display-title">{t.home.ctaTitle}</h2>
-          <p>{t.home.ctaText}</p>
+          <p>
+            {pick({
+              en: 'Find a program that fits your goals and schedule.',
+              ar: 'اختار برنامج يناسب هدفك ووقتك.',
+            })}
+          </p>
           <div className="hero-actions">
-            <Link to="/contact" className="btn-primary block">
-              {t.common.joinAcademy}
+            <Link to="/online-training" className="btn-primary block">
+              {t.nav.onlineTraining}
             </Link>
-            <Link to="/programs" className="btn-ghost block">
-              {t.common.explorePrograms}
+            <Link to="/contact" className="btn-ghost block">
+              {t.common.contactUs}
             </Link>
           </div>
         </div>

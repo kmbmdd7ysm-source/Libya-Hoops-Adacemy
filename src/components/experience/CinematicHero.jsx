@@ -4,7 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export default function CinematicHero() {
-  const { t, pick } = useLanguage();
+  const { pick } = useLanguage();
   const video = useRef(null);
   const reduced = useReducedMotion();
   const [failed, setFailed] = useState(false);
@@ -83,7 +83,7 @@ export default function CinematicHero() {
       </div>
 
       <div className="hero-editorial-rail" aria-hidden="true">
-        <span>01 / 03</span>
+        <span>01 / 02</span>
         <span>{pick({ en: 'TRAIN. EVOLVE. REPEAT.', ar: 'تدرّب. تطوّر. كرّر.' })}</span>
       </div>
 
@@ -111,20 +111,16 @@ export default function CinematicHero() {
         </h1>
         <p className="hero-text">
           {pick({
-            en: 'Real work. Real growth. On court and beyond.',
-            ar: 'تدريب يصنع الفرق. في الملعب وخارجه.',
+            en: 'Online basketball training and gear built for the court.',
+            ar: 'تدريب كرة سلة أونلاين ومستلزمات الأكاديمية للملعب.',
           })}
         </p>
         <div className="hero-actions home-v2-hero-actions">
-          <Link to="/programs" className="btn-primary block">
-            {t.common.explorePrograms}
-          </Link>
-          <Link to="/online-training" className="btn-secondary block">
+          <Link to="/online-training" className="btn-primary block">
             {pick({ en: 'Online Training', ar: 'التدريب أونلاين' })}
           </Link>
-          <Link to="/shop/clothing" className="home-v2-hero-shop">
-            {pick({ en: 'Shop the Collection', ar: 'تسوّق المجموعة' })}
-            <span aria-hidden="true">↗</span>
+          <Link to="/shop" className="btn-secondary block">
+            {pick({ en: 'Shop Academy Gear', ar: 'تسوّق منتجات الأكاديمية' })}
           </Link>
         </div>
       </div>

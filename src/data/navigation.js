@@ -6,19 +6,14 @@
 // Main header links (label = key inside translations.nav)
 export const mainNav = [
   { to: '/', key: 'home' },
-  { to: '/shop', key: 'shop', mega: true },
-  { to: '/programs', key: 'programs' },
   { to: '/online-training', key: 'onlineTraining' },
-  { to: '/events', key: 'events' },
+  { to: '/shop', key: 'shop', mega: true },
   { to: '/about', key: 'about' },
-  { to: '/coaches', key: 'coaches' },
   { to: '/contact', key: 'contact' },
 ];
 
-// The logo is the homepage link; Coaches remains available in the full
-// mobile menu, Academy content and footer. Six top-level links stay readable
-// on laptops without hiding the training / shopping pathways.
-export const desktopNav = mainNav.filter((item) => !['home', 'coaches'].includes(item.key));
+// The logo links home. Secondary Academy pages stay reachable through the footer.
+export const desktopNav = mainNav.filter((item) => item.key !== 'home');
 
 // Shop mega-menu columns. `label` uses categories/subcategories names directly.
 export const megaMenu = {
@@ -86,9 +81,9 @@ export const footerNav = {
   ],
   academy: [
     { to: '/about', key: 'about' },
-    { to: '/programs', key: 'programs' },
-    { to: '/events', key: 'events' },
     { to: '/online-training', key: 'onlineTraining' },
+    { to: '/programs', label: { en: 'On-Court Preview', ar: 'معاينة التدريب في الملعب' } },
+    { to: '/events', key: 'events' },
     { to: '/coaches', key: 'coaches' },
     { to: '/contact', key: 'contact' },
   ],

@@ -49,11 +49,6 @@ const heroIntros = [
     ar: 'تدرّب من أي مكان. وتطوّر كل يوم.',
   },
   {
-    test: /^\/programs(?:\/|$)/,
-    en: 'Real basketball work starts here.',
-    ar: 'التطور الحقيقي يبدأ في الملعب.',
-  },
-  {
     test: /^\/about(?:\/|$)/,
     en: 'Built in Libya. Made for the game.',
     ar: 'من ليبيا. ومن أجل اللعبة.',

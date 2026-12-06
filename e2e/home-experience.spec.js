@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test';
 
 const widths = [320, 390, 768, 1440];
 const paths = [
-  { id: 'court', href: '/programs' },
   { id: 'digital', href: '/online-training' },
   { id: 'culture', href: '/shop' },
 ];
@@ -16,15 +15,15 @@ for (const width of widths) {
       await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
       await expect(page.locator('.home-v2-hero h1')).toBeVisible();
       await expect(page.locator('.home-v2-hero-actions a[href="/online-training"]')).toBeVisible();
-      await expect(page.locator('.home-v2-hero-actions a[href="/programs"]')).toBeVisible();
       await expect(page.locator('.home-v2-hero-actions a[href="/shop"]')).toBeVisible();
 
       const section = page.locator('#home-paths');
       await section.scrollIntoViewIfNeeded();
-      await expect(section.locator('.home-v2-path')).toHaveCount(3);
+      await expect(section.locator('.home-v2-path')).toHaveCount(2);
       for (const path of paths) {
         const card = section.locator(`.home-v2-path[data-path="${path.id}"]`);
         await expect(card).toHaveAttribute('href', path.href);
+        await card.scrollIntoViewIfNeeded();
         await expect(card.locator('img')).toHaveJSProperty('complete', true);
         expect(await card.locator('img').evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
       }
@@ -44,7 +43,7 @@ test('home shows verified offers, no empty coaching or expired event placeholder
   await page.goto('/');
   await page.locator('.home-deferred-anchor').scrollIntoViewIfNeeded();
   await expect(page.locator('.home-v2-deferred')).toBeVisible();
-  await expect(page.locator('.home-v2-deferred .program-card').first()).toBeVisible();
+  await expect(page.locator('.home-v2-deferred .program-card')).toHaveCount(0);
   await expect(page.locator('.home-v2-deferred .training-card').first()).toBeVisible();
   await expect(page.locator('.home-v2-deferred .product-card').first()).toBeVisible();
   // A new collection can be featured in source data while not yet available to buy.
