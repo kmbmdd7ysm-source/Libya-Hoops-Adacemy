@@ -21,6 +21,7 @@ import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
 import SmartImage from '../components/common/SmartImage';
 import EmptyState from '../components/common/EmptyState';
+import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { sendFormspree } from '../services/formspree';
 import { listAddresses } from '../services/account/addressService';
 import { canSubmitCodCart, requiresNonCodCheckout } from '../utils/commerceGuard';
@@ -95,6 +96,7 @@ export default function CheckoutPage() {
   const isLibyaAddress = shippingCountryCode === 'LY';
   const physicalCodEligible = canSubmitCodCart(items, shippingCountryCode);
   const hasNonCodItems = requiresNonCodCheckout(items);
+  const hasTrainingItems = items.some((item) => item.type === 'training');
 
   const changeCountry = (nextCode) => {
     const normalized = normalizeCountryCode(nextCode);
@@ -224,6 +226,39 @@ export default function CheckoutPage() {
     );
   }
 
+  // Existing bags may still contain a plan from before payments went offline.
+  // A mixed bag also can't use COD until the digital training line is removed.
+  if (!configured && hasTrainingItems) {
+    return (
+      <>
+        <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
+        <PageHero label={t.nav.cart} title={t.checkout.title} />
+        <section className="section">
+          <div className="container">
+            <TrainingPaymentNotice>
+              {hasPhysical && (
+                <p>
+                  {pick({
+                    en: 'To order gear separately, remove the training plan from your bag.',
+                    ar: 'لو تبي تطلب المنتجات بروحها، نحّي برنامج التدريب من الحقيبة.',
+                  })}
+                </p>
+              )}
+              <div className="button-row">
+                <Link to="/cart" className="btn-primary">
+                  {pick({ en: 'Edit your bag', ar: 'عدّل الحقيبة' })}
+                </Link>
+                <Link to="/online-training" className="btn-secondary">
+                  {t.nav.onlineTraining}
+                </Link>
+              </div>
+            </TrainingPaymentNotice>
+          </div>
+        </section>
+      </>
+    );
+  }
+
   const validate = () => {
     const e = {};
     if (!EMAIL_RE.test(form.email)) e.email = t.checkout.emailError;
@@ -258,6 +293,10 @@ export default function CheckoutPage() {
     return Object.keys(e).length === 0;
   };
 
+  const trainingPaymentFailed = pick({
+    en: 'We could not open secure payment. Your order was not confirmed. Please try again.',
+    ar: 'ما قدرناش نفتح صفحة الدفع الآمن. طلبك ما تأكدش. جرّب مرة ثانية.',
+  });
   const submit = async () => {
     setFailed('');
     if (!validate()) return;
@@ -448,16 +487,16 @@ export default function CheckoutPage() {
         window.location.href = session.url;
         return;
       }
-      setFailed(t.checkout.notConfigured);
-    } catch (err) {
+      setFailed(hasTrainingItems ? trainingPaymentFailed : t.checkout.notConfigured);
+    } catch {
       // Never fake success — surface a clear message instead.
       setFailed(
         paymentMethod === 'cash'
           ? lang === 'ar'
             ? 'تعذر حفظ طلب الدفع عند الاستلام. تحقق من البيانات وحاول مرة أخرى.'
             : 'We could not save your cash-on-delivery order. Check your details and try again.'
-          : err.code === 'not_configured'
-            ? t.checkout.notConfigured
+          : hasTrainingItems
+            ? trainingPaymentFailed
             : t.checkout.notConfigured,
       );
     } finally {
@@ -840,9 +879,11 @@ export default function CheckoutPage() {
                     {failed && (
                       <div className="notice notice--info" role="alert">
                         <p>{failed}</p>
-                        <Link to="/contact" className="btn-secondary block">
-                          {t.checkout.contactToOrder}
-                        </Link>
+                        {!hasTrainingItems && (
+                          <Link to="/contact" className="btn-secondary block">
+                            {t.checkout.contactToOrder}
+                          </Link>
+                        )}
                       </div>
                     )}
 

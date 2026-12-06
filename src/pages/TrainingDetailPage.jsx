@@ -14,6 +14,8 @@ import TrainingCard from '../components/training/TrainingCard';
 import { getTraining, relatedTraining } from '../data/onlineTraining';
 import NotFoundPage from './NotFoundPage';
 import PurchaseActions from '../components/shop/PurchaseActions';
+import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
+import { isPaymentsConfigured } from '../utils/payments';
 import { useWishlist } from '../hooks/useWishlist';
 
 export default function TrainingDetailPage() {
@@ -44,6 +46,7 @@ export default function TrainingDetailPage() {
   if (!program) return <NotFoundPage />;
 
   const comingSoon = program.available === false;
+  const paymentsConfigured = isPaymentsConfigured();
   const selectedOption = program.purchaseOptions?.find((option) => option.id === selectedOptionId) || program.purchaseOptions?.[0] || null;
   const activePrice = selectedOption?.price ?? program.price ?? 0;
   const activeCompareAt = selectedOption?.compareAt ?? program.compareAt;
@@ -69,7 +72,7 @@ export default function TrainingDetailPage() {
   };
 
   const addToCart = () => {
-    if (comingSoon) return;
+    if (comingSoon || !paymentsConfigured) return;
     addItem({
       key: cartKey('training', program.id, selectedOption?.id || 'default'),
       type: 'training',
@@ -124,7 +127,7 @@ export default function TrainingDetailPage() {
               '@type': 'Offer',
               price: program.purchaseOptions?.[0]?.price ?? program.price,
               priceCurrency: SITE.currency,
-              availability: comingSoon
+              availability: comingSoon || !paymentsConfigured
                 ? 'https://schema.org/OutOfStock'
                 : 'https://schema.org/InStock',
             },
@@ -211,6 +214,7 @@ export default function TrainingDetailPage() {
                   })}
                 </p>
               )}
+              {!comingSoon && !paymentsConfigured && <TrainingPaymentNotice />}
               {comingSoon ? (
                 <span className="status-pill">{t.training.comingSoon}</span>
               ) : (
@@ -218,6 +222,7 @@ export default function TrainingDetailPage() {
                   quantity={1}
                   showQuantity={false}
                   onAdd={addToCart}
+                  addDisabled={!paymentsConfigured}
                   favorite={wishlist.has(program.id)}
                   onFavorite={() => wishlist.toggle(program.id)}
                 />

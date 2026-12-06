@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test('digital training checkout never presents physical cash-on-delivery as payment', async ({
   page,
 }) => {
+  test.skip(process.env.LHA_E2E_PAYMENT_CONFIGURED !== '1', 'Requires a configured test build.');
   await page.goto('/online-training', { waitUntil: 'load' });
   const cookieDialog = page.locator('.cookie-banner');
   await expect(cookieDialog).toBeVisible();

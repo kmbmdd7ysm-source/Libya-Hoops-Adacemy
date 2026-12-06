@@ -41,10 +41,7 @@ for (const { lang, width, notice } of locales) {
     await expect(page).toHaveURL(/\/online-training$/);
     await page.locator('a[href="/online-training/bodyweight-work"]').first().click();
     await expect(page).toHaveURL(/\/online-training\/bodyweight-work$/);
-    await page.locator('.purchase-primary').click();
-    await expect(page.locator('.cart-drawer.open')).toBeVisible();
-    await page.locator('.cart-drawer.open .cart-drawer-foot .btn-primary').click();
-    await expect(page).toHaveURL(/\/checkout$/);
+    await expect(page.locator('.training-purchase-options')).toBeVisible();
 
     await page.goto('/programs');
     await expect(page.locator('main')).toContainText(notice);
