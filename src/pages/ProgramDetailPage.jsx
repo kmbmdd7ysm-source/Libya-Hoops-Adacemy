@@ -104,12 +104,11 @@ export default function ProgramDetailPage() {
               </dl>
             )}
             <div className="detail-cta">
-              <span className="inquiry-tag">{t.programs.inquiry}</span>
-              <Link
-                to={`/contact?type=program&program=${encodeURIComponent(program.slug)}`}
-                className="btn-primary block"
-              >
-                {t.programs.contact}
+              <span className="inquiry-tag">
+                {pick({ en: 'On-court preview only', ar: 'تدريب الملعب للمعاينة بس' })}
+              </span>
+              <Link to="/online-training" className="btn-primary block">
+                {t.nav.onlineTraining}
               </Link>
             </div>
             <ShareButtons

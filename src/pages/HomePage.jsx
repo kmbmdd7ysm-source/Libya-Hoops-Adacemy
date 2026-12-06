@@ -9,24 +9,13 @@ const HomeDeferredContent = lazy(() => import('./HomeDeferredContent'));
 
 const pathways = [
   {
-    id: 'court',
-    href: '/programs',
-    image: '/images/programs/elite-development.webp',
-    title: { en: 'On-Court Training', ar: 'التدريب في الملعب' },
-    description: {
-      en: 'Train smarter. Play stronger.',
-      ar: 'تدرّب بذكاء. العب بقوة.',
-    },
-    action: { en: 'Explore Programs', ar: 'اكتشف البرامج' },
-  },
-  {
     id: 'digital',
     href: '/online-training',
     image: '/images/training/full-body-strength.jpg',
     title: { en: 'Train Anywhere', ar: 'تدرّب من أي مكان' },
     description: {
-      en: 'Structured training plans to help you stay consistent beyond the court.',
-      ar: 'أنظمة تدريب منظمة تساعدك تستمر في التطور حتى خارج الملعب.',
+      en: 'Choose a structured basketball plan and train on your schedule.',
+      ar: 'اختار برنامج تدريبي منظّم وتمرّن على وقتك.',
     },
     action: { en: 'View Online Training', ar: 'شوف التدريب أونلاين' },
   },
@@ -115,13 +104,13 @@ export default function HomePage() {
             </div>
             <p>
               {pick({
-                en: 'Three ways to grow. One game.',
-                ar: 'ثلاث طرق للتطور. لعبة واحدة.',
+                en: 'Train on your schedule. Gear up for the court.',
+                ar: 'تمرّن على وقتك وجهّز روحك للملعب.',
               })}
             </p>
           </div>
           <div className="home-v2-path-grid">
-            {pathways.map((path) => (
+            {pathways.map((path, index) => (
               <Link to={path.href} className="home-v2-path" key={path.id} data-path={path.id}>
                 <img
                   src={path.image}
@@ -133,9 +122,7 @@ export default function HomePage() {
                 />
                 <span className="home-v2-path-shade" aria-hidden="true" />
                 <span className="home-v2-path-content">
-                  <span className="home-v2-path-index">
-                    {path.id === 'court' ? '01' : path.id === 'digital' ? '02' : '03'}
-                  </span>
+                  <span className="home-v2-path-index">{String(index + 1).padStart(2, '0')}</span>
                   <strong>{pick(path.title)}</strong>
                   <span className="home-v2-path-description">{pick(path.description)}</span>
                   <span className="home-v2-path-action">

@@ -57,8 +57,8 @@ export default function OnlineTrainingPage() {
             </div>
             <p className="section-subtitle">
               {pick({
-                en: 'Choose your goal, compare the actual program lengths and open a plan for full details. Only offered durations and prices appear.',
-                ar: 'حدد هدفك، وقارن مدد البرامج الحقيقية، وافتح تفاصيل كل نظام. نعرض المدد والأسعار الموجودة فقط بدون إضافات.',
+                en: 'Choose your goal, compare plan lengths, and see what’s included.',
+                ar: 'حدد هدفك، قارن مدة البرامج، وشوف شن يشمل كل برنامج.',
               })}
             </p>
           </div>

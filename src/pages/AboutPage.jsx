@@ -81,8 +81,8 @@ export default function AboutPage() {
             </h2>
             <p>{t.home.philosophyText}</p>
             <div className="academy-editorial-actions">
-              <Link to="/programs" className="btn-primary">
-                {t.common.explorePrograms}
+              <Link to="/online-training" className="btn-primary">
+                {t.nav.onlineTraining}
               </Link>
               <Link to="/contact" className="btn-secondary">
                 {t.common.contactUs}
@@ -97,11 +97,11 @@ export default function AboutPage() {
           <h2 className="display-title">{t.home.ctaTitle}</h2>
           <p>{t.home.ctaText}</p>
           <div className="hero-actions">
-            <Link to="/contact" className="btn-primary block">
-              {t.common.joinAcademy}
+            <Link to="/online-training" className="btn-primary block">
+              {t.nav.onlineTraining}
             </Link>
-            <Link to="/programs" className="btn-ghost block">
-              {t.common.explorePrograms}
+            <Link to="/contact" className="btn-ghost block">
+              {t.common.contactUs}
             </Link>
           </div>
         </div>
