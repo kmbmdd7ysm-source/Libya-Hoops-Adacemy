@@ -4,6 +4,8 @@ import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import TrainingCard from '../components/training/TrainingCard';
+import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
+import { isPaymentsConfigured } from '../utils/payments';
 import EmptyState from '../components/common/EmptyState';
 import { onlineTraining, suppliedTrainingPrograms } from '../data/onlineTraining';
 import { durationFilters, matchesTraining, trainingGoals } from '../data/trainingDiscovery';
@@ -62,6 +64,8 @@ export default function OnlineTrainingPage() {
               })}
             </p>
           </div>
+
+          {!isPaymentsConfigured() && <TrainingPaymentNotice />}
 
           <div className="training-discovery-controls">
             <div className="training-filter-block">
