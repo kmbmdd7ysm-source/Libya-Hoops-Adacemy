@@ -328,6 +328,7 @@ export default function CheckoutPage() {
           id: i.id,
           type: i.type,
           sku: i.sku,
+          ...(i.type === 'training' ? { purchaseOption: i.purchaseOption ?? null } : {}),
           name: pick(i.name),
           quantity: i.quantity,
           unitPrice: i.price,
