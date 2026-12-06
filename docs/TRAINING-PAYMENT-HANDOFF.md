@@ -1,0 +1,17 @@
+# Libya Hoops Academy training payments: what is prepared and what must go live
+
+The storefront currently permits browsing and favoriting training while showing that online payment is unavailable. This change adds an offline server-quote/settlement comparison contract; it does **not** add an Internet-facing endpoint, connect a merchant account, open training sales, or grant access. Physical and mixed online payment are not part of this contract; existing cash-on-delivery rules remain separate.
+
+## Existing storefront handoff
+
+The checkout posts to the configured hosted-payment session endpoint. For each digital training line it sends the catalog ID and the selected `purchaseOption` (or null for a single-price plan). The eventual route must construct an authoritative quote using `server/trainingCheckout.mjs`; the displayed currency, browser total, and line metadata are not authoritative. The current catalog quote is USD in integer cents. Do not use this contract if the actual merchant settlement uses another currency until the conversion, fees and applicable tax are designed and tested server-side.
+
+## Checklist before enabling a real checkout
+
+1. **Merchant decision:** owner confirms merchant registration country, supported provider, settlement currency, refund and dispute procedure, and whether tier names such as “Monthly Access” describe one-time durations or recurring billing. This code neither assumes nor creates a subscription.
+2. **Digital delivery:** owner confirms sale and redistribution rights and maps each enabled catalog ID and option to approved content, access duration and delivery. The checkout service must separately verify this launch allowlist before selling any quote. Keep review-only programs excluded. Account/cart access and paid delivery require a working customer identity and fulfillment path.
+3. **Hosted session:** a server route (not yet implemented) validates customer/request fields and failure rates, creates an unpaid immutable snapshot from the authoritative quote, and binds it to the chosen merchant account, mode and provider session. Use a persistent idempotency key tied to the qualified request and cart contents; concurrent retries must reuse or reconcile a prior session without creating duplicate orders. Return only the validated HTTPS hosted checkout URL for that provider. Keep provider and webhook secrets server-only.
+4. **Payment confirmation:** verify the provider signature against the raw request, and use the provider's documented final settlement event. Compare the verified event with the saved order/session/account/mode/amount/currency; the supplied comparator is deliberately not a verifier. Atomically deduplicate provider event IDs and transition only an unpaid order once, then enqueue fulfillment once. A browser success URL is only a status display and must never mark an order paid. Add cancellation, refunds and reconciliation for pending, unmatched and disputed payments.
+5. **Release gate:** in provider test mode verify paid, declined, cancelled, delayed, duplicate and mismatched events; confirm buyer delivery and admin tracking with synthetic data. Check actual merchant pricing and authorized storefront settings. Enable the build configuration only after those gates pass; otherwise leave online checkout unavailable.
+
+Run local tests: `npm exec vitest -- run tests/trainingCheckout.test.js --pool=vmForks --maxWorkers=2 --configLoader=runner`.

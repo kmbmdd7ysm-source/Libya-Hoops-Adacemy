@@ -231,6 +231,8 @@ Set `VITE_GA_MEASUREMENT_ID`. **Analytics only loads after the visitor accepts a
 
 ## 8. Payments — how to switch checkout on
 
+For the digital training rollout and merchant setup prerequisites, see [Training payment handoff](docs/TRAINING-PAYMENT-HANDOFF.md).
+
 **This project never fakes a payment.** With no provider configured, customers can browse training but cannot add a plan or enter contact details to pay. Existing training bags are not cleared; customers with a mixed bag can remove training to order eligible gear separately. Physical cash-on-delivery eligibility is unchanged. There is no simulated success screen.
 
 The frontend never sees a secret key. This repository does not implement the hosted payment session endpoint or payment-confirmation webhook below. Choose a provider supported by the merchant account’s country, deploy the payment backend separately, and verify provider-confirmed payment and digital fulfillment in test mode before taking payments. A browser return URL alone does not prove payment. Flow:

@@ -5,11 +5,12 @@ const training = {
   key: 'training:bodyweight-work:default',
   type: 'training',
   fulfillmentType: 'digital_training',
-  id: 'bodyweight-work',
+  id: 'ot12',
+  purchaseOption: 'three-months',
   slug: 'bodyweight-work',
   name: { en: 'Bodyweight Work', ar: 'تدريب وزن الجسم' },
   href: '/online-training/bodyweight-work',
-  price: 20,
+  price: 40,
   quantity: 1,
 };
 const gear = {
@@ -106,7 +107,10 @@ test('configured training checkout reports a provider failure and lets the custo
   await page.route('**/mock-checkout/create-session', async (route) => {
     attempts++;
     expect(route.request().method()).toBe('POST');
-    expect(route.request().postDataJSON().items[0].id).toBe(training.id);
+    expect(route.request().postDataJSON().items[0]).toMatchObject({
+      id: training.id,
+      purchaseOption: 'three-months',
+    });
     await route.fulfill({ status: 503, json: { error: 'unavailable' } });
   });
   await page.goto('/checkout');
