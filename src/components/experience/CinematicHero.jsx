@@ -1,50 +1,49 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
+import Icon from '../icons/Icon';
+
+const FILM = '/media/hero/lha-hero.mp4';
 
 export default function CinematicHero() {
   const { pick } = useLanguage();
   const video = useRef(null);
-  const reduced = useReducedMotion();
+  const [started, setStarted] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [videoEnabled, setVideoEnabled] = useState(true);
-  const [paused, setPaused] = useState(false);
 
-  useEffect(() => {
-    const connection =
-      navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    setVideoEnabled(!reduced && !connection?.saveData);
-  }, [reduced]);
+  const reportFailure = () => {
+    setStarted(false);
+    setPlaying(false);
+    setLoading(false);
+    setFailed(true);
+  };
 
-  useEffect(() => {
-    if (!videoEnabled || failed || paused) return undefined;
+  const togglePlayback = async () => {
     const element = video.current;
-    if (!element) return undefined;
-
-    const startPlayback = () => {
-      element.play().catch(() => {
-        // Some mobile browsers block autoplay. The poster stays visible,
-        // and a visitor can still deliberately start the video.
-      });
-    };
-
-    if (element.readyState >= 2) startPlayback();
-    else element.addEventListener('canplay', startPlayback, { once: true });
-    return () => element.removeEventListener('canplay', startPlayback);
-  }, [videoEnabled, failed, paused]);
-
-  const togglePlayback = () => {
-    const element = video.current;
-    if (!element) return;
-    if (paused) {
-      setPaused(false);
-      element.play().catch(() => setPaused(true));
-    } else {
+    if (!element || loading) return;
+    if (playing) {
       element.pause();
-      setPaused(true);
+      return;
+    }
+    setFailed(false);
+    setLoading(true);
+    // Assign the source only after a visitor asks to play. Keep play() in the
+    // same gesture so mobile browsers can authorize playback.
+    if (!element.getAttribute('src') || element.error) element.src = FILM;
+    try {
+      await element.play();
+    } catch {
+      reportFailure();
     }
   };
+
+  const filmLabel = playing
+    ? pick({ en: 'Pause film', ar: 'وقّف الفيديو مؤقتاً' })
+    : failed
+      ? pick({ en: 'Retry film', ar: 'جرّب تشغيل الفيديو من جديد' })
+      : pick({ en: 'Watch the film', ar: 'شوف الفيديو' });
 
   return (
     <section
@@ -64,27 +63,23 @@ export default function CinematicHero() {
             decoding="async"
           />
         </picture>
-        {videoEnabled && !failed && (
-          <video
-            ref={video}
-            muted
-            loop
-            playsInline
-            autoPlay
-            preload="metadata"
-            poster="/media/hero/lha-hero-poster.webp"
-            width="1940"
-            height="1024"
-            onError={() => setFailed(true)}
-          >
-            <source src="/media/hero/lha-hero.mp4" type="video/mp4" />
-          </video>
-        )}
-      </div>
-
-      <div className="hero-editorial-rail" aria-hidden="true">
-        <span>01 / 02</span>
-        <span>{pick({ en: 'TRAIN. EVOLVE. REPEAT.', ar: 'تدرّب. تطوّر. كرّر.' })}</span>
+        <video
+          ref={video}
+          className={started ? 'hero-film is-visible' : 'hero-film'}
+          muted
+          playsInline
+          preload="none"
+          width="970"
+          height="512"
+          onPlaying={() => {
+            setStarted(true);
+            setPlaying(true);
+            setLoading(false);
+          }}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          onError={reportFailure}
+        />
       </div>
 
       <div className="container hero-inner">
@@ -122,25 +117,29 @@ export default function CinematicHero() {
           <Link to="/shop" className="btn-secondary block">
             {pick({ en: 'Shop Academy Gear', ar: 'تسوّق منتجات الأكاديمية' })}
           </Link>
+          <div className="hero-film-action">
+            <button
+              type="button"
+              className="home-v2-film-button"
+              onClick={togglePlayback}
+              aria-busy={loading}
+              aria-disabled={loading}
+            >
+              <Icon name={playing ? 'pause' : 'play'} size={19} />
+              {loading ? pick({ en: 'Loading film…', ar: 'جاري تحميل الفيديو…' }) : filmLabel}
+            </button>
+            {failed && (
+              <p className="hero-film-error" role="status">
+                {pick({
+                  en: 'Couldn’t play the film. You can try again.',
+                  ar: 'الفيديو ما اشتغلش. تقدر تجرّب مرة ثانية.',
+                })}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
-      {videoEnabled && !failed && (
-        <button
-          type="button"
-          className="home-v2-video-toggle"
-          onClick={togglePlayback}
-          aria-label={
-            paused
-              ? pick({ en: 'Play background video', ar: 'تشغيل فيديو الخلفية' })
-              : pick({ en: 'Pause background video', ar: 'إيقاف فيديو الخلفية مؤقتاً' })
-          }
-        >
-          {paused
-            ? pick({ en: 'PLAY FILM', ar: 'تشغيل' })
-            : pick({ en: 'PAUSE FILM', ar: 'إيقاف' })}
-        </button>
-      )}
       <a className="hero-scroll" href="#home-paths">
         <span className="sr-only">
           {pick({ en: 'Explore training and store paths', ar: 'استكشف خيارات التدريب والمتجر' })}
