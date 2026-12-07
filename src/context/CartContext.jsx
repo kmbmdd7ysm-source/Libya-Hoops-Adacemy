@@ -13,8 +13,9 @@ import { trackEvent } from '../utils/analytics';
 import { useAuth } from './AuthContext';
 import { readScoped, writeScoped, createChannel } from '../services/sync/storage';
 import { cartRequiresPhysicalShipping } from '../utils/fulfillment';
+import { cartQuantity, normalizeCartItems, normalizeCartLine } from '../utils/cartState';
 const CartContext = createContext(null);
-function reducer(state, action) {
+function updateLines(state, action) {
   switch (action.type) {
     case 'ADD': {
       const item = action.item;
@@ -38,8 +39,9 @@ function reducer(state, action) {
                 ...i,
                 quantity:
                   i.type === 'product'
-                    ? Math.min(i.quantity + item.quantity, i.maxStock ?? Infinity)
+                    ? cartQuantity(i.quantity + item.quantity, item.maxStock ?? i.maxStock)
                     : 1,
+                maxStock: item.maxStock ?? i.maxStock,
                 updatedAt: new Date().toISOString(),
               },
         );
@@ -47,8 +49,6 @@ function reducer(state, action) {
         ...state,
         {
           ...item,
-          quantity:
-            item.type === 'product' ? Math.min(item.quantity, item.maxStock ?? Infinity) : 1,
           updatedAt: new Date().toISOString(),
         },
       ];
@@ -59,7 +59,7 @@ function reducer(state, action) {
           ? i
           : {
               ...i,
-              quantity: Math.max(1, Math.min(action.quantity, i.maxStock ?? Infinity)),
+              quantity: i.type === 'product' ? cartQuantity(action.quantity, i.maxStock, i.quantity) : 1,
               updatedAt: new Date().toISOString(),
             },
       );
@@ -68,51 +68,73 @@ function reducer(state, action) {
     case 'CLEAR':
       return [];
     case 'REPLACE':
-      return Array.isArray(action.items) ? action.items : state;
+      return Array.isArray(action.items) ? normalizeCartItems(action.items) : state;
     default:
       return state;
   }
 }
+const EMPTY_BAG = [];
+const initialBag = { scope: undefined, items: EMPTY_BAG, source: 'initial' };
+function reducer(state, action) {
+  if (action.type === 'HYDRATE') {
+    return { scope: action.scope, items: normalizeCartItems(action.items), source: 'storage' };
+  }
+  if (state.scope !== action.scope) return state;
+  const items = updateLines(state.items, action);
+  return items === state.items ? state : {
+    scope: state.scope,
+    items,
+    source: action.remote ? 'remote' : 'local',
+  };
+}
+
 export function CartProvider({ children }) {
   const auth = useAuth(),
     scope = auth.user?.id || null;
-  const [items, dispatch] = useReducer(reducer, []),
-    [drawerOpen, setDrawerOpen] = useState(false);
-  const priorScope = useRef(Symbol('initial')),
-    channel = useRef(null),
-    ready = useRef(false);
+  const [bag, dispatch] = useReducer(reducer, initialBag);
+  const [drawerScope, setDrawerScope] = useState(undefined);
+  const channel = useRef(null);
+  const hydrated = !auth.loading && bag.scope === scope;
+  const items = hydrated ? bag.items : EMPTY_BAG;
+  const drawerOpen = hydrated && drawerScope === scope;
+
   useEffect(() => {
     if (auth.loading) return;
-    ready.current = false;
-    dispatch({ type: 'REPLACE', items: readScoped(STORAGE_KEYS.cart, scope, []) });
-    priorScope.current = scope;
-    ready.current = true;
+    setDrawerScope(undefined);
+    dispatch({ type: 'HYDRATE', scope, items: readScoped(STORAGE_KEYS.cart, scope, []) });
   }, [scope, auth.loading]);
   useEffect(() => {
-    channel.current?.close();
-    channel.current = createChannel('lha-cart', (msg) => {
+    if (auth.loading) return;
+    const scopedChannel = createChannel('lha-cart', (msg) => {
       if (msg.type === 'cart' && msg.scope === (scope || 'guest'))
-        dispatch({ type: 'REPLACE', items: msg.payload });
+        dispatch({ type: 'REPLACE', scope, items: msg.payload, remote: true });
     });
-    return () => channel.current?.close();
-  }, [scope]);
+    channel.current = scopedChannel;
+    return () => scopedChannel.close();
+  }, [scope, auth.loading]);
   useEffect(() => {
-    if (!ready.current) return;
+    if (!hydrated || bag.source === 'storage') return;
     writeScoped(STORAGE_KEYS.cart, scope, items);
-    channel.current?.post('cart', items, { scope: scope || 'guest', version: Date.now() });
-  }, [items, scope]);
+    // A received update is stored for this tab, but not re-broadcast.
+    if (bag.source === 'local')
+      channel.current?.post('cart', items, { scope: scope || 'guest', version: Date.now() });
+  }, [bag, hydrated, items, scope]);
+  const openDrawer = useCallback(() => setDrawerScope(scope), [scope]);
+  const closeDrawer = useCallback(() => setDrawerScope(undefined), []);
   const addItem = useCallback((item, { openDrawer = true } = {}) => {
-      dispatch({ type: 'ADD', item });
+      item = normalizeCartLine(item);
+      if (!item) return;
+      dispatch({ type: 'ADD', scope, item });
       trackEvent('add_to_cart', { item_id: item.id, item_type: item.type, value: item.price });
-      if (openDrawer) setDrawerOpen(true);
-    }, []),
+      if (openDrawer) setDrawerScope(scope);
+    }, [scope]),
     updateQuantity = useCallback(
-      (key, quantity) => dispatch({ type: 'UPDATE_QTY', key, quantity }),
-      [],
+      (key, quantity) => dispatch({ type: 'UPDATE_QTY', scope, key, quantity }),
+      [scope],
     ),
-    removeItem = useCallback((key) => dispatch({ type: 'REMOVE', key }), []),
-    clearCart = useCallback(() => dispatch({ type: 'CLEAR' }), []),
-    replaceItems = useCallback((next) => dispatch({ type: 'REPLACE', items: next }), []);
+    removeItem = useCallback((key) => dispatch({ type: 'REMOVE', scope, key }), [scope]),
+    clearCart = useCallback(() => dispatch({ type: 'CLEAR', scope }), [scope]),
+    replaceItems = useCallback((next) => dispatch({ type: 'REPLACE', scope, items: next }), [scope]);
   const subtotal = useMemo(
       () => items.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0),
       [items],
@@ -135,8 +157,9 @@ export function CartProvider({ children }) {
           hasPhysical,
           digitalOnly,
           drawerOpen,
-          openDrawer: () => setDrawerOpen(true),
-          closeDrawer: () => setDrawerOpen(false),
+          hydrated,
+          openDrawer,
+          closeDrawer,
         }),
         [
           items,
@@ -150,6 +173,9 @@ export function CartProvider({ children }) {
           hasPhysical,
           digitalOnly,
           drawerOpen,
+          hydrated,
+          openDrawer,
+          closeDrawer,
         ],
       )}
     >

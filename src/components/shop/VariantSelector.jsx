@@ -33,7 +33,7 @@ export function ColorSelector({ colors, value, onChange }) {
 const STANDARD_DISPLAY_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
 
 export function SizeSelector({ sizes, value, onChange, stockFor }) {
-  const { t } = useLanguage();
+  const { t, pick } = useLanguage();
   if (!sizes || (sizes.length === 1 && sizes[0] === 'OS')) return null;
   const displaySizes = STANDARD_DISPLAY_SIZES.includes(sizes[0])
     ? STANDARD_DISPLAY_SIZES
@@ -51,7 +51,7 @@ export function SizeSelector({ sizes, value, onChange, stockFor }) {
               role="radio"
               aria-checked={value === s}
               disabled={outOfStock}
-              aria-label={outOfStock ? `${s} unavailable` : s}
+              aria-label={outOfStock ? `${s} ${pick({ en: 'unavailable', ar: 'غير متوفر' })}` : s}
               className={`size-pill${value === s ? ' selected' : ''}${outOfStock ? ' out' : ''}`}
               onClick={() => onChange(s)}
             >

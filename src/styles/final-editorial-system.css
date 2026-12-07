@@ -1392,3 +1392,67 @@ main > .support-journey {
 .support-next-step p {
   margin-block: 0;
 }
+
+/* Gear detail: let the product and price introduce the image, not follow it. */
+.product-detail { padding-block-start: clamp(16px, 3vw, 44px); }
+.product-detail .product-layout {
+  grid-template-areas: "heading" "gallery" "details";
+  gap: clamp(14px, 2vw, 28px);
+}
+.product-heading {
+  grid-area: heading;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.product-heading .product-title { overflow-wrap: anywhere; }
+.product-heading .product-price-row { flex-wrap: wrap; gap: 6px 12px; }
+.product-detail .product-gallery { grid-area: gallery; }
+.product-detail .product-info { grid-area: details; }
+.product-detail .gallery-main {
+  aspect-ratio: 4 / 3;
+  max-block-size: 650px;
+  border: 1px solid #e3e3e3;
+}
+.product-detail .gallery-image { object-fit: contain; }
+.product-detail .gallery-thumbs { gap: 6px; }
+.product-detail .gallery-thumb { inline-size: 52px; }
+.product-purchase-status {
+  margin: 0;
+  padding: 10px 12px;
+  border-inline-start: 2px solid #171717;
+  background: #f3f3f3;
+  color: #262626;
+}
+
+@media (min-width: 900px) {
+  .product-detail .product-layout {
+    grid-template-areas: "gallery heading" "gallery details";
+    grid-template-rows: max-content 1fr;
+    column-gap: clamp(24px, 4vw, 60px);
+  }
+  .product-detail .gallery-main { aspect-ratio: 1; }
+}
+
+/* Native modal keeps other fixed overlays (including consent) behind the active bag. */
+dialog.cart-drawer.open {
+  position: fixed;
+  inset-block: 0;
+  inset-inline: auto 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-inline-size: 100%;
+  max-block-size: 100dvh;
+  transform: none;
+}
+dialog.cart-drawer:not([open]) { display: none; }
+dialog.cart-drawer::backdrop { background: rgb(0 0 0 / 55%); }
+.cart-drawer-head, .cart-drawer-foot { background: #fff; }
+.cart-drawer-close { min-inline-size: 44px; min-block-size: 44px; }
+.cart-drawer .cart-drawer-items { min-block-size: 0; overscroll-behavior: contain; margin: 0; }
+.cart-drawer .cart-drawer-foot { gap: 7px; padding-block: 12px max(12px, env(safe-area-inset-bottom)); }
+.cart-drawer .cart-line-name { overflow-wrap: anywhere; }
+.cart-drawer .cart-line-price { white-space: nowrap; }
+.cart-drawer .cart-line-remove { min-block-size: 32px; }

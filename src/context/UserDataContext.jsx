@@ -26,6 +26,7 @@ import {
   mutationId,
 } from '../services/sync/protocol';
 import { enqueueMutation, replayQueue } from '../services/sync/offlineQueue';
+import { normalizeCartItems } from '../utils/cartState';
 const C = createContext(null),
   BASES = [
     STORAGE_KEYS.cart,
@@ -91,11 +92,12 @@ export function UserDataProvider({ children }) {
     if (auth.loading) return;
     hydrated.current = false;
     abort.current?.abort();
-    abort.current = new AbortController();
+    const request = new AbortController();
+    abort.current = request;
     const local = {
       wishlist: readScoped(STORAGE_KEYS.wishlist, uid, []),
       recentlyViewed: readScoped(STORAGE_KEYS.recentlyViewed, uid, []),
-      cart: cart.items,
+      cart: normalizeCartItems(readScoped(STORAGE_KEYS.cart, uid, [])),
       compare: compare.ids,
       preferences: {},
       version: 0,
@@ -116,7 +118,7 @@ export function UserDataProvider({ children }) {
           fetchProfile(uid),
         ]);
         if (cloudResult.status === 'rejected') throw cloudResult.reason;
-        if (abort.current.signal.aborted) return;
+        if (request.signal.aborted) return;
         const cloud = cloudResult.value || {};
         const profileResultValue =
           profileResult.status === 'fulfilled' ? profileResult.value || {} : {};
@@ -124,16 +126,17 @@ export function UserDataProvider({ children }) {
         apply({ ...state, profile: profileResultValue });
         setNotices(nextNotices);
         await upsertCloudState(uid, { ...state, version: state.version });
+        if (request.signal.aborted) return;
         version.current = state.version;
         hydrated.current = true;
         setStatus('synced');
       } catch {
-        if (abort.current.signal.aborted) return;
+        if (request.signal.aborted) return;
         hydrated.current = true;
         setStatus(navigator.onLine ? 'error' : 'offline');
       }
     })();
-    return () => abort.current?.abort();
+    return () => request.abort();
   }, [uid, auth.loading]);
   useEffect(() => {
     if (!hydrated.current) return;
@@ -147,7 +150,7 @@ export function UserDataProvider({ children }) {
   }, [wishlist, recent, uid]);
   const persist = useCallback(
     async (state = snapshot()) => {
-      if (!uid) return;
+      if (!uid || !cart.hydrated) return;
       const next = {
         ...state,
         version: Math.max(version.current, Number(state.version || 0)) + 1,
@@ -163,10 +166,10 @@ export function UserDataProvider({ children }) {
       version.current = Number(saved?.version || next.version);
       setStatus('synced');
     },
-    [uid, snapshot],
+    [uid, snapshot, cart.hydrated],
   );
   useEffect(() => {
-    if (!uid || !hydrated.current) return;
+    if (!uid || !hydrated.current || !cart.hydrated) return;
     clearTimeout(timer.current);
     timer.current = setTimeout(
       () =>
@@ -177,10 +180,10 @@ export function UserDataProvider({ children }) {
       750,
     );
     return () => clearTimeout(timer.current);
-  }, [uid, cart.items, wishlist, compare.ids, recent, profile, persist, snapshot]);
+  }, [uid, cart.items, cart.hydrated, wishlist, compare.ids, recent, profile, persist, snapshot]);
   useEffect(() => {
     const online = async () => {
-        if (!uid) return;
+        if (!uid || !cart.hydrated) return;
         setStatus('syncing');
         try {
           await replayQueue(uid, async (m) => {
@@ -202,7 +205,7 @@ export function UserDataProvider({ children }) {
       removeEventListener('online', online);
       removeEventListener('offline', offline);
     };
-  }, [uid, persist, snapshot, apply]);
+  }, [uid, cart.hydrated, persist, snapshot, apply]);
   const retrySync = useCallback(async () => {
     if (!uid) {
       setStatus('local');

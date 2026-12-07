@@ -86,7 +86,7 @@ export default function CartPage() {
                                 value={item.quantity}
                                 onChange={(q) => updateQuantity(item.key, q)}
                                 min={1}
-                                max={item.maxStock || 99}
+                                max={Math.min(99, item.maxStock || 99)}
                                 compact
                               />
                             ) : (

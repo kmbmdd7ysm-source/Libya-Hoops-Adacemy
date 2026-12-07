@@ -8,6 +8,7 @@ import SmartImage from '../common/SmartImage';
 import CartLineLink from '../shop/CartLineLink';
 import QuantitySelector from '../common/QuantitySelector';
 import Icon from '../icons/Icon';
+import { getProduct } from '../../data/products';
 
 export default function CartDrawer() {
   const { t, pick, lang } = useLanguage();
@@ -28,17 +29,16 @@ export default function CartDrawer() {
   useEffect(() => {
     if (!drawerOpen) return undefined;
     const prev = document.activeElement;
-    ref.current?.focus();
-    const onKey = (e) => {
-      if (e.key === 'Escape') closeDrawer();
-    };
-    document.addEventListener('keydown', onKey);
+    const dialog = ref.current;
+    if (!dialog) return undefined;
+    dialog.showModal();
+    dialog.querySelector('.cart-drawer-close')?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', onKey);
+      dialog.close();
       document.body.style.overflow = previousOverflow;
-      prev?.focus?.();
+      if (prev?.isConnected) prev.focus();
     };
   }, [drawerOpen, closeDrawer]);
 
@@ -47,26 +47,25 @@ export default function CartDrawer() {
     type === 'training' ? t.cart.digital : type === 'event' ? t.cart.event : '';
 
   return (
-    <>
-      <div
-        className={`drawer-overlay${drawerOpen ? ' open' : ''}`}
-        onClick={closeDrawer}
-        aria-hidden={!drawerOpen}
-      />
-      <aside
-        ref={ref}
-        tabIndex={-1}
-        className={`cart-drawer${drawerOpen ? ' open' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.a11y.cartDialog}
-        aria-hidden={!drawerOpen}
-      >
+    <dialog
+      ref={ref}
+      className="cart-drawer open"
+      aria-label={t.a11y.cartDialog}
+      onCancel={(event) => {
+        event.preventDefault();
+        closeDrawer();
+      }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) closeDrawer();
+      }}
+    >
         <div className="cart-drawer-head">
           <h2>
             {t.cart.title} {count > 0 && <span className="cart-drawer-count">({count})</span>}
           </h2>
-          <button className="icon-btn" onClick={closeDrawer} aria-label={t.a11y.closeCart}>
+          <button type="button" className="icon-btn cart-drawer-close" onClick={closeDrawer} aria-label={t.a11y.closeCart}>
             <Icon name="close" />
           </button>
         </div>
@@ -76,9 +75,9 @@ export default function CartDrawer() {
             <span aria-hidden="true">🏀</span>
             <p>{t.cart.empty}</p>
             <span className="muted">{t.cart.emptyHint}</span>
-            <button className="btn-primary" onClick={closeDrawer}>
+            <Link to="/shop" className="btn-primary" onClick={closeDrawer}>
               {t.cart.startShopping}
-            </button>
+            </Link>
           </div>
         ) : (
           <>
@@ -133,7 +132,7 @@ export default function CartDrawer() {
                     )}
                     {item.color && (
                       <span className="cart-line-variant">
-                        {t.common.color}: {item.color}
+                        {t.common.color}: {pick(getProduct(item.slug)?.colors.find((color) => color.key === item.color)?.name || item.color)}
                       </span>
                     )}
                     <div className="cart-line-controls">
@@ -141,7 +140,7 @@ export default function CartDrawer() {
                         <QuantitySelector
                           value={item.quantity}
                           onChange={(q) => updateQuantity(item.key, q)}
-                          max={item.maxStock || 99}
+                          max={Math.min(99, item.maxStock || 99)}
                           compact
                         />
                       ) : (
@@ -181,7 +180,7 @@ export default function CartDrawer() {
             </div>
           </>
         )}
-      </aside>
-    </>
+    </dialog>
+
   );
 }
