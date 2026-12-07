@@ -55,20 +55,58 @@ test('home shows verified offers, no empty coaching or expired event placeholder
   await expect(page.getByText(/Coach profiles will appear here soon/i)).toHaveCount(0);
 });
 
-test('hero has a pause/resume control while video is enabled', async ({ page }) => {
+test('390px hero downloads its approved film only on request and can pause it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 860 });
+  const requests = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/media/hero/lha-hero.mp4')) requests.push(request.url());
+  });
   await page.goto('/');
-  const control = page.locator('.home-v2-video-toggle');
+  const cookie = page.locator('.cookie-banner .btn-secondary').first();
+  if (await cookie.isVisible()) await cookie.click();
+  const control = page.getByRole('button', { name: 'Watch the film' });
+  const video = page.locator('.home-v2-hero video');
   await expect(control).toBeVisible();
-  await expect(control).toHaveAttribute('aria-label', /Pause background video/);
+  await expect(video).not.toHaveAttribute('src', /.*/);
+  expect(requests).toEqual([]);
   await control.click();
-  await expect(control).toHaveAttribute('aria-label', /Play background video/);
-  await expect(page.locator('.home-v2-hero video')).toHaveJSProperty('paused', true);
+  await expect.poll(() => requests.length).toBeGreaterThan(0);
+  const pause = page.getByRole('button', { name: 'Pause film' });
+  await expect(pause).toBeVisible({ timeout: 15000 });
+  await expect(video).toHaveClass(/is-visible/);
+  await expect(video).toHaveJSProperty('paused', false);
+  await pause.click();
+  await expect(control).toBeVisible();
+  await expect(video).toHaveJSProperty('paused', true);
 });
 
-test('reduced motion visitors get the static hero poster', async ({ page }) => {
+test('reduced motion keeps the poster and does not download film without consent', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.locator('.home-v2-hero .hero-poster')).toBeVisible();
-  await expect(page.locator('.home-v2-hero video')).toHaveCount(0);
-  await expect(page.locator('.home-v2-video-toggle')).toHaveCount(0);
+  await expect(page.locator('.home-v2-hero video')).not.toHaveAttribute('src', /.*/);
+  await expect(page.getByRole('button', { name: 'Watch the film' })).toBeVisible();
+});
+
+test('failed film keeps the poster and lets Arabic visitors retry while links remain visible', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 860 });
+  await page.addInitScript(() => localStorage.setItem('lha-language', 'ar'));
+  await page.route('**/media/hero/lha-hero.mp4', (route) => route.abort());
+  await page.goto('/');
+  const cookie = page.locator('.cookie-banner .btn-secondary').first();
+  if (await cookie.isVisible()) await cookie.click();
+  await page.getByRole('button', { name: 'شوف الفيديو' }).click();
+  await expect(page.getByRole('button', { name: 'جرّب تشغيل الفيديو من جديد' })).toBeVisible();
+  await expect(page.locator('.home-v2-hero .hero-film-error')).toContainText('الفيديو ما اشتغلش');
+  await expect(page.locator('.home-v2-hero .hero-poster')).toBeVisible();
+  await expect(
+    page.locator('.home-v2-hero .hero-actions a[href="/online-training"]'),
+  ).toBeVisible();
+  await expect(page.locator('.home-v2-hero .hero-actions a[href="/shop"]')).toBeVisible();
 });
