@@ -28,6 +28,8 @@ describe('normalized shopping bag', () => {
   it('ignores broken records and canonicalizes duplicate lines without losing valid gear', () => {
     expect(normalizeCartItems([null, [], { ...gear, price: -1 }, { ...gear, name: {} }, gear, gear]))
       .toEqual([gear]);
+    expect(normalizeCartItems([{ ...gear, id: undefined, slug: 'legacy-gear' }])[0])
+      .toMatchObject({ id: 'legacy-gear', size: 'L' });
     const pending = { ...gear, maxStock: undefined, price: 0, quantity: -8, image: { filename: 'bad' } };
     expect(normalizeCartItems([pending])[0]).toMatchObject({ image: undefined, quantity: 1 });
   });

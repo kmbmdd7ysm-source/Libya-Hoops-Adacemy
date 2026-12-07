@@ -15,13 +15,14 @@ export function cartQuantity(value, maxStock, fallback = 1) {
 export function normalizeCartLine(line) {
   if (
     !line || typeof line !== 'object' || !allowedTypes.has(line.type) ||
-    !validString(line.key) || !validString(line.id) ||
+    !validString(line.key) || (!validString(line.id) && !validString(line.slug)) ||
     typeof line.price !== 'number' || !Number.isFinite(line.price) || line.price < 0 || !Number.isSafeInteger(Math.round(line.price * 100)) ||
     (typeof line.name !== 'string' && (!line.name || !validString(line.name.en) || !validString(line.name.ar)))
   ) return null;
 
   return {
     ...line,
+    id: validString(line.id) ? line.id : line.slug,
     image: localImage(line.image),
     size: typeof line.size === 'string' ? line.size : undefined,
     color: typeof line.color === 'string' ? line.color : undefined,
