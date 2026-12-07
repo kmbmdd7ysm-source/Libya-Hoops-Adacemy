@@ -25,7 +25,7 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
       - name: Phase 1 order sync tests
-        run: npx vitest run tests/phase1OrderSync.test.js tests/trainingCheckout.test.js tests/trainingDiscovery.test.js tests/codPersistenceReceipt.test.js tests/cartNavigation.test.js tests/supportForm.test.js tests/cartState.test.js tests/cartScope.test.js --pool=vmForks --maxWorkers=2 --configLoader=runner
+        run: npx vitest run tests/phase1OrderSync.test.js tests/trainingCheckout.test.js tests/trainingDiscovery.test.js tests/codPersistenceReceipt.test.js tests/cartNavigation.test.js tests/supportForm.test.js tests/cartState.test.js tests/cartScope.test.js tests/authOutcome.test.js --pool=vmForks --maxWorkers=2 --configLoader=runner
       - name: Data and commerce validation
         run: |
           npm run validate:data

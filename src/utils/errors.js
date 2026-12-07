@@ -1,3 +1,5 @@
+import { isAuthUnavailable } from './authOutcome';
+
 const MAP = {
   auth_invalid: {
     en: 'Email or password is incorrect.',
@@ -32,24 +34,28 @@ const MAP = {
     ar: 'يوجد حساب بهذا البريد بالفعل. سجّل الدخول بدلًا من ذلك.',
   },
   signup_disabled: {
-    en: 'Account creation is temporarily disabled in Supabase settings.',
-    ar: 'إنشاء الحسابات متوقف مؤقتًا من إعدادات Supabase.',
+    en: 'Account creation is temporarily unavailable.',
+    ar: 'إنشاء الحسابات غير متاح مؤقتًا.',
   },
   signup_database: {
-    en: 'The account database setup is incomplete. Run the included Supabase account migration, then try again.',
-    ar: 'إعداد قاعدة بيانات الحسابات غير مكتمل. شغّل ملف إعداد حسابات Supabase المرفق ثم حاول مرة أخرى.',
+    en: 'We could not create the account right now. Please try again.',
+    ar: 'تعذر إنشاء الحساب الآن. حاول مرة أخرى.',
   },
   email_delivery: {
-    en: 'The account was created, but the verification email could not be delivered. Check the Supabase email provider, then resend verification.',
-    ar: 'تم إنشاء الحساب لكن تعذر إرسال رسالة التأكيد. تحقق من إعدادات البريد في Supabase ثم أعد إرسال التأكيد.',
+    en: 'We could not confirm delivery of the verification email. Please try again.',
+    ar: 'لم نتمكن من تأكيد إرسال رسالة التحقق. حاول مرة أخرى.',
   },
   cloud_config: {
-    en: 'Cloud accounts are not connected. Add the Supabase URL and publishable key in Vercel, then redeploy.',
-    ar: 'الحسابات السحابية غير متصلة. أضف رابط Supabase والمفتاح العام في Vercel ثم أعد النشر.',
+    en: 'The account service is not available right now.',
+    ar: 'خدمة الحسابات غير متاحة الآن.',
+  },
+  auth_local_email: {
+    en: 'Email is not available for local development accounts.',
+    ar: 'إرسال البريد غير متاح لحسابات التطوير المحلية.',
   },
   auth_network: {
-    en: 'The account service could not be reached. Check your connection and try again.',
-    ar: 'تعذر الاتصال بخدمة الحسابات. تحقق من الإنترنت وحاول مرة أخرى.',
+    en: 'The account service is temporarily unavailable. Please try again.',
+    ar: 'خدمة الحسابات غير متاحة مؤقتًا. حاول مرة أخرى.',
   },
   weak_password: {
     en: 'Choose a stronger password with at least 8 characters.',
@@ -68,7 +74,9 @@ const MAP = {
 export function mapError(error) {
   const text = String(error?.message || '').toLowerCase();
   let code = 'generic';
-  if (text.includes('invalid login') || text.includes('invalid credentials')) code = 'auth_invalid';
+  if (isAuthUnavailable(error)) code = 'auth_network';
+  else if (error?.code === 'auth_local_email') code = 'auth_local_email';
+  else if (error?.code === 'invalid_credentials' || text.includes('invalid login') || text.includes('invalid credentials') || text.includes('invalid email or password')) code = 'auth_invalid';
   else if (
     text.includes('already registered') ||
     text.includes('user already exists') ||
@@ -100,8 +108,8 @@ export function mapError(error) {
   )
     code = 'auth_network';
   else if (text.includes('password should be') || text.includes('weak password')) code = 'weak_password';
-  else if (text.includes('rate limit') || text.includes('too many requests')) code = 'rate_limit';
-  else if (text.includes('email not confirmed')) code = 'auth_unverified';
+  else if (Number(error?.status) === 429 || text.includes('rate limit') || text.includes('too many requests')) code = 'rate_limit';
+  else if (error?.code === 'email_not_confirmed' || text.includes('email not confirmed')) code = 'auth_unverified';
   else if (
     text.includes('otp has expired') ||
     text.includes('token has expired') ||

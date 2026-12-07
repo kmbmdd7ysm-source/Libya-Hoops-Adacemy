@@ -15,6 +15,7 @@ import { createProfileImageDataUrl, validateProfileImage } from '../utils/profil
 import { getMyOrders } from '../services/orders';
 import { safeInternalReturnPath } from '../utils/safeReturnPath';
 import OrderCard from '../components/account/OrderCard';
+import { accountUnavailable, requireAuthAcknowledgement } from '../utils/authOutcome';
 
 const ACCOUNT_SECTIONS = [
   'overview',
@@ -60,6 +61,8 @@ export default function AccountPage() {
     [show, setShow] = useState(false),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState(''),
+    [notice, setNotice] = useState(''),
+    [retryBusy, setRetryBusy] = useState(false),
     [ordersState, setOrdersState] = useState({ state: 'idle', orders: [], error: null }),
     [profile, setProfile] = useState(() => ({
       firstName:
@@ -113,25 +116,10 @@ export default function AccountPage() {
     if (['signin', 'signup', 'reset', 'reset-password'].includes(nextMode)) setMode(nextMode);
   }, [params]);
   useEffect(() => {
-    if (auth.loading || params.get('verified') !== '1') return;
-    setMode('signin');
-    setVerificationEmail(auth.user?.email || '');
-    setMsg(
-      auth.user
-        ? pick({
-            en: 'Email verified successfully. Your account is ready on every device.',
-            ar: 'تم تأكيد البريد بنجاح. حسابك جاهز لتسجيل الدخول من أي جهاز.',
-          })
-        : pick({
-            en: 'Email verified successfully. Sign in with your email and password on this or any other device.',
-            ar: 'تم تأكيد البريد بنجاح. سجّل الدخول ببريدك وكلمة المرور من هذا الجهاز أو أي جهاز آخر.',
-          }),
-    );
-    const nextParams = new URLSearchParams(params);
-    nextParams.delete('verified');
-    nextParams.delete('mode');
-    setParams(nextParams, { replace: true });
-  }, [auth.loading, auth.user?.id, params, pick, setParams]);
+    if (auth.loading || mode !== 'reset-password' || auth.callbackState === 'recovery') return;
+    // A query parameter is not proof of a recovery session.
+    setMode('reset');
+  }, [auth.loading, auth.callbackState, mode]);
   useEffect(() => {
     if (!auth.user) return;
     setAccountEmail(auth.user.email || '');
@@ -193,6 +181,23 @@ export default function AccountPage() {
     }),
     [pick],
   );
+  const stateMessage = notice || (!auth.configured ? 'auth_network' : '') ||
+    (auth.callbackState === 'unavailable' && !msg ? 'auth_network' : '');
+  const retryable = stateMessage === 'auth_network' || stateMessage === 'cloud_config';
+  const callbackHint = auth.callbackState === 'invalid'
+    ? pick({
+        en: 'This link could not be confirmed. Sign in or request a new link.',
+        ar: 'تعذر تأكيد هذا الرابط. سجّل دخولك أو اطلب رابطًا جديدًا.',
+      })
+    : auth.callbackState === 'unconfirmed' || (params.get('verified') === '1' && auth.callbackState === 'none')
+      ? pick({
+          en: 'Sign in to check your account. This page cannot confirm your email by itself.',
+          ar: 'سجّل دخولك للتحقق من حسابك. فتح هذه الصفحة وحده لا يؤكد بريدك.',
+        })
+      : '';
+  const verified = auth.callbackState === 'verified'
+    ? pick({ en: 'Email verified.', ar: 'تم تأكيد البريد الإلكتروني.' })
+    : '';
   if (auth.loading)
     return (
       <div className="section container" role="status">
@@ -203,6 +208,7 @@ export default function AccountPage() {
     e.preventDefault();
     setBusy(true);
     setMsg('');
+    setNotice('');
     try {
       const normalizedEmail = email.trim().toLowerCase();
       const fail = (message, ref) => {
@@ -249,9 +255,14 @@ export default function AccountPage() {
       } else if (mode === 'reset') r = await auth.reset(normalizedEmail);
       else if (mode === 'reset-password') r = await auth.updatePassword(password);
       else r = await auth.signIn(normalizedEmail, password);
-      if (r?.error) throw r.error;
+      const acknowledgement = requireAuthAcknowledgement(mode, r, { local: !auth.cloudConfigured && r?.data?.user?.app_metadata?.provider === 'local' });
+      if (mode === 'reset-password') {
+        const nextParams = new URLSearchParams(window.location.search);
+        nextParams.delete('mode');
+        setParams(nextParams, { replace: true });
+      }
       if (mode === 'reset-password') setMode('signin');
-      if (mode === 'signup' && !r?.data?.session && auth.cloudConfigured) {
+      if (mode === 'signup' && !acknowledgement.session) {
         setVerificationEmail(normalizedEmail);
       } else if (mode !== 'signin') {
         setVerificationEmail('');
@@ -260,33 +271,36 @@ export default function AccountPage() {
         pick({
           en:
             mode === 'reset'
-              ? 'Check your email for a secure reset link.'
+              ? 'If an account exists for that email, check your inbox and spam folder for a reset link.'
               : mode === 'signup'
-                ? auth.cloudConfigured
-                  ? 'Check your email to verify your account.'
-                  : 'Account created successfully on this device.'
+                ? acknowledgement.session
+                  ? 'Account created.'
+                  : 'Check your inbox and spam folder for a verification link.'
                 : mode === 'reset-password'
                   ? 'Password updated.'
                   : 'Signed in successfully.',
           ar:
             mode === 'reset'
-              ? 'راجع بريدك الإلكتروني لرابط إعادة التعيين الآمن.'
+              ? 'لو فيه حساب بهذا البريد، راجع الوارد والرسائل غير المرغوب فيها لرابط إعادة التعيين.'
               : mode === 'signup'
-                ? auth.cloudConfigured
-                  ? 'راجع بريدك لتأكيد الحساب.'
-                  : 'تم إنشاء الحساب بنجاح على هذا الجهاز.'
+                ? acknowledgement.session
+                  ? 'تم إنشاء الحساب.'
+                  : 'راجع الوارد والرسائل غير المرغوب فيها لرابط تأكيد الحساب.'
                 : mode === 'reset-password'
                   ? 'تم تحديث كلمة المرور.'
                   : 'تم تسجيل الدخول بنجاح.',
         }),
       );
       if (returnTo && mode === 'signin') navigate(returnTo, { replace: true });
-      if (returnTo && mode === 'signup' && r?.data?.session) navigate(returnTo, { replace: true });
+      if (returnTo && mode === 'signup' && acknowledgement.session) navigate(returnTo, { replace: true });
     } catch (x) {
       const mapped = mapError(x);
       if (mapped.code === 'auth_unverified') setVerificationEmail(email.trim().toLowerCase());
-      setMsg(mapped.message[lang] || mapped.message.en);
-      focusField(x.fieldRef);
+      if (mapped.code === 'auth_network' || mapped.code === 'cloud_config') setNotice(mapped.code);
+      else setMsg(x.fieldRef ? x.message : mapped.message[lang] || mapped.message.en);
+      if (x.fieldRef) focusField(x.fieldRef);
+      else requestAnimationFrame(() => document.querySelector('.account-access-status, #account-error-summary')?.focus());
+
     } finally {
       setBusy(false);
     }
@@ -306,7 +320,7 @@ export default function AccountPage() {
                 alt=""
                 width="1312"
                 height="816"
-                loading="eager"
+                loading="lazy"
                 decoding="async"
               />
               <div className="account-access-art-content">
@@ -346,13 +360,34 @@ export default function AccountPage() {
                           : 'تسجيل الدخول',
                 })}
               </h1>
-              {!auth.configured && (
-                <p className="form-notice">
-                  {pick({
-                    en: 'Cloud accounts require Supabase configuration. Guest shopping remains available.',
-                    ar: 'تحتاج الحسابات السحابية إلى إعداد Supabase. يظل التسوق كضيف متاحًا.',
-                  })}
-                </p>
+              {(retryable || callbackHint || verified) && (
+                <div className="account-access-status" role={retryable ? 'alert' : 'status'} tabIndex={-1}>
+                  <p>{retryable ? errorText(accountUnavailable(), lang) : callbackHint || verified}</p>
+                  {retryable && (
+                    <div className="account-access-recovery">
+                      {auth.configured ? (
+                        <button type="submit" className="link-btn" disabled={busy}>
+                          {pick({ en: 'Try again', ar: 'حاول مرة أخرى' })}
+                        </button>
+                      ) : (
+                        <button type="button" className="link-btn" disabled={retryBusy} onClick={async () => {
+                          setRetryBusy(true);
+                          try {
+                            if (await auth.retryAccountConfiguration()) setNotice('');
+                            else setNotice('auth_network');
+                          } catch {
+                            setNotice('auth_network');
+                          } finally {
+                            setRetryBusy(false);
+                          }
+                        }}>
+                          {retryBusy ? pick({ en: 'Checking…', ar: 'جارٍ التحقق…' }) : pick({ en: 'Try again', ar: 'حاول مرة أخرى' })}
+                        </button>
+                      )}
+                      <Link to="/order-tracking">{pick({ en: 'Track an order', ar: 'تتبّع طلب' })}</Link>
+                    </div>
+                  )}
+                </div>
               )}
               {mode === 'signup' && (
                 <>
@@ -481,7 +516,7 @@ export default function AccountPage() {
                     )}
               </button>
               {msg && (
-                <p id="account-error-summary" role="alert" aria-live="assertive">
+                <p id="account-error-summary" role="status" tabIndex={-1}>
                   {msg}
                 </p>
               )}
@@ -490,8 +525,8 @@ export default function AccountPage() {
                   <strong>{pick({ en: 'Verify your email', ar: 'أكد بريدك الإلكتروني' })}</strong>
                   <p>
                     {pick({
-                      en: `We sent a verification link to ${verificationEmail}. Open it, then you can sign in on any device.`,
-                      ar: `أرسلنا رابط التأكيد إلى ${verificationEmail}. افتحه وبعدها تقدر تسجل الدخول من أي جهاز.`,
+                      en: `Check the inbox and spam folder for ${verificationEmail}. If you do not have a verification link, request one below.`,
+                      ar: `راجع الوارد والرسائل غير المرغوب فيها لهذا البريد: ${verificationEmail}. لو ما لقيتش رابط التأكيد، اطلب رابطًا جديدًا هنا.`,
                     })}
                   </p>
                   <div className="account-verification-actions">
@@ -503,11 +538,11 @@ export default function AccountPage() {
                         setBusy(true);
                         try {
                           const result = await auth.resendVerification(verificationEmail);
-                          if (result?.error) throw result.error;
+                          requireAuthAcknowledgement('resend', result);
                           setMsg(
                             pick({
-                              en: 'Verification email sent again. Check your inbox and spam folder.',
-                              ar: 'تم إرسال رابط التأكيد من جديد. راجع الوارد والرسائل غير المرغوب فيها.',
+                              en: 'Request accepted. Check your inbox and spam folder for a verification link.',
+                              ar: 'تم قبول الطلب. راجع الوارد والرسائل غير المرغوب فيها لرابط التأكيد.',
                             }),
                           );
                         } catch (error) {
@@ -1033,9 +1068,9 @@ export default function AccountPage() {
                 </form>
               )}
               {section === 'security' && <Security auth={auth} pick={pick} lang={lang} />}{' '}
-              {msg && (
+              {(msg || verified) && (
                 <p role="status" aria-live="polite">
-                  {msg}
+                  {msg || verified}
                 </p>
               )}
             </div>
