@@ -467,7 +467,7 @@ export default function CheckoutPage() {
             },
             `New LHA order ${confirmedNumber}`,
           );
-          canonicalNumber = notification?.orderNumber || confirmedNumber;
+          canonicalNumber = notification.orderNumber;
           updateLocalOrderNumber(idempotencyRef.current, canonicalNumber);
         } catch (notificationError) {
           console.error('Order email notification failed', notificationError);
