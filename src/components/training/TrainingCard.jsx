@@ -4,10 +4,14 @@ import { useLanguage } from '../../context/LanguageContext';
 import SmartImage from '../common/SmartImage';
 import Price from '../common/Price';
 import Badge from '../common/Badge';
+import { findTrainingOptionForDuration, trainingDetailPath } from '../../data/trainingDiscovery';
 
-export default function TrainingCard({ program, eager = false }) {
+export default function TrainingCard({ program, eager = false, duration = 'all' }) {
   const { t, pick } = useLanguage();
-  const to = `/online-training/${program.slug}`;
+  const matchingOption = findTrainingOptionForDuration(program, duration);
+  const to = trainingDetailPath(program, matchingOption?.id);
+  const displayedOptions = matchingOption ? [matchingOption] : (program.purchaseOptions ?? []);
+  const hasOptions = displayedOptions.length > 0;
   return (
     <article className="training-card">
       <Link to={to} className="training-card-media" aria-label={pick(program.title)}>
@@ -31,18 +35,33 @@ export default function TrainingCard({ program, eager = false }) {
         <h3 className="training-card-title">
           <Link to={to}>{pick(program.title)}</Link>
         </h3>
-        {program.marketingCaption && <p className="training-card-caption">{pick(program.marketingCaption)}</p>}
+        {program.marketingCaption && (
+          <p className="training-card-caption">{pick(program.marketingCaption)}</p>
+        )}
         <ul className="training-card-meta">
           {program.level && <li>{pick(program.level)}</li>}
           {program.duration && <li>{pick(program.duration)}</li>}
-          {program.sessions && <li>{program.sessions} {t.training.sessions}</li>}
+          {program.sessions && (
+            <li>
+              {program.sessions} {t.training.sessions}
+            </li>
+          )}
         </ul>
-        {program.available !== false && program.purchaseOptions?.length > 0 && (
-          <ul className="training-card-plans" aria-label={pick({ en: 'Available durations and prices', ar: 'المدد والأسعار المتاحة' })}>
-            {program.purchaseOptions.map((option) => (
+        {program.available !== false && hasOptions && (
+          <ul
+            className="training-card-plans"
+            aria-label={pick({
+              en: 'Available durations and prices',
+              ar: 'المدد والأسعار المتاحة',
+            })}
+          >
+            {displayedOptions.map((option) => (
               <li key={option.id}>
-                <span>{pick(option.duration || option.label)}</span>
-                <Price amount={option.price} size="sm" />
+                <Link to={trainingDetailPath(program, option.id)} className="training-card-tier">
+                  <span className="sr-only">{pick(program.title)}: </span>
+                  <span>{pick(option.duration || option.label)}</span>
+                  <Price amount={option.price} size="sm" />
+                </Link>
               </li>
             ))}
           </ul>
@@ -50,9 +69,9 @@ export default function TrainingCard({ program, eager = false }) {
         <div className="training-card-foot">
           {program.available === false ? (
             <span className="status-pill">{t.training.comingSoon}</span>
-          ) : (
+          ) : !hasOptions ? (
             <Price amount={program.price} compareAt={program.compareAt} size="sm" />
-          )}
+          ) : null}
           <Link to={to} className="training-card-link">
             {t.common.viewDetails} <Icon name="arrow" size={18} />
           </Link>

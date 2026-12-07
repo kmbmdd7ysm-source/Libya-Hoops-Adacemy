@@ -117,7 +117,7 @@ export default function OnlineTrainingPage() {
 
           {filteredPrograms.length > 0 ? (
             <div className="card-grid card-grid--3 training-discovery-grid">
-              {filteredPrograms.map((program) => <TrainingCard key={program.id} program={program} />)}
+              {filteredPrograms.map((program) => <TrainingCard key={program.id} program={program} duration={duration} />)}
             </div>
           ) : (
             <div className="training-filter-empty">

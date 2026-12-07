@@ -26,7 +26,9 @@ export const trainingGoal = (program) => {
 };
 
 const fromDuration = (value = '') => {
-  const match = String(value).toLowerCase().match(/(?:^|\s)(\d+)\s*(weeks?|months?)/);
+  const match = String(value)
+    .toLowerCase()
+    .match(/(?:^|\s)(\d+)\s*(weeks?|months?)/);
   if (!match) return null;
   return `${Number(match[1])}${match[2].startsWith('week') ? 'w' : 'm'}`;
 };
@@ -35,8 +37,23 @@ const fromDuration = (value = '') => {
 // must never be synthesized from a 4-week program or from a headline range.
 export const trainingDurationIds = (program) => {
   const options = Array.isArray(program.purchaseOptions) ? program.purchaseOptions : [];
-  const fields = options.length ? options.map((item) => item.duration?.en || '') : [program.duration?.en || ''];
+  const fields = options.length
+    ? options.map((item) => item.duration?.en || '')
+    : [program.duration?.en || ''];
   return [...new Set(fields.map(fromDuration).filter(Boolean))];
+};
+
+export const findTrainingOptionForDuration = (program, duration) =>
+  duration && duration !== 'all'
+    ? (program.purchaseOptions?.find((option) => fromDuration(option.duration?.en) === duration) ??
+      null)
+    : null;
+
+export const trainingDetailPath = (program, optionId) => {
+  const base = `/online-training/${program.slug}`;
+  return program.purchaseOptions?.some((option) => option.id === optionId)
+    ? `${base}?${new URLSearchParams({ plan: optionId })}`
+    : base;
 };
 
 export const matchesTraining = (program, goal = 'all', duration = 'all') => {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { onlineTraining, suppliedTrainingPrograms } from '../src/data/onlineTraining.js';
-import { trainingDurationIds, trainingGoal, matchesTraining, listedPrices } from '../src/data/trainingDiscovery.js';
+import {
+  trainingDurationIds,
+  trainingGoal,
+  matchesTraining,
+  listedPrices,
+  findTrainingOptionForDuration,
+  trainingDetailPath,
+} from '../src/data/trainingDiscovery.js';
 
 const find = (slug) => onlineTraining.find((program) => program.slug === slug);
 
@@ -9,7 +16,9 @@ describe('online training uses exact source duration/price options', () => {
     expect(trainingDurationIds(find('bodyweight-work'))).toEqual(['1m', '3m', '6m']);
     expect(listedPrices(find('bodyweight-work')).map((item) => item.price)).toEqual([15, 40, 65]);
     expect(trainingDurationIds(find('full-body-strength'))).toEqual(['1m', '3m', '6m']);
-    expect(listedPrices(find('full-body-strength')).map((item) => item.price)).toEqual([20, 50, 100]);
+    expect(listedPrices(find('full-body-strength')).map((item) => item.price)).toEqual([
+      20, 50, 100,
+    ]);
     expect(trainingDurationIds(find('vert-code-elite'))).toEqual(['1m', '12m']);
     expect(listedPrices(find('vert-code-elite')).map((item) => item.price)).toEqual([25, 280]);
   });
@@ -26,6 +35,23 @@ describe('online training uses exact source duration/price options', () => {
       expect(trainingGoal(program)).toMatch(/performance|strength|skills/);
     }
   });
+  it('links a filtered tier to its exact validated detail link', () => {
+    const program = find('bodyweight-work');
+    expect(findTrainingOptionForDuration(program, '3m')).toMatchObject({
+      id: 'three-months',
+      price: 40,
+    });
+    expect(findTrainingOptionForDuration(program, 'all')).toBeNull();
+    expect(findTrainingOptionForDuration(program, '12m')).toBeNull();
+    expect(trainingDetailPath(program, 'three-months')).toBe(
+      '/online-training/bodyweight-work?plan=three-months',
+    );
+    expect(trainingDetailPath(program, 'annual')).toBe('/online-training/bodyweight-work');
+    expect(trainingDetailPath(find('complete-ball-handling'), 'three-months')).toBe(
+      '/online-training/complete-ball-handling',
+    );
+  });
+
   it('protects all five supplied previews from accidental release', () => {
     expect(suppliedTrainingPrograms).toHaveLength(5);
     for (const program of suppliedTrainingPrograms) {
