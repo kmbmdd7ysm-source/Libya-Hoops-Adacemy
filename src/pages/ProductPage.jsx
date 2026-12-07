@@ -46,7 +46,7 @@ export default function ProductPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
-  const [authoritativeStock, setAuthoritativeStock] = useState(null);
+  const [stockSnapshot, setStockSnapshot] = useState(null);
 
   useEffect(() => {
     if (
@@ -66,7 +66,7 @@ export default function ProductPage() {
         const data = await response.json();
         if (!active) return;
         if (data.authority !== 'center-vision') {
-          setAuthoritativeStock(null);
+          setStockSnapshot(null);
           return;
         }
         const inventory = Object.create(null);
@@ -75,7 +75,7 @@ export default function ProductPage() {
             inventory[variant.sku] = Math.max(0, Math.trunc(variant.available));
           }
         }
-        setAuthoritativeStock({ slug, inventory });
+        setStockSnapshot({ slug, inventory });
         // Poll only when the central warehouse is the active source of truth.
         if (refreshInterval === null) refreshInterval = setInterval(refresh, 120_000);
       } catch {
@@ -89,9 +89,9 @@ export default function ProductPage() {
     };
   }, [slug]);
 
+  const authoritativeStock = stockSnapshot?.slug === slug ? stockSnapshot.inventory : null;
   const effectiveStock = (variant) =>
-    authoritativeStock?.slug !== slug ? variant.stock : (authoritativeStock.inventory[variant.sku] ?? 0);
-
+    authoritativeStock === null ? variant.stock : (authoritativeStock[variant.sku] ?? 0);
 
   useEffect(() => {
     if (product) {
