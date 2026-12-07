@@ -5,6 +5,7 @@ import {
   getSupabase,
   getSupabaseConfigStatus,
 } from '../services/supabase';
+import { accountUnavailable, authLinkOutcome } from '../utils/authOutcome';
 
 const C = createContext(null);
 const LOCAL_ACCOUNTS_KEY = 'lha-local-accounts-v1';
@@ -29,19 +30,10 @@ const localUser = (record) => ({
   app_metadata: { provider: 'local' },
 });
 const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
-const cloudError = () =>
-  new Error(
-    'Account service is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel Environment Variables.',
-  );
-const isTransientAuthError = (error) => {
-  const message = String(error?.message || error || '').toLowerCase();
-  return (
-    message.includes('network') ||
-    message.includes('fetch') ||
-    message.includes('timeout') ||
-    message.includes('temporarily unavailable')
-  );
-};
+const cloudError = accountUnavailable;
+const localMailError = () => Object.assign(new Error('Local accounts cannot send email.'), {
+  code: 'auth_local_email',
+});
 
 async function hashPassword(value) {
   const bytes = new TextEncoder().encode(value);
@@ -54,6 +46,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [cloudConfigured, setCloudConfigured] = useState(false);
+  const [callbackState, setCallbackState] = useState('none');
   const [configStatus, setConfigStatus] = useState(getSupabaseConfigStatus());
 
   useEffect(() => {
@@ -72,6 +65,9 @@ export function AuthProvider({ children }) {
       if (started || !alive) return;
       started = true;
       removeBootstrapListeners();
+      const params = new URLSearchParams(globalThis.location?.search || '');
+      const confirmation = params.get('verified') === '1';
+      const recovery = params.get('mode') === 'reset-password';
       try {
         const s = await getSupabase();
         if (!alive) return;
@@ -86,27 +82,30 @@ export function AuthProvider({ children }) {
               setUser(saved.user);
             }
           }
+          if (confirmation || recovery) setCallbackState('unavailable');
           return;
         }
 
         try {
           const callback = await completeAuthRedirect(s);
-          if (callback.error) throw callback.error;
+          if (alive) setCallbackState(authLinkOutcome(callback, { confirmation, recovery }));
         } catch (error) {
-          console.warn('Unable to complete authentication callback:', error);
+          if (alive) setCallbackState(authLinkOutcome({ handled: true, error }, { confirmation, recovery }));
         }
 
         const { data, error } = await s.auth.getSession();
         if (error) console.warn(error);
         if (!alive) return;
-        setSession(data.session || null);
-        setUser(data.session?.user || null);
+        setSession(data?.session || null);
+        setUser(data?.session?.user || null);
 
         sub = s.auth.onAuthStateChange((_event, next) => {
           setSession(next);
           setUser(next?.user || null);
           setLoading(false);
         }).data.subscription;
+      } catch {
+        if (alive && (confirmation || recovery)) setCallbackState('unavailable');
       } finally {
         if (alive) setLoading(false);
       }
@@ -149,7 +148,12 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const client = useCallback(async () => await getSupabase(), []);
+  const client = useCallback(async () => {
+    const resolved = await getSupabase();
+    setCloudConfigured(Boolean(resolved));
+    setConfigStatus(getSupabaseConfigStatus());
+    return resolved;
+  }, []);
 
   const localSignUp = useCallback(async (email, password, metadata = {}) => {
     const normalized = normalizeEmail(email);
@@ -196,6 +200,8 @@ export function AuthProvider({ children }) {
       configured: cloudConfigured || allowLocalAuth,
       cloudConfigured,
       configStatus,
+      callbackState,
+      retryAccountConfiguration: client,
       signIn: async (email, password) => {
         const s = await client();
         if (!s && !allowLocalAuth) return { data: null, error: cloudError() };
@@ -220,39 +226,25 @@ export function AuthProvider({ children }) {
           display_name: normalizedName,
           fullName: normalizedName,
         };
-        let lastResult;
-
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          lastResult = await s.auth.signUp({
-            email: normalizedEmail,
-            password,
-            options: {
-              data: safeMetadata,
-              emailRedirectTo: authRedirectUrl('confirm'),
-            },
-          });
-
-          if (!lastResult?.error) {
-            const identities = lastResult?.data?.user?.identities;
-            if (Array.isArray(identities) && identities.length === 0) {
-              return {
-                data: lastResult.data,
-                error: new Error('An account with this email already exists.'),
-              };
-            }
-            return lastResult;
-          }
-
-          if (!isTransientAuthError(lastResult.error) || attempt === 2) return lastResult;
-          await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        const result = await s.auth.signUp({
+          email: normalizedEmail,
+          password,
+          options: {
+            data: safeMetadata,
+            emailRedirectTo: authRedirectUrl('confirm'),
+          },
+        });
+        const identities = result?.data?.user?.identities;
+        if (!result?.error && Array.isArray(identities) && identities.length === 0) {
+          return { data: result.data, error: new Error('An account with this email already exists.') };
         }
-        return lastResult;
+        return result;
       },
       resendVerification: async (email) => {
         const s = await client();
         if (!s) {
           return allowLocalAuth
-            ? { data: {}, error: null }
+            ? { data: null, error: localMailError() }
             : { data: null, error: cloudError() };
         }
         return s.auth.resend({
@@ -289,12 +281,7 @@ export function AuthProvider({ children }) {
           });
         }
         if (!allowLocalAuth) return { data: null, error: cloudError() };
-        const exists = readJson(LOCAL_ACCOUNTS_KEY, []).some(
-          (item) => item.email === normalizeEmail(email),
-        );
-        return exists
-          ? { data: {}, error: null }
-          : { data: null, error: new Error('No account was found for this email.') };
+        return { data: null, error: localMailError() };
       },
       updatePassword: async (password) => {
         const s = await client();
@@ -379,6 +366,7 @@ export function AuthProvider({ children }) {
       loading,
       cloudConfigured,
       configStatus,
+      callbackState,
       client,
       localSignIn,
       localSignUp,

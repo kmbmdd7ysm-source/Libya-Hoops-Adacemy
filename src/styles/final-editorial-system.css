@@ -1456,3 +1456,23 @@ dialog.cart-drawer::backdrop { background: rgb(0 0 0 / 55%); }
 .cart-drawer .cart-line-name { overflow-wrap: anywhere; }
 .cart-drawer .cart-line-price { white-space: nowrap; }
 .cart-drawer .cart-line-remove { min-block-size: 32px; }
+
+
+/* On mobile, account actions and recovery come before decorative photography. */
+.account-access-status {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-block: 0 6px;
+  background: #f3f3f3;
+  color: #171717;
+  border-inline-start: 2px solid #171717;
+}
+.account-access-status p { margin: 0; }
+.account-access-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.account-access-recovery a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 850px) {
+  .account-access-form { grid-row: 1; }
+  .account-access-layout { min-block-size: unset; }
+  .account-access-form h1 { margin-block: 8px 12px; }
+}

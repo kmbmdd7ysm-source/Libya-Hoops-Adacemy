@@ -29,7 +29,10 @@ async function readRuntimeConfig() {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      if (response.status === 408 || response.status >= 500) throw new Error('Config temporarily unavailable');
+      return null;
+    }
 
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.toLowerCase().includes('application/json')) return null;
@@ -86,6 +89,7 @@ async function resolveConfig() {
           configured: false,
           source: error?.name === 'AbortError' ? 'timeout' : 'error',
         };
+        configPromise = undefined;
         return null;
       });
   }
