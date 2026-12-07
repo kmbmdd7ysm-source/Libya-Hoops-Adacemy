@@ -43,12 +43,16 @@ export default function OnlineTrainingPage() {
   return (
     <>
       <Seo title={t.training.title} description={t.training.sub} path="/online-training" />
-      <PageHero label={t.training.label} title={t.training.title} description={t.training.sub} />
+      <PageHero journey label={t.training.label} title={t.training.title} description={t.training.sub}>
+        <a href="#training-plans" className="btn-primary">
+          {pick({ en: 'Browse training plans', ar: 'شوف برامج التدريب' })}
+        </a>
+      </PageHero>
       <div className="container">
         <Breadcrumbs items={[{ label: t.training.title }]} />
       </div>
 
-      <section className="section training-discovery" aria-labelledby="training-ready-heading">
+      <section id="training-plans" className="section training-discovery" aria-labelledby="training-ready-heading">
         <div className="container">
           <div className="training-discovery-intro">
             <div>

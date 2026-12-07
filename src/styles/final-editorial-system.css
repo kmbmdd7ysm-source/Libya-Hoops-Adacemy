@@ -1211,3 +1211,124 @@ html[lang^='ar'] .section-label {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Customer journey surfaces share typography and rhythm without replacing the
+   existing editorial imagery, brand palette, or store/training behavior. */
+.page-hero--journey {
+  min-block-size: 0;
+  border-block-end: 1px solid #dedede;
+}
+.page-hero--journey .page-hero-inner {
+  padding-block: clamp(26px, 4vw, 60px) !important;
+}
+.page-hero--journey.page-hero--media {
+  min-block-size: clamp(270px, 29vw, 435px);
+}
+.page-hero--journey.page-hero--media .page-hero-inner {
+  padding-block: clamp(36px, 6.05vw, 86px) !important;
+}
+.page-hero--journey .display-title {
+  font-size: clamp(2.2rem, 5.8vw, 6.2rem) !important;
+  line-height: 1.06 !important;
+  letter-spacing: -0.045em !important;
+  overflow-wrap: anywhere;
+}
+html[dir='rtl'] .page-hero--journey .display-title {
+  letter-spacing: 0 !important;
+  line-height: 1.18 !important;
+}
+.page-hero--journey .page-hero-actions {
+  margin-block-start: 16px;
+}
+.page-hero--journey.page-hero--media .page-hero-actions .btn-primary {
+  min-block-size: 44px;
+  color: #111;
+  background: #fff;
+  border-color: #fff;
+}
+.page-hero--journey.page-hero--media .page-hero-actions .btn-primary:hover {
+  background: #e5e5e5;
+}
+main > .section:is(.journey-detail-hero, .cart-journey, .training-discovery, .shop-layout) {
+  padding-block-start: clamp(22px, 4vw, 52px) !important;
+}
+#training-plans {
+  scroll-margin-block-start: 94px;
+}
+@media (min-width: 860px) {
+  .journey-detail-hero .detail-media {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .journey-detail-hero .detail-intro {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+.journey-detail-hero .detail-cta {
+  margin-block: 15px 20px;
+}
+.journey-detail-hero .detail-title {
+  line-height: 1.06;
+  overflow-wrap: anywhere;
+}
+.journey-detail-hero .detail-intro,
+.cart-journey .cart-lines,
+.cart-journey .cart-summary {
+  min-inline-size: 0;
+}
+.cart-journey .cart-summary {
+  border: 1px solid #dedede;
+}
+.cart-journey .cart-line-name {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .page-hero--journey.page-hero--media {
+    min-block-size: 215px;
+  }
+  .page-hero--journey .display-title {
+    font-size: clamp(2rem, 8vw, 3.75rem) !important;
+  }
+  .page-hero--journey + .container .breadcrumbs {
+    padding-block: 11px;
+  }
+  .home-v2-paths-head {
+    margin-block-end: 23px;
+  }
+  .home-v2-paths-head .section-title {
+    font-size: clamp(2.15rem, 9vw, 3.45rem) !important;
+  }
+  .journey-detail-hero .detail-hero-grid {
+    gap: 20px;
+  }
+  .journey-detail-hero .detail-intro {
+    gap: 10px;
+  }
+  .journey-detail-hero .detail-intro :is(.section-label, .lead) {
+    margin-block: 0;
+  }
+  .journey-detail-hero .detail-cta {
+    margin-block: 4px 10px;
+    padding-block: 0;
+    gap: 10px;
+  }
+  .journey-detail-hero .training-active-price {
+    align-items: center;
+    justify-content: space-between;
+    background: #f4f4f4;
+    padding: 8px 11px;
+  }
+  .journey-detail-hero .training-purchase-options {
+    margin-block: 0;
+  }
+
+  .journey-detail-hero .detail-media img.detail-image {
+    max-block-size: 250px;
+    width: 100%;
+    object-fit: cover;
+  }
+  .cart-journey .cart-grid {
+    gap: 18px;
+  }
+}

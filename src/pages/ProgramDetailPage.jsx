@@ -79,20 +79,20 @@ export default function ProgramDetailPage() {
         <Breadcrumbs items={crumbs} />
       </div>
 
-      <section className="section detail-hero">
+      <section className="section detail-hero journey-detail-hero">
         <div className="container detail-hero-grid">
-          <div className="detail-media">
-            <SmartImage
-              src={program.image}
-              alt={pick(program.name)}
-              eager
-              className="detail-image"
-            />
-          </div>
           <div className="detail-intro">
             <p className="section-label">{t.programs.label}</p>
             <h1 className="detail-title">{pick(program.name)}</h1>
             <p className="lead">{pick(program.summary)}</p>
+            <div className="detail-cta">
+              <span className="inquiry-tag">
+                {pick({ en: 'On-court preview only', ar: 'تدريب الملعب للمعاينة بس' })}
+              </span>
+              <Link to="/online-training" className="btn-primary block">
+                {t.nav.onlineTraining}
+              </Link>
+            </div>
             {facts.length > 0 && (
               <dl className="fact-list">
                 {facts.map((f, i) => (
@@ -103,18 +103,18 @@ export default function ProgramDetailPage() {
                 ))}
               </dl>
             )}
-            <div className="detail-cta">
-              <span className="inquiry-tag">
-                {pick({ en: 'On-court preview only', ar: 'تدريب الملعب للمعاينة بس' })}
-              </span>
-              <Link to="/online-training" className="btn-primary block">
-                {t.nav.onlineTraining}
-              </Link>
-            </div>
             <ShareButtons
               title={pick(program.name)}
               text={pick(program.summary)}
               label={t.common.share}
+            />
+          </div>
+          <div className="detail-media">
+            <SmartImage
+              src={program.image}
+              alt={pick(program.name)}
+              eager
+              className="detail-image"
             />
           </div>
         </div>

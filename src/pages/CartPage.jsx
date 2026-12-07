@@ -7,6 +7,7 @@ import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
 import SmartImage from '../components/common/SmartImage';
 import QuantitySelector from '../components/common/QuantitySelector';
+import CartLineLink from '../components/shop/CartLineLink';
 import EmptyState from '../components/common/EmptyState';
 import { getProduct } from '../data/products';
 import Icon from '../components/icons/Icon';
@@ -22,9 +23,9 @@ export default function CartPage() {
   return (
     <>
       <Seo title={t.cart.title} description={t.cart.title} path="/cart" noindex />
-      <PageHero label={t.nav.cart} title={t.cart.title} />
+      <PageHero journey title={t.cart.title} />
 
-      <section className="section">
+      <section className="section cart-journey">
         <div className="container">
           {items.length === 0 ? (
             <EmptyState
@@ -59,13 +60,13 @@ export default function CartPage() {
                     const product = item.type === 'product' ? getProduct(item.slug) : null;
                     return (
                       <li key={item.key} className="cart-line">
-                        <Link to={item.href || '#'} className="cart-line-media">
+                        <CartLineLink item={item} className="cart-line-media">
                           <SmartImage src={item.image} alt={pick(item.name)} />
-                        </Link>
+                        </CartLineLink>
                         <div className="cart-line-body">
-                          <Link to={item.href || '#'} className="cart-line-name">
+                          <CartLineLink item={item} className="cart-line-name">
                             {pick(item.name)}
-                          </Link>
+                          </CartLineLink>
                           <p className="cart-line-meta">
                             {item.type === 'product' && item.color && product && (
                               <span>
@@ -114,7 +115,9 @@ export default function CartPage() {
               </div>
 
               <aside className="cart-summary">
-                <h2 className="summary-title">{t.cart.title}</h2>
+                <h2 className="summary-title">
+                  {pick({ en: 'Order summary', ar: 'ملخّص الطلب' })}
+                </h2>
                 <div className="summary-row">
                   <span>{t.cart.subtotal}</span>
                   <span>{format(subtotal, lang)}</span>
