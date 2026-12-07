@@ -17,8 +17,19 @@ const CartContext = createContext(null);
 function reducer(state, action) {
   switch (action.type) {
     case 'ADD': {
-      const item = action.item,
-        existing = state.find((i) => i.key === item.key);
+      const item = action.item;
+      if (item.type === 'training') {
+        const isSamePlan = (line) => line.type === 'training' && line.id === item.id;
+        const next = { ...item, quantity: 1, updatedAt: new Date().toISOString() };
+        const priorIndex = state.findIndex(isSamePlan);
+        if (priorIndex !== -1) {
+          return state.flatMap((line, index) =>
+            index === priorIndex ? [next] : isSamePlan(line) ? [] : [line],
+          );
+        }
+        return [...state, next];
+      }
+      const existing = state.find((i) => i.key === item.key);
       if (existing)
         return state.map((i) =>
           i.key !== item.key

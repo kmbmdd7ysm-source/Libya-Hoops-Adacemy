@@ -664,6 +664,32 @@ html[dir='rtl'] .home-v2-hero .hero-media::after {
 .training-card-plans li {
   font-size: 0.81rem;
 }
+.training-card-plans .training-card-tier {
+  align-items: center;
+  color: inherit;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-height: 44px;
+  width: 100%;
+}
+.training-card-tier:hover {
+  text-decoration: underline;
+}
+.training-purchase-option {
+  position: relative;
+}
+.training-card-tier:focus-visible,
+.training-purchase-option:has(input:focus-visible) {
+  outline: 2px solid #111;
+  outline-offset: 3px;
+}
+.training-active-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
 .training-discovery-controls {
   border: 1px solid #dedede;
   background: #fff;

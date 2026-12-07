@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
 import { SITE } from '../config';
@@ -12,6 +11,7 @@ import ShareButtons from '../components/common/ShareButtons';
 import Accordion from '../components/common/Accordion';
 import TrainingCard from '../components/training/TrainingCard';
 import { getTraining, relatedTraining } from '../data/onlineTraining';
+import { trainingDetailPath } from '../data/trainingDiscovery';
 import NotFoundPage from './NotFoundPage';
 import PurchaseActions from '../components/shop/PurchaseActions';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
@@ -24,23 +24,14 @@ export default function TrainingDetailPage() {
   const { addItem } = useCart();
   const wishlist = useWishlist();
   const program = getTraining(slug);
-  const [selectedOptionId, setSelectedOptionId] = useState(() => {
-    // A prerendered page can remount when client JS finishes loading. Keep a
-    // customer's chosen tier stable rather than falling back to month one.
-    if (typeof window === 'undefined') return null;
-    try {
-      return window.sessionStorage.getItem(`lha-training-plan:${slug}`);
-    } catch {
-      return null;
-    }
-  });
+  const [params, setParams] = useSearchParams();
+  const selectedOptionId = params.get('plan');
   const selectOption = (optionId) => {
-    try {
-      window.sessionStorage.setItem(`lha-training-plan:${slug}`, optionId);
-    } catch {
-      // Private browsing may disallow storage; local React state still works.
-    }
-    setSelectedOptionId(optionId);
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('plan', optionId);
+      return next;
+    }, { replace: true });
   };
 
   if (!program) return <NotFoundPage />;
@@ -82,7 +73,7 @@ export default function TrainingDetailPage() {
       name: selectedOption ? { en: `${program.title.en} — ${selectedOption.label.en}`, ar: `${program.title.ar} — ${selectedOption.label.ar}` } : program.title,
       image: program.coverImage,
       price: activePrice,
-      href: `/online-training/${program.slug}`,
+      href: trainingDetailPath(program, selectedOption?.id),
       purchaseOption: selectedOption?.id || null,
       quantity: 1,
     });
@@ -189,16 +180,29 @@ export default function TrainingDetailPage() {
             )}
             <div className="detail-cta">
               {program.purchaseOptions?.length > 0 && (
-                <div className="training-purchase-options" role="radiogroup" aria-label={pick({ en: 'Choose access plan', ar: 'اختر مدة الاشتراك' })}>
+                <div className="training-purchase-options" role="radiogroup" aria-label={pick({ en: 'Choose access length', ar: 'اختار مدة الوصول' })}>
                   {program.purchaseOptions.map((option) => (
-                    <button key={option.id} type="button" role="radio" aria-checked={selectedOption?.id === option.id} className={`training-purchase-option${selectedOption?.id === option.id ? ' active' : ''}`} onClick={() => selectOption(option.id)}>
+                    <label key={option.id} className={`training-purchase-option${selectedOption?.id === option.id ? ' active' : ''}`}>
+                      <input
+                        className="sr-only"
+                        type="radio"
+                        name="training-access-plan"
+                        value={option.id}
+                        checked={selectedOption?.id === option.id}
+                        onChange={() => selectOption(option.id)}
+                      />
                       <span><strong>{pick(option.label)}</strong>{option.duration && <small>{pick(option.duration)}</small>}</span>
                       <span><Price amount={option.price} compareAt={option.compareAt} size="sm" />{option.savings && <small className="option-saving">{pick(option.savings)}</small>}</span>
-                    </button>
+                    </label>
                   ))}
                 </div>
               )}
-              {!comingSoon && <Price amount={activePrice} compareAt={activeCompareAt} size="lg" />}
+              {!comingSoon && (
+                <div className="training-active-price" aria-live="polite" aria-atomic="true">
+                  {selectedOption && <span>{pick(selectedOption.duration || selectedOption.label)}</span>}
+                  <Price amount={activePrice} compareAt={activeCompareAt} size="lg" />
+                </div>
+              )}
               {comingSoon ? (
                 <p className="training-delivery-note" role="note">
                   {pick({
