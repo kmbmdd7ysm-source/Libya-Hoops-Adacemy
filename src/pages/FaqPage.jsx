@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
@@ -24,12 +25,19 @@ export default function FaqPage() {
   return (
     <>
       <Seo title={t.faq.title} description={t.faq.sub} path="/faq" jsonLd={jsonLd} />
-      <PageHero label={t.faq.label} title={t.faq.title} description={t.faq.sub} />
+      <PageHero journey label={t.faq.label} title={t.faq.title} description={t.faq.sub}>
+        <a href="#faq-topics" className="btn-primary">
+          {pick({ en: 'Find an answer', ar: 'دور على إجابة' })}
+        </a>
+        <Link to="/contact" className="support-hero-link">
+          {t.common.contactUs}
+        </Link>
+      </PageHero>
       <div className="container">
         <Breadcrumbs items={[{ label: t.faq.title }]} />
       </div>
 
-      <section className="section">
+      <section id="faq-topics" className="section support-journey">
         <div className="container">
           <nav
             className="faq-jump-nav"
@@ -61,6 +69,29 @@ export default function FaqPage() {
               action={{ label: t.common.contactUs, to: '/contact' }}
             />
           )}
+        </div>
+        <div className="container">
+          <aside className="support-next-step">
+            <div>
+              <h2 className="support-content-heading">
+                {pick({ en: 'Still need help?', ar: 'ما زلت تحتاج مساعدة؟' })}
+              </h2>
+              <p>
+                {pick({
+                  en: 'Send a message or check an existing order.',
+                  ar: 'ابعث رسالة أو تابع طلبك.',
+                })}
+              </p>
+            </div>
+            <div className="button-row">
+              <Link className="btn-primary" to="/contact">
+                {t.common.contactUs}
+              </Link>
+              <Link className="btn-secondary" to="/order-tracking">
+                {t.nav.orderTracking}
+              </Link>
+            </div>
+          </aside>
         </div>
       </section>
     </>

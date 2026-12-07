@@ -55,12 +55,7 @@ if (typeof window !== 'undefined') {
     clearTimeout(backgroundTimer);
     window.removeEventListener('pointerdown', startBackgroundTasks);
     window.removeEventListener('keydown', startBackgroundTasks);
-    Promise.all([import('./utils/registerPwa'), import('./services/formspree')])
-      .then(([pwa, formspree]) => {
-        pwa.registerPwa();
-        return formspree.retryPendingFormspree();
-      })
-      .catch(() => {});
+    import('./utils/registerPwa').then(({ registerPwa }) => registerPwa()).catch(() => {});
   };
 
   // Service-worker installation downloads the offline shell. Keep it out of the
@@ -69,9 +64,4 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', startBackgroundTasks, { once: true, passive: true });
   window.addEventListener('keydown', startBackgroundTasks, { once: true });
   backgroundTimer = window.setTimeout(startBackgroundTasks, 20000);
-  window.addEventListener('online', () => {
-    import('./services/formspree')
-      .then(({ retryPendingFormspree }) => retryPendingFormspree())
-      .catch(() => {});
-  });
 }

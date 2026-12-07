@@ -1332,3 +1332,63 @@ main > .section:is(.journey-detail-hero, .cart-journey, .training-discovery, .sh
     gap: 18px;
   }
 }
+
+/* Support keeps the same visual hierarchy as the shopping and training paths. */
+.page-hero--journey .support-hero-link {
+  align-items: center;
+  color: inherit;
+  display: inline-flex;
+  min-height: 44px;
+  padding-inline: 6px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.page-hero--journey .page-hero-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+main > .support-journey {
+  padding-block-start: clamp(20px, 4vw, 44px) !important;
+  scroll-margin-block-start: 90px;
+}
+.support-journey .faq-category {
+  scroll-margin-block-start: 90px;
+}
+.support-content-heading {
+  margin-block: 0 8px;
+  font-size: clamp(1.25rem, 3.2vw, 2rem);
+  line-height: 1.28;
+}
+.support-privacy-note {
+  color: #484848;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  margin-block: 0 15px;
+}
+.support-optional {
+  border: 1px solid #dedede;
+  padding-inline: 12px;
+}
+.support-optional summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding-block: 12px;
+}
+.support-optional > .field-row {
+  padding-block-end: 12px;
+}
+.support-next-step {
+  align-items: center;
+  border: 1px solid #dedede;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  justify-content: space-between;
+  margin-block-start: 26px;
+  padding: clamp(15px, 3vw, 27px);
+}
+.support-next-step p {
+  margin-block: 0;
+}
