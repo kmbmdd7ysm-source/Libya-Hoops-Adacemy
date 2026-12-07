@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
@@ -19,14 +19,14 @@ import { getProduct, getProductById, relatedProducts, isLowStock } from '../data
 import { getCategory, getSubcategory } from '../data/categories';
 import { getSizeGuide } from '../data/sizeGuide';
 import NotFoundPage from './NotFoundPage';
-import MediaLightbox from '../components/media/MediaLightbox';
 import { useCompare } from '../context/CompareContext';
 import Recommendations from '../components/recommendations/Recommendations';
 import { useWishlist } from '../hooks/useWishlist';
 import Icon from '../components/icons/Icon';
 import PurchaseActions from '../components/shop/PurchaseActions';
 
-// PurchaseActions preserves aria-busy={adding} and the legacy guard disabled={adding || !matchedVariant for rendered behavior.
+const MediaLightbox = lazy(() => import('../components/media/MediaLightbox'));
+
 export default function ProductPage() {
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -69,13 +69,13 @@ export default function ProductPage() {
           setAuthoritativeStock(null);
           return;
         }
-        const inventory = {};
-        for (const variant of data.variants || []) {
-          if (typeof variant.sku === 'string' && Number.isFinite(variant.available)) {
+        const inventory = Object.create(null);
+        for (const variant of Array.isArray(data.variants) ? data.variants : []) {
+          if (typeof variant?.sku === 'string' && Number.isFinite(variant.available)) {
             inventory[variant.sku] = Math.max(0, Math.trunc(variant.available));
           }
         }
-        setAuthoritativeStock(inventory);
+        setAuthoritativeStock({ slug, inventory });
         // Poll only when the central warehouse is the active source of truth.
         if (refreshInterval === null) refreshInterval = setInterval(refresh, 120_000);
       } catch {
@@ -90,7 +90,7 @@ export default function ProductPage() {
   }, [slug]);
 
   const effectiveStock = (variant) =>
-    authoritativeStock === null ? variant.stock : (authoritativeStock[variant.sku] ?? 0);
+    authoritativeStock?.slug !== slug ? variant.stock : (authoritativeStock.inventory[variant.sku] ?? 0);
 
 
   useEffect(() => {
@@ -142,7 +142,8 @@ export default function ProductPage() {
   const soldOut = product.availability === 'sold-out';
   const low = matchedVariant ? effectiveStock(matchedVariant) <= (product.lowStockThreshold || 3) : isLowStock(product);
   const onSale = product.compareAt && product.compareAt > product.price;
-  const maxStock = matchedVariant ? effectiveStock(matchedVariant) : product.stock;
+  const maxStock = matchedVariant ? Math.min(effectiveStock(matchedVariant), 99) : 0;
+  const purchaseQty = Math.min(qty, maxStock || 1);
 
   const cat = getCategory(product.category);
   const sub = getSubcategory(product.category, product.subcategory);
@@ -185,13 +186,13 @@ export default function ProductPage() {
       sku: matchedVariant.sku,
       maxStock: effectiveStock(matchedVariant),
       href: `/products/${product.slug}`,
-      quantity: qty,
+      quantity: purchaseQty,
     });
     trackEvent('add_to_cart', {
       item_id: product.id,
       item_name: pick(product.name),
-      quantity: qty,
-      value: product.price * qty,
+      quantity: purchaseQty,
+      value: product.price * purchaseQty,
     });
     window.setTimeout(() => setAdding(false), 250);
   };
@@ -271,6 +272,20 @@ export default function ProductPage() {
 
       <section className="section product-detail">
         <div className="container product-layout">
+          <header className="product-heading">
+            {sub && <p className="section-label">{pick(sub.name)}</p>}
+            <h1 className="product-title">{pick(product.name)}</h1>
+            <div className="product-price-row">
+              {comingSoon ? (
+                <span className="status-pill">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
+              ) : (
+                <Price amount={product.price} compareAt={product.compareAt} size="lg" />
+              )}
+              <span className="product-sku">
+                {t.product.sku}: {product.sku}
+              </span>
+            </div>
+          </header>
           {/* Gallery */}
           <div className="product-gallery">
             <div className="gallery-main">
@@ -283,7 +298,7 @@ export default function ProductPage() {
                 <SmartImage
                   src={gallery[activeImg]}
                   alt={pick(product.alt)}
-                  eager
+                  eager={activeImg === 0}
                   className="gallery-image"
                 />
                 <span>{pick({ en: 'View full screen', ar: 'عرض كامل' })}</span>
@@ -305,6 +320,7 @@ export default function ProductPage() {
                     className={`gallery-thumb${activeImg === i ? ' active' : ''}`}
                     onClick={() => setActiveImg(i)}
                     aria-label={`${pick(product.name)} ${i + 1}`}
+                    aria-pressed={activeImg === i}
                   >
                     <SmartImage src={src} alt="" />
                   </button>
@@ -315,18 +331,6 @@ export default function ProductPage() {
 
           {/* Info */}
           <div className="product-info">
-            {sub && <p className="section-label">{pick(sub.name)}</p>}
-            <h1 className="product-title">{pick(product.name)}</h1>
-            <div className="product-price-row">
-              {comingSoon ? (
-                <span className="status-pill">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
-              ) : (
-                <Price amount={product.price} compareAt={product.compareAt} size="lg" />
-              )}
-              <span className="product-sku">
-                {t.product.sku}: {product.sku}
-              </span>
-            </div>
             <p className="product-desc">{pick(product.description)}</p>
 
             {!comingSoon && !soldOut && (
@@ -336,6 +340,8 @@ export default function ProductPage() {
                   value={color}
                   onChange={(c) => {
                     setColor(c);
+                    if (needsSize && !product.variants.some((variant) => variant.color === c && variant.size === size && effectiveStock(variant) > 0)) setSize('');
+                    setQty(1);
                     setActiveImg(0);
                     setError('');
                     setSearchParams((params) => {
@@ -364,6 +370,7 @@ export default function ProductPage() {
                       value={size}
                       onChange={(s) => {
                         setSize(s);
+                        setQty(1);
                         setError('');
                       }}
                       stockFor={stockForSize}
@@ -375,8 +382,16 @@ export default function ProductPage() {
                   <p className="stock-note">{t.product.lowStock}</p>
                 )}
 
+                <p className="product-purchase-status" role="status">
+                  {needsSize && !size
+                    ? pick({ en: 'Choose a size to add this item.', ar: 'اختار المقاس باش تضيف القطعة.' })
+                    : maxStock <= 0
+                      ? t.common.outOfStock
+                      : pick({ en: 'Review delivery and payment options at checkout.', ar: 'راجع خيارات التوصيل والدفع عند إتمام الطلب.' })}
+                </p>
                 <PurchaseActions
-                  quantity={qty}
+                  quantity={purchaseQty}
+                  showQuantity={maxStock > 0}
                   onQuantityChange={setQty}
                   max={maxStock || 1}
                   onAdd={addToCart}
@@ -441,14 +456,18 @@ export default function ProductPage() {
         </div>
       </section>
 
-      <MediaLightbox
-        open={lightboxOpen}
-        onClose={() => setLightboxOpen(false)}
-        items={gallery}
-        index={activeImg}
-        onIndexChange={setActiveImg}
-        label={pick(product.name)}
-      />
+      {lightboxOpen && (
+        <Suspense fallback={null}>
+          <MediaLightbox
+            open
+            onClose={() => setLightboxOpen(false)}
+            items={gallery}
+            index={activeImg}
+            onIndexChange={setActiveImg}
+            label={pick(product.name)}
+          />
+        </Suspense>
+      )}
 
       {guide && (
         <Modal open={guideOpen} onClose={() => setGuideOpen(false)} title={pick(guide.title)}>

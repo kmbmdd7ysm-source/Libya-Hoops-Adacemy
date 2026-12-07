@@ -26,8 +26,9 @@ export default function PurchaseActions({
       <button
         type="button"
         className="btn-primary block add-btn purchase-primary"
-        onClick={onAdd}
-        disabled={addDisabled || adding}
+        onClick={adding ? undefined : onAdd}
+        disabled={addDisabled}
+        aria-disabled={adding || undefined}
         aria-busy={adding}
       >
         {adding
