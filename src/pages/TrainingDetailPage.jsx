@@ -140,45 +140,20 @@ export default function TrainingDetailPage() {
         <Breadcrumbs items={crumbs} />
       </div>
 
-      <section className="section detail-hero">
+      <section className="section detail-hero journey-detail-hero">
         <div className="container detail-hero-grid">
-          <div className="detail-media">
-            {program.trailerUrl ? (
-              <div className="video-embed">
-                <iframe
-                  src={program.trailerUrl}
-                  title={pick(program.title)}
-                  loading="lazy"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
-              <SmartImage
-                src={program.coverImage}
-                alt={pick(program.title)}
-                eager
-                className="detail-image"
-              />
-            )}
-          </div>
           <div className="detail-intro">
             <p className="section-label">{t.training.label}</p>
             <h1 className="detail-title">{pick(program.title)}</h1>
             <p className="lead">{pick(program.marketingCaption || program.description)}</p>
-            {program.marketingCaption && program.marketingCaption !== program.description && <p>{pick(program.description)}</p>}
             {program.sourceDocument && <p className="section-label">{pick({ en: "Based on supplied file", ar: "مبني على الملف المرفق" })}: {program.sourceDocument}</p>}
-            {facts.length > 0 && (
-              <dl className="fact-list">
-                {facts.map((f, i) => (
-                  <div key={i} className="fact">
-                    <dt>{f.label}</dt>
-                    <dd>{f.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
             <div className="detail-cta">
+              {!comingSoon && (
+                <div className="training-active-price" aria-live="polite" aria-atomic="true">
+                  {selectedOption && <span>{pick(selectedOption.duration || selectedOption.label)}</span>}
+                  <Price amount={activePrice} compareAt={activeCompareAt} size="lg" />
+                </div>
+              )}
               {program.purchaseOptions?.length > 0 && (
                 <div className="training-purchase-options" role="radiogroup" aria-label={pick({ en: 'Choose access length', ar: 'اختار مدة الوصول' })}>
                   {program.purchaseOptions.map((option) => (
@@ -195,12 +170,6 @@ export default function TrainingDetailPage() {
                       <span><Price amount={option.price} compareAt={option.compareAt} size="sm" />{option.savings && <small className="option-saving">{pick(option.savings)}</small>}</span>
                     </label>
                   ))}
-                </div>
-              )}
-              {!comingSoon && (
-                <div className="training-active-price" aria-live="polite" aria-atomic="true">
-                  {selectedOption && <span>{pick(selectedOption.duration || selectedOption.label)}</span>}
-                  <Price amount={activePrice} compareAt={activeCompareAt} size="lg" />
                 </div>
               )}
               {comingSoon ? (
@@ -232,17 +201,53 @@ export default function TrainingDetailPage() {
                 />
               )}
             </div>
+            {facts.length > 0 && (
+              <dl className="fact-list">
+                {facts.map((f, i) => (
+                  <div key={i} className="fact">
+                    <dt>{f.label}</dt>
+                    <dd>{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <ShareButtons
               title={pick(program.title)}
               text={pick(program.description)}
               label={t.common.share}
             />
           </div>
+          <div className="detail-media">
+            {program.trailerUrl ? (
+              <div className="video-embed">
+                <iframe
+                  src={program.trailerUrl}
+                  title={pick(program.title)}
+                  loading="lazy"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            ) : (
+              <SmartImage
+                src={program.coverImage}
+                alt={pick(program.title)}
+                eager
+                className="detail-image"
+              />
+            )}
+          </div>
         </div>
       </section>
 
       <section className="section">
         <div className="container detail-body">
+          {program.marketingCaption && program.marketingCaption !== program.description && (
+            <div className="detail-copy">
+              <h2 className="section-title">{pick({ en: 'Program overview', ar: 'نبذة عن البرنامج' })}</h2>
+              <p>{pick(program.description)}</p>
+            </div>
+          )}
           <div className="detail-lists">
             {renderList(pick({ en: 'Program highlights', ar: 'مميزات البرنامج' }), program.programHighlights)}
             {Array.isArray(program.phasePreview) && program.phasePreview.length > 0 && (

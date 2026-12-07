@@ -75,7 +75,7 @@ const heroIntros = [
  * event / coach portraits. Hero headlines and CTAs remain accessible HTML.
  * Product artwork keeps its original color, no non-brand colored gradients.
  */
-export default function PageHero({ label, title, description, children }) {
+export default function PageHero({ label, title, description, children, journey = false }) {
   const { pathname } = useLocation();
   const { pick } = useLanguage();
   const media = heroArtwork.find(({ test }) => test.test(pathname));
@@ -83,7 +83,9 @@ export default function PageHero({ label, title, description, children }) {
   const shortDescription = editorial ? pick(editorial) : description;
 
   return (
-    <section className={`page-hero${media ? ' page-hero--media' : ''}`}>
+    <section
+      className={`page-hero${media ? ' page-hero--media' : ''}${journey ? ' page-hero--journey' : ''}`}
+    >
       {media && (
         <div className="page-hero-media" aria-hidden="true">
           <img
@@ -103,7 +105,7 @@ export default function PageHero({ label, title, description, children }) {
         {label && <p className="section-label">{label}</p>}
         <h1 className="display-title">{title}</h1>
         {shortDescription && <p className="page-description">{shortDescription}</p>}
-        {children}
+        {journey && children ? <div className="page-hero-actions">{children}</div> : children}
       </div>
     </section>
   );

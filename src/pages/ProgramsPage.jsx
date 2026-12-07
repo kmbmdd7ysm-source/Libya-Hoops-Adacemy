@@ -18,18 +18,17 @@ export default function ProgramsPage() {
   return (
     <>
       <Seo title={t.programs.title} description={preview} path="/programs" />
-      <PageHero label={t.programs.label} title={t.programs.title} description={preview} />
+      <PageHero journey label={t.programs.label} title={t.programs.title} description={preview}>
+        <Link to="/online-training" className="btn-primary">
+          {t.nav.onlineTraining}
+        </Link>
+      </PageHero>
       <div className="container">
         <Breadcrumbs items={[{ label: t.programs.title }]} />
       </div>
 
       <section className="section">
         <div className="container">
-          <div className="detail-cta">
-            <Link to="/online-training" className="btn-primary block">
-              {t.nav.onlineTraining}
-            </Link>
-          </div>
           {list.length > 0 ? (
             <div className="card-grid card-grid--3">
               {list.map((p) => (

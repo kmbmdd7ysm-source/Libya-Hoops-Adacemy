@@ -5,6 +5,7 @@ import { useCart } from '../../context/CartContext';
 import { useCommerce } from '../../context/CommerceContext';
 import { getLibyaFreeShippingProgress, SHIPPING_MESSAGES } from '../../config/shipping';
 import SmartImage from '../common/SmartImage';
+import CartLineLink from '../shop/CartLineLink';
 import QuantitySelector from '../common/QuantitySelector';
 import Icon from '../icons/Icon';
 
@@ -115,13 +116,13 @@ export default function CartDrawer() {
             <ul className="cart-drawer-items">
               {items.map((item) => (
                 <li key={item.key} className="cart-line">
-                  <Link to={item.href || '#'} className="cart-line-media" onClick={closeDrawer}>
+                  <CartLineLink item={item} className="cart-line-media" onClick={closeDrawer}>
                     <SmartImage src={item.image} alt={pick(item.name)} />
-                  </Link>
+                  </CartLineLink>
                   <div className="cart-line-info">
-                    <Link to={item.href || '#'} className="cart-line-name" onClick={closeDrawer}>
+                    <CartLineLink item={item} className="cart-line-name" onClick={closeDrawer}>
                       {pick(item.name)}
-                    </Link>
+                    </CartLineLink>
                     {typeLabel(item.type) && (
                       <span className="cart-line-type">{typeLabel(item.type)}</span>
                     )}

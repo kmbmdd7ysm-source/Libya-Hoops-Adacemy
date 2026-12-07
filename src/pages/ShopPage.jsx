@@ -289,7 +289,7 @@ export default function ShopPage() {
         path={path}
         jsonLd={jsonLd}
       />
-      <PageHero label={t.shop.label} title={heading} description={t.shop.sub} />
+      <PageHero journey label={t.shop.label} title={heading} description={t.shop.sub} />
       <div className="container">
         <Breadcrumbs items={crumbs} />
       </div>

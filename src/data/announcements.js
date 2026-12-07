@@ -8,18 +8,18 @@ export const announcementBar = {
   rotateMs: 5000,
   messages: [
     {
-      en: 'Registration is now open — join Libya Hoops Academy.',
-      ar: 'التسجيل مفتوح الآن — انضم إلى أكاديمية ليبيا هوبس.',
-      link: '/programs',
+      en: 'Explore Libya Hoops Academy online training.',
+      ar: 'شوف برامج ليبيا هوبس أكاديمي أونلاين.',
+      link: '/online-training',
     },
     {
-      en: 'New academy collection available.',
-      ar: 'مجموعة الأكاديمية الجديدة متوفرة.',
+      en: 'Explore the Academy gear collection.',
+      ar: 'شوف مجموعة منتجات الأكاديمية.',
       link: '/shop?filter=new',
     },
     {
-      en: 'Upcoming camp registration is live.',
-      ar: 'تسجيل المعسكر القادم متاح الآن.',
+      en: 'Explore Academy events.',
+      ar: 'شوف فعاليات الأكاديمية.',
       link: '/events',
     },
     {
