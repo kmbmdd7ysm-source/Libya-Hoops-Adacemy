@@ -64,13 +64,14 @@ describe('authoritative Academy order receipt', () => {
     },
   );
 
-  it('does not tighten receipt requirements for non-order contact messages', async () => {
+  it('uses a support receipt independently from the COD contract', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ ok: true })),
+      vi.fn(async () => Response.json({ ok: true, provider: 'formspree' })),
     );
     await expect(sendFormspree({ formType: 'contact', email: order.email })).resolves.toEqual({
       ok: true,
+      provider: 'formspree',
     });
   });
 });

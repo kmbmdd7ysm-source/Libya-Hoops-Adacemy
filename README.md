@@ -43,7 +43,7 @@ Copy `.env.example` to `.env` and fill in only what you need. **Everything is op
 | Variable                      | Purpose                                         | If left blank                                                               |
 | ----------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
 | `VITE_GA_MEASUREMENT_ID`      | Google Analytics 4 Measurement ID               | Analytics never loads at all                                                |
-| `VITE_FORM_ENDPOINT`          | Contact form endpoint (Formspree or compatible) | Form validates and acknowledges, but does not claim it was sent to a server |
+| `FORMSPREE_ORDER_ENDPOINT`    | Server-only order notification endpoint. Support uses the server handler below. | The dedicated order route retains its existing fallback |
 | `VITE_NEWSLETTER_ENDPOINT`    | Newsletter signup endpoint                      | Same as above                                                               |
 | `VITE_PAYMENTS_PROVIDER`      | e.g. `stripe`                                   | Checkout shows a clear "contact us to order" notice                         |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | **Publishable** key only (safe in the browser)  | As above                                                                    |
@@ -219,9 +219,9 @@ pick(product.features); // → localized array
 
 ### Contact form + newsletter
 
-Set `VITE_FORM_ENDPOINT` / `VITE_NEWSLETTER_ENDPOINT` to any endpoint that accepts a JSON `POST` (Formspree, Basin, your own API). The form posts JSON and reports the real result. Without an endpoint it validates and acknowledges without pretending a message was delivered.
+The browser submits Contact and Newsletter only to the same-origin `/api/formspree` handler. The handler limits accepted fields, controls provider routing metadata, and returns a safe confirmation only after the provider accepts the request. Center Vision inquiry synchronization is a separate best-effort operation and is not an email delivery guarantee.
 
-If you use a provider other than Formspree, update `connect-src` and `form-action` in `vercel.json`'s Content-Security-Policy.
+If the request fails, the visitor can choose to retry while the form stays open. There is no automatic resend, direct provider fallback, or browser queue containing the message. The existing dedicated COD order receipt/retry behavior in `/api/order-notification` is separate and has not changed.
 
 ### Google Analytics 4
 

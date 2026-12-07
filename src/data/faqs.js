@@ -41,8 +41,8 @@ export const faqCategories = [
       {
         q: { en: 'How do I enrol in a program?', ar: 'كيف أسجّل في برنامج؟' },
         a: {
-          en: 'Open the program page and use the registration or contact button. For pricing on inquiry-only programs, send us a message and our team will respond.',
-          ar: 'افتح صفحة البرنامج واستخدم زر التسجيل أو التواصل. للأسعار في البرامج المتاحة عبر الاستفسار، أرسل لنا رسالة وسيرد فريقنا.',
+          en: 'On-court programs are preview-only. Open Online Training to browse plans and check whether online purchasing has opened.',
+          ar: 'برامج الملعب للمعاينة بس. افتح صفحة التدريب أونلاين وشوف البرامج وإذا فتح الشراء.',
         },
       },
     ],
@@ -54,8 +54,8 @@ export const faqCategories = [
       {
         q: { en: 'How do I register for an event?', ar: 'كيف أسجّل في فعالية؟' },
         a: {
-          en: 'Open the event page and add the registration to your cart, then complete checkout. Registration closes at capacity or at the listed deadline.',
-          ar: 'افتح صفحة الفعالية وأضف التسجيل إلى سلتك ثم أكمل الدفع. يُغلق التسجيل عند اكتمال العدد أو عند الموعد النهائي المعلن.',
+          en: 'Check the event page. If registration is not listed as open, the event is a preview and is not available to book.',
+          ar: 'شوف صفحة الفعالية. لو التسجيل مش معلن إنه مفتوح، الفعالية للمعاينة بس ومش متاحة للحجز.',
         },
       },
     ],
@@ -142,8 +142,8 @@ export const faqCategories = [
       {
         q: { en: 'Is my payment secure?', ar: 'هل الدفع آمن؟' },
         a: {
-          en: 'Payments are processed through a secure, hosted checkout. We never store your card details on this website.',
-          ar: 'تتم معالجة المدفوعات عبر صفحة دفع مستضافة وآمنة. لا نخزّن تفاصيل بطاقتك على هذا الموقع أبداً.',
+          en: 'Online training payments are not open right now. Use only the payment methods shown at checkout for eligible items, and never send card details in a message.',
+          ar: 'الدفع للتدريب أونلاين مش مفتوح توا. استعمل بس طرق الدفع اللي تظهر عند إتمام الطلب للمنتجات المؤهلة، وما تبعثش بيانات بطاقتك في رسالة.',
         },
       },
     ],
