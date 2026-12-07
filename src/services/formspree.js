@@ -52,6 +52,20 @@ async function postJson(path, body) {
   return result;
 }
 
+function requirePersistedOrderReceipt(result) {
+  const orderNumber = typeof result?.orderNumber === 'string' ? result.orderNumber.trim() : '';
+  if (
+    result?.ok !== true ||
+    result.provider !== 'center-vision' ||
+    result.centerVision !== 'synced' ||
+    !orderNumber ||
+    result.centerVisionOrderPublicId !== orderNumber
+  ) {
+    throw new Error('order_persistence_not_confirmed');
+  }
+  return { ...result, orderNumber };
+}
+
 async function postDirect(body) {
   const form = new URLSearchParams();
   Object.entries(body).forEach(([key, value]) => form.set(key, value));
@@ -92,10 +106,13 @@ export async function sendFormspree(payload, subject = 'Libya Hoops Academy webs
   const isOrder = body.form_type === 'order';
 
   // Orders must complete through the authoritative server route. Do not
-  // fall back to plain Formspree delivery, because an emailed order that never
-  // reaches Supabase + Center Vision is not considered operationally complete.
+  // fall back to notification-only delivery or consider a generic 2xx proof
+  // of persistence. Retrying reuses the original order idempotency key.
   if (isOrder) {
-    return retry(() => postJson('/api/order-notification', body), 3);
+    return retry(async () => {
+      const result = await postJson('/api/order-notification', body);
+      return requirePersistedOrderReceipt(result);
+    }, 3);
   }
   try { return await retry(() => postJson('/api/formspree', body), 3); }
   catch (error) { errors.push(error); }

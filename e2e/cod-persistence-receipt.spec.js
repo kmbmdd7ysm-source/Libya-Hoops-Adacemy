@@ -1,0 +1,89 @@
+import { expect, test } from '@playwright/test';
+
+test('guest COD keeps a cart until a real order receipt, even if notification is pending', async ({
+  page,
+  baseURL,
+}) => {
+  const gear = {
+    key: 'product:fixture:QA-GEAR-L',
+    type: 'product',
+    fulfillmentType: 'physical',
+    id: 'fixture',
+    sku: 'QA-GEAR-L',
+    name: { en: 'Fixture Gear', ar: 'منتج تجريبي' },
+    href: '/shop',
+    price: 20,
+    quantity: 1,
+  };
+  const receipt = {
+    ok: true,
+    provider: 'center-vision',
+    centerVision: 'synced',
+    orderNumber: 'LH-ORD-LOCAL-QA',
+    centerVisionOrderPublicId: 'LH-ORD-LOCAL-QA',
+    duplicate: false,
+    notification: 'pending',
+  };
+  const submitted = [];
+  let authoritative = false;
+  const localOrigin = new URL(baseURL).origin;
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).origin === localOrigin ? route.continue() : route.abort(),
+  );
+  await page.route('**/api/public-config?*', (route) =>
+    route.fulfill({ json: { configured: false } }),
+  );
+  await page.route('**/api/order-notification', async (route) => {
+    const normalized = route.request().postDataJSON();
+    submitted.push(JSON.parse(normalized.syncPayload));
+    if (authoritative) return route.fulfill({ json: receipt });
+    if (submitted.length === 1) {
+      return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' });
+    }
+    if (submitted.length === 2) return route.fulfill({ status: 200, body: '' });
+    return route.fulfill({ json: { ...receipt, centerVisionOrderPublicId: 'LH-ORD-OTHER-QA' } });
+  });
+  await page.addInitScript((item) => {
+    localStorage.setItem('lha-language', 'en');
+    localStorage.setItem('lha-checkout-country:guest', JSON.stringify('LY'));
+    localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
+  }, gear);
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.goto('/checkout');
+  const cookie = page.locator('.cookie-banner .btn-secondary').first();
+  if (await cookie.isVisible()) await cookie.click();
+  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  const cash = page.getByRole('radio', { name: /cash on delivery/i });
+  await expect(cash).toBeEnabled();
+  await cash.check();
+
+  const form = page.locator('.checkout-form');
+  await form.locator('input[type="email"]').fill('fixture@lha.example');
+  await form.locator('input[type="tel"]').fill('000000000');
+  await form.locator('[autocomplete="given-name"]').fill('Fixture');
+  await form.locator('[autocomplete="family-name"]').fill('Buyer');
+  await form.locator('[autocomplete="address-line1"]').fill('Synthetic address, no delivery');
+  await form.locator('[autocomplete="address-level2"]').fill('Fixture City');
+  await form.locator('input[type="checkbox"]').check();
+  const submit = form.locator('button[type="submit"]');
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(form.getByRole('alert')).toContainText('could not be fully confirmed');
+  await expect(page.getByText('Order received')).toHaveCount(0);
+  await expect(page.locator('main')).toContainText('Fixture Gear');
+  expect(
+    JSON.parse(await page.evaluate(() => localStorage.getItem('lha-cart:guest'))),
+  ).toHaveLength(1);
+  expect(submitted).toHaveLength(3);
+
+  authoritative = true;
+  await submit.click();
+  await expect(page.getByText('Order received')).toBeVisible();
+  await expect(page.locator('.order-confirmed')).toContainText(receipt.orderNumber);
+  await expect.poll(() => submitted.length).toBe(4);
+  expect(new Set(submitted.map((body) => body.idempotencyKey)).size).toBe(1);
+  expect(submitted[3].items.map((item) => item.sku)).toEqual([gear.sku]);
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest') || '[]')))
+    .toEqual([]);
+});
