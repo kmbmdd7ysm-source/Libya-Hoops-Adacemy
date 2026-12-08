@@ -69,3 +69,17 @@ export const listedPrices = (program) => {
     ? options.map(({ id, label, duration, price }) => ({ id, label, duration, price }))
     : [{ id: 'standard', label: null, duration: program.duration, price: program.price }];
 };
+
+// Only known, currently filtered options may appear in a comparison.
+export function comparisonPair(programs, firstSlug, secondSlug) {
+  const find = (slug) => programs.find((program) => program.available !== false && program.slug === slug) || null;
+  const first = find(firstSlug);
+  return [first, first && firstSlug === secondSlug ? null : find(secondSlug)];
+}
+
+export function comparisonPrices(program, duration) {
+  const choices = listedPrices(program).filter((item) => Number.isFinite(item.price) && item.price > 0);
+  return duration && duration !== 'all'
+    ? choices.filter((item) => fromDuration(item.duration?.en) === duration)
+    : choices;
+}

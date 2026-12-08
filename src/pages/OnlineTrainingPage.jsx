@@ -1,18 +1,26 @@
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
+import TrainingCompare from '../components/training/TrainingCompare';
 import TrainingCard from '../components/training/TrainingCard';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { isPaymentsConfigured } from '../utils/payments';
 import EmptyState from '../components/common/EmptyState';
 import { onlineTraining, suppliedTrainingPrograms } from '../data/onlineTraining';
-import { durationFilters, matchesTraining, trainingGoals } from '../data/trainingDiscovery';
+import { comparisonPair, durationFilters, matchesTraining, trainingGoals } from '../data/trainingDiscovery';
 
 export default function OnlineTrainingPage() {
   const { t, pick } = useLanguage();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const setParams = (update) => {
+    const next = update(new URLSearchParams(params));
+    const search = next.toString();
+    // Preserve the actual in-page jump; dropping its hash resets scroll to the hero.
+    navigate({ search: search ? `?${search}` : '', hash: window.location.hash }, { replace: true });
+  };
   const requestedGoal = params.get('goal');
   const requestedDuration = params.get('duration');
   const goal = trainingGoals.some((item) => item.id === requestedGoal) ? requestedGoal : 'all';
@@ -21,6 +29,24 @@ export default function OnlineTrainingPage() {
   const readyPrograms = onlineTraining.filter((program) => program.available !== false);
   const upcomingPrograms = onlineTraining.filter((program) => program.available === false);
   const filteredPrograms = readyPrograms.filter((program) => matchesTraining(program, goal, duration));
+  const pair = comparisonPair(filteredPrograms, params.get('compare-a'), params.get('compare-b'));
+  const setComparison = (index, slug) => {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      const [first, second] = comparisonPair(filteredPrograms, index === 0 ? slug : pair[0]?.slug, index === 1 ? slug : pair[1]?.slug);
+      for (const [key, program] of [['compare-a', first], ['compare-b', second]]) {
+        if (program) next.set(key, program.slug);
+        else next.delete(key);
+      }
+      return next;
+    });
+  };
+  const clearComparison = () => setParams((current) => {
+    const next = new URLSearchParams(current);
+    next.delete('compare-a');
+    next.delete('compare-b');
+    return next;
+  });
   // Keep both filters in the URL so a route remount, refresh or shared link
   // preserves the complete selection instead of silently resetting the goal.
   const changeFilter = (field, value) => {
@@ -28,8 +54,12 @@ export default function OnlineTrainingPage() {
       const next = new URLSearchParams(current);
       if (value === 'all') next.delete(field);
       else next.set(field, value);
+      const compatible = readyPrograms.filter((program) => matchesTraining(program, field === 'goal' ? value : goal, field === 'duration' ? value : duration));
+      const updatedPair = comparisonPair(compatible, next.get('compare-a'), next.get('compare-b'));
+      if (!updatedPair[0]) next.delete('compare-a');
+      if (!updatedPair[1]) next.delete('compare-b');
       return next;
-    }, { replace: true });
+    });
   };
   const resetFilters = () => {
     setParams((current) => {
@@ -37,7 +67,7 @@ export default function OnlineTrainingPage() {
       next.delete('goal');
       next.delete('duration');
       return next;
-    }, { replace: true });
+    });
   };
 
   return (
@@ -46,6 +76,9 @@ export default function OnlineTrainingPage() {
       <PageHero journey label={t.training.label} title={t.training.title} description={t.training.sub}>
         <a href="#training-plans" className="btn-primary">
           {pick({ en: 'Browse training plans', ar: 'شوف برامج التدريب' })}
+        </a>
+        <a href="#compare-training" className="support-hero-link">
+          {pick({ en: 'Compare plans', ar: 'قارن البرامج' })}
         </a>
       </PageHero>
       <div className="container">
@@ -118,6 +151,9 @@ export default function OnlineTrainingPage() {
               )}
             </div>
           </div>
+
+          <TrainingCompare programs={filteredPrograms} duration={duration} pair={pair}
+            changeSelection={setComparison} clearSelection={clearComparison} />
 
           {filteredPrograms.length > 0 ? (
             <div className="card-grid card-grid--3 training-discovery-grid">
