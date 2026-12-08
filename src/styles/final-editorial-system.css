@@ -634,6 +634,26 @@ html[dir='rtl'] .home-v2-hero .hero-media::after {
   aspect-ratio: 1.18;
   min-height: 0;
 }
+.training-card-media-action {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-end: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  background: #fff;
+  color: #111;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+.training-card-media:focus-visible {
+  outline-offset: -3px;
+}
+html[dir='rtl'] :is(.training-card-media-action, .training-card-link) svg {
+  transform: scaleX(-1);
+}
 .program-card-body,
 .training-card-body {
   padding: clamp(19px, 2vw, 29px);
@@ -658,22 +678,42 @@ html[dir='rtl'] .home-v2-hero .hero-media::after {
   font-weight: 840;
   letter-spacing: 0.015em;
 }
+.training-card-foot .training-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .training-card-plans {
-  border-color: #dedede;
+  border: 0;
+  gap: 5px;
+  margin-block: 7px 10px;
+  padding: 0;
 }
 .training-card-plans li {
   font-size: 0.81rem;
 }
 .training-card-plans .training-card-tier {
   align-items: center;
-  color: inherit;
+  background: #f8f8f8;
+  border: 1px solid #dedede;
+  color: #202020;
   display: flex;
-  gap: 12px;
+  gap: 10px;
   justify-content: space-between;
   min-height: 44px;
+  padding: 6px 10px;
   width: 100%;
 }
+.training-card-tier-duration {
+  min-inline-size: 0;
+  font-weight: 700;
+}
+.training-card-tier .price {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
 .training-card-tier:hover {
+  border-color: #111;
   text-decoration: underline;
 }
 .training-purchase-option {

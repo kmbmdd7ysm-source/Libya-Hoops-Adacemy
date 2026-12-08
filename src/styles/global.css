@@ -1291,24 +1291,6 @@ strong {
   padding: 0.25em 0.7em;
   color: var(--muted);
 }
-.training-card-play {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2;
-}
-.training-card-play span {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: var(--shadow);
-}
 .coach-card-role {
   color: var(--muted);
   font-size: 0.9rem;
