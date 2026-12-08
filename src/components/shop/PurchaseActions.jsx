@@ -9,6 +9,7 @@ export default function PurchaseActions({
   max = 99,
   showQuantity = true,
   onAdd,
+  actionLabel,
   addDisabled = false,
   adding = false,
   favorite,
@@ -32,7 +33,7 @@ export default function PurchaseActions({
       >
         {adding
           ? pick({ en: 'Adding…', ar: 'جارٍ الإضافة…' })
-          : pick({ en: 'Add to Bag', ar: 'أضف إلى الحقيبة' })}
+          : actionLabel ?? pick({ en: 'Add to bag', ar: 'أضف للحقيبة' })}
       </button>
       <button
         type="button"
@@ -42,7 +43,7 @@ export default function PurchaseActions({
       >
         <span>
           {pick({
-            en: favorite ? 'Favorited' : 'Favorite',
+            en: favorite ? 'Saved' : 'Favorite',
             ar: favorite ? 'في المفضلة' : 'المفضلة',
           })}
         </span>

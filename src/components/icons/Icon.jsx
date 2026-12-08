@@ -7,8 +7,8 @@ const paths = {
   ),
   bag: (
     <>
-      <path d="M5.5 8.5h13l-1 11h-11l-1-11Z" />
-      <path d="M9 8.5V6a3 3 0 0 1 6 0v2.5" />
+      <path d="M5.5 8.5h13l1.1 11.7H4.4z" />
+      <path d="M8.7 10V6.6a3.3 3.3 0 0 1 6.6 0V10" />
     </>
   ),
   heart: (
@@ -22,7 +22,7 @@ const paths = {
       <path d="m8 14-3 3 3 3" />
     </>
   ),
-  menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
+  menu: <path d="M3.5 8.5h17M3.5 15.5h17" />,
   help: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -88,7 +88,7 @@ const paths = {
   ),
 };
 
-export default function Icon({ name, size = 24, strokeWidth = 1.9, className = '' }) {
+export default function Icon({ name, size = 24, strokeWidth = 1.7, className = '' }) {
   return (
     <svg
       className={className}

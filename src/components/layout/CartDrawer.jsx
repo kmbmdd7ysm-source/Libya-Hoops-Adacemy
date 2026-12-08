@@ -30,6 +30,17 @@ export default function CartDrawer() {
     ref.current?.focus();
     const onKey = (e) => {
       if (e.key === 'Escape') closeDrawer();
+      if (e.key !== 'Tab') return;
+      const controls = ref.current.querySelectorAll('button:not(:disabled), a[href]');
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     const previousOverflow = document.body.style.overflow;
@@ -72,10 +83,10 @@ export default function CartDrawer() {
 
         {items.length === 0 ? (
           <div className="cart-drawer-empty">
-            <span aria-hidden="true">🏀</span>
+            <Icon name="bag" size={36} />
             <p>{t.cart.empty}</p>
             <span className="muted">{t.cart.emptyHint}</span>
-            <button className="btn-primary" onClick={closeDrawer}>
+            <button className="btn-primary" onClick={() => { closeDrawer(); navigate('/shop'); }}>
               {t.cart.startShopping}
             </button>
           </div>
@@ -132,7 +143,7 @@ export default function CartDrawer() {
                     )}
                     {item.color && (
                       <span className="cart-line-variant">
-                        {t.common.color}: {item.color}
+                        {t.common.color}: <bdi>{pick(item.colorName) || item.color}</bdi>
                       </span>
                     )}
                     <div className="cart-line-controls">

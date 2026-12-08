@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
@@ -12,6 +12,21 @@ export default function CinematicHero() {
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const element = video.current;
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+    const canPreview = window.matchMedia('(min-width: 900px) and (hover: hover)').matches;
+    if (!canPreview || !motion.matches || navigator.connection?.saveData) return;
+    element.src = FILM;
+    element.play().catch(() => {}); // The play button also works when autoplay is blocked.
+    const respectMotion = () => { if (!motion.matches) element.pause(); };
+    motion.addEventListener('change', respectMotion);
+    return () => {
+      element.pause();
+      motion.removeEventListener('change', respectMotion);
+    };
+  }, []);
 
   const reportFailure = () => {
     setStarted(false);
@@ -66,6 +81,7 @@ export default function CinematicHero() {
         <video
           ref={video}
           className={started ? 'hero-film is-visible' : 'hero-film'}
+          loop
           muted
           playsInline
           preload="none"
@@ -112,9 +128,9 @@ export default function CinematicHero() {
         </p>
         <div className="hero-actions home-v2-hero-actions">
           <Link to="/online-training" className="btn-primary block">
-            {pick({ en: 'Online Training', ar: 'التدريب أونلاين' })}
+            {pick({ en: 'Explore training', ar: 'اكتشف التدريب' })}
           </Link>
-          <Link to="/shop" className="btn-secondary block">
+          <Link to="/shop" className="home-v2-hero-shop">
             {pick({ en: 'Shop Academy Gear', ar: 'تسوّق منتجات الأكاديمية' })}
           </Link>
           <div className="hero-film-action">

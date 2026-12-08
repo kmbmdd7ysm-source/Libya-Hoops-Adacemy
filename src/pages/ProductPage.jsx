@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
@@ -38,6 +38,7 @@ export default function ProductPage() {
 
   const product = getProduct(slug);
 
+  const sizesRef = useRef(null);
   const [color, setColor] = useState('');
   const [size, setSize] = useState('');
   const [qty, setQty] = useState(1);
@@ -102,7 +103,8 @@ export default function ProductPage() {
         ? requestedColor
         : product.colors[0]?.key || '';
       setColor(initialColor);
-      setSize(product.sizes.length === 1 ? product.sizes[0] : '');
+      const requestedSize = searchParams.get('size');
+      setSize(product.sizes.includes(requestedSize) ? requestedSize : product.sizes.length === 1 ? product.sizes[0] : '');
       setQty(1);
       setActiveImg(0);
       setError('');
@@ -162,6 +164,7 @@ export default function ProductPage() {
       return;
     }
     if (needsSize && !size) {
+      sizesRef.current?.querySelector('button.size-pill:enabled')?.focus();
       setError(t.product.chooseSize);
       return;
     }
@@ -184,7 +187,8 @@ export default function ProductPage() {
       color: matchedVariant.color,
       sku: matchedVariant.sku,
       maxStock: effectiveStock(matchedVariant),
-      href: `/products/${product.slug}`,
+      colorName: product.colors.find((choice) => choice.key === matchedVariant.color)?.name,
+      href: `/products/${product.slug}?${new URLSearchParams({ color: matchedVariant.color, size: matchedVariant.size })}`,
       quantity: qty,
     });
     trackEvent('add_to_cart', {
@@ -327,7 +331,7 @@ export default function ProductPage() {
                 {t.product.sku}: {product.sku}
               </span>
             </div>
-            <p className="product-desc">{pick(product.description)}</p>
+
 
             {!comingSoon && !soldOut && (
               <>
@@ -336,16 +340,19 @@ export default function ProductPage() {
                   value={color}
                   onChange={(c) => {
                     setColor(c);
+                    setQty(1);
+                    if (!product.variants.some((v) => v.color === c && v.size === size && effectiveStock(v) > 0)) setSize('');
                     setActiveImg(0);
                     setError('');
                     setSearchParams((params) => {
                       params.set('color', c);
+                      params.delete('size');
                       return params;
                     }, { replace: true });
                   }}
                 />
                 {needsSize && (
-                  <div className="size-block">
+                  <div className="size-block" ref={sizesRef}>
                     <div className="size-head">
                       <span className="variant-label">{t.common.size}</span>
                       {guide && (
@@ -364,6 +371,7 @@ export default function ProductPage() {
                       value={size}
                       onChange={(s) => {
                         setSize(s);
+                        setQty(1);
                         setError('');
                       }}
                       stockFor={stockForSize}
@@ -380,7 +388,8 @@ export default function ProductPage() {
                   onQuantityChange={setQty}
                   max={maxStock || 1}
                   onAdd={addToCart}
-                  addDisabled={!matchedVariant || effectiveStock(matchedVariant) <= 0}
+                  actionLabel={needsSize && !size ? pick({ en: 'Select a size', ar: 'اختار المقاس' }) : undefined}
+                  addDisabled={needsSize && !size ? !product.variants.some((v) => (!needsColor || v.color === color) && effectiveStock(v) > 0) : !matchedVariant || effectiveStock(matchedVariant) <= 0}
                   adding={adding}
                   favorite={wishlist.has(product.id)}
                   onFavorite={() => wishlist.toggle(product.id)}
@@ -392,6 +401,8 @@ export default function ProductPage() {
                 )}
               </>
             )}
+
+            <p className="product-desc">{pick(product.description)}</p>
 
             {comingSoon && (
               <div className="soldout-block">
@@ -428,11 +439,10 @@ export default function ProductPage() {
               })}
             </button>
 
-            <ShareButtons
-              title={pick(product.name)}
-              text={pick(product.description)}
-              label={t.product.share}
-            />
+            <details className="product-share">
+              <summary>{t.product.share}</summary>
+              <ShareButtons title={pick(product.name)} text={pick(product.description)} />
+            </details>
 
             <div className="product-accordion">
               <Accordion items={details} />

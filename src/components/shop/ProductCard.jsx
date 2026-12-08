@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCart, cartKey } from '../../context/CartContext';
 import { useWishlist } from '../../hooks/useWishlist';
@@ -11,6 +11,8 @@ import Icon from '../icons/Icon';
 
 export default function ProductCard({ product, eager = false, displayColor = null }) {
   const { t, pick } = useLanguage();
+  const navigate = useNavigate();
+  const needsSelection = product.variants.length > 1;
   const { addItem } = useCart();
   const { has, toggle } = useWishlist();
   const compare = useCompare();
@@ -24,6 +26,10 @@ export default function ProductCard({ product, eager = false, displayColor = nul
 
   const quickAdd = () => {
     if (soldOut || comingSoon) return;
+    if (needsSelection) {
+      navigate(to);
+      return;
+    }
     const variant = product.variants.find((v) => v.stock > 0);
     if (!variant) return;
     addItem({
@@ -95,7 +101,7 @@ export default function ProductCard({ product, eager = false, displayColor = nul
         </button>
         {!comingSoon && !soldOut && (
           <button type="button" className="quick-add" onClick={quickAdd}>
-            {t.common.quickAdd}
+            {needsSelection ? pick({ en: 'Choose options', ar: 'اختار الخيارات' }) : t.common.quickAdd}
           </button>
         )}
       </div>
