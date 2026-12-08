@@ -1,8 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { SITE } from '../config';
-import Icon from '../components/icons/Icon';
 import Seo, { organizationSchema } from '../components/common/Seo';
 import CinematicHero from '../components/experience/CinematicHero';
 
@@ -54,17 +52,6 @@ export default function HomePage() {
         jsonLd={organizationSchema()}
       />
       <CinematicHero />
-
-      <nav className="court-collections" aria-label={pick({ en: 'Shop collections', ar: 'تسوّق المجموعات' })}>
-        <Link to="/shop/clothing">
-          <img src="/images/categories/clothing-hero-player.webp" loading="lazy" alt="" />
-          <span>{pick({ en: 'Academy apparel', ar: 'ملابس الأكاديمية' })}<Icon name="arrow" /></span>
-        </Link>
-        <Link to="/shop/accessories">
-          <img src="/images/categories/accessories-hero-player.webp" loading="lazy" alt="" />
-          <span>{pick({ en: 'Accessories', ar: 'الإكسسوارات' })}<Icon name="arrow" /></span>
-        </Link>
-      </nav>
 
       <DeferredHomeContent />
     </>

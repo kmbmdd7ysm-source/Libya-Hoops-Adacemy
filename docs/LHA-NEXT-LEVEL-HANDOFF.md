@@ -89,3 +89,13 @@ Use a shared bilingual heading and spacing system for the shop, programs, coache
 | Bag, checkout and tracking | Guest entry, order review, currency, discount, country and shipping fields, cancellation, pending payment, physical delivery and access to digital purchases. |
 | Training and academy | Online programs, in-person availability, program details, coaches, events, about, contact and the return from a campaign. |
 | Exceptional states | Missing pages, offline, delayed images, retries, long text, reduced motion and keyboard navigation. |
+
+### Five references for the integrated homepage
+
+| Reference | Observed interaction | LHA decision and next review |
+| --- | --- | --- |
+| [Nike Basketball](https://www.nike.com/basketball) | A campaign presents a scene, a short headline and a destination for its collection. | Overlay the invitation on the academy footage. The image remains useful when playback is blocked. Future launches should land on the exact advertised program or collection. |
+| [GOAT Ja 3](https://www.goat.com/sneakers/silhouette/ja-3) | A model family lets a shopper browse related releases and colorways with their prices. | Lead with actual available pieces on the home shelf. Show price and colors with the name. Keep the save action within reach and expose comparisons on the product and catalog. |
+| [Apple Watch](https://www.apple.com/watch/) | The lineup uses the same short benefit and action structure for each model, with comparison available separately. | Give programs the same reading order in both languages: outcome, name, duration and price. Review longer names, text zoom and currency changes together. |
+| [On](https://www.on.com/en-us/) | Sport and intended use sit alongside product categories and a finder. | Training and gear have distinct destinations. The discovery phase should support goals such as jumping or ball control and carry the selection back from a program. |
+| [Freeletics training journeys](https://help.freeletics.com/hc/en-us/articles/360001805519-Choose-your-Freeletics-Training-Journey) | Goal, duration and modality guide the choice of a training journey. | Use actual program outcomes and the duration for the displayed price. Future program discovery should expose equipment and weekly commitment before purchase. |

@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import SectionHeading from '../components/common/SectionHeading';
+import SmartImage from '../components/common/SmartImage';
+import Price from '../components/common/Price';
+import Icon from '../components/icons/Icon';
+import { trainingDetailPath } from '../data/trainingDiscovery';
 import ProductCard from '../components/shop/ProductCard';
-import TrainingCard from '../components/training/TrainingCard';
 import { products, featuredProducts, newArrivals } from '../data/products';
 import { featuredTraining, onlineTraining } from '../data/onlineTraining';
 
 export default function HomeDeferredContent() {
-  const { t, pick } = useLanguage();
+  const { pick } = useLanguage();
 
   const availableTraining = onlineTraining.filter((program) => program.available !== false);
   const featuredTrainingIds = new Set(
@@ -36,100 +38,50 @@ export default function HomeDeferredContent() {
   ).slice(0, 4);
 
   return (
-    <div className="home-deferred-content home-v2-deferred">
+    <div className="home-edition">
       {training.length > 0 && (
-        <section
-          className="section section--muted home-v2-catalog-section"
-          aria-labelledby="home-online-heading"
-        >
-          <div className="container">
-            <div id="home-online-heading">
-              <SectionHeading
-                label={t.home.trainingTitle}
-                title={t.home.trainingSub}
-                link="/online-training"
-                linkLabel={t.common.viewAll}
-              />
-            </div>
-            <div className="card-grid card-grid--3">
-              {training.map((program) => (
-                <TrainingCard key={program.id} program={program} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {gear.length > 0 && (
-        <section className="section home-v2-catalog-section" aria-labelledby="home-store-heading">
-          <div className="container">
-            <div id="home-store-heading">
-              <SectionHeading
-                label={pick({ en: 'ACADEMY GEAR', ar: 'منتجات الأكاديمية' })}
-                title={t.home.productsSub}
-                link="/shop"
-                linkLabel={t.common.viewAll}
-              />
-            </div>
-            <div className="product-grid">
-              {gear.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="section academy-intro home-v2-about" aria-labelledby="home-about-title">
-        <div className="container academy-grid">
-          <div className="academy-copy">
-            <p className="section-label">{t.home.academyTitle}</p>
-            <h2 id="home-about-title" className="section-title">
-              {t.home.philosophyTitle}
-            </h2>
-            <p className="lead">{t.home.academyText}</p>
-            <p>{t.home.philosophyText}</p>
-            <Link to="/about" className="btn-secondary block">
-              {t.common.learnMore}
-            </Link>
-          </div>
-          <div className="academy-values">
-            {t.home.values.slice(0, 3).map((value, index) => (
-              <div key={value[0]} className="value-card">
-                <span className="value-index">0{index + 1}</span>
-                <h3>{value[0]}</h3>
-                <p>{value[1]}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section
-        className="section cta-band home-v2-cta"
-        aria-label={pick({ en: 'Start online training', ar: 'ابدأ التدريب أونلاين' })}
-      >
-        <div className="container cta-inner">
-          <p className="section-label">
-            {pick({ en: 'THE NEXT STEP IS YOURS', ar: 'الخطوة الجاية عليك' })}
-          </p>
-          <h2 className="display-title">{t.home.ctaTitle}</h2>
-          <p>
-            {pick({
-              en: 'Find a program that fits your goals and schedule.',
-              ar: 'اختار برنامج يناسب هدفك ووقتك.',
+        <section className="edition-training" aria-labelledby="edition-training-title">
+          <header className="edition-heading">
+            <h2 id="edition-training-title">{pick({ en: 'Online training', ar: 'التدريب أونلاين' })}</h2>
+            <Link to="/online-training">{pick({ en: 'All programs', ar: 'كل البرامج' })}<Icon name="arrow" size={18} /></Link>
+          </header>
+          <div className="edition-plans">
+            {training.map((program) => {
+              const option = program.purchaseOptions?.length ? program.purchaseOptions.reduce((lowest, next) => next.price < lowest.price ? next : lowest) : null;
+              return (
+                <Link className="edition-plan" key={program.id} to={trainingDetailPath(program, option?.id)}>
+                  <SmartImage src={program.coverImage} alt="" width={960} height={660} />
+                  <div className="edition-plan-copy">
+                    <p>{pick(program.outcomes)?.[0]}</p>
+                    <h3><bdi>{pick(program.title)}</bdi></h3>
+                    <div className="edition-plan-meta">
+                      <span>{pick(option?.duration || program.duration)}</span>
+                      <Price amount={option?.price ?? program.price} size="sm" />
+                    </div>
+                  </div>
+                </Link>
+              );
             })}
-          </p>
-          <div className="hero-actions">
-            <Link to="/online-training" className="btn-primary block">
-              {t.nav.onlineTraining}
-            </Link>
-            <Link to="/contact" className="btn-ghost block">
-              {t.common.contactUs}
-            </Link>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
+      {gear.length > 0 && (
+        <section className="edition-gear" aria-labelledby="edition-gear-title">
+          <header className="edition-heading">
+            <h2 id="edition-gear-title">{pick({ en: 'Academy gear', ar: 'منتجات الأكاديمية' })}</h2>
+            <Link to="/shop">{pick({ en: 'Visit the store', ar: 'ادخل للمتجر' })}<Icon name="arrow" size={18} /></Link>
+          </header>
+          <div className="edition-shelf">{gear.map((product) => <ProductCard key={product.id} product={product} editorial />)}</div>
+          <nav className="edition-categories" aria-label={pick({ en: 'Collections', ar: 'المجموعات' })}>
+            <Link to="/shop/clothing">{pick({ en: 'Clothing', ar: 'الملابس' })}<Icon name="arrow" size={18} /></Link>
+            <Link to="/shop/accessories">{pick({ en: 'Accessories', ar: 'الإكسسوارات' })}<Icon name="arrow" size={18} /></Link>
+          </nav>
+        </section>
+      )}
+      <Link className="edition-story" to="/about">
+        <img src="/images/programs/youth-development.webp" alt="" loading="lazy" />
+        <span>{pick({ en: 'Our academy', ar: 'قصّة الأكاديمية' })}<Icon name="arrow" /></span>
+      </Link>
     </div>
   );
 }

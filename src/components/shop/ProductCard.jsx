@@ -9,7 +9,7 @@ import Badge from '../common/Badge';
 import { useCompare } from '../../context/CompareContext';
 import Icon from '../icons/Icon';
 
-export default function ProductCard({ product, eager = false, displayColor = null }) {
+export default function ProductCard({ product, eager = false, displayColor = null, editorial = false }) {
   const { t, pick } = useLanguage();
   const navigate = useNavigate();
   const needsSelection = product.variants.length > 1;
@@ -73,14 +73,14 @@ export default function ProductCard({ product, eager = false, displayColor = nul
             />
           )}
         </Link>
-        <div className="product-card-badges">
+        {!editorial && <div className="product-card-badges">
           {comingSoon && <Badge tone="limited">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</Badge>}
           {!comingSoon && soldOut && <Badge tone="sold">{t.badge.soldOut}</Badge>}
           {!comingSoon && !soldOut && onSale && <Badge tone="sale">{t.badge.sale}</Badge>}
           {!comingSoon && !soldOut && product.newArrival && <Badge tone="new">{t.badge.new}</Badge>}
           {!comingSoon && !soldOut && product.bestSeller && <Badge tone="best">{t.badge.best}</Badge>}
           {!comingSoon && !soldOut && low && <Badge tone="limited">{t.badge.limited}</Badge>}
-        </div>
+        </div>}
         <button
           type="button"
           className={`wishlist-btn${has(product.id) ? ' active' : ''}`}
@@ -90,7 +90,7 @@ export default function ProductCard({ product, eager = false, displayColor = nul
         >
           <Icon name="heart" />
         </button>
-        <button
+        {!editorial && <button
           type="button"
           className={`compare-btn${compare.has(product.id) ? ' active' : ''}`}
           onClick={() => compare.toggle(product.id)}
@@ -98,8 +98,8 @@ export default function ProductCard({ product, eager = false, displayColor = nul
           aria-label={pick({ en: 'Compare product', ar: 'قارن المنتج' })}
         >
           <Icon name="compare" />
-        </button>
-        {!comingSoon && !soldOut && (
+        </button>}
+        {!editorial && !comingSoon && !soldOut && (
           <button type="button" className="quick-add" onClick={quickAdd}>
             {needsSelection ? pick({ en: 'Choose options', ar: 'اختار الخيارات' }) : t.common.quickAdd}
           </button>
