@@ -477,7 +477,11 @@ export default function AccountPage() {
                   : pick(
                       mode === 'signup'
                         ? { en: 'Create Account', ar: 'إنشاء الحساب' }
-                        : { en: 'Continue', ar: 'متابعة' },
+                        : mode === 'reset'
+                          ? { en: 'Send reset link', ar: 'أرسل رابط الاسترجاع' }
+                          : mode === 'reset-password'
+                            ? { en: 'Save new password', ar: 'احفظ كلمة المرور الجديدة' }
+                            : { en: 'Sign in', ar: 'تسجيل الدخول' },
                     )}
               </button>
               {msg && (
