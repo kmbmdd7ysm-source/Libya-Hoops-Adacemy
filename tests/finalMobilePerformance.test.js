@@ -21,12 +21,12 @@ describe('final mobile performance hardening', () => {
     expect(app).toContain('<DeferredFooter />');
   });
 
-  it('uses a lightweight mobile hero and never downloads the hero video on phones', () => {
+  it('uses a lightweight poster and reserves automatic film playback for desktop pointers', () => {
     const hero = read('src/components/experience/CinematicHero.jsx');
-    expect(hero).toContain('lha-hero-poster-mobile.webp');
+    expect(hero).toContain('ball-handling.opt.webp');
     expect(hero).toContain('(min-width: 900px) and (hover: hover) and (pointer: fine)');
     expect(hero).toContain('preload="none"');
-    expect(statSync('public/media/hero/lha-hero-poster-mobile.webp').size).toBeLessThan(30000);
+    expect(statSync('public/images/training/ball-handling.opt.webp').size).toBeLessThan(30000);
   });
 
   it('defers cloud, geo and offline-shell work for anonymous first paint', () => {

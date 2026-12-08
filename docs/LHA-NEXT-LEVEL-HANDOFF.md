@@ -61,3 +61,31 @@
 
 ## Cross-chat continuation
 When a future chat says "كمل ليبيا هوبس أكاديمي" or "LHA 2.0", load this repository document and inspect latest GitHub/Vercel state before coding. This repository file is a durable handoff and takes precedence over stale chat summaries when describing actual implementation status.
+
+## December 2026 storefront redesign
+
+The first preview covers the entrance, one product decision and the resulting bag. Use the same interactions for Arabic and English. Test the longest Arabic label, a sold-out variant, a saved item and a failed request at each review.
+
+| Delivery | What the player experiences | Acceptance check |
+| --- | --- | --- |
+| 1. Home, product and bag | Footage has its own frame. A player can enter training or gear, browse numbered gallery images, save a piece, consult sizing and add a specific variant. | In both languages, reload a selected color and size, open the bag, verify the exact piece and return to it. Maintain a usable still frame with reduced motion. |
+| 2. Discovery and launch collections | Organize search and collection views around player intent. Offer relevant filters for available sizes and training goals. Give a confirmed release a dedicated collection page with its story, products and availability. | A player returning from a product retains filters and scroll position. An empty result has a clear route back. Upcoming items never take a paid order prematurely. |
+| 3. Checkout and player account | Reuse guest checkout, favorites and order tracking. Give physical gear and digital training distinct delivery summaries, a clear total before confirmation and recovery after cancellation. | Review a gear purchase and a digital program separately. After confirmed payment the player can find their order or open the purchased program. |
+| 4. Launch media and long-term experience | Deep-link each campaign to the featured program or exact variant. Introduce a teammate gift flow after fulfillment rules are decided. Connect the player account to the next session in a purchased program. | The campaign destination matches the advertised piece, size or training goal. Verify on iPhone Safari, keyboard and reduced motion. Track selection-to-bag, checkout completion and first training session. |
+
+Nike Basketball connects a campaign directly to its collection. Its Ja 3 product page brings the gallery, size guide, purchase action and favorite into the selection process. GOAT offers discovery by category, release and collection and a shareable size selection. LHA already has a gallery, size guide, favorites, comparisons and bag. Build on those components. Keep the academy’s own footage, bilingual voice and program content.
+
+References: https://www.nike.com/basketball · https://www.nike.com/t/ja-3-basketball-shoes-G1nmGiZE · https://www.goat.com/sneakers · https://www.goat.com/sneakers/nike-ja-3-ep-twelve-time-iq6754-300?expandedSize=9&tab=new
+
+### Coverage beyond the first three screens
+
+Use a shared bilingual heading and spacing system for the shop, programs, coaches, events, support and legal pages. Give transactional pages a compact introduction. Record each route and its interaction states before launch.
+
+| Area | Interaction and visual review |
+| --- | --- |
+| Navigation, search and footer | Menu depth, language and currency controls, search suggestions, no results, close and return focus, support links and policy readability. |
+| Browse, product, favorites and compare | Real color imagery, unavailable sizes, filter persistence, empty and populated lists, save/remove feedback and gallery controls. |
+| Sign-in, registration and recovery | Mobile keyboard, field labels, optional profile image, password visibility, email verification, errors, successful return to checkout and sign-out. |
+| Bag, checkout and tracking | Guest entry, order review, currency, discount, country and shipping fields, cancellation, pending payment, physical delivery and access to digital purchases. |
+| Training and academy | Online programs, in-person availability, program details, coaches, events, about, contact and the return from a campaign. |
+| Exceptional states | Missing pages, offline, delayed images, retries, long text, reduced motion and keyboard navigation. |

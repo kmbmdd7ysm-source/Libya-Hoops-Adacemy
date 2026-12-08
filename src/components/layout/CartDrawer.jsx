@@ -74,7 +74,7 @@ export default function CartDrawer() {
       >
         <div className="cart-drawer-head">
           <h2>
-            {t.cart.title} {count > 0 && <span className="cart-drawer-count">({count})</span>}
+            {pick({ en: 'Your bag', ar: 'حقيبتك' })} {count > 0 && <span className="cart-drawer-count">{count}</span>}
           </h2>
           <button className="icon-btn" onClick={closeDrawer} aria-label={t.a11y.closeCart}>
             <Icon name="close" />
@@ -162,9 +162,9 @@ export default function CartDrawer() {
                       </button>
                     </div>
                   </div>
-                  <span className="cart-line-price" dir="ltr">
+                  <strong className="cart-line-price" dir="ltr">
                     {format(item.price * item.quantity, lang)}
-                  </span>
+                  </strong>
                 </li>
               ))}
             </ul>

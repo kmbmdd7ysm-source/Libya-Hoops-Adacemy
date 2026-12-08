@@ -1,4 +1,5 @@
 const paths = {
+  expand: <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />,
   search: (
     <>
       <circle cx="10.5" cy="10.5" r="6.5" />

@@ -16,7 +16,7 @@ export default function CinematicHero() {
   useEffect(() => {
     const element = video.current;
     const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
-    const canPreview = window.matchMedia('(min-width: 900px) and (hover: hover)').matches;
+    const canPreview = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches;
     if (!canPreview || !motion.matches || navigator.connection?.saveData) return;
     element.src = FILM;
     element.play().catch(() => {}); // The play button also works when autoplay is blocked.
@@ -44,8 +44,7 @@ export default function CinematicHero() {
     }
     setFailed(false);
     setLoading(true);
-    // Assign the source only after a visitor asks to play. Keep play() in the
-    // same gesture so mobile browsers can authorize playback.
+    // Keep manual playback inside the initiating gesture on mobile.
     if (!element.getAttribute('src') || element.error) element.src = FILM;
     try {
       await element.play();
@@ -61,107 +60,26 @@ export default function CinematicHero() {
       : pick({ en: 'Watch the film', ar: 'شوف الفيديو' });
 
   return (
-    <section
-      className="hero cinematic-hero home-v2-hero"
-      aria-label={pick({ en: 'Libya Hoops Academy', ar: 'ليبيا هوبس أكاديمي' })}
-    >
-      <div className="hero-media" aria-hidden="true">
-        <picture className="hero-poster-picture">
-          <source media="(max-width: 767px)" srcSet="/media/hero/lha-hero-poster-mobile.webp" />
-          <img
-            className="hero-poster"
-            src="/media/hero/lha-hero-poster.webp"
-            alt=""
-            width="1940"
-            height="1024"
-            fetchPriority="high"
-            decoding="async"
-          />
-        </picture>
-        <video
-          ref={video}
-          className={started ? 'hero-film is-visible' : 'hero-film'}
-          loop
-          muted
-          playsInline
-          preload="none"
-          width="970"
-          height="512"
-          onPlaying={() => {
-            setStarted(true);
-            setPlaying(true);
-            setLoading(false);
-          }}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
-          onError={reportFailure}
-        />
+    <section className="court-hero" aria-label={pick({ en: 'Libya Hoops Academy', ar: 'ليبيا هوبس أكاديمي' })}>
+      <div className="court-screen">
+        <img src="/images/training/ball-handling.opt.webp" alt="" fetchPriority="high" />
+        <video ref={video} className={started ? 'is-visible' : ''} loop muted playsInline preload="none"
+          onPlaying={() => { setStarted(true); setPlaying(true); setLoading(false); }}
+          onPause={() => setPlaying(false)} onError={reportFailure} />
+        <button type="button" className="court-play" onClick={togglePlayback} disabled={loading}>
+          <Icon name={playing ? 'pause' : 'play'} size={20} />
+          {loading ? pick({ en: 'Loading…', ar: 'جارٍ التحميل…' }) : filmLabel}
+        </button>
+        {failed && <p role="status" className="court-film-error">{pick({ en: 'Film unavailable. Try again.', ar: 'تعذّر تشغيل الفيديو. جرّب مرة ثانية.' })}</p>}
       </div>
-
-      <div className="container hero-inner">
-        <p className="hero-kicker">
-          {pick({ en: 'LIBYA HOOPS ACADEMY', ar: 'ليبيا هوبس أكاديمي' })}
-        </p>
-        <h1 className="hero-title display-title">
-          {pick({
-            en: (
-              <>
-                <span>BUILT TO</span>
-                <br />
-                <span className="outline">HOOP.</span>
-              </>
-            ),
-            ar: (
-              <>
-                <span>طوّر</span>
-                <br />
-                <span className="outline">لعبتك.</span>
-              </>
-            ),
-          })}
-        </h1>
-        <p className="hero-text">
-          {pick({
-            en: 'Online basketball training and gear built for the court.',
-            ar: 'تدريب كرة سلة أونلاين ومستلزمات الأكاديمية للملعب.',
-          })}
-        </p>
-        <div className="hero-actions home-v2-hero-actions">
-          <Link to="/online-training" className="btn-primary block">
-            {pick({ en: 'Explore training', ar: 'اكتشف التدريب' })}
-          </Link>
-          <Link to="/shop" className="home-v2-hero-shop">
-            {pick({ en: 'Shop Academy Gear', ar: 'تسوّق منتجات الأكاديمية' })}
-          </Link>
-          <div className="hero-film-action">
-            <button
-              type="button"
-              className="home-v2-film-button"
-              onClick={togglePlayback}
-              aria-busy={loading}
-              aria-disabled={loading}
-            >
-              <Icon name={playing ? 'pause' : 'play'} size={19} />
-              {loading ? pick({ en: 'Loading film…', ar: 'جاري تحميل الفيديو…' }) : filmLabel}
-            </button>
-            {failed && (
-              <p className="hero-film-error" role="status">
-                {pick({
-                  en: 'Couldn’t play the film. You can try again.',
-                  ar: 'الفيديو ما اشتغلش. تقدر تجرّب مرة ثانية.',
-                })}
-              </p>
-            )}
-          </div>
+      <div className="court-intro">
+        <p>{pick({ en: 'Libya Hoops Academy', ar: 'ليبيا هوبس أكاديمي' })}</p>
+        <h1>{pick({ en: <>Built to<br /><em>hoop.</em></>, ar: <>طوّر<br /><em>لعبتك.</em></> })}</h1>
+        <div className="court-links">
+          <Link to="/online-training">{pick({ en: 'Explore training', ar: 'اكتشف التدريب' })}<Icon name="arrow" size={20}/></Link>
+          <Link to="/shop">{pick({ en: 'Shop academy gear', ar: 'تسوّق منتجات الأكاديمية' })}</Link>
         </div>
       </div>
-
-      <a className="hero-scroll" href="#home-paths">
-        <span className="sr-only">
-          {pick({ en: 'Explore training and store paths', ar: 'استكشف خيارات التدريب والمتجر' })}
-        </span>
-        <span className="hero-scroll-dot" aria-hidden="true" />
-      </a>
     </section>
   );
 }

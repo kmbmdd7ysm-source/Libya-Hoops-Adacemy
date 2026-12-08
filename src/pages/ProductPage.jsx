@@ -275,7 +275,20 @@ export default function ProductPage() {
 
       <section className="section product-detail">
         <div className="container product-layout">
-          {/* Gallery */}
+          <header className="piece-heading">
+            {sub && <p className="section-label">{pick(sub.name)}</p>}
+            <h1 className="product-title">{pick(product.name)}</h1>
+            <div className="product-price-row">
+              {comingSoon ? (
+                <span className="status-pill">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
+              ) : (
+                <Price amount={product.price} compareAt={product.compareAt} size="lg" />
+              )}
+              <span className="product-sku">
+                {t.product.sku}: {product.sku}
+              </span>
+            </div>
+          </header>
           <div className="product-gallery">
             <div className="gallery-main">
               <button
@@ -290,8 +303,15 @@ export default function ProductPage() {
                   eager
                   className="gallery-image"
                 />
-                <span>{pick({ en: 'View full screen', ar: 'عرض كامل' })}</span>
+                <span className="piece-zoom"><Icon name="expand" size={19} /></span>
               </button>
+              {gallery.length > 1 && (
+                <div className="piece-frames">
+                  <button type="button" aria-label={pick({ en: 'Previous image', ar: 'الصورة السابقة' })} onClick={() => setActiveImg((i) => (i + gallery.length - 1) % gallery.length)}><Icon name="previous" size={16} /></button>
+                  <bdi aria-live="polite">{activeImg + 1} / {gallery.length}</bdi>
+                  <button type="button" aria-label={pick({ en: 'Next image', ar: 'الصورة التالية' })} onClick={() => setActiveImg((i) => (i + 1) % gallery.length)}><Icon name="next" size={16} /></button>
+                </div>
+              )}
               <div className="product-card-badges">
                 {comingSoon && <Badge tone="limited">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</Badge>}
                 {!comingSoon && soldOut && <Badge tone="sold">{t.badge.soldOut}</Badge>}
@@ -319,20 +339,6 @@ export default function ProductPage() {
 
           {/* Info */}
           <div className="product-info">
-            {sub && <p className="section-label">{pick(sub.name)}</p>}
-            <h1 className="product-title">{pick(product.name)}</h1>
-            <div className="product-price-row">
-              {comingSoon ? (
-                <span className="status-pill">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
-              ) : (
-                <Price amount={product.price} compareAt={product.compareAt} size="lg" />
-              )}
-              <span className="product-sku">
-                {t.product.sku}: {product.sku}
-              </span>
-            </div>
-
-
             {!comingSoon && !soldOut && (
               <>
                 <ColorSelector
@@ -341,12 +347,14 @@ export default function ProductPage() {
                   onChange={(c) => {
                     setColor(c);
                     setQty(1);
-                    if (!product.variants.some((v) => v.color === c && v.size === size && effectiveStock(v) > 0)) setSize('');
+                    const keepSize = product.variants.some((v) => v.color === c && v.size === size && effectiveStock(v) > 0);
+                    if (!keepSize) setSize('');
                     setActiveImg(0);
                     setError('');
                     setSearchParams((params) => {
                       params.set('color', c);
-                      params.delete('size');
+                      if (keepSize) params.set('size', size);
+                      else params.delete('size');
                       return params;
                     }, { replace: true });
                   }}
@@ -371,6 +379,11 @@ export default function ProductPage() {
                       value={size}
                       onChange={(s) => {
                         setSize(s);
+                        setSearchParams((params) => {
+                          params.set('size', s);
+                          params.set('color', color);
+                          return params;
+                        }, { replace: true });
                         setQty(1);
                         setError('');
                       }}
