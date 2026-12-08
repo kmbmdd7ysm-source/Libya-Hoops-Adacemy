@@ -7,6 +7,7 @@ import {
   listedPrices,
   findTrainingOptionForDuration,
   trainingDetailPath,
+  comparisonPair, comparisonPrices,
 } from '../src/data/trainingDiscovery.js';
 
 const find = (slug) => onlineTraining.find((program) => program.slug === slug);
@@ -60,4 +61,17 @@ describe('online training uses exact source duration/price options', () => {
       expect(matchesTraining(program, 'all', 'all')).toBe(false);
     }
   });
+});
+
+it('compares only known, unique matches and links the exact priced tier', () => {
+  const ready = onlineTraining.filter((program) => matchesTraining(program, 'strength', '3m'));
+  const base = find('bodyweight-work');
+  const build = find('full-body-strength');
+  expect(comparisonPair(ready, base.slug, build.slug)).toEqual([base, build]);
+  expect(comparisonPair(ready, base.slug, base.slug)).toEqual([base, null]);
+  expect(comparisonPair(ready, '/unknown', find('vert-code-elite').slug)).toEqual([null, null]);
+  expect(comparisonPair([{ ...base, available: false }], base.slug, '')).toEqual([null, null]);
+  expect(comparisonPrices(base, '3m').map(({ id, price }) => [id, price])).toEqual([['three-months', 40]]);
+  expect(comparisonPrices(build, '3m').map(({ id, price }) => [id, price])).toEqual([['three-months', 50]]);
+  expect(comparisonPrices(base, '8w')).toEqual([]);
 });

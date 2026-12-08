@@ -1476,3 +1476,41 @@ dialog.cart-drawer::backdrop { background: rgb(0 0 0 / 55%); }
   .account-access-layout { min-block-size: unset; }
   .account-access-form h1 { margin-block: 8px 12px; }
 }
+
+
+.training-compare {
+  margin-block: 18px 24px;
+  padding: clamp(14px, 3vw, 28px);
+  border: 1px solid #dedede;
+  background: #f6f6f6;
+  scroll-margin-top: calc(var(--header-h) + 18px);
+}
+.training-compare-heading { margin-block-end: 14px; }
+.training-compare-heading h3, .training-compare-heading p { margin: 0; }
+.training-compare-heading p { margin-block-start: 4px; }
+.training-compare-controls, .training-compare-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.training-compare-controls label { display: grid; gap: 4px; min-width: 0; }
+.training-compare-controls select { width: 100%; padding-block: 7px; }
+.training-compare-status {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 4px 12px; margin-block-start: 8px;
+}
+.training-compare-status p { margin: 0; }
+.training-compare :is(.link-btn, li a) { min-height: 44px; display: inline-flex; align-items: center; }
+.training-compare-card { min-width: 0; background: #fff; border: 1px solid #e0e0e0; padding: 14px; }
+.training-compare-card h4 { margin: 0 0 12px; overflow-wrap: anywhere; }
+.training-compare-card dl { display: grid; gap: 8px; margin: 0 0 12px; }
+.training-compare-card dt { font-weight: 700; font-size: .84rem; }
+.training-compare-card dd { margin: 0; overflow-wrap: anywhere; }
+.training-compare-prices { list-style: none; margin: 0; padding: 0; }
+.training-compare-prices li a {
+  width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px;
+  border-top: 1px solid #e0e0e0; text-decoration: underline; text-underline-offset: 2px;
+}
+@media (max-width: 520px) {
+  .training-compare-controls, .training-compare-results { grid-template-columns: minmax(0, 1fr); }
+}
