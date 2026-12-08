@@ -12,20 +12,26 @@ export default function TrainingCard({ program, eager = false, duration = 'all' 
   const to = trainingDetailPath(program, matchingOption?.id);
   const displayedOptions = matchingOption ? [matchingOption] : (program.purchaseOptions ?? []);
   const hasOptions = displayedOptions.length > 0;
+  const openProgram = pick({ en: 'View program', ar: 'عرض البرنامج' });
   return (
     <article className="training-card">
-      <Link to={to} className="training-card-media" aria-label={pick(program.title)}>
+      <Link
+        to={to}
+        className="training-card-media"
+        aria-label={`${openProgram}: ${pick(program.title)}`}
+      >
         <SmartImage
           src={program.coverImage}
-          alt={pick(program.title)}
+          alt=""
           width={1312}
           height={816}
           sizes="(min-width: 960px) 33vw, (min-width: 640px) 50vw, 100vw"
           className="training-card-img"
           eager={eager}
         />
-        <span className="training-card-play" aria-hidden="true">
-          <Icon name="play" size={20} />
+        <span className="training-card-media-action" aria-hidden="true">
+          {openProgram}
+          <Icon name="arrow" size={16} />
         </span>
         <div className="training-card-badges">
           {program.available === false && <Badge tone="limited">{t.training.comingSoon}</Badge>}
@@ -59,7 +65,9 @@ export default function TrainingCard({ program, eager = false, duration = 'all' 
               <li key={option.id}>
                 <Link to={trainingDetailPath(program, option.id)} className="training-card-tier">
                   <span className="sr-only">{pick(program.title)}: </span>
-                  <span>{pick(option.duration || option.label)}</span>
+                  <span className="training-card-tier-duration">
+                    {pick(option.duration || option.label)}
+                  </span>
                   <Price amount={option.price} size="sm" />
                 </Link>
               </li>

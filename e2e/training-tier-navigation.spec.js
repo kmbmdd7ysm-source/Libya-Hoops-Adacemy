@@ -27,7 +27,25 @@ for (const [locale, width] of [
       'href',
       '/online-training/bodyweight-work?plan=three-months',
     );
-    await card.locator('.training-card-link').click();
+    const cover = card.locator('.training-card-media');
+    await expect(cover.locator('.training-card-media-action')).toHaveText(
+      locale === 'ar' ? 'عرض البرنامج' : 'View program',
+    );
+    await expect(cover.locator('.training-card-play')).toHaveCount(0);
+    await expect(cover).toHaveAttribute(
+      'href',
+      '/online-training/bodyweight-work?plan=three-months',
+    );
+    await expect(card.locator('.training-card-tier')).toHaveAttribute(
+      'href',
+      '/online-training/bodyweight-work?plan=three-months',
+    );
+    const tierHeight = await card
+      .locator('.training-card-tier')
+      .evaluate((element) => element.getBoundingClientRect().height);
+    expect(tierHeight).toBeGreaterThanOrEqual(44);
+    await cover.focus();
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/bodyweight-work\?plan=three-months$/);
     await expect(
       page.locator('input[name="training-access-plan"][value="three-months"]'),
