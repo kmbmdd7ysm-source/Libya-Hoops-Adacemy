@@ -13,23 +13,15 @@ const pathways = [
     id: 'digital',
     href: '/online-training',
     image: '/images/training/full-body-strength.jpg',
-    title: { en: 'Train Anywhere', ar: 'تدرّب من أي مكان' },
-    description: {
-      en: 'Choose a structured basketball plan and train on your schedule.',
-      ar: 'اختار برنامج تدريبي منظّم وتمرّن على وقتك.',
-    },
-    action: { en: 'View Online Training', ar: 'شوف التدريب أونلاين' },
+    title: { en: 'Online training', ar: 'التدريب أونلاين' },
+    action: { en: 'Explore programs', ar: 'اكتشف البرامج' },
   },
   {
     id: 'culture',
     href: '/shop',
     image: '/images/categories/clothing-hero-player.webp',
-    title: { en: 'Carry the Culture', ar: 'عيش ثقافة اللعبة' },
-    description: {
-      en: 'Academy gear and essentials for the work you put in every day.',
-      ar: 'ملابس ومستلزمات الأكاديمية لكل يوم تتمرن فيه وتطوّر مستواك.',
-    },
-    action: { en: 'Explore the Store', ar: 'تسوّق المنتجات' },
+    title: { en: 'Academy shop', ar: 'متجر الأكاديمية' },
+    action: { en: 'Shop the collection', ar: 'تسوّق المجموعة' },
   },
 ];
 
@@ -80,36 +72,9 @@ export default function HomePage() {
       />
       <CinematicHero />
 
-      <section
-        className="brand-proof home-v2-proof"
-        aria-label={pick({ en: 'Academy purpose', ar: 'هدف الأكاديمية' })}
-      >
-        <div className="container brand-proof-grid">
-          <p>
-            {pick({ en: 'BUILT IN LIBYA. MADE FOR THE GAME.', ar: 'من ليبيا. ومن أجل اللعبة.' })}
-          </p>
-          <span>
-            {pick({ en: 'DEVELOP · PERFORM · BELONG', ar: 'تطوّر · قدّم الأفضل · انتمِ' })}
-          </span>
-        </div>
-      </section>
-
       <section id="home-paths" className="home-v2-paths section" aria-labelledby="home-paths-title">
         <div className="container">
-          <div className="home-v2-paths-head">
-            <div>
-              <p className="section-label">{pick({ en: 'CHOOSE YOUR GAME', ar: 'اختار طريقك' })}</p>
-              <h2 id="home-paths-title" className="section-title">
-                {pick({ en: 'FIND YOUR EDGE.', ar: 'طوّر مستواك.' })}
-              </h2>
-            </div>
-            <p>
-              {pick({
-                en: 'Train on your schedule. Gear up for the court.',
-                ar: 'تمرّن على وقتك وجهّز روحك للملعب.',
-              })}
-            </p>
-          </div>
+          <h2 id="home-paths-title" className="sr-only">{pick({ en: 'Training and shop', ar: 'التدريب والمتجر' })}</h2>
           <div className="home-v2-path-grid">
             {pathways.map((path) => (
               <Link to={path.href} className="home-v2-path" key={path.id} data-path={path.id}>
@@ -124,7 +89,6 @@ export default function HomePage() {
                 <span className="home-v2-path-shade" aria-hidden="true" />
                 <span className="home-v2-path-content">
                   <strong>{pick(path.title)}</strong>
-                  <span className="home-v2-path-description">{pick(path.description)}</span>
                   <span className="home-v2-path-action">
                     {pick(path.action)}
                     <Icon name="arrow" size={18} />
@@ -139,20 +103,7 @@ export default function HomePage() {
       <section className="home-v2-gear-feature section" aria-labelledby="home-gear-feature-title">
         <div className="container">
           <div className="home-v2-gear-feature-head">
-            <div>
-              <p className="section-label">
-                {pick({ en: 'BEYOND THE COURT', ar: 'أكثر من مجرد ملعب' })}
-              </p>
-              <h2 id="home-gear-feature-title" className="section-title">
-                {pick({ en: 'WEAR THE WORK.', ar: 'خلي شغفك يبان.' })}
-              </h2>
-            </div>
-            <p>
-              {pick({
-                en: 'Training and academy gear are different sides of the same game. Explore what is ready to wear and preview the accessories collection.',
-                ar: 'التدريب وملابس الأكاديمية جزء من نفس الشغف. اكتشف الملابس المتاحة، وشوف مجموعة الإكسسوارات قيد التجهيز.',
-              })}
-            </p>
+            <h2 id="home-gear-feature-title" className="section-title">{pick({ en: 'Shop by collection', ar: 'مجموعات المتجر' })}</h2>
           </div>
           <div className="home-v2-gear-editorial">
             <Link to="/shop/clothing" className="home-v2-gear-tile home-v2-gear-tile--clothing">
@@ -169,16 +120,7 @@ export default function HomePage() {
               />
               <span className="home-v2-gear-tile-shade" aria-hidden="true" />
               <span className="home-v2-gear-tile-content">
-                <span className="home-v2-gear-tile-kicker">
-                  {pick({ en: 'AVAILABLE APPAREL', ar: 'ملابس متاحة للطلب' })}
-                </span>
-                <strong>{pick({ en: 'ACADEMY APPAREL', ar: 'ملابس الأكاديمية' })}</strong>
-                <span>
-                  {pick({
-                    en: 'T-shirts, shorts and performance layers',
-                    ar: 'تيشيرتات وشورتات وملابس رياضية',
-                  })}
-                </span>
+                <strong>{pick({ en: 'Academy apparel', ar: 'ملابس الأكاديمية' })}</strong>
                 <span className="home-v2-gear-tile-link">
                   {pick({ en: 'Shop clothing', ar: 'تسوّق الملابس' })} <Icon name="arrow" size={18} />
                 </span>
@@ -201,16 +143,7 @@ export default function HomePage() {
               />
               <span className="home-v2-gear-tile-shade" aria-hidden="true" />
               <span className="home-v2-gear-tile-content">
-                <span className="home-v2-gear-tile-kicker">
-                  {pick({ en: 'COLLECTION PREVIEW', ar: 'معاينة المجموعة' })}
-                </span>
-                <strong>{pick({ en: 'ACCESSORIES', ar: 'الإكسسوارات' })}</strong>
-                <span>
-                  {pick({
-                    en: 'Browse bags and essentials; availability varies',
-                    ar: 'استكشف الحقائب والمستلزمات؛ التوفر حسب المنتج',
-                  })}
-                </span>
+                <strong>{pick({ en: 'Accessories', ar: 'الإكسسوارات' })}</strong>
                 <span className="home-v2-gear-tile-link">
                   {pick({ en: 'View accessories', ar: 'شوف الإكسسوارات' })} <Icon name="arrow" size={18} />
                 </span>

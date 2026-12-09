@@ -5,6 +5,7 @@ import { SITE } from '../config';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
+import { onlineTraining } from '../data/onlineTraining';
 import { enabledPrograms } from '../data/programs';
 import { upcomingEvents } from '../data/events';
 import { sendFormspree } from '../services/formspree';
@@ -92,7 +93,8 @@ export default function ContactPage() {
   return (
     <>
       <Seo title={t.contact.title} description={t.contact.sub} path="/contact" />
-      <PageHero label={t.contact.label} title={t.contact.title} description={t.contact.sub} />
+      <PageHero title={t.contact.title} compactMedia image="/images/training/basketball-iq.webp" position="58% 45%"
+        description={pick({ en: 'Ask us about an order, a training program or the academy.', ar: 'راسلنا بخصوص طلبك، برنامج تدريب، أو الأكاديمية.' })} />
       <div className="container">
         <Breadcrumbs items={[{ label: t.contact.title }]} />
       </div>
@@ -201,16 +203,21 @@ export default function ContactPage() {
                     </label>
                   </div>
                 </details>
-                {form.inquiryType === 'program' && enabledPrograms().length > 0 && (
+                {form.inquiryType === 'program' && (
                   <label className="field">
                     <span>{t.contact.program}</span>
                     <select value={form.program} onChange={set('program')}>
                       <option value="">{t.contact.select}</option>
-                      {enabledPrograms().map((p) => (
-                        <option key={p.id} value={p.slug}>
-                          {pick(p.name)}
-                        </option>
-                      ))}
+                      <optgroup label={t.nav.onlineTraining}>
+                        {onlineTraining.filter((p) => p.available !== false).map((p) => (
+                          <option key={p.id} value={'online/' + p.slug}>{pick(p.title)}</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label={t.nav.programs}>
+                        {enabledPrograms().map((p) => (
+                          <option key={p.id} value={p.slug}>{pick(p.name)}</option>
+                        ))}
+                      </optgroup>
                     </select>
                   </label>
                 )}

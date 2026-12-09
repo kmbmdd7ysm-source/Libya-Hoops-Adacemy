@@ -1,19 +1,22 @@
 import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
+import SizeGuideTable from '../components/shop/SizeGuideTable';
 import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import { sizeGuides, sizeUnitNote } from '../data/sizeGuide';
 
 export default function SizeGuidePage() {
-  const { t, pick, lang } = useLanguage();
+  const { t, pick } = useLanguage();
 
   const [params, setParams] = useSearchParams();
-  const selected = sizeGuides.find((guide) => guide.key === params.get('guide'));
+  const guideKey = params.get('guide');
+  const selected =
+    guideKey === 'all' ? null : sizeGuides.find((guide) => guide.key === guideKey) || sizeGuides[0];
   return (
     <>
       <Seo title={t.sizeGuide.title} description={t.sizeGuide.sub} path="/size-guide" />
-      <PageHero label={t.sizeGuide.label} title={t.sizeGuide.title} description={t.sizeGuide.sub} />
+      <PageHero title={t.sizeGuide.title} />
       <div className="container">
         <Breadcrumbs items={[{ label: t.sizeGuide.title }]} />
       </div>
@@ -23,39 +26,26 @@ export default function SizeGuidePage() {
           <p className="notice notice--muted">{pick(sizeUnitNote)}</p>
           <label className="guide-picker">
             <span>{pick({ en: 'Garment type', ar: 'نوع القطعة' })}</span>
-            <select value={selected?.key || ''} onChange={(e) => {
-              const next = new URLSearchParams(params);
-              if (e.target.value) next.set('guide', e.target.value);
-              else next.delete('guide');
-              setParams(next, { replace: true, preventScrollReset: true });
-            }}>
-              <option value="">{t.common.all}</option>
-              {sizeGuides.map((guide) => <option key={guide.key} value={guide.key}>{pick(guide.title)}</option>)}
+            <select
+              value={selected?.key || 'all'}
+              onChange={(e) => {
+                const next = new URLSearchParams(params);
+                next.set('guide', e.target.value);
+                setParams(next, { preventScrollReset: true });
+              }}
+            >
+              <option value="all">{t.common.all}</option>
+              {sizeGuides.map((guide) => (
+                <option key={guide.key} value={guide.key}>
+                  {pick(guide.title)}
+                </option>
+              ))}
             </select>
           </label>
           {(selected ? [selected] : sizeGuides).map((g) => (
             <div key={g.key} className="size-guide-block">
               <h2 className="section-title">{pick(g.title)}</h2>
-              <div className="size-table-wrap">
-                <table className="size-table">
-                  <thead>
-                    <tr>
-                      {g.columns.map((c, i) => (
-                        <th key={i}>{c[lang] ?? c.en}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {g.rows.map((row, i) => (
-                      <tr key={i}>
-                        {row.map((cell, j) => (
-                          <td key={j}>{cell}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <SizeGuideTable guide={g} />
             </div>
           ))}
         </div>

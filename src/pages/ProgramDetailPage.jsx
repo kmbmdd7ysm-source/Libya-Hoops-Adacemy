@@ -20,18 +20,18 @@ export default function ProgramDetailPage() {
   const related = relatedPrograms(program);
 
   // List fields are stored as { en: [...], ar: [...] }; pick() returns the localized array.
-  const renderList = (title, field) => {
+  const renderList = (title, field, expanded = false) => {
     const arr = pick(field);
     if (!Array.isArray(arr) || arr.length === 0) return null;
     return (
-      <div className="detail-list-block">
-        <h3>{title}</h3>
+      <details className="practice-details" open={expanded}>
+        <summary>{title}</summary>
         <ul className="tick-list">
           {arr.map((x, i) => (
             <li key={i}>{x}</li>
           ))}
         </ul>
-      </div>
+      </details>
     );
   };
 
@@ -126,9 +126,9 @@ export default function ProgramDetailPage() {
             <h2 className="section-title">{t.programs.overview}</h2>
             <p>{pick(program.description)}</p>
           </div>
-          <div className="detail-lists">
+          <div className="practice-breakdown">
+            {renderList(t.programs.skills, program.skills, true)}
             {renderList(t.programs.objectives, program.objectives)}
-            {renderList(t.programs.skills, program.skills)}
             {renderList(t.programs.included, program.included)}
           </div>
         </div>

@@ -39,7 +39,7 @@ export default function SearchPage() {
   return (
     <>
       <Seo title={t.search.title} description={t.search.title} path="/search" noindex />
-      <PageHero label={t.search.label} title={t.search.title}>
+      <PageHero title={t.search.title}>
         <form
           className="search-page-form"
           onSubmit={(e) => {

@@ -35,7 +35,7 @@ export const translations = {
     },
     nav: {
       home: 'Home',
-      about: 'About Us',
+      about: 'About the academy',
       shop: 'Shop',
       programs: 'Programs',
       events: 'Events',
@@ -86,7 +86,7 @@ export const translations = {
       x: 'X',
       register: 'Register',
       registerNow: 'Register Now',
-      addToCart: 'Add to Cart',
+      addToCart: 'Add to bag',
       buyNow: 'Buy Now',
       quickAdd: 'Quick Add',
       quickView: 'Quick View',
@@ -179,45 +179,6 @@ export const translations = {
         ['Community', 'Stronger together.'],
       ],
     },
-    about: {
-      label: 'Our Story',
-      title: 'About Libya Hoops Academy',
-      lead: 'Built for the game. Built for the next generation.',
-      whoTitle: 'Who We Are',
-      whoText:
-        'Libya Hoops Academy is a basketball development academy dedicated to building players through professional training, skill development, athletic performance and competition — presenting Libyan basketball talent professionally to the world.',
-      whyTitle: 'Why We Exist',
-      whyText:
-        'We exist to give players a real, structured pathway to develop, compete and grow — on and off the court — with discipline, respect and ambition at the core.',
-      missionTitle: 'Mission',
-      missionText:
-        'To develop players through structured, professional training and a clear path from beginner to high-level player, while building discipline, confidence and character.',
-      visionTitle: 'Vision',
-      visionText:
-        'To build the next generation of basketball players and take Libyan basketball talent from Libya to the world.',
-      philosophyTitle: 'Training Philosophy',
-      philosophyText:
-        'Player-first development, discipline and consistency, real basketball education, and competition that builds confidence. Progress is earned through purposeful work.',
-      valuesTitle: 'Core Values',
-      values: [
-        ['Discipline', 'Show up and do the work — every day.'],
-        ['Development', 'Constant, measurable growth.'],
-        ['Respect', 'For the game, teammates and self.'],
-        ['Accountability', 'Own your progress.'],
-        ['Confidence', 'Built through preparation.'],
-        ['Teamwork', 'Win together.'],
-        ['Competition', 'Rise to the challenge.'],
-        ['Excellence', 'A standard, not an act.'],
-      ],
-      communityTitle: 'Community Impact',
-      communityText:
-        'Basketball builds more than players — it builds community, belonging and opportunity. We are committed to growing the game locally and creating a positive environment for young athletes.',
-      globalTitle: 'From Libya to the World',
-      globalText:
-        'We present Libyan basketball talent professionally, with global ambition and a long-term vision.',
-      milestonesTitle: 'Milestones',
-      milestonesEmpty: 'Academy milestones will be added here as our journey grows.',
-    },
     shop: {
       title: 'Shop',
       allTitle: 'Shop All',
@@ -254,7 +215,7 @@ export const translations = {
       chooseColor: 'Please choose a colour.',
       quantity: 'Quantity',
       sizeGuide: 'Size Guide',
-      addToCart: 'Add to Cart',
+      addToCart: 'Add to bag',
       buyNow: 'Buy Now',
       soldOut: 'Sold Out',
       lowStock: 'Only a few left',
@@ -425,7 +386,7 @@ export const translations = {
       delivery: 'Delivery',
       coach: 'Coach',
       price: 'Price',
-      addToCart: 'Add to Bag',
+      addToCart: 'Add to bag',
       buyNow: 'Buy Now',
       comingSoon: 'Coming Soon',
       related: 'Related Programs',
@@ -550,8 +511,6 @@ export const translations = {
       invalid: 'Enter a valid email address.',
     },
     footer: {
-      tagline:
-        'Elite basketball development, training and premium academy sportswear. Own the game.',
       shop: 'Shop',
       academy: 'Academy',
       help: 'Help',
@@ -629,7 +588,7 @@ export const translations = {
     },
     nav: {
       home: 'الرئيسية',
-      about: 'من نحن',
+      about: 'عن الأكاديمية',
       shop: 'المتجر',
       programs: 'البرامج',
       events: 'الفعاليات',
@@ -680,7 +639,7 @@ export const translations = {
       x: 'إكس',
       register: 'سجّل',
       registerNow: 'سجّل الآن',
-      addToCart: 'أضف إلى الحقيبة',
+      addToCart: 'أضف للحقيبة',
       buyNow: 'اشترِ الآن',
       quickAdd: 'إضافة سريعة',
       quickView: 'عرض سريع',
@@ -772,43 +731,6 @@ export const translations = {
         ['المجتمع', 'أقوى معاً.'],
       ],
     },
-    about: {
-      label: 'قصتنا',
-      title: 'عن أكاديمية ليبيا هوبس',
-      lead: 'مصمّمة للّعبة. مصمّمة للجيل القادم.',
-      whoTitle: 'من نحن',
-      whoText:
-        'أكاديمية ليبيا هوبس هي أكاديمية لتطوير كرة السلة مكرّسة لبناء اللاعبين عبر تدريب احترافي وتطوير المهارات والأداء البدني والمنافسة — لتقديم موهبة كرة السلة الليبية باحترافية إلى العالم.',
-      whyTitle: 'لماذا نحن موجودون',
-      whyText:
-        'نحن موجودون لنمنح اللاعبين مساراً حقيقياً ومنظماً للتطور والمنافسة والنمو — داخل الملعب وخارجه — بانضباط واحترام وطموح في الصميم.',
-      missionTitle: 'المهمة',
-      missionText:
-        'تطوير اللاعبين عبر تدريب احترافي منظم ومسار واضح من المبتدئ إلى اللاعب المتقدّم، مع بناء الانضباط والثقة والشخصية.',
-      visionTitle: 'الرؤية',
-      visionText: 'بناء الجيل القادم من لاعبي كرة السلة ونقل الموهبة الليبية من ليبيا إلى العالم.',
-      philosophyTitle: 'فلسفة التدريب',
-      philosophyText:
-        'التطوير الذي يضع اللاعب أولاً، والانضباط والاستمرارية، وتعليم حقيقي لكرة السلة، ومنافسة تبني الثقة. التقدّم يُكتسب بالعمل الهادف.',
-      valuesTitle: 'قيمنا الأساسية',
-      values: [
-        ['الانضباط', 'احضر وأدِّ العمل — كل يوم.'],
-        ['التطوير', 'نمو مستمر وقابل للقياس.'],
-        ['الاحترام', 'للّعبة والزملاء والذات.'],
-        ['المسؤولية', 'امتلك تقدّمك.'],
-        ['الثقة', 'تُبنى بالإعداد.'],
-        ['العمل الجماعي', 'انتصروا معاً.'],
-        ['المنافسة', 'ارتقِ للتحدي.'],
-        ['التميّز', 'معيار لا فعل عابر.'],
-      ],
-      communityTitle: 'الأثر المجتمعي',
-      communityText:
-        'كرة السلة تبني أكثر من لاعبين — تبني مجتمعاً وانتماءً وفرصاً. نلتزم بتنمية اللعبة محلياً وخلق بيئة إيجابية للرياضيين الشباب.',
-      globalTitle: 'من ليبيا إلى العالم',
-      globalText: 'نقدّم موهبة كرة السلة الليبية باحترافية، بطموح عالمي ورؤية طويلة المدى.',
-      milestonesTitle: 'المحطات',
-      milestonesEmpty: 'ستُضاف محطات الأكاديمية هنا مع نمو رحلتنا.',
-    },
     shop: {
       title: 'المتجر',
       allTitle: 'تسوّق الكل',
@@ -845,7 +767,7 @@ export const translations = {
       chooseColor: 'يرجى اختيار اللون.',
       quantity: 'الكمية',
       sizeGuide: 'دليل المقاسات',
-      addToCart: 'أضف إلى الحقيبة',
+      addToCart: 'أضف للحقيبة',
       buyNow: 'اشترِ الآن',
       soldOut: 'نفد',
       lowStock: 'الكمية محدودة',
@@ -1139,7 +1061,6 @@ export const translations = {
       invalid: 'أدخل عنوان بريد صحيحاً.',
     },
     footer: {
-      tagline: 'تطوير نخبوي لكرة السلة وتدريب وملابس أكاديمية فاخرة. امتلك اللعبة.',
       shop: 'المتجر',
       academy: 'الأكاديمية',
       help: 'المساعدة',

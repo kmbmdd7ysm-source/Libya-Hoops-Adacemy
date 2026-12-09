@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SITE } from '../src/config.js';
+import { academyStory, storyCover } from '../src/data/academyStory.js';
 import { products } from '../src/data/products.js';
 import { programs } from '../src/data/programs.js';
 import { onlineTraining, suppliedTrainingPrograms } from '../src/data/onlineTraining.js';
@@ -112,8 +113,9 @@ const routes = [
   },
   {
     path: '/about',
-    title: 'About',
-    description: 'Who we are and how Libya Hoops Academy develops players on and off the court.',
+    title: academyStory.title.en,
+    description: academyStory.description.en,
+    image: storyCover,
   },
   {
     path: '/shop',

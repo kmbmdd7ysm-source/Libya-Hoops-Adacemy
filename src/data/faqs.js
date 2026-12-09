@@ -11,15 +11,15 @@ export const faqCategories = [
       {
         q: { en: 'What is Libya Hoops Academy?', ar: 'ما هي أكاديمية ليبيا هوبس؟' },
         a: {
-          en: 'Libya Hoops Academy (LHA) is a basketball development academy focused on structured training, skill development, athletic performance and competition — building the next generation of players.',
-          ar: 'أكاديمية ليبيا هوبس (LHA) هي أكاديمية لتطوير كرة السلة تركّز على التدريب المنظم وتطوير المهارات والأداء البدني والمنافسة — لبناء الجيل القادم من اللاعبين.',
+          en: 'We’re a Libyan basketball academy. Our programs cover ball skills, reading the floor and physical preparation.',
+          ar: 'نحن أكاديمية ليبية لكرة السلّة. برامجنا تركّز على المهارات بالكرة، وقراءة الملعب، والإعداد البدني.',
         },
       },
       {
         q: { en: 'Who can join?', ar: 'من يمكنه الانضمام؟' },
         a: {
-          en: 'Players of all ages and levels — from complete beginners to advanced athletes. Programs are grouped by age and skill level.',
-          ar: 'اللاعبون من جميع الأعمار والمستويات — من المبتدئين تماماً إلى الرياضيين المتقدمين. البرامج مقسّمة حسب العمر والمستوى.',
+          en: 'Each program lists its age group and level so you can choose a starting point.',
+          ar: 'تلقى الفئة العمرية والمستوى في صفحة كل برنامج وتقدر تختار نقطة البداية المناسبة ليك.',
         },
       },
     ],
@@ -75,7 +75,7 @@ export const faqCategories = [
   },
   {
     key: 'onlineTraining',
-    title: { en: 'Online Training', ar: 'التدريب عبر الإنترنت' },
+    title: { en: 'Online Training', ar: 'التدريب أونلاين' },
     items: [
       {
         q: {
@@ -83,8 +83,8 @@ export const faqCategories = [
           ar: 'كيف أصل إلى البرنامج بعد الشراء؟',
         },
         a: {
-          en: 'Digital access details are delivered after purchase. Secure member access is being prepared; until then, delivery instructions are sent to your email.',
-          ar: 'تُرسل تفاصيل الوصول الرقمي بعد الشراء. يجري تجهيز وصول آمن للأعضاء؛ وحتى ذلك الحين تُرسل تعليمات التسليم إلى بريدك.',
+          en: 'After payment is confirmed, check your order and the email you used at checkout for access instructions.',
+          ar: 'بعد تأكيد الدفع، راجع تفاصيل طلبك والبريد اللي استعملته عند الشراء باش تلقى تعليمات الوصول.',
         },
       },
     ],
@@ -109,8 +109,8 @@ export const faqCategories = [
       {
         q: { en: 'Where do you ship?', ar: 'إلى أين تشحنون؟' },
         a: {
-          en: 'Shipping destinations and delivery times will be confirmed at checkout once carriers are configured. See the Shipping & Returns page for details.',
-          ar: 'ستُؤكَّد وجهات الشحن وأوقات التسليم عند الدفع بعد إعداد شركات الشحن. راجع صفحة الشحن والإرجاع للتفاصيل.',
+          en: 'We deliver physical orders within Libya. Other destinations require a shipping quote.',
+          ar: 'نوصّل الطلبات داخل ليبيا. الشحن لوجهة ثانية يحتاج عرض سعر.',
         },
       },
     ],
@@ -135,8 +135,8 @@ export const faqCategories = [
       {
         q: { en: 'Which payment methods are accepted?', ar: 'ما وسائل الدفع المقبولة؟' },
         a: {
-          en: 'Card payments and supported digital wallets (such as Apple Pay and Google Pay) appear at checkout when available on your device and region. Only configured, available methods are shown.',
-          ar: 'تظهر مدفوعات البطاقات والمحافظ الرقمية المدعومة (مثل Apple Pay وGoogle Pay) عند الدفع حين تكون متاحة على جهازك ومنطقتك. تُعرض فقط الوسائل المُهيّأة والمتاحة.',
+          en: 'Checkout shows the payment methods available for your order. Eligible deliveries within Libya also have a cash-on-delivery option.',
+          ar: 'تلقى عند الدفع الوسائل المتاحة لطلبك. والطلبات المؤهّلة للتوصيل داخل ليبيا فيها خيار الدفع عند الاستلام.',
         },
       },
       {
@@ -155,8 +155,8 @@ export const faqCategories = [
       {
         q: { en: 'How do I choose the right size?', ar: 'كيف أختار المقاس المناسب؟' },
         a: {
-          en: 'Use the Size Guide linked on every product page. Measurements are provided for each product type.',
-          ar: 'استخدم دليل المقاسات المرتبط في كل صفحة منتج. تتوفر القياسات لكل نوع منتج.',
+          en: 'Choose the type of garment and compare your measurements with the size table. The measurements are in centimetres.',
+          ar: 'اختار نوع القطعة وقارن قياساتك بجدولها. القياسات بالسنتيمتر.',
         },
       },
     ],

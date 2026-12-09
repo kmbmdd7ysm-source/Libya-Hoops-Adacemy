@@ -1,3 +1,4 @@
+import { academyStory } from '../data/academyStory';
 import { categories } from '../data/categories';
 import { products } from '../data/products';
 import { enabledPrograms } from '../data/programs';
@@ -8,9 +9,9 @@ import { availableCoaches } from '../data/coaches';
 export const SEARCH_PAGES = [
   {
     type: 'page',
-    title: { en: 'About Us', ar: 'من نحن' },
+    title: academyStory.title,
     to: '/about',
-    keywords: { en: ['academy'], ar: ['الأكاديمية'] },
+    keywords: { en: ['academy', 'about us'], ar: ['الأكاديمية', 'من نحن'] },
   },
   {
     type: 'page',

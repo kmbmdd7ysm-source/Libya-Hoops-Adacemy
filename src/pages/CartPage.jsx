@@ -22,7 +22,7 @@ export default function CartPage() {
   return (
     <>
       <Seo title={t.cart.title} description={t.cart.title} path="/cart" noindex />
-      <PageHero label={t.nav.cart} title={t.cart.title} />
+      <PageHero title={t.cart.title} />
 
       <section className="section">
         <div className="container">
@@ -67,7 +67,7 @@ export default function CartPage() {
               </div>
 
               <aside className="cart-summary">
-                <h2 className="summary-title">{t.cart.title}</h2>
+                <h2 className="summary-title">{t.checkout.summary}</h2>
                 <div className="summary-row">
                   <span>{t.cart.subtotal}</span>
                   <span>{quote.money(quote.displaySubtotal)}</span>
