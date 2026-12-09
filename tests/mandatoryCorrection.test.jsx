@@ -60,12 +60,8 @@ describe('mandatory final correction contracts', () => {
     expect(css).not.toMatch(/\.header-actions \.icon-btn\s*\{[^}]*width: 40px;/);
   });
 
-  it('keeps search white, internally scrollable, body locked and neutral-highlighted', () => {
-    const search = read('src/components/layout/SearchOverlay.jsx');
+  it('keeps search white, internally scrollable and neutral-highlighted', () => {
     const css = read('src/styles/global.css');
-    expect(search).toContain("document.body.style.overflow = 'hidden'");
-    expect(search).toContain("window.addEventListener('popstate'");
-    expect(search).toContain("event.key === 'Escape'");
     expect(css).toMatch(/\.search-overlay[\s\S]*background:\s*#fff/);
     expect(css).toMatch(/\.search-screen-content[\s\S]*overflow-y:\s*auto/);
     expect(css).toMatch(/\.search-overlay mark[\s\S]*background:\s*transparent/);

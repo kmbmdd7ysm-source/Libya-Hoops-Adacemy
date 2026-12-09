@@ -74,19 +74,29 @@ describe('Footer contact icons', () => {
   });
 
   it('has one social row, one brand lockup, no placeholders, and preserves payments/navigation', () => {
-    const footer = readFileSync('src/components/layout/Footer.jsx', 'utf8');
-    const socialData = readFileSync('src/data/footerSocial.jsx', 'utf8');
-    expect(footer.match(/className="footer-social"/g)).toHaveLength(1);
-    expect(footer.match(/className="brand footer-brand"/g)).toHaveLength(1);
-    expect(socialData).not.toMatch(/href:\s*['"]#['"]/);
-    expect(footer).toContain("['visa', 'Visa']");
-    expect(footer).toContain("['mastercard', 'Mastercard']");
-    expect(footer).toContain("['apple-pay', 'Apple Pay']");
-    expect(footer).toContain("['google-pay', 'Google Pay']");
-    expect(footer).toContain("['samsung-pay', 'Samsung Pay']");
-    expect(footer).toContain('footerNav.shop');
-    expect(footer).toContain('footerNav.academy');
-    expect(footer).toContain('footerNav.help');
-    expect(footer).toContain('footerNav.legal');
+    renderFooter();
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getAllByRole('group', { name: 'Social and contact links' })).toHaveLength(
+      1,
+    );
+    expect(
+      within(footer).getAllByRole('link', { name: 'Libya Hoops Academy', exact: true }),
+    ).toHaveLength(1);
+    expect(footer.querySelector('a[href="#"]')).toBeNull();
+    for (const [key, name] of [
+      ['visa', 'Visa'],
+      ['mastercard', 'Mastercard'],
+      ['apple-pay', 'Apple Pay'],
+      ['google-pay', 'Google Pay'],
+      ['samsung-pay', 'Samsung Pay'],
+    ]) {
+      expect(within(footer).getByRole('img', { name, exact: true })).toHaveAttribute(
+        'src',
+        `/images/payments/${key}.png`,
+      );
+    }
+    for (const name of ['Shop', 'Academy', 'Help', 'Legal']) {
+      expect(within(footer).getByRole('navigation', { name, exact: true })).toBeInTheDocument();
+    }
   });
 });

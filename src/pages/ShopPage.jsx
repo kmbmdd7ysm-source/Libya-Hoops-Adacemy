@@ -484,6 +484,7 @@ export default function ShopPage() {
               </div>
             ) : (
               <EmptyState
+                icon="filter"
                 message={t.shop.empty}
                 hint={t.shop.emptyHint}
                 action={{ label: t.common.clearAll, onClick: onClear }}

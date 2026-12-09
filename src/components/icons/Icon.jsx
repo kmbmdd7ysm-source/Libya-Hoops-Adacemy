@@ -1,4 +1,11 @@
 const paths = {
+  basketball: (
+    <>
+      <circle cx="12" cy="12" r="8.75" />
+      <path d="M3.25 12h17.5M12 3.25v17.5M5.7 5.9c5.3 2.5 5.3 9.7 0 12.2M18.3 5.9c-5.3 2.5-5.3 9.7 0 12.2" />
+    </>
+  ),
+  share: <path d="M12 15.5V3.5m-4 4 4-4 4 4M6 11v8a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19v-8" />,
   expand: <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />,
   search: (
     <>
@@ -17,13 +24,12 @@ const paths = {
   ),
   compare: (
     <>
-      <rect x="3" y="6" width="7" height="13" rx="1.4" />
-      <rect x="14" y="4" width="7" height="13" rx="1.4" />
+      <path d="M4 8h6m-3-3L4 8l3 3m13 5h-6m3-3 3 3-3 3M13 4l-2 16" />
     </>
   ),
   menu: (
     <>
-      <path d="M3.5 8h17M3.5 15.7h12" />
+      <path d="M3.5 7.5h17M3.5 12h12.5M3.5 16.5h17" />
     </>
   ),
   help: (
@@ -35,8 +41,7 @@ const paths = {
   ),
   orders: (
     <>
-      <rect x="6" y="3" width="12" height="18" rx="1" />
-      <path d="M9 7h6M9 11h6M9 15h4" />
+      <path d="M5.5 3.5h13v17l-2.2-1.4-2.1 1.4-2.2-1.4-2.2 1.4-2.1-1.4-2.2 1.4zM9 8h6m-6 4h6m-6 4h3" />
     </>
   ),
   user: (

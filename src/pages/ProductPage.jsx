@@ -39,6 +39,8 @@ export default function ProductPage() {
   const product = getProduct(slug);
 
   const sizesRef = useRef(null);
+  const galleryTrigger = useRef(null);
+  const sizeGuideTrigger = useRef(null);
   const [color, setColor] = useState('');
   const [size, setSize] = useState('');
   const [qty, setQty] = useState(1);
@@ -294,6 +296,8 @@ export default function ProductPage() {
               <button
                 type="button"
                 className="gallery-open"
+                ref={galleryTrigger}
+                aria-haspopup="dialog"
                 onClick={() => setLightboxOpen(true)}
                 aria-label={pick({ en: 'View full screen', ar: 'عرض بملء الشاشة' })}
               >
@@ -367,6 +371,8 @@ export default function ProductPage() {
                         <button
                           type="button"
                           className="link-btn"
+                          ref={sizeGuideTrigger}
+                          aria-haspopup="dialog"
                           onClick={() => setGuideOpen(true)}
                         >
                           <Icon name="ruler" size={21} />
@@ -452,10 +458,7 @@ export default function ProductPage() {
               })}
             </button>
 
-            <details className="product-share">
-              <summary>{t.product.share}</summary>
-              <ShareButtons title={pick(product.name)} text={pick(product.description)} />
-            </details>
+            <ShareButtons label={t.product.share} title={pick(product.name)} text={pick(product.description)} />
 
             <div className="product-accordion">
               <Accordion items={details} />
@@ -466,6 +469,7 @@ export default function ProductPage() {
 
       <MediaLightbox
         open={lightboxOpen}
+        triggerRef={galleryTrigger}
         onClose={() => setLightboxOpen(false)}
         items={gallery}
         index={activeImg}
@@ -474,7 +478,7 @@ export default function ProductPage() {
       />
 
       {guide && (
-        <Modal open={guideOpen} onClose={() => setGuideOpen(false)} title={pick(guide.title)}>
+        <Modal triggerRef={sizeGuideTrigger} open={guideOpen} onClose={() => setGuideOpen(false)} title={pick(guide.title)}>
           <SizeGuideTable guide={guide} lang={lang} />
         </Modal>
       )}

@@ -2,12 +2,12 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
 
-export default function EmptyState({ message, hint, action, icon }) {
+export default function EmptyState({ message, hint, action, icon = 'basketball' }) {
   const { t } = useLanguage();
   return (
     <div className="empty-state" role="status">
       <span className="empty-mark" aria-hidden="true">
-        {icon ? <Icon name={icon} size={36} /> : '🏀'}
+        <Icon name={icon} size={36} />
       </span>
       <p className="empty-message">{message || t.common.results}</p>
       {hint && <p className="empty-hint">{hint}</p>}
