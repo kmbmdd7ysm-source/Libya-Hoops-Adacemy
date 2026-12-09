@@ -9,7 +9,8 @@ export default function Modal({ open, onClose, title, children, labelledBy }) {
   useEffect(() => {
     if (!open) return undefined;
     const previous = document.activeElement;
-    ref.current?.focus();
+    const overflow = document.body.style.overflow;
+    ref.current?.querySelector('.modal-close')?.focus();
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -21,7 +22,7 @@ export default function Modal({ open, onClose, title, children, labelledBy }) {
         ...ref.current.querySelectorAll(
           'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ),
-      ].filter((node) => !node.hasAttribute('hidden'));
+      ].filter((node) => node.getClientRects().length > 0);
       if (!focusable.length) {
         e.preventDefault();
         ref.current.focus();
@@ -41,7 +42,7 @@ export default function Modal({ open, onClose, title, children, labelledBy }) {
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      document.body.style.overflow = overflow;
       previous?.focus?.();
     };
   }, [open, onClose]);

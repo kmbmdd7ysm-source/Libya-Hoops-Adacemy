@@ -21,7 +21,8 @@ import './styles/site-refinement.css';
 import './styles/editorial-stage7.css';
 import './styles/customer-stage8.css';
 import './styles/final-editorial-system.css';
-import './styles/academy-storefront.css';
+import './styles/interface-foundation.css';
+import './styles/selected-storefront.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

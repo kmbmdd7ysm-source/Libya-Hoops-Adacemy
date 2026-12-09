@@ -27,18 +27,19 @@ export default function CartDrawer() {
   useEffect(() => {
     if (!drawerOpen) return undefined;
     const prev = document.activeElement;
-    ref.current?.focus();
-    const onKey = (e) => {
-      if (e.key === 'Escape') closeDrawer();
-      if (e.key !== 'Tab') return;
-      const controls = ref.current.querySelectorAll('button:not(:disabled), a[href]');
+    ref.current?.querySelector('.cart-drawer-head button')?.focus();
+    const onKey = (event) => {
+      if (event.key === 'Escape') closeDrawer();
+      if (event.key !== 'Tab') return;
+      const controls = Array.from(ref.current.querySelectorAll('a[href], button:not(:disabled)'))
+        .filter((element) => element.getClientRects().length > 0);
       const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) {
-        e.preventDefault();
+      const last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
         last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
         first?.focus();
       }
     };
@@ -74,7 +75,7 @@ export default function CartDrawer() {
       >
         <div className="cart-drawer-head">
           <h2>
-            {pick({ en: 'Your bag', ar: 'حقيبتك' })} {count > 0 && <span className="cart-drawer-count">{count}</span>}
+            {t.cart.title} {count > 0 && <span className="cart-drawer-count">({count})</span>}
           </h2>
           <button className="icon-btn" onClick={closeDrawer} aria-label={t.a11y.closeCart}>
             <Icon name="close" />
@@ -83,10 +84,10 @@ export default function CartDrawer() {
 
         {items.length === 0 ? (
           <div className="cart-drawer-empty">
-            <Icon name="bag" size={36} />
+            <span aria-hidden="true">🏀</span>
             <p>{t.cart.empty}</p>
             <span className="muted">{t.cart.emptyHint}</span>
-            <button className="btn-primary" onClick={() => { closeDrawer(); navigate('/shop'); }}>
+            <button className="btn-primary" onClick={closeDrawer}>
               {t.cart.startShopping}
             </button>
           </div>
@@ -143,7 +144,7 @@ export default function CartDrawer() {
                     )}
                     {item.color && (
                       <span className="cart-line-variant">
-                        {t.common.color}: <bdi>{pick(item.colorName) || item.color}</bdi>
+                        {t.common.color}: {item.color}
                       </span>
                     )}
                     <div className="cart-line-controls">
@@ -162,9 +163,9 @@ export default function CartDrawer() {
                       </button>
                     </div>
                   </div>
-                  <strong className="cart-line-price" dir="ltr">
+                  <span className="cart-line-price" dir="ltr">
                     {format(item.price * item.quantity, lang)}
-                  </strong>
+                  </span>
                 </li>
               ))}
             </ul>
