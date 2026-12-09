@@ -398,7 +398,8 @@ export default function Header() {
         </div>
         <div className="mobile-menu-foot">
           <CurrencySelector />
-          <button className="btn-secondary block" onClick={toggleLang}>
+          <button className="menu-language" onClick={toggleLang}>
+            <Icon name="globe" size={19} />
             {lang === 'en' ? 'العربية' : 'English'}
           </button>
         </div>

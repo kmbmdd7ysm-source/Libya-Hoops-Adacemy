@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react';
+import Icon from '../components/icons/Icon';
 import { useCatalogParams } from '../hooks/useCatalogParams';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -17,6 +19,9 @@ export default function SearchPage() {
   const types = params.getAll('type');
   const colors = params.getAll('color');
   const ages = params.getAll('age');
+  const filterCount = types.length + colors.length + ages.length;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterButton = useRef(null);
   const R = searchSite(query, 999, { types, colors, ages });
   function update(mutate) {
     const next = new URLSearchParams(params);
@@ -56,12 +61,20 @@ export default function SearchPage() {
             placeholder={t.search.placeholder}
             aria-label={t.search.placeholder}
           />
-          <button className="btn-primary compact">{t.common.search}</button>
+          <button className="search-submit" aria-label={t.common.search}><Icon name="search" size={22} /></button>
         </form>
       </PageHero>
       <section className="section">
         <div className="container search-layout">
-          <aside className="search-facets">
+          <aside className="search-facets" data-open={filtersOpen}>
+            <button type="button" className="search-filter-toggle" ref={filterButton}
+              aria-expanded={filtersOpen} aria-controls="search-filter-body"
+              onClick={() => setFiltersOpen((value) => !value)}>
+              <Icon name="filter" size={21} />{t.common.filters}
+              {filterCount > 0 && <bdi>{filterCount}</bdi>}
+              <Icon name={filtersOpen ? 'minus' : 'plus'} size={18} />
+            </button>
+            <div id="search-filter-body">
             <div className="filter-head">
               <strong>{lang === 'ar' ? 'تصفية النتائج' : 'Filter Results'}</strong>
               <button
@@ -97,6 +110,11 @@ export default function SearchPage() {
               active={colors}
               toggle={(v) => toggle('color', v)}
             />
+            <button type="button" className="search-filter-done btn-primary" onClick={() => {
+              setFiltersOpen(false);
+              filterButton.current?.focus();
+            }}>{pick({ en: 'Show results', ar: 'عرض النتائج' })} <bdi>({R.total})</bdi></button>
+            </div>
           </aside>
           <div className="search-result-column">
             {!query.trim() && !types.length && !colors.length && !ages.length ? (

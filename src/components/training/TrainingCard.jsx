@@ -13,7 +13,7 @@ import {
 } from '../../data/trainingDiscovery';
 
 export default function TrainingCard({ program, eager = false, duration = 'all', saved = false }) {
-  const { t, pick } = useLanguage();
+  const { pick } = useLanguage();
   const userId = useAuth()?.user?.id;
   const remembered = saved && readScoped(`lha.training-plan.${program.id}`, userId, null);
   const matchingOption = findTrainingOptionForDuration(program, duration);
@@ -53,8 +53,9 @@ export default function TrainingCard({ program, eager = false, duration = 'all',
           <p className="program-level">{pick(program.level)}</p>
         )}
         <h3 className="training-card-title">
-          <Link to={to} data-catalog-link="name">
+          <Link to={to} className="training-card-link" data-catalog-link="name">
             <bdi>{pick(program.title)}</bdi>
+            <Icon name="arrow" size={20} />
           </Link>
         </h3>
         {summary && <p className="training-card-caption">{summary}</p>}
@@ -84,14 +85,6 @@ export default function TrainingCard({ program, eager = false, duration = 'all',
             </div>
           )
         )}
-        <div className="training-card-foot">
-          <Link to={to} className="training-card-link" data-catalog-link="details">
-            {showPrices
-              ? t.common.viewDetails
-              : pick({ en: 'Preview program', ar: 'معاينة البرنامج' })}
-            <Icon name="arrow" size={18} />
-          </Link>
-        </div>
       </div>
     </article>
   );

@@ -1,3 +1,4 @@
+import Icon from '../icons/Icon';
 import { useCommerce } from '../../context/CommerceContext';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -18,6 +19,7 @@ export default function CurrencySelector({ compact = false }) {
         <option value="USD">USD</option>
         <option value="LYD">LYD</option>
       </select>
+      <Icon name="chevron" size={15} />
     </label>
   );
 }

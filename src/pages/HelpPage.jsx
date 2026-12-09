@@ -250,7 +250,7 @@ export default function HelpPage() {
               <Icon name="next" size={18} />
             </Link>
             <Link to="/contact" className="help-featured-link">
-              <Icon name="help" size={22} />
+              <Icon name="chat" size={22} />
               <span>
                 <strong>{pick({ en: 'Contact support', ar: 'تواصل مع الدعم' })}</strong>
                 <small>

@@ -191,7 +191,7 @@ export default function ProductCard({
               aria-pressed={compare.has(product.id)}
               aria-label={pick({ en: 'Compare product', ar: 'قارن المنتج' })}
             >
-              <Icon name="compare" />
+              <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
             </button>
             {!comingSoon && !soldOut && (
               <button
@@ -203,6 +203,7 @@ export default function ProductCard({
                 {needsSelection
                   ? pick({ en: 'Choose options', ar: 'اختار الخيارات' })
                   : t.common.quickAdd}
+                <Icon name={needsSelection ? 'arrow' : 'plus'} size={16} />
               </button>
             )}
           </div>
