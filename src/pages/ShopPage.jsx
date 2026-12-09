@@ -423,7 +423,7 @@ export default function ShopPage() {
                   openSheet('sort');
                 }}
               >
-                {t.shop.sortBy}
+                <Icon name="sort" size={18} /> {t.shop.sortBy}
               </button>
             </div>
             <div className="shop-toolbar">
@@ -435,7 +435,7 @@ export default function ShopPage() {
                   openSheet('filter');
                 }}
               >
-                {t.shop.openFilters}
+                <Icon name="filter" size={18} /> {t.shop.openFilters}
               </button>
               <p className="shop-count">
                 {filtered.length} {filtered.length === 1 ? t.common.result : t.common.results}

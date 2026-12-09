@@ -9,6 +9,7 @@ export default function PurchaseActions({
   max = 99,
   showQuantity = true,
   onAdd,
+  actionLabel,
   addDisabled = false,
   adding = false,
   favorite,
@@ -32,18 +33,19 @@ export default function PurchaseActions({
       >
         {adding
           ? pick({ en: 'Adding…', ar: 'جارٍ الإضافة…' })
-          : pick({ en: 'Add to Bag', ar: 'أضف إلى الحقيبة' })}
+          : actionLabel ?? pick({ en: 'Add to bag', ar: 'أضف للحقيبة' })}
       </button>
       <button
         type="button"
         className={`btn-secondary block favorite-product${favorite ? ' active' : ''}`}
+        aria-label={pick({ en: favorite ? 'Remove from favorites' : 'Save to favorites', ar: favorite ? 'إزالة من المفضلة' : 'احفظ في المفضلة' })}
         aria-pressed={Boolean(favorite)}
         onClick={onFavorite}
       >
         <span>
           {pick({
-            en: favorite ? 'Saved' : 'Save',
-            ar: favorite ? 'في المفضلة' : 'احفظ في المفضلة',
+            en: favorite ? 'Saved' : 'Favorite',
+            ar: favorite ? 'في المفضلة' : 'المفضلة',
           })}
         </span>
         <Icon name="heart" size={24} />

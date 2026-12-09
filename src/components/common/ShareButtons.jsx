@@ -36,8 +36,7 @@ export default function ShareButtons({ title, text, label }) {
           className="btn-secondary compact share-control"
           onClick={() => act('copy')}
         >
-          <Icon name={copied ? 'check' : 'copy'} size={16} />
-          <span aria-live="polite">{copied ? t.common.copied : t.common.copy}</span>
+          {copied && <Icon name="check" size={16} />} {copied ? t.common.copied : t.common.copy}
         </button>
         <button
           type="button"

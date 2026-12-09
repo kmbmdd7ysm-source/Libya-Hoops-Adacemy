@@ -1,49 +1,58 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import Icon from '../icons/Icon';
-
-const FILM = '/media/hero/lha-hero.mp4';
 
 export default function CinematicHero() {
   const { pick } = useLanguage();
   const video = useRef(null);
-  const [started, setStarted] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
 
-  const reportFailure = () => {
-    setStarted(false);
-    setPlaying(false);
-    setLoading(false);
-    setFailed(true);
-  };
-
-  const togglePlayback = async () => {
-    const element = video.current;
-    if (!element || loading) return;
-    if (playing) {
-      element.pause();
-      return;
-    }
-    setFailed(false);
-    setLoading(true);
-    // Assign the source only after a visitor asks to play. Keep play() in the
-    // same gesture so mobile browsers can authorize playback.
-    if (!element.getAttribute('src') || element.error) element.src = FILM;
-    try {
-      await element.play();
-    } catch {
-      reportFailure();
-    }
-  };
-
-  const filmLabel = playing
-    ? pick({ en: 'Pause film', ar: 'وقّف الفيديو مؤقتاً' })
-    : failed
-      ? pick({ en: 'Retry film', ar: 'جرّب تشغيل الفيديو من جديد' })
-      : pick({ en: 'Watch the film', ar: 'شوف الفيديو' });
+  useEffect(() => {
+    const film = video.current;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const connection = navigator.connection;
+    let visible = true;
+    let finished = false;
+    const update = () => {
+      if (motion.matches || connection?.saveData) {
+        film.pause();
+        film.classList.remove('is-visible');
+        return;
+      }
+      if (!visible || document.hidden || finished) {
+        film.pause();
+        return;
+      }
+      if (!film.getAttribute('src')) film.src = '/media/hero/lha-hero.mp4#t=0,4.5';
+      film.play().catch(() => {});
+    };
+    const stopAtEnd = () => {
+      if (film.currentTime >= 4.45 || film.ended) {
+        finished = true;
+        film.pause();
+      }
+    };
+    const observer =
+      'IntersectionObserver' in window
+        ? new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            update();
+          })
+        : null;
+    observer?.observe(film);
+    motion.addEventListener('change', update);
+    connection?.addEventListener('change', update);
+    document.addEventListener('visibilitychange', update);
+    film.addEventListener('timeupdate', stopAtEnd);
+    update();
+    return () => {
+      observer?.disconnect();
+      motion.removeEventListener('change', update);
+      connection?.removeEventListener('change', update);
+      document.removeEventListener('visibilitychange', update);
+      film.removeEventListener('timeupdate', stopAtEnd);
+      film.pause();
+    };
+  }, []);
 
   return (
     <section
@@ -65,20 +74,14 @@ export default function CinematicHero() {
         </picture>
         <video
           ref={video}
-          className={started ? 'hero-film is-visible' : 'hero-film'}
+          className="hero-film"
           muted
           playsInline
           preload="none"
           width="970"
           height="512"
-          onPlaying={() => {
-            setStarted(true);
-            setPlaying(true);
-            setLoading(false);
-          }}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
-          onError={reportFailure}
+          onPlaying={(event) => event.currentTarget.classList.add('is-visible')}
+          onError={(event) => event.currentTarget.classList.remove('is-visible')}
         />
       </div>
 
@@ -117,26 +120,6 @@ export default function CinematicHero() {
           <Link to="/shop" className="btn-secondary block">
             {pick({ en: 'Shop Academy Gear', ar: 'تسوّق منتجات الأكاديمية' })}
           </Link>
-          <div className="hero-film-action">
-            <button
-              type="button"
-              className="home-v2-film-button"
-              onClick={togglePlayback}
-              aria-busy={loading}
-              aria-disabled={loading}
-            >
-              <Icon name={playing ? 'pause' : 'play'} size={19} />
-              {loading ? pick({ en: 'Loading film…', ar: 'جاري تحميل الفيديو…' }) : filmLabel}
-            </button>
-            {failed && (
-              <p className="hero-film-error" role="status">
-                {pick({
-                  en: 'Couldn’t play the film. You can try again.',
-                  ar: 'الفيديو ما اشتغلش. تقدر تجرّب مرة ثانية.',
-                })}
-              </p>
-            )}
-          </div>
         </div>
       </div>
 

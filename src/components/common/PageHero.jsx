@@ -83,9 +83,9 @@ export default function PageHero({ label, title, description, children }) {
   const shortDescription = editorial ? pick(editorial) : description;
 
   return (
-    <section className={`page-hero${media ? ' page-hero--media' : ''}`}>
+    <section className={`academy-mast${media ? ' academy-mast--media' : ''}`}>
       {media && (
-        <div className="page-hero-media" aria-hidden="true">
+        <div className="academy-mast-photo" aria-hidden="true">
           <img
             src={media.src}
             alt=""
@@ -98,10 +98,9 @@ export default function PageHero({ label, title, description, children }) {
           />
         </div>
       )}
-      <div className="court-lines" aria-hidden="true" />
-      <div className="container page-hero-inner">
-        {label && <p className="section-label">{label}</p>}
-        <h1 className="display-title">{title}</h1>
+      <div className="academy-mast-copy">
+        {label && label !== title && <p className="section-label">{label}</p>}
+        <h1>{title}</h1>
         {shortDescription && <p className="page-description">{shortDescription}</p>}
         {children}
       </div>
