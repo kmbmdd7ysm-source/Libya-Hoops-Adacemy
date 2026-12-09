@@ -79,3 +79,5 @@ if (typeof window !== 'undefined') {
       .catch(() => {});
   });
 }
+
+import './styles/checkout.css';

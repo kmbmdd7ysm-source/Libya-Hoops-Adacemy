@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import useBagQuote from '../hooks/useBagQuote';
 import { useCart } from '../context/CartContext';
 import { useCommerce } from '../context/CommerceContext';
 import { getLibyaFreeShippingProgress, SHIPPING_MESSAGES } from '../config/shipping';
@@ -11,11 +12,12 @@ import Icon from '../components/icons/Icon';
 
 export default function CartPage() {
   const { t, lang } = useLanguage();
-  const { format } = useCommerce();
+  const { format, countryCode } = useCommerce();
+  const quote = useBagQuote();
   const { items, subtotal, hasPhysical } = useCart();
 
   const freeShipping = getLibyaFreeShippingProgress(subtotal);
-  const showFreeShip = hasPhysical;
+  const showFreeShip = hasPhysical && countryCode === 'LY';
 
   return (
     <>
@@ -68,24 +70,17 @@ export default function CartPage() {
                 <h2 className="summary-title">{t.cart.title}</h2>
                 <div className="summary-row">
                   <span>{t.cart.subtotal}</span>
-                  <span>{format(subtotal, lang)}</span>
+                  <span>{quote.money(quote.displaySubtotal)}</span>
                 </div>
                 <div className="summary-row muted">
                   <span>{t.cart.shipping}</span>
                   <span>
-                    {hasPhysical
-                      ? t.cart.shippingCalc
-                      : items.some((item) => item.type === 'event') &&
-                          !items.some((item) => item.type === 'training')
-                        ? lang === 'ar'
-                          ? 'لا يوجد شحن مادي — مجاني'
-                          : 'No physical shipping — Free'
-                        : SHIPPING_MESSAGES.digitalDeliveryFree[lang]}
+                    {quote.shippingLabel}
                   </span>
                 </div>
                 <div className="summary-row total">
                   <span>{t.cart.total}</span>
-                  <span>{format(subtotal, lang)}</span>
+                  <span>{quote.totalLabel}</span>
                 </div>
                 <Link to="/checkout" className="btn-primary block">
                   {t.cart.checkout}

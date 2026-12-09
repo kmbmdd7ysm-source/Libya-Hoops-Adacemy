@@ -47,6 +47,8 @@ export default function OrderDetailPage() {
     };
   }, [auth.loading, auth.user?.id, orderNumber, email]);
   const order = state.order;
+  const verifiedTraining = (state.source === 'cloud' || state.source === 'center-vision') &&
+    order?.items.some(item => item.type === 'training' || item.fulfillmentType === 'digital_training');
   const payment = order ? presentOrderStatus('payment', order.paymentStatus, lang) : null;
   const status = order ? presentOrderStatus('order', order.orderStatus, lang) : null;
   const fulfillment = order
@@ -119,6 +121,7 @@ export default function OrderDetailPage() {
                       ar: 'تفاصيل الطلب غير متاحة مؤقتاً.',
                     })}
               </p>
+              {!auth.user && <button className="btn-secondary" onClick={() => setState({state:'verification-required',order:null,error:null})}>{pick({en:'Change email', ar:'تغيير البريد'})}</button>}
               <button className="btn-secondary" onClick={() => load()}>
                 {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
               </button>
@@ -129,7 +132,7 @@ export default function OrderDetailPage() {
               <div className="order-detail-head">
                 <div>
                   <p className="section-label">{pick({ en: 'Order number', ar: 'رقم الطلب' })}</p>
-                  <h2>{order.orderNumber}</h2>
+                  <h2><bdi>{order.orderNumber}</bdi></h2>
                   <time dateTime={order.createdAt}>
                     {new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', {
                       dateStyle: 'long',
@@ -179,6 +182,15 @@ export default function OrderDetailPage() {
                   </dd>
                 </div>
               </dl>
+              {verifiedTraining && (
+                <section className="receipt-training">
+                  <h3>{pick({en:'Digital training',ar:'التدريب الرقمي'})}</h3>
+                  <p>{order.paymentStatus === 'paid' && !['cancelled','refunded'].includes(order.orderStatus)
+                    ? pick({en:'Use your order email for training access details.',ar:'راجع بريد الطلب للاطلاع على تفاصيل الوصول إلى التدريب.'})
+                    : pick({en:'Training access requires confirmed payment.',ar:'الوصول إلى التدريب يحتاج إلى دفع مؤكّد.'})}</p>
+                  <Link className="inline-link" to="/contact?type=order">{pick({en:'Ask about this order',ar:'استفسر عن هذا الطلب'})}</Link>
+                </section>
+              )}
               <h2>{pick({ en: 'Items', ar: 'العناصر' })}</h2>
               <ul className="order-detail-items">
                 {order.items.map((item, index) => (

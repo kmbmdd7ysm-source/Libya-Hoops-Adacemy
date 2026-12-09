@@ -26,6 +26,7 @@ import {
   mutationId,
 } from '../services/sync/protocol';
 import { enqueueMutation, replayQueue } from '../services/sync/offlineQueue';
+import { readCheckoutCart } from '../services/checkoutSession';
 const C = createContext(null),
   BASES = [
     STORAGE_KEYS.cart,
@@ -91,11 +92,12 @@ export function UserDataProvider({ children }) {
     if (auth.loading) return;
     hydrated.current = false;
     abort.current?.abort();
-    abort.current = new AbortController();
+    const controller = new AbortController();
+    abort.current = controller;
     const local = {
       wishlist: readScoped(STORAGE_KEYS.wishlist, uid, []),
       recentlyViewed: readScoped(STORAGE_KEYS.recentlyViewed, uid, []),
-      cart: cart.items,
+      cart: readCheckoutCart(uid),
       compare: compare.ids,
       preferences: {},
       version: 0,
@@ -116,11 +118,11 @@ export function UserDataProvider({ children }) {
           fetchProfile(uid),
         ]);
         if (cloudResult.status === 'rejected') throw cloudResult.reason;
-        if (abort.current.signal.aborted) return;
+        if (controller.signal.aborted) return;
         const cloud = cloudResult.value || {};
         const profileResultValue =
           profileResult.status === 'fulfilled' ? profileResult.value || {} : {};
-        const { state, notices: nextNotices } = reconcileState(local, cloud);
+        const { state, notices: nextNotices } = reconcileState(local, cloud, { cartSnapshots: true });
         apply({ ...state, profile: profileResultValue });
         setNotices(nextNotices);
         await upsertCloudState(uid, { ...state, version: state.version });
@@ -128,12 +130,12 @@ export function UserDataProvider({ children }) {
         hydrated.current = true;
         setStatus('synced');
       } catch {
-        if (abort.current.signal.aborted) return;
+        if (controller.signal.aborted) return;
         hydrated.current = true;
         setStatus(navigator.onLine ? 'error' : 'offline');
       }
     })();
-    return () => abort.current?.abort();
+    return () => controller.abort();
   }, [uid, auth.loading]);
   useEffect(() => {
     if (!hydrated.current) return;
@@ -187,7 +189,7 @@ export function UserDataProvider({ children }) {
             if (m.type === 'state') await upsertCloudState(uid, m.payload);
           });
           const cloud = await fetchCloudState(uid);
-          const { state, notices: nextNotices } = reconcileState(snapshot(), cloud || {});
+          const { state, notices: nextNotices } = reconcileState(snapshot(), cloud || {}, { cartSnapshots: true });
           apply(state);
           setNotices(nextNotices);
           await persist(state);
@@ -214,7 +216,7 @@ export function UserDataProvider({ children }) {
         if (m.type === 'state') await upsertCloudState(uid, m.payload);
       });
       const cloud = await fetchCloudState(uid);
-      const { state, notices: nextNotices } = reconcileState(snapshot(), cloud || {});
+      const { state, notices: nextNotices } = reconcileState(snapshot(), cloud || {}, { cartSnapshots: true });
       apply(state);
       setNotices(nextNotices);
       await persist(state);

@@ -4,13 +4,15 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useCart } from '../../context/CartContext';
 import { useCommerce } from '../../context/CommerceContext';
 import { getLibyaFreeShippingProgress, SHIPPING_MESSAGES } from '../../config/shipping';
+import useBagQuote from '../../hooks/useBagQuote';
 import CartLine from '../cart/CartLine';
 import Icon from '../icons/Icon';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 export default function CartDrawer() {
   const { t, lang } = useLanguage();
-  const { format } = useCommerce();
+  const { format, countryCode } = useCommerce();
+  const quote = useBagQuote();
   const {
     items,
     drawerOpen,
@@ -63,7 +65,7 @@ export default function CartDrawer() {
           </div>
         ) : (
           <>
-            {hasPhysical ? (
+            {hasPhysical && countryCode === 'LY' ? (
               <div className="freeship-bar">
                 <p>
                   {freeShipping.remainingUsd > 0 ? (
@@ -78,7 +80,7 @@ export default function CartDrawer() {
                   <span style={{ width: `${freeShipping.progressPercent}%` }} />
                 </div>
               </div>
-            ) : (
+            ) : !hasPhysical && (
               <div className="freeship-bar">
                 <p>
                   {items.some((item) => item.type === 'training') &&
@@ -103,9 +105,9 @@ export default function CartDrawer() {
             <div className="cart-drawer-foot">
               <div className="cart-subtotal-row">
                 <span>{t.cart.subtotal}</span>
-                <strong dir="ltr">{format(subtotal, lang)}</strong>
+                <strong dir="ltr">{quote.money(quote.displaySubtotal)}</strong>
               </div>
-              <p className="cart-shipping-note">{t.cart.shippingCalc}</p>
+              <p className="cart-shipping-note">{t.cart.shipping} · <bdi>{quote.shippingLabel}</bdi></p>
               <button
                 type="button"
                 className="btn-primary block"

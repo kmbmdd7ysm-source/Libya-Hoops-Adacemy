@@ -2,7 +2,7 @@ import Icon from '../components/icons/Icon';
 import { useCatalogParams } from '../hooks/useCatalogParams';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
-import AcademyHero from '../components/academy/AcademyHero';
+import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import TrainingCard from '../components/training/TrainingCard';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
@@ -44,15 +44,7 @@ export default function OnlineTrainingPage() {
   return (
     <>
       <Seo title={t.training.title} description={t.training.sub} path="/online-training" />
-      <AcademyHero
-        scene="training"
-        image="/images/training/full-body-strength.webp"
-        title={t.training.title}
-        description={pick({
-          en: 'Choose a basketball plan by goal and duration.',
-          ar: 'اختار برنامج كرة السلة حسب هدفك والمدة اللي تناسبك.',
-        })}
-      />
+      <PageHero label={t.training.label} title={t.training.title} description={t.training.sub} />
       <div className="container">
         <Breadcrumbs items={[{ label: t.training.title }]} />
       </div>

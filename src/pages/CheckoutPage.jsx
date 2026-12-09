@@ -1,26 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { createIdempotencyKey, createOrder, updateLocalOrderNumber } from '../services/orders';
+import { createOrder, updateLocalOrderNumber } from '../services/orders';
 import { SITE } from '../config';
-import { resolveShipping, SHIPPING_MESSAGES } from '../config/shipping';
+import { SHIPPING_MESSAGES } from '../config/shipping';
 import { useCommerce } from '../context/CommerceContext';
 import CountrySelect from '../components/common/CountrySelect';
 import Icon from '../components/icons/Icon';
 import {
   getAddressRequirements,
-  isCashEligibleCountry,
   isSupportedCountryCode,
   normalizeCountryCode,
 } from '../data/countries';
-import { isPaymentsConfigured, detectWallets, createCheckoutSession } from '../utils/payments';
+import { isPaymentsConfigured, createCheckoutSession } from '../utils/payments';
 import { trackEvent } from '../utils/analytics';
 import Seo from '../components/common/Seo';
-import PageHero from '../components/common/PageHero';
-import SmartImage from '../components/common/SmartImage';
-import CartVariant from '../components/cart/CartVariant';
+import CheckoutSummary from '../components/checkout/CheckoutSummary';
+import useBagQuote from '../hooks/useBagQuote';
+import {
+  checkoutAttempt,
+  clearCheckoutAttempt,
+  clearCheckoutDraft,
+  prepareCheckoutSignIn,
+  readCheckoutDraft,
+  saveCheckoutDraft,
+} from '../services/checkoutSession';
 import EmptyState from '../components/common/EmptyState';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { sendFormspree } from '../services/formspree';
@@ -30,50 +36,65 @@ import { canSubmitCodCart, requiresNonCodCheckout } from '../utils/commerceGuard
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const configured = isPaymentsConfigured();
 
+function CheckoutHeading() {
+  const { t } = useLanguage();
+  return (
+    <header className="container checkout-heading">
+      <Link to="/cart">
+        <Icon name="back" size={16} />
+        {t.cart.title}
+      </Link>
+      <h1>{t.checkout.title}</h1>
+    </header>
+  );
+}
+
 export default function CheckoutPage() {
+  const { user } = useAuth();
+  return <CheckoutFlow key={user?.id || 'guest'} />;
+}
+
+function CheckoutFlow() {
   const { t, pick, lang } = useLanguage();
   const { items, subtotal, digitalOnly, hasPhysical, clearCart } = useCart();
-  const { currency, countryCode, setCountryCode, format, convert, usdToLydRate, rateReady } =
-    useCommerce();
+  const { currency, countryCode, setCountryCode, convert, rateReady } = useCommerce();
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [form, setForm] = useState({
+  const [restored] = useState(() => readCheckoutDraft(auth.user?.id));
+  const [form, setForm] = useState(() => ({
     email: '',
     firstName: '',
     lastName: '',
-    country: countryCode,
+    country: '',
     address: '',
     apartment: '',
     city: '',
     state: '',
     postal: '',
     phone: '',
-  });
+    ...restored,
+  }));
   const [agree, setAgree] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState(
-    canSubmitCodCart(items, countryCode) ? 'cash' : 'online',
-  );
+  const [preferredMethod, setPaymentMethod] = useState('');
   const [eligibilityNotice, setEligibilityNotice] = useState('');
   const [orderConfirmed, setOrderConfirmed] = useState(null);
   const [errors, setErrors] = useState({});
-  const [wallets, setWallets] = useState([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
-  const [checkoutMode, setCheckoutMode] = useState(auth.user ? 'account' : '');
+  const [checkoutMode, setCheckoutMode] = useState(auth.user ? 'account' : restored ? 'guest' : '');
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
-  const idempotencyRef = useRef(
-    sessionStorage.getItem('lha-checkout-idempotency') || createIdempotencyKey(),
-  );
+  const idempotencyRef = useRef(null);
+  const attemptRef = useRef(null);
+  const submitting = useRef(false);
+  const formRef = useRef(null);
+  const addressEdited = useRef(Boolean(restored?.address));
   useEffect(() => {
-    sessionStorage.setItem('lha-checkout-idempotency', idempotencyRef.current);
-  }, []);
+    if (checkoutMode && items.length && !orderConfirmed) saveCheckoutDraft(auth.user?.id, form);
+  }, [form, checkoutMode, items.length, orderConfirmed, auth.user?.id]);
 
-  useEffect(() => {
-    detectWallets().then(setWallets);
-  }, []);
   useEffect(() => {
     if (auth.user?.email) {
       setForm((current) => ({ ...current, email: current.email || auth.user.email }));
@@ -90,18 +111,29 @@ export default function CheckoutPage() {
       });
   }, []);
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const shippingCountryCode = isSupportedCountryCode(form.country)
-    ? String(form.country).toUpperCase()
-    : '';
+  const set = (k) => (e) => {
+    const value = e.target.value;
+    setForm((f) => ({ ...f, [k]: value }));
+    setErrors((current) => ({ ...current, [k]: undefined }));
+    if (!['email', 'phone'].includes(k)) {
+      addressEdited.current = true;
+      setSelectedAddressId('');
+    }
+  };
+  const country = form.country || countryCode;
+  const shippingCountryCode = isSupportedCountryCode(country) ? String(country).toUpperCase() : '';
   const addressRequirements = getAddressRequirements(shippingCountryCode);
   const isLibyaAddress = shippingCountryCode === 'LY';
   const physicalCodEligible = canSubmitCodCart(items, shippingCountryCode);
+  const paymentMethod =
+    physicalCodEligible && !(configured && preferredMethod === 'online') ? 'cash' : 'online';
   const hasNonCodItems = requiresNonCodCheckout(items);
   const hasTrainingItems = items.some((item) => item.type === 'training');
 
   const changeCountry = (nextCode) => {
     const normalized = normalizeCountryCode(nextCode);
+    addressEdited.current = true;
+    setSelectedAddressId('');
     setForm((current) => ({ ...current, country: normalized }));
     setCountryCode(normalized);
     setErrors((current) => ({
@@ -144,7 +176,8 @@ export default function CheckoutPage() {
       phone: address.phone || current.phone,
     }));
     setCountryCode(nextCountry);
-    setPaymentMethod(isCashEligibleCountry(nextCountry) ? 'cash' : 'online');
+    setPaymentMethod('');
+    setErrors({});
   };
 
   useEffect(() => {
@@ -160,7 +193,7 @@ export default function CheckoutPage() {
         const list = rows || [];
         setSavedAddresses(list);
         const preferred = list.find((row) => row.is_default) || list[0];
-        if (preferred) applySavedAddress(preferred);
+        if (preferred && !addressEdited.current) applySavedAddress(preferred);
       })
       .catch(() => {
         if (active) setSavedAddresses([]);
@@ -170,11 +203,8 @@ export default function CheckoutPage() {
     };
   }, [auth.user?.id]);
 
-  const shipping = useMemo(
-    () =>
-      resolveShipping(shippingCountryCode, { hasPhysical, subtotalUsd: subtotal, usdToLydRate }),
-    [shippingCountryCode, hasPhysical, subtotal, usdToLydRate],
-  );
+  const quote = useBagQuote(shippingCountryCode);
+  const { shipping } = quote;
   const shippingEstimate = shipping.canonicalAmount ?? 0;
   const shippingQuoteRequired = shipping.status === 'quote_required';
   const total = subtotal + shippingEstimate;
@@ -182,8 +212,11 @@ export default function CheckoutPage() {
   const lastReceipt = location.state?.receipt;
   if (!orderConfirmed && lastReceipt?.number) {
     return (
-      <Navigate replace to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`}
-        state={{ verifiedEmail: lastReceipt.email }} />
+      <Navigate
+        replace
+        to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`}
+        state={{ verifiedEmail: lastReceipt.email }}
+      />
     );
   }
 
@@ -191,7 +224,7 @@ export default function CheckoutPage() {
     return (
       <>
         <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
-        <PageHero label={t.nav.cart} title={t.checkout.title} />
+        <CheckoutHeading />
         {orderConfirmed && (
           <section className="section">
             <div className="container">
@@ -201,7 +234,10 @@ export default function CheckoutPage() {
                 </span>
                 <h2>{lang === 'ar' ? 'تم استلام طلبك' : 'Order received'}</h2>
                 <p>
-                  {lang === 'ar' ? 'رقم الطلب' : 'Order number'}: <strong><bdi>{orderConfirmed.number}</bdi></strong>
+                  {lang === 'ar' ? 'رقم الطلب' : 'Order number'}:{' '}
+                  <strong>
+                    <bdi>{orderConfirmed.number}</bdi>
+                  </strong>
                 </p>
                 <p>
                   {lang === 'ar'
@@ -209,8 +245,11 @@ export default function CheckoutPage() {
                     : 'Cash on delivery selected. We will contact you to confirm the order.'}
                 </p>
                 <div className="button-row">
-                  <Link to={`/order-tracking/${encodeURIComponent(orderConfirmed.number)}`}
-                    state={{ verifiedEmail: orderConfirmed.email }} className="btn-primary">
+                  <Link
+                    to={`/order-tracking/${encodeURIComponent(orderConfirmed.number)}`}
+                    state={{ verifiedEmail: orderConfirmed.email }}
+                    className="btn-primary"
+                  >
                     {pick({ en: 'Track order', ar: 'تتبّع الطلب' })}
                   </Link>
                   <Link to="/shop" className="btn-secondary">
@@ -242,7 +281,7 @@ export default function CheckoutPage() {
     return (
       <>
         <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
-        <PageHero label={t.nav.cart} title={t.checkout.title} />
+        <CheckoutHeading />
         <section className="section">
           <div className="container">
             <TrainingPaymentNotice>
@@ -271,9 +310,9 @@ export default function CheckoutPage() {
 
   const validate = () => {
     const e = {};
-    if (!EMAIL_RE.test(form.email)) e.email = t.checkout.emailError;
+    if (!EMAIL_RE.test(form.email.trim())) e.email = t.checkout.emailError;
     if (!digitalOnly) {
-      ['firstName', 'lastName', 'country', 'address', 'city'].forEach((k) => {
+      ['firstName', 'lastName', 'address', 'city'].forEach((k) => {
         if (!form[k].trim()) e[k] = t.checkout.requiredError;
       });
       if (!addressRequirements)
@@ -300,6 +339,8 @@ export default function CheckoutPage() {
     }
     if (!agree) e.agree = t.checkout.termsError;
     setErrors(e);
+    if (Object.keys(e).length)
+      requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
     return Object.keys(e).length === 0;
   };
 
@@ -308,8 +349,10 @@ export default function CheckoutPage() {
     ar: 'ما قدرناش نفتح صفحة الدفع الآمن. طلبك ما تأكدش. جرّب مرة ثانية.',
   });
   const submit = async () => {
+    if (submitting.current) return;
     setFailed('');
     if (!validate()) return;
+    submitting.current = true;
     setBusy(true);
     try {
       const payload = {
@@ -317,7 +360,7 @@ export default function CheckoutPage() {
         displayCurrency: currency,
         locale: lang,
         customer: {
-          email: form.email,
+          email: form.email.trim(),
           name: `${form.firstName} ${form.lastName}`.trim(),
           phone: form.phone,
         },
@@ -347,6 +390,20 @@ export default function CheckoutPage() {
           registrationId: i.registrationId || null,
         })),
       };
+      const attempt = await checkoutAttempt(
+        {
+          method: paymentMethod,
+          customer: payload.customer,
+          shipping: payload.shipping,
+          currency,
+          total: quote.displayTotal,
+          lines: items.map((i) => [i.key, i.quantity, i.price, i.purchaseOption]),
+        },
+        auth.user?.id,
+        attemptRef.current,
+      );
+      attemptRef.current = attempt;
+      idempotencyRef.current = attempt.id;
       if (paymentMethod === 'cash') {
         if (!physicalCodEligible) {
           setFailed(
@@ -357,19 +414,19 @@ export default function CheckoutPage() {
           return;
         }
         const orderNumber = `LHA${Date.now().toString().slice(-8)}`;
-        const displaySubtotal = convert(subtotal) ?? subtotal;
-        const displayShippingTotal = convert(shippingEstimate) ?? shippingEstimate;
-        const displayTotal = convert(total) ?? total;
-        const displayItems = payload.items.map((item) => ({
+        const displaySubtotal = quote.displaySubtotal;
+        const displayShippingTotal = quote.displayShipping;
+        const displayTotal = quote.displayTotal;
+        const displayItems = payload.items.map((item, index) => ({
           ...item,
           displayUnitPrice: convert(item.unitPrice) ?? item.unitPrice,
-          displayLineTotal: convert(item.lineTotal) ?? item.lineTotal,
+          displayLineTotal: quote.lineAmount(items[index]),
         }));
         const result = await createOrder(
           {
             ...payload,
             items: displayItems,
-            email: form.email,
+            email: form.email.trim(),
             userId: auth.user?.id || null,
             total,
             displaySubtotal,
@@ -493,10 +550,11 @@ export default function CheckoutPage() {
         // A refreshed receipt opens the verified tracker for the same order.
         navigate('/checkout', { replace: true, state: { receipt } });
         clearCart();
-        sessionStorage.removeItem('lha-checkout-idempotency');
+        clearCheckoutDraft(auth.user?.id);
+        clearCheckoutAttempt(auth.user?.id);
         return;
       }
-      const session = await createCheckoutSession(payload);
+      const session = await createCheckoutSession({ ...payload, idempotencyKey: attempt.id });
       if (session?.url) {
         window.location.href = session.url;
         return;
@@ -514,6 +572,7 @@ export default function CheckoutPage() {
             : t.checkout.notConfigured,
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -521,432 +580,471 @@ export default function CheckoutPage() {
   return (
     <>
       <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
-      <PageHero label={t.nav.cart} title={t.checkout.title} />
+      <CheckoutHeading />
 
-        <section className="section">
-          <div className="container checkout-grid">
-            <div className="checkout-main">
-              {!auth.user && !checkoutMode && (
-                <section className="checkout-entry" aria-labelledby="checkout-entry-title">
-                  <h2 id="checkout-entry-title">
-                    {pick({ en: 'How would you like to checkout?', ar: 'كيف تريد إكمال الدفع؟' })}
-                  </h2>
-                  <div className="checkout-entry-actions">
-                    <button
-                      className="btn-primary"
-                      onClick={() => {
-                        setCheckoutMode('guest');
-                        trackEvent('guest_checkout_selected');
-                      }}
-                    >
-                      {pick({ en: 'Checkout as Guest', ar: 'الدفع كضيف' })}
-                    </button>
-                    <Link
-                      className="btn-secondary"
-                      to="/account?returnTo=%2Fcheckout"
-                      onClick={() => trackEvent('sign_in_from_checkout')}
-                    >
-                      {pick({ en: 'Sign In', ar: 'تسجيل الدخول' })}
-                    </Link>
-                    <Link
-                      className="btn-secondary"
-                      to="/account?mode=signup&returnTo=%2Fcheckout"
-                      onClick={() => trackEvent('account_create_from_checkout')}
-                    >
-                      {pick({ en: 'Create Account', ar: 'إنشاء حساب' })}
+      <section className="checkout-section">
+        <div className="container checkout-grid">
+          <CheckoutSummary quote={quote} />
+          <div className="checkout-main">
+            {!auth.user && !checkoutMode && (
+              <section className="checkout-entry" aria-labelledby="checkout-entry-title">
+                <h2 id="checkout-entry-title">
+                  {pick({ en: 'How would you like to checkout?', ar: 'كيف تريد إكمال الدفع؟' })}
+                </h2>
+                <div className="checkout-entry-actions">
+                  <button
+                    className="btn-primary"
+                    onClick={() => {
+                      setCheckoutMode('guest');
+                      trackEvent('guest_checkout_selected');
+                      requestAnimationFrame(() =>
+                        formRef.current
+                          ?.querySelector('input[type=email]')
+                          ?.focus({ preventScroll: true }),
+                      );
+                    }}
+                  >
+                    {pick({ en: 'Checkout as Guest', ar: 'الدفع كضيف' })}
+                  </button>
+                  <Link
+                    className="btn-secondary"
+                    to="/account?returnTo=%2Fcheckout"
+                    onClick={() => {
+                      prepareCheckoutSignIn();
+                      trackEvent('sign_in_from_checkout');
+                    }}
+                  >
+                    {pick({ en: 'Sign In', ar: 'تسجيل الدخول' })}
+                  </Link>
+                  <Link
+                    className="checkout-create"
+                    to="/account?mode=signup&returnTo=%2Fcheckout"
+                    onClick={() => {
+                      prepareCheckoutSignIn();
+                      trackEvent('account_create_from_checkout');
+                    }}
+                  >
+                    {pick({ en: 'Create Account', ar: 'إنشاء حساب' })}
+                  </Link>
+                </div>
+              </section>
+            )}
+            {(auth.user || checkoutMode) && (
+              <>
+                {!configured && paymentMethod === 'online' && (
+                  <div className="notice notice--info" role="status">
+                    <h2>{t.checkout.notConfiguredTitle}</h2>
+                    <p>{t.checkout.notConfigured}</p>
+                    <Link to="/contact" className="btn-primary block">
+                      {t.checkout.contactToOrder}
                     </Link>
                   </div>
-                </section>
-              )}
-              {(auth.user || checkoutMode) && (
-                <>
-                  {!configured && paymentMethod === 'online' && (
+                )}
+
+                <form
+                  className="checkout-form"
+                  ref={formRef}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submit();
+                  }}
+                  noValidate
+                >
+                  <fieldset className="form-block">
+                    <legend>{t.checkout.contact}</legend>
+                    <label className="field">
+                      <span>{t.checkout.email}</span>
+                      <input
+                        type="email"
+                        dir="ltr"
+                        required
+                        value={form.email}
+                        onChange={set('email')}
+                        autoComplete="email"
+                        aria-describedby={errors.email ? 'checkout-email-error' : undefined}
+                        aria-invalid={!!errors.email}
+                      />
+                      {errors.email && (
+                        <span id="checkout-email-error" className="form-error">
+                          {errors.email}
+                        </span>
+                      )}
+                    </label>
+                    <label className="field">
+                      <span>
+                        {t.checkout.phone}{' '}
+                        <small>{pick({ en: '(optional)', ar: '(اختياري)' })}</small>
+                      </span>
+                      <input
+                        type="tel"
+                        dir="ltr"
+                        value={form.phone}
+                        onChange={set('phone')}
+                        autoComplete="tel"
+                      />
+                    </label>
+                  </fieldset>
+
+                  {digitalOnly ? (
+                    <div className="notice notice--muted">
+                      {items.some((i) => i.type === 'training') && (
+                        <p>
+                          {lang === 'ar'
+                            ? 'نرسل تفاصيل الوصول إلى بريد الطلب بعد تأكيد الدفع.'
+                            : 'Digital delivery by email after payment is confirmed.'}
+                        </p>
+                      )}
+                      {items.some((i) => i.type === 'event') && (
+                        <p>
+                          {lang === 'ar'
+                            ? 'سيصلك تأكيد التسجيل في الفعالية عبر البريد الإلكتروني.'
+                            : 'Event registration confirmation by email.'}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <fieldset className="form-block">
+                      <legend>{t.checkout.delivery}</legend>
+                      {auth.user && savedAddresses.length > 0 && (
+                        <div className="field saved-address-picker">
+                          <label htmlFor="checkout-saved-address">
+                            {pick({ en: 'Saved address', ar: 'العنوان المحفوظ' })}
+                          </label>
+                          <select
+                            id="checkout-saved-address"
+                            value={selectedAddressId}
+                            onChange={(event) => {
+                              const address = savedAddresses.find(
+                                (row) => row.id === event.target.value,
+                              );
+                              if (address) applySavedAddress(address);
+                              else {
+                                addressEdited.current = true;
+                                setSelectedAddressId('');
+                                setForm((f) => ({
+                                  ...f,
+                                  address: '',
+                                  apartment: '',
+                                  city: '',
+                                  state: '',
+                                  postal: '',
+                                }));
+                              }
+                            }}
+                          >
+                            <option value="">
+                              {pick({ en: 'Enter an address', ar: 'أدخل عنواناً' })}
+                            </option>
+                            {savedAddresses.map((address) => (
+                              <option key={address.id} value={address.id}>
+                                {address.label || 'Home'} —{' '}
+                                {address.address_line_1 || address.line1}, {address.city}
+                              </option>
+                            ))}
+                          </select>
+                          <Link
+                            to="/account?section=addresses&returnTo=%2Fcheckout"
+                            className="inline-link"
+                          >
+                            {pick({ en: 'Change or add address', ar: 'تغيير أو إضافة عنوان' })}
+                          </Link>
+                        </div>
+                      )}
+                      {isLibyaAddress && (
+                        <p className="field-help">
+                          {pick({
+                            en: 'Estimated delivery: 24–48 hours',
+                            ar: 'مدة التوصيل المتوقعة: 24–48 ساعة',
+                          })}
+                        </p>
+                      )}
+                      {hasPhysical && !digitalOnly && items.some((i) => i.type !== 'product') && (
+                        <p className="notice notice--muted">
+                          {pick({
+                            en: 'Only gear ships to this address. Digital delivery uses your checkout email.',
+                            ar: 'نوصّل المنتجات لهذا العنوان. التسليم الرقمي يكون على بريد الطلب.',
+                          })}
+                        </p>
+                      )}
+                      <div className="field-row">
+                        <label className="field">
+                          <span>{t.checkout.firstName}</span>
+                          <input
+                            value={form.firstName}
+                            onChange={set('firstName')}
+                            autoComplete="given-name"
+                            aria-describedby={
+                              errors.firstName ? 'checkout-firstName-error' : undefined
+                            }
+                            aria-invalid={!!errors.firstName}
+                          />
+                          {errors.firstName && (
+                            <span id="checkout-firstName-error" className="form-error">
+                              {errors.firstName}
+                            </span>
+                          )}
+                        </label>
+                        <label className="field">
+                          <span>{t.checkout.lastName}</span>
+                          <input
+                            value={form.lastName}
+                            onChange={set('lastName')}
+                            autoComplete="family-name"
+                            aria-describedby={
+                              errors.lastName ? 'checkout-lastName-error' : undefined
+                            }
+                            aria-invalid={!!errors.lastName}
+                          />
+                          {errors.lastName && (
+                            <span id="checkout-lastName-error" className="form-error">
+                              {errors.lastName}
+                            </span>
+                          )}
+                        </label>
+                      </div>
+                      <label className="field">
+                        <span>{t.checkout.country}</span>
+                        <CountrySelect
+                          value={country}
+                          onChange={changeCountry}
+                          required
+                          aria-describedby={errors.country ? 'checkout-country-error' : undefined}
+                        />
+                        {errors.country && (
+                          <span id="checkout-country-error" className="form-error">
+                            {errors.country}
+                          </span>
+                        )}
+                      </label>
+                      <label className="field">
+                        <span>{t.checkout.address}</span>
+                        <input
+                          value={form.address}
+                          onChange={set('address')}
+                          autoComplete="address-line1"
+                          aria-describedby={errors.address ? 'checkout-address-error' : undefined}
+                          aria-invalid={!!errors.address}
+                        />
+                        {errors.address && (
+                          <span id="checkout-address-error" className="form-error">
+                            {errors.address}
+                          </span>
+                        )}
+                      </label>
+                      {!isLibyaAddress && (
+                        <label className="field">
+                          <span>{t.checkout.apartment}</span>
+                          <input
+                            value={form.apartment}
+                            onChange={set('apartment')}
+                            autoComplete="address-line2"
+                          />
+                        </label>
+                      )}
+                      <div className="field-row">
+                        <label className="field">
+                          <span>{t.checkout.city}</span>
+                          <input
+                            value={form.city}
+                            onChange={set('city')}
+                            autoComplete="address-level2"
+                            aria-describedby={errors.city ? 'checkout-city-error' : undefined}
+                            aria-invalid={!!errors.city}
+                          />
+                          {errors.city && (
+                            <span id="checkout-city-error" className="form-error">
+                              {errors.city}
+                            </span>
+                          )}
+                        </label>
+                        {!isLibyaAddress && (
+                          <>
+                            <label className="field">
+                              <span>{t.checkout.state}</span>
+                              <input
+                                value={form.state}
+                                onChange={set('state')}
+                                autoComplete="address-level1"
+                                aria-describedby={errors.state ? 'checkout-state-error' : undefined}
+                                aria-invalid={!!errors.state}
+                                required={addressRequirements?.regionRequired}
+                              />
+                              {errors.state && (
+                                <span id="checkout-state-error" className="form-error">
+                                  {errors.state}
+                                </span>
+                              )}
+                            </label>
+                            <label className="field">
+                              <span>{t.checkout.postal}</span>
+                              <input
+                                value={form.postal}
+                                onChange={set('postal')}
+                                autoComplete="postal-code"
+                                inputMode="text"
+                                aria-describedby={
+                                  errors.postal ? 'checkout-postal-error' : undefined
+                                }
+                                aria-invalid={!!errors.postal}
+                                required={addressRequirements?.postalCodeRequired}
+                              />
+                              {errors.postal && (
+                                <span id="checkout-postal-error" className="form-error">
+                                  {errors.postal}
+                                </span>
+                              )}
+                            </label>
+                          </>
+                        )}
+                      </div>
+                    </fieldset>
+                  )}
+
+                  <fieldset className="form-block payment-methods">
+                    <legend>{lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}</legend>
+                    {physicalCodEligible ? (
+                      <label
+                        className={`payment-choice ${paymentMethod === 'cash' ? 'active' : ''}`}
+                      >
+                        <input
+                          type="radio"
+                          checked={paymentMethod === 'cash'}
+                          onChange={() => setPaymentMethod('cash')}
+                        />
+                        <span>
+                          <strong>
+                            {lang === 'ar' ? 'الدفع نقداً عند الاستلام' : 'Cash on Delivery'}
+                          </strong>
+                          <small>
+                            {lang === 'ar'
+                              ? 'متاح لعناوين التوصيل داخل ليبيا فقط'
+                              : 'Available for delivery addresses in Libya only'}
+                          </small>
+                        </span>
+                      </label>
+                    ) : (
+                      <p className="notice notice--muted" role="status">
+                        {hasNonCodItems
+                          ? pick({
+                              en: 'Cash on delivery is for physical goods. Training and event entries require online payment.',
+                              ar: 'الدفع عند الاستلام للمنتجات المادية. التدريب وتسجيل الفعاليات يحتاجان إلى الدفع الإلكتروني.',
+                            })
+                          : pick({
+                              en: 'Cash payment is available only for eligible physical products delivered within Libya.',
+                              ar: 'الدفع النقدي متاح فقط للمنتجات المادية المؤهلة للتوصيل داخل ليبيا.',
+                            })}
+                      </p>
+                    )}
+                    <label
+                      className={`payment-choice ${configured && paymentMethod === 'online' ? 'active' : ''}`}
+                    >
+                      <input
+                        type="radio"
+                        disabled={!configured}
+                        checked={configured && paymentMethod === 'online'}
+                        onChange={() => setPaymentMethod('online')}
+                      />
+                      <span>
+                        <strong>{lang === 'ar' ? 'الدفع الإلكتروني' : 'Online payment'}</strong>
+                        <small>
+                          {configured
+                            ? pick({
+                                en: 'Continue to secure payment',
+                                ar: 'المتابعة إلى الدفع الآمن',
+                              })
+                            : pick({ en: 'Currently unavailable', ar: 'غير متاح حالياً' })}
+                        </small>
+                      </span>
+                    </label>
+                  </fieldset>
+
+                  {eligibilityNotice && (
                     <div className="notice notice--info" role="status">
-                      <h2>{t.checkout.notConfiguredTitle}</h2>
-                      <p>{t.checkout.notConfigured}</p>
-                      <Link to="/contact" className="btn-primary block">
+                      {eligibilityNotice}
+                    </div>
+                  )}
+                  {errors.payment && (
+                    <div className="form-error" role="alert">
+                      {errors.payment}
+                    </div>
+                  )}
+
+                  <label className="field-check">
+                    <input
+                      type="checkbox"
+                      checked={agree}
+                      onChange={(e) => {
+                        setAgree(e.target.checked);
+                        setErrors((current) => ({ ...current, agree: undefined }));
+                      }}
+                      aria-describedby={errors.agree ? 'checkout-agree-error' : undefined}
+                      aria-invalid={!!errors.agree}
+                    />
+                    <span>
+                      {pick({ en: 'I agree to the', ar: 'أوافق على' })}{' '}
+                      <Link to="/terms" className="inline-link">
+                        {t.nav.terms}
+                      </Link>{' '}
+                      {pick({ en: 'and', ar: 'و' })}{' '}
+                      <Link to="/refund-policy" className="inline-link">
+                        {pick({ en: 'Refund Policy', ar: 'سياسة الاسترداد' })}
+                      </Link>
+                    </span>
+                  </label>
+                  {errors.agree && (
+                    <span id="checkout-agree-error" className="form-error">
+                      {errors.agree}
+                    </span>
+                  )}
+
+                  {shippingQuoteRequired && (
+                    <div className="notice notice--info" role="status">
+                      <p>{pick(SHIPPING_MESSAGES.quoteRequired)}</p>
+                      <Link to="/contact" className="btn-secondary block">
                         {t.checkout.contactToOrder}
                       </Link>
                     </div>
                   )}
 
-                  {configured && wallets.length > 0 && (
-                    <div className="wallets">
-                      <p className="wallets-label">{t.checkout.wallets}</p>
-                      <div className="wallets-row">
-                        {wallets.includes('apple_pay') && (
-                          <span className="pay-badge">Apple&nbsp;Pay</span>
-                        )}
-                        {wallets.includes('google_pay') && (
-                          <span className="pay-badge">Google&nbsp;Pay</span>
-                        )}
-                      </div>
-                      <p className="express-note">{t.product.expressNote}</p>
-                      <div className="or-divider">
-                        <span>{t.checkout.orDivider}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  <form
-                    className="checkout-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      submit();
-                    }}
-                    noValidate
-                  >
-                    <fieldset className="form-block">
-                      <legend>{t.checkout.contact}</legend>
-                      <label className="field">
-                        <span>{t.checkout.email}</span>
-                        <input
-                          type="email"
-                          value={form.email}
-                          onChange={set('email')}
-                          autoComplete="email"
-                          aria-invalid={!!errors.email}
-                        />
-                        {errors.email && <span className="form-error">{errors.email}</span>}
-                      </label>
-                      <label className="field">
-                        <span>{t.checkout.phone}</span>
-                        <input
-                          type="tel"
-                          value={form.phone}
-                          onChange={set('phone')}
-                          autoComplete="tel"
-                        />
-                      </label>
-                    </fieldset>
-
-                    {digitalOnly ? (
-                      <div className="notice notice--muted">
-                        {items.some((i) => i.type === 'training') && (
-                          <p>
-                            {lang === 'ar'
-                              ? 'توصيل رقمي عبر البريد الإلكتروني.'
-                              : 'Digital delivery by email.'}
-                          </p>
-                        )}
-                        {items.some((i) => i.type === 'event') && (
-                          <p>
-                            {lang === 'ar'
-                              ? 'سيصلك تأكيد التسجيل في الفعالية عبر البريد الإلكتروني.'
-                              : 'Event registration confirmation by email.'}
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <fieldset className="form-block">
-                        <legend>{t.checkout.delivery}</legend>
-                        {auth.user && savedAddresses.length > 0 && (
-                          <label className="field saved-address-picker">
-                            <span>{pick({ en: 'Saved address', ar: 'العنوان المحفوظ' })}</span>
-                            <select
-                              value={selectedAddressId}
-                              onChange={(event) =>
-                                applySavedAddress(
-                                  savedAddresses.find((row) => row.id === event.target.value),
-                                )
-                              }
-                            >
-                              {savedAddresses.map((address) => (
-                                <option key={address.id} value={address.id}>
-                                  {address.label || 'Home'} —{' '}
-                                  {address.address_line_1 || address.line1}, {address.city}
-                                </option>
-                              ))}
-                            </select>
-                            <Link to="/account?section=addresses" className="inline-link">
-                              {pick({ en: 'Change or add address', ar: 'تغيير أو إضافة عنوان' })}
-                            </Link>
-                          </label>
-                        )}
-                        {isLibyaAddress && (
-                          <p className="field-help">
-                            {pick({
-                              en: 'Estimated delivery: 24–48 hours',
-                              ar: 'مدة التوصيل المتوقعة: 24–48 ساعة',
-                            })}
-                          </p>
-                        )}
-                        {hasPhysical && !digitalOnly && items.some((i) => i.type !== 'product') && (
-                          <p className="notice notice--muted">{t.checkout.mixedNote}</p>
-                        )}
-                        <div className="field-row">
-                          <label className="field">
-                            <span>{t.checkout.firstName}</span>
-                            <input
-                              value={form.firstName}
-                              onChange={set('firstName')}
-                              autoComplete="given-name"
-                              aria-invalid={!!errors.firstName}
-                            />
-                            {errors.firstName && (
-                              <span className="form-error">{errors.firstName}</span>
-                            )}
-                          </label>
-                          <label className="field">
-                            <span>{t.checkout.lastName}</span>
-                            <input
-                              value={form.lastName}
-                              onChange={set('lastName')}
-                              autoComplete="family-name"
-                              aria-invalid={!!errors.lastName}
-                            />
-                            {errors.lastName && (
-                              <span className="form-error">{errors.lastName}</span>
-                            )}
-                          </label>
-                        </div>
-                        <label className="field">
-                          <span>{t.checkout.country}</span>
-                          <CountrySelect
-                            value={form.country}
-                            onChange={changeCountry}
-                            required
-                            aria-describedby={errors.country ? 'checkout-country-error' : undefined}
-                          />
-                          {errors.country && (
-                            <span id="checkout-country-error" className="form-error">
-                              {errors.country}
-                            </span>
-                          )}
-                        </label>
-                        <label className="field">
-                          <span>{t.checkout.address}</span>
-                          <input
-                            value={form.address}
-                            onChange={set('address')}
-                            autoComplete="address-line1"
-                            aria-invalid={!!errors.address}
-                          />
-                          {errors.address && <span className="form-error">{errors.address}</span>}
-                        </label>
-                        {!isLibyaAddress && (
-                          <label className="field">
-                            <span>{t.checkout.apartment}</span>
-                            <input
-                              value={form.apartment}
-                              onChange={set('apartment')}
-                              autoComplete="address-line2"
-                            />
-                          </label>
-                        )}
-                        <div className="field-row">
-                          <label className="field">
-                            <span>{t.checkout.city}</span>
-                            <input
-                              value={form.city}
-                              onChange={set('city')}
-                              autoComplete="address-level2"
-                              aria-invalid={!!errors.city}
-                            />
-                            {errors.city && <span className="form-error">{errors.city}</span>}
-                          </label>
-                          {!isLibyaAddress && (
-                            <>
-                              <label className="field">
-                                <span>{t.checkout.state}</span>
-                                <input
-                                  value={form.state}
-                                  onChange={set('state')}
-                                  autoComplete="address-level1"
-                                  aria-invalid={!!errors.state}
-                                  required={addressRequirements?.regionRequired}
-                                />
-                                {errors.state && <span className="form-error">{errors.state}</span>}
-                              </label>
-                              <label className="field">
-                                <span>{t.checkout.postal}</span>
-                                <input
-                                  value={form.postal}
-                                  onChange={set('postal')}
-                                  autoComplete="postal-code"
-                                  inputMode="text"
-                                  aria-invalid={!!errors.postal}
-                                  required={addressRequirements?.postalCodeRequired}
-                                />
-                                {errors.postal && (
-                                  <span className="form-error">{errors.postal}</span>
-                                )}
-                              </label>
-                            </>
-                          )}
-                        </div>
-                      </fieldset>
-                    )}
-
-                    <fieldset className="form-block payment-methods">
-                      <legend>{lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}</legend>
-                      {physicalCodEligible ? (
-                        <label
-                          className={`payment-choice ${paymentMethod === 'cash' ? 'active' : ''}`}
-                        >
-                          <input
-                            type="radio"
-                            checked={paymentMethod === 'cash'}
-                            onChange={() => setPaymentMethod('cash')}
-                          />
-                          <span>
-                            <strong>
-                              {lang === 'ar' ? 'الدفع نقداً عند الاستلام' : 'Cash on Delivery'}
-                            </strong>
-                            <small>
-                              {lang === 'ar'
-                                ? 'متاح لعناوين التوصيل داخل ليبيا فقط'
-                                : 'Available for delivery addresses in Libya only'}
-                            </small>
-                          </span>
-                        </label>
-                      ) : (
-                        <p className="notice notice--muted" role="status">
-                          {hasNonCodItems
-                            ? pick({
-                                en: 'Cash on delivery is for physical goods with verified SKUs only. Digital programs and event registrations require separate confirmed payment and delivery.',
-                                ar: 'الدفع عند الاستلام للمنتجات المادية ذات الأكواد المعتمدة فقط. البرامج الرقمية وتسجيل الفعاليات تحتاج دفع وتسليم مؤكدين بشكل منفصل.',
-                              })
-                            : pick({
-                                en: 'Cash payment is available only for eligible physical products delivered within Libya.',
-                                ar: 'الدفع النقدي متاح فقط للمنتجات المادية المؤهلة للتوصيل داخل ليبيا.',
-                              })}
-                        </p>
-                      )}
-                      <label
-                        className={`payment-choice ${paymentMethod === 'online' ? 'active' : ''}`}
-                      >
-                        <input
-                          type="radio"
-                          checked={paymentMethod === 'online'}
-                          onChange={() => setPaymentMethod('online')}
-                        />
-                        <span>
-                          <strong>{lang === 'ar' ? 'الدفع الإلكتروني' : 'Online payment'}</strong>
-                          <small>
-                            {lang === 'ar' ? 'بطاقات ومحافظ رقمية' : 'Cards and digital wallets'}
-                          </small>
-                        </span>
-                      </label>
-                    </fieldset>
-
-                    {eligibilityNotice && (
-                      <div className="notice notice--info" role="status">
-                        {eligibilityNotice}
-                      </div>
-                    )}
-                    {errors.payment && (
-                      <div className="form-error" role="alert">
-                        {errors.payment}
-                      </div>
-                    )}
-
-                    <label className="field-check">
-                      <input
-                        type="checkbox"
-                        checked={agree}
-                        onChange={(e) => setAgree(e.target.checked)}
-                        aria-invalid={!!errors.agree}
-                      />
-                      <span>
-                        {t.checkout.terms}{' '}
-                        <Link to="/terms" className="inline-link">
-                          {t.nav.terms}
-                        </Link>
-                      </span>
-                    </label>
-                    {errors.agree && <span className="form-error">{errors.agree}</span>}
-
-                    {shippingQuoteRequired && (
-                      <div className="notice notice--info" role="status">
-                        <p>{pick(SHIPPING_MESSAGES.quoteRequired)}</p>
+                  {failed && (
+                    <div className="notice notice--info" role="alert">
+                      <p>{failed}</p>
+                      {!hasTrainingItems && (
                         <Link to="/contact" className="btn-secondary block">
                           {t.checkout.contactToOrder}
                         </Link>
-                      </div>
-                    )}
-
-                    {failed && (
-                      <div className="notice notice--info" role="alert">
-                        <p>{failed}</p>
-                        {!hasTrainingItems && (
-                          <Link to="/contact" className="btn-secondary block">
-                            {t.checkout.contactToOrder}
-                          </Link>
-                        )}
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      className="btn-primary block"
-                      disabled={
-                        busy ||
-                        !rateReady ||
-                        shippingQuoteRequired ||
-                        (paymentMethod === 'online' && !configured)
-                      }
-                    >
-                      {busy
-                        ? t.checkout.processing
-                        : paymentMethod === 'cash'
-                          ? `${lang === 'ar' ? 'تأكيد الطلب نقداً' : 'Place Cash Order'} · ${format(total, lang)}`
-                          : configured
-                            ? `${t.checkout.pay} · ${format(total, lang)}`
-                            : t.checkout.placeOrder}
-                    </button>
-                    <p className="summary-note">{t.checkout.secureNote}</p>
-                    <Link to="/cart" className="link-btn">
-                      <Icon name="back" size={18} /> {t.checkout.backToCart}
-                    </Link>
-                  </form>
-                </>
-              )}
-            </div>
-
-            {/* Order summary */}
-            <aside className="checkout-summary">
-              <h2 className="summary-title">{t.checkout.summary}</h2>
-              <ul className="summary-items">
-                {items.map((i) => (
-                  <li key={i.key} className="summary-item">
-                    <div className="summary-item-media">
-                      <SmartImage src={i.image} alt={pick(i.name)} />
-                      <span className="summary-item-qty">{i.quantity}</span>
+                      )}
                     </div>
-                    <div className="summary-item-name">
-                      <span>{pick(i.name)}</span>
-                      <CartVariant item={i} />
-                    </div>
-                    <bdi className="summary-item-price">{format(i.price * i.quantity, lang)}</bdi>
-                  </li>
-                ))}
-              </ul>
-              <div className="summary-row">
-                <span>{t.cart.subtotal}</span>
-                <span>{format(subtotal, lang)}</span>
-              </div>
-              <div className="summary-row">
-                <span>{t.cart.shipping}</span>
-                <span>
-                  {shipping.status === 'no_physical_shipping'
-                    ? lang === 'ar'
-                      ? 'لا يوجد شحن مادي — مجاني'
-                      : 'No physical shipping — Free'
-                    : shippingQuoteRequired
-                      ? pick(SHIPPING_MESSAGES.quoteRequired)
-                      : shipping.status === 'physical_paid'
-                        ? format(shipping.amount, lang, shipping.currency)
-                        : t.common.free}
-                </span>
-              </div>
-              <div className="summary-row total">
-                <span>{t.cart.total}</span>
-                <span>{format(total, lang)}</span>
-              </div>
-            </aside>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="btn-primary block"
+                    disabled={
+                      busy ||
+                      !rateReady ||
+                      shippingQuoteRequired ||
+                      (paymentMethod === 'online' && !configured)
+                    }
+                  >
+                    {busy
+                      ? t.checkout.processing
+                      : paymentMethod === 'cash'
+                        ? `${lang === 'ar' ? 'تأكيد الطلب نقداً' : 'Place Cash Order'} · ${quote.totalLabel}`
+                        : configured
+                          ? `${t.checkout.pay} · ${quote.totalLabel}`
+                          : t.checkout.placeOrder}
+                  </button>
+
+                  <Link to="/cart" className="link-btn">
+                    <Icon name="back" size={18} /> {t.checkout.backToCart}
+                  </Link>
+                </form>
+              </>
+            )}
           </div>
-        </section>
+        </div>
+      </section>
     </>
   );
 }

@@ -46,10 +46,11 @@ export function normalizeOrder(order = {}) {
     needsLegacyDisplayRepair(displayValue, canonicalValue)
       ? safeNumber(canonicalValue) * inferredDisplayRate
       : safeNumber(displayValue);
-  const items = Array.isArray(order.items)
-    ? order.items.map((item) => ({
+  const rawItems = order.items ?? order.order_items ?? order.items_snapshot;
+  const items = Array.isArray(rawItems)
+    ? rawItems.map((item) => ({
         id: item.id || item.productId || item.product_id || null,
-        type: item.type || item.fulfillment_type || null,
+        type: item.type || item.fulfillmentType || item.fulfillment_type || null,
         fulfillmentType: item.fulfillmentType || item.fulfillment_type || null,
         registrationId: item.registrationId || item.registration_id || null,
         sku: item.sku || null,
@@ -555,7 +556,7 @@ async function lookupCenterVisionOrder(orderNumber, email) {
     subtotal: row.subtotal,
     shippingTotal: row.shippingTotal,
     total: row.total,
-    paymentMethod: 'cash_on_delivery',
+    paymentMethod: row.paymentMethod || 'cash_on_delivery',
     paymentStatus: row.paymentStatus,
     orderStatus: row.status,
     fulfillmentStatus: row.fulfillmentStatus,
@@ -563,8 +564,10 @@ async function lookupCenterVisionOrder(orderNumber, email) {
     shipment: row.shipment || null,
     items: Array.isArray(row.lines)
       ? row.lines.map((line) => ({
-          id: line.sku,
+          id: line.productId || line.sku,
           sku: line.sku,
+          type: line.type,
+          fulfillmentType: line.fulfillmentType,
           name: line.description,
           quantity: Number(line.quantity),
           unitPrice: Number(line.unitPrice),
@@ -628,7 +631,7 @@ export async function lookupGuestOrder(orderNumber, email) {
   }
 
   const error = centerVisionError || cloud.error || local.error || null;
-  if (error && local.error) return { state: 'error', order: null, source: 'none', error };
+  if (centerVisionError || local.error) return { state: 'error', order: null, source: 'none', error };
   return { state: 'not-found', order: null, source: 'none', error };
 }
 
