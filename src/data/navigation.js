@@ -68,7 +68,6 @@ export const footerNav = {
     { to: '/shop/clothing/hoodies', label: { en: 'Hoodies', ar: 'هوديز' } },
     { to: '/shop/clothing/pants', label: { en: 'Pants', ar: 'بناطيل' } },
     { to: '/shop/clothing/fleece-sets', label: { en: 'Fleece Sets', ar: 'أطقم فليس' } },
-    { to: '/shop/clothing/socks', label: { en: 'Socks', ar: 'جوارب' } },
     { to: '/shop/accessories/bags', label: { en: 'Bags', ar: 'حقائب' } },
     { to: '/shop/accessories/socks', label: { en: 'Socks', ar: 'جوارب' } },
     { to: '/shop/accessories/balls', label: { en: 'Balls', ar: 'كرات' } },
