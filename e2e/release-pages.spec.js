@@ -115,3 +115,23 @@ test('Arabic release actions fit the narrowest viewport when type is doubled', a
   await page.keyboard.press('Tab');
   await expect(page.locator('.release-secondary')).toBeFocused();
 });
+
+test('footer and header navigation announce the current page after lazy rendering and translation', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem('lha-cookie-consent', '{}'));
+  await page.goto('/events');
+  await expect(page.locator('#route-announcer')).toHaveText('Academy events');
+  await page.locator('footer a[href="/coaches"]').click();
+  await expect(page.locator('#route-announcer')).toHaveText('Our coaches');
+  await expect(page.locator('main h1')).toBeFocused();
+  await page.locator('.desktop-nav a[href="/shop"]').press('ArrowDown');
+  await page.locator('#shop-mega-menu a[href="/shop/accessories/hats"]').click();
+  await expect(page.locator('#route-announcer')).toHaveText('Hats');
+  await page.getByRole('button', { name: 'العربية', exact: true }).click();
+  await expect(page.locator('#route-announcer')).toHaveText('قبعات');
+  await page.goBack();
+  await expect(page.locator('#route-announcer')).toHaveText('مدرّبو الأكاديمية');
+  await expect(page.locator('footer a[href$="/socks"]')).toHaveCount(1);
+});
