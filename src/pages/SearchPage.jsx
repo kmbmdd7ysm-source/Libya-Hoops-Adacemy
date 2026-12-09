@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import '../styles/search-page.css';
 import { useCatalogParams } from '../hooks/useCatalogParams';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -9,14 +11,18 @@ import EventCard from '../components/events/EventCard';
 import TrainingCard from '../components/training/TrainingCard';
 import CoachCard from '../components/coaches/CoachCard';
 import EmptyState from '../components/common/EmptyState';
+import Icon from '../components/icons/Icon';
 import { searchSite, searchFacets, searchColorLabels, searchColor } from '../utils/search';
 export default function SearchPage() {
   const { t, pick, lang } = useLanguage();
   const [params, setParams] = useCatalogParams();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const query = params.get('q') || '';
   const types = params.getAll('type');
   const colors = params.getAll('color');
   const ages = params.getAll('age');
+  const activeFilters = types.length + colors.length + ages.length;
+  const filterTitle = lang === 'ar' ? 'تصفية النتائج' : 'Filter Results';
   const R = searchSite(query, 999, { types, colors, ages });
   function update(mutate) {
     const next = new URLSearchParams(params);
@@ -62,44 +68,59 @@ export default function SearchPage() {
       <section className="section">
         <div className="container search-layout">
           <aside className="search-facets">
-            <div className="filter-head">
-              <strong>{lang === 'ar' ? 'تصفية النتائج' : 'Filter Results'}</strong>
-              <button
-                type="button"
-                disabled={!types.length && !colors.length && !ages.length}
-                onClick={() => {
-                  update((next) => ['type', 'color', 'age'].forEach((key) => next.delete(key)));
-                }}
-              >
-                {t.common.clearAll}
-              </button>
+            <button
+              className="search-filter-toggle"
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls="search-filter-controls"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <span>
+                {filterTitle}
+                {activeFilters > 0 ? ` (${activeFilters})` : ''}
+              </span>
+              <Icon name="chevron" size={16} />
+            </button>
+            <div id="search-filter-controls" className="search-filter-controls">
+              <div className="filter-head">
+                <strong>{filterTitle}</strong>
+                <button
+                  type="button"
+                  disabled={!activeFilters}
+                  onClick={() => {
+                    update((next) => ['type', 'color', 'age'].forEach((key) => next.delete(key)));
+                  }}
+                >
+                  {t.common.clearAll}
+                </button>
+              </div>
+              <Facet
+                title={lang === 'ar' ? 'القسم' : 'Category'}
+                vals={searchFacets.types}
+                active={types}
+                toggle={(v) => toggle('type', v)}
+                labels={L}
+              />
+              <Facet
+                title={lang === 'ar' ? 'العمر' : 'Age'}
+                vals={searchFacets.ages}
+                labels={{ 'All ages': pick({ en: 'All ages', ar: 'كل الأعمار' }) }}
+                active={ages}
+                toggle={(v) => toggle('age', v)}
+              />
+              <Facet
+                title={lang === 'ar' ? 'اللون' : 'Color'}
+                vals={searchFacets.colors}
+                labels={Object.fromEntries(
+                  searchFacets.colors.map((color) => [color, pick(searchColorLabels[color])]),
+                )}
+                active={colors}
+                toggle={(v) => toggle('color', v)}
+              />
             </div>
-            <Facet
-              title={lang === 'ar' ? 'القسم' : 'Category'}
-              vals={searchFacets.types}
-              active={types}
-              toggle={(v) => toggle('type', v)}
-              labels={L}
-            />
-            <Facet
-              title={lang === 'ar' ? 'العمر' : 'Age'}
-              vals={searchFacets.ages}
-              labels={{ 'All ages': pick({ en: 'All ages', ar: 'كل الأعمار' }) }}
-              active={ages}
-              toggle={(v) => toggle('age', v)}
-            />
-            <Facet
-              title={lang === 'ar' ? 'اللون' : 'Color'}
-              vals={searchFacets.colors}
-              labels={Object.fromEntries(
-                searchFacets.colors.map((color) => [color, pick(searchColorLabels[color])]),
-              )}
-              active={colors}
-              toggle={(v) => toggle('color', v)}
-            />
           </aside>
           <div className="search-result-column">
-            {!query.trim() && !types.length && !colors.length && !ages.length ? (
+            {!query.trim() && !activeFilters ? (
               <EmptyState icon="search" message={t.search.typeToSearch} />
             ) : R.total === 0 ? (
               <EmptyState icon="search" message={t.search.noResults} />
