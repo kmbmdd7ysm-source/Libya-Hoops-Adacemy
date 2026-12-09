@@ -1,7 +1,8 @@
-import { useSearchParams } from 'react-router-dom';
+import Icon from '../components/icons/Icon';
+import { useCatalogParams } from '../hooks/useCatalogParams';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
-import PageHero from '../components/common/PageHero';
+import AcademyHero from '../components/academy/AcademyHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import TrainingCard from '../components/training/TrainingCard';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
@@ -12,99 +13,106 @@ import { durationFilters, matchesTraining, trainingGoals } from '../data/trainin
 
 export default function OnlineTrainingPage() {
   const { t, pick } = useLanguage();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useCatalogParams();
   const requestedGoal = params.get('goal');
   const requestedDuration = params.get('duration');
   const goal = trainingGoals.some((item) => item.id === requestedGoal) ? requestedGoal : 'all';
-  const duration = durationFilters.some((item) => item.id === requestedDuration) ? requestedDuration : 'all';
+  const duration = durationFilters.some((item) => item.id === requestedDuration)
+    ? requestedDuration
+    : 'all';
 
   const readyPrograms = onlineTraining.filter((program) => program.available !== false);
   const upcomingPrograms = onlineTraining.filter((program) => program.available === false);
-  const filteredPrograms = readyPrograms.filter((program) => matchesTraining(program, goal, duration));
+  const filteredPrograms = readyPrograms.filter((program) =>
+    matchesTraining(program, goal, duration),
+  );
   // Keep both filters in the URL so a route remount, refresh or shared link
   // preserves the complete selection instead of silently resetting the goal.
   const changeFilter = (field, value) => {
-    setParams((current) => {
-      const next = new URLSearchParams(current);
-      if (value === 'all') next.delete(field);
-      else next.set(field, value);
-      return next;
-    }, { replace: true });
+    const next = new URLSearchParams(params);
+    if (value === 'all') next.delete(field);
+    else next.set(field, value);
+    setParams(next, { replace: true, preventScrollReset: true });
   };
   const resetFilters = () => {
-    setParams((current) => {
-      const next = new URLSearchParams(current);
-      next.delete('goal');
-      next.delete('duration');
-      return next;
-    }, { replace: true });
+    const next = new URLSearchParams(params);
+    next.delete('goal');
+    next.delete('duration');
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   return (
     <>
       <Seo title={t.training.title} description={t.training.sub} path="/online-training" />
-      <PageHero label={t.training.label} title={t.training.title} description={t.training.sub} />
+      <AcademyHero
+        scene="training"
+        image="/images/training/full-body-strength.webp"
+        title={t.training.title}
+        description={pick({
+          en: 'Choose a basketball plan by goal and duration.',
+          ar: 'اختار برنامج كرة السلة حسب هدفك والمدة اللي تناسبك.',
+        })}
+      />
       <div className="container">
         <Breadcrumbs items={[{ label: t.training.title }]} />
       </div>
 
       <section className="section training-discovery" aria-labelledby="training-ready-heading">
         <div className="container">
-          <div className="training-discovery-intro">
-            <div>
-              <p className="section-label">{pick({ en: 'FIND YOUR SYSTEM', ar: 'اختار النظام المناسب' })}</p>
-              <h2 id="training-ready-heading" className="section-title">
-                {pick({ en: 'Train for your next level.', ar: 'تدرّب للمستوى الجاي.' })}
-              </h2>
-            </div>
-            <p className="section-subtitle">
-              {pick({
-                en: 'Choose your goal, compare plan lengths, and see what’s included.',
-                ar: 'حدد هدفك، قارن مدة البرامج، وشوف شن يشمل كل برنامج.',
-              })}
-            </p>
-          </div>
-
-          {!isPaymentsConfigured() && <TrainingPaymentNotice />}
-
+          <h2 id="training-ready-heading" className="sr-only">
+            {pick({ en: 'Training programs', ar: 'برامج التدريب' })}
+          </h2>
           <div className="training-discovery-controls">
-            <div className="training-filter-block">
-              <h3 className="training-filter-heading">{pick({ en: 'Training goal', ar: 'هدف التدريب' })}</h3>
-              <div className="training-filter-options" role="group" aria-label={pick({ en: 'Filter by training goal', ar: 'فلتر حسب الهدف' })}>
-                {trainingGoals.map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    className={`training-filter-chip${goal === item.id ? ' is-active' : ''}`}
-                    aria-pressed={goal === item.id}
-                    onClick={() => changeFilter('goal', item.id)}
+            {[
+              {
+                field: 'goal',
+                value: goal,
+                options: trainingGoals,
+                label: pick({ en: 'Training goal', ar: 'هدف التدريب' }),
+              },
+              {
+                field: 'duration',
+                value: duration,
+                options: durationFilters,
+                label: pick({ en: 'Program length', ar: 'مدة البرنامج' }),
+              },
+            ].map(({ field, value, options, label }) => (
+              <div key={field} className="training-filter-block">
+                <label className="training-filter-native">
+                  <span>{label}</span>
+                  <select
+                    name={field}
+                    value={value}
+                    onChange={(e) => changeFilter(field, e.target.value)}
                   >
-                    {pick(item.label)}
-                  </button>
-                ))}
+                    {options.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {pick(item.label)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <h3 className="training-filter-heading">{label}</h3>
+                <div className="training-filter-options" role="group" aria-label={label}>
+                  {options.map((item) => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className={`training-filter-chip${value === item.id ? ' is-active' : ''}`}
+                      aria-pressed={value === item.id}
+                      onClick={() => changeFilter(field, item.id)}
+                    >
+                      {pick(item.label)}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-            <div className="training-filter-block">
-              <h3 className="training-filter-heading">{pick({ en: 'Program length', ar: 'مدة النظام' })}</h3>
-              <div className="training-filter-options" role="group" aria-label={pick({ en: 'Filter by program duration', ar: 'فلتر حسب المدة' })}>
-                {durationFilters.map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    className={`training-filter-chip${duration === item.id ? ' is-active' : ''}`}
-                    aria-pressed={duration === item.id}
-                    onClick={() => changeFilter('duration', item.id)}
-                  >
-                    {pick(item.label)}
-                  </button>
-                ))}
-              </div>
-            </div>
+            ))}
             <div className="training-filter-summary">
               <p role="status" aria-live="polite">
                 {pick({
-                  en: `${filteredPrograms.length} of ${readyPrograms.length} available systems`,
-                  ar: `${filteredPrograms.length} من ${readyPrograms.length} أنظمة متاحة`,
+                  en: `${filteredPrograms.length} of ${readyPrograms.length} programs`,
+                  ar: `${filteredPrograms.length} من ${readyPrograms.length} برامج`,
                 })}
               </p>
               {(goal !== 'all' || duration !== 'all') && (
@@ -115,26 +123,39 @@ export default function OnlineTrainingPage() {
             </div>
           </div>
 
+          {readyPrograms.length > 0 && !isPaymentsConfigured() && <TrainingPaymentNotice />}
           {filteredPrograms.length > 0 ? (
             <div className="card-grid card-grid--3 training-discovery-grid">
-              {filteredPrograms.map((program) => <TrainingCard key={program.id} program={program} duration={duration} />)}
+              {filteredPrograms.map((program, index) => (
+                <TrainingCard
+                  eager={index < 2}
+                  key={program.id}
+                  program={program}
+                  duration={duration}
+                />
+              ))}
             </div>
-          ) : (
+          ) : readyPrograms.length > 0 ? (
             <div className="training-filter-empty">
-              <p>{pick({
-                en: 'No training system offers this exact goal and duration combination.',
-                ar: 'ما فيش نظام يجمع الهدف والمدة هادو مع بعض حسب البرامج المتاحة حالياً.',
-              })}</p>
+              <p>
+                {pick({
+                  en: 'No training system offers this exact goal and duration combination.',
+                  ar: 'ما فيش برنامج يجمع الهدف والمدة اللي اخترتهم.',
+                })}
+              </p>
               <button type="button" className="btn-secondary" onClick={resetFilters}>
                 {pick({ en: 'Show all programs', ar: 'عرض كل الأنظمة' })}
               </button>
             </div>
-          )}
+          ) : null}
         </div>
       </section>
 
       {upcomingPrograms.length > 0 && (
-        <section className="section training-preview-section" aria-labelledby="training-upcoming-heading">
+        <section
+          className="section training-preview-section"
+          aria-labelledby="training-upcoming-heading"
+        >
           <div className="container">
             <h2 id="training-upcoming-heading" className="section-title">
               {pick({ en: 'In Preparation', ar: 'قيد التجهيز' })}
@@ -146,34 +167,42 @@ export default function OnlineTrainingPage() {
               })}
             </p>
             <div className="card-grid card-grid--3">
-              {upcomingPrograms.map((program) => <TrainingCard key={program.id} program={program} />)}
+              {upcomingPrograms.map((program) => (
+                <TrainingCard key={program.id} program={program} />
+              ))}
             </div>
           </div>
         </section>
       )}
 
       {suppliedTrainingPrograms.length > 0 && (
-        <section className="section section--muted training-preview-section" aria-labelledby="training-sources-heading">
+        <section
+          className="section section--muted training-preview-section"
+          aria-labelledby="training-sources-heading"
+        >
           <div className="container">
-            <h2 id="training-sources-heading" className="section-title">
-              {pick({ en: 'Training Files Under Review', ar: 'ملفات تدريب تحت المراجعة' })}
-            </h2>
-            <p className="section-subtitle">
-              {pick({
-                en: 'Source-file previews, not products for sale. Original content, distribution permission, pricing and secure delivery must be verified before release.',
-                ar: 'هذه معاينات لملفات مصدر وليست منتجات للبيع. لازم نتأكد من المحتوى الأصلي وحقوق توزيعه والسعر وطريقة التسليم الآمنة قبل الإتاحة.',
-              })}
-            </p>
-            <div className="card-grid card-grid--3">
-              {suppliedTrainingPrograms.map((program) => <TrainingCard key={program.id} program={program} />)}
-            </div>
+            <details className="academy-preview-index">
+              <summary id="training-sources-heading">
+                {pick({ en: 'Programs under review', ar: 'برامج تحت المراجعة' })}
+                <span aria-hidden="true">{suppliedTrainingPrograms.length}</span>
+                <Icon name="chevron" size={20} />
+              </summary>
+              <div className="academy-preview-list">
+                {suppliedTrainingPrograms.map((program) => (
+                  <TrainingCard key={program.id} program={program} />
+                ))}
+              </div>
+            </details>
           </div>
         </section>
       )}
 
       {readyPrograms.length === 0 && (
         <div className="container">
-          <EmptyState message={t.training.empty} action={{ label: t.common.contactUs, to: '/contact' }} />
+          <EmptyState
+            message={t.training.empty}
+            action={{ label: t.common.contactUs, to: '/contact' }}
+          />
         </div>
       )}
     </>

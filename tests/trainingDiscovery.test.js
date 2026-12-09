@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { events, isEventEnded } from '../src/data/events';
+import { getSearchSuggestions, searchSite } from '../src/utils/search';
 import { onlineTraining, suppliedTrainingPrograms } from '../src/data/onlineTraining.js';
 import {
   trainingDurationIds,
+  trainingOption,
+  trainingSelection,
   trainingGoal,
   matchesTraining,
   listedPrices,
@@ -60,4 +64,41 @@ describe('online training uses exact source duration/price options', () => {
       expect(matchesTraining(program, 'all', 'all')).toBe(false);
     }
   });
+});
+
+describe('facts belong to the selected purchase period', () => {
+  it('distinguishes monthly access from the full annual Flight system', () => {
+    const flight = find('vert-code-elite');
+    expect(trainingSelection(flight, trainingOption(flight, 'monthly'))).toMatchObject({
+      price: 25,
+      sessions: undefined,
+    });
+    expect(trainingSelection(flight, trainingOption(flight, 'annual'))).toMatchObject({
+      price: 280,
+      sessions: 260,
+    });
+    expect(trainingOption(flight, 'obsolete').id).toBe('monthly');
+  });
+  it('uses the selected Build resources and keeps fixed-duration session totals', () => {
+    const build = find('full-body-strength');
+    expect(trainingSelection(build, trainingOption(build, 'one-month')).resources.en).toEqual([]);
+    expect(trainingSelection(build, trainingOption(build, 'three-months')).resources.en).toEqual([
+      '3-month track',
+    ]);
+    expect(trainingSelection(find('full-week-legs'), null)).toMatchObject({
+      price: 55,
+      sessions: 24,
+    });
+  });
+});
+
+it('search results and suggestions exclude unpublished events, and closed registration keeps its date', () => {
+  const unconfirmed = events.find((e) => !e.verified);
+  expect(searchSite(unconfirmed.title.en).events).not.toContain(unconfirmed);
+  expect(getSearchSuggestions(unconfirmed.title.en).some((item) => item.item === unconfirmed)).toBe(
+    false,
+  );
+  const future = { status: 'closed', startDate: '2027-03-02', endDate: '2027-03-05' };
+  expect(isEventEnded(future, '2027-03-03')).toBe(false);
+  expect(isEventEnded(future, '2027-03-06')).toBe(true);
 });

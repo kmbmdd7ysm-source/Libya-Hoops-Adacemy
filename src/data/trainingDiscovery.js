@@ -69,3 +69,20 @@ export const listedPrices = (program) => {
     ? options.map(({ id, label, duration, price }) => ({ id, label, duration, price }))
     : [{ id: 'standard', label: null, duration: program.duration, price: program.price }];
 };
+
+export function trainingOption(program, id) {
+  const options = program.purchaseOptions ?? [];
+  return options.find((option) => option.id === id) || options[0] || null;
+}
+
+// The catalog describes some complete systems across several access periods.
+// A session total belongs to a tier only when the catalog explicitly assigns it.
+export function trainingSelection(program, option) {
+  return {
+    duration: option?.duration || option?.label || program.duration,
+    price: option?.price ?? program.price,
+    compareAt: option ? option.compareAt : program.compareAt,
+    sessions: option ? option.sessions : program.sessions,
+    resources: option?.includedResources || program.includedResources,
+  };
+}

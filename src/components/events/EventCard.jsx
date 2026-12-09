@@ -11,7 +11,7 @@ export default function EventCard({ event, eager = false }) {
   const to = `/events/${event.slug}`;
   const comingSoon = event.comingSoon === true;
   const ended = !comingSoon && isEventEnded(event);
-  const full = event.remaining <= 0 && !ended;
+  const full = !ended && (event.status === 'full' || event.remaining === 0);
   return (
     <article className="event-card">
       <Link to={to} className="event-card-media" aria-label={pick(event.title)}>
@@ -28,7 +28,7 @@ export default function EventCard({ event, eager = false }) {
           {comingSoon && <Badge tone="limited">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</Badge>}
           {!comingSoon && ended && <Badge tone="sold">{t.events.ended}</Badge>}
           {!comingSoon && full && <Badge tone="limited">{t.events.full}</Badge>}
-          {!comingSoon && !ended && !full && event.price === 0 && <Badge tone="free">{t.badge.free}</Badge>}
+          {!comingSoon && !ended && !full && !canRegister(event) && <Badge tone="limited">{t.events.closed}</Badge>}
         </div>
       </Link>
       <div className="event-card-body">
@@ -46,7 +46,7 @@ export default function EventCard({ event, eager = false }) {
         </ul>}
         <div className="event-card-foot">
           {comingSoon ? (
-            <span className="event-free">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
+            <Link to={to}>{t.common.viewDetails}</Link>
           ) : event.price > 0 ? (
             <Price amount={event.price} size="sm" />
           ) : (

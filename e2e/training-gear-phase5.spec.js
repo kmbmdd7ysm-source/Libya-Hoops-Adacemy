@@ -7,17 +7,8 @@ for (const lang of ['en', 'ar']) {
     await page.goto('/online-training');
     const training = page.locator('.training-discovery');
     await expect(training.locator('.training-card')).toHaveCount(10);
-    const groups = training.locator('.training-filter-options');
-
-    // A skill system is four weeks and cannot masquerade as a three-month plan.
-    await groups
-      .nth(0)
-      .getByRole('button', { name: lang === 'ar' ? 'مهارات كرة السلة' : 'Basketball Skills' })
-      .click();
-    await groups
-      .nth(1)
-      .getByRole('button', { name: lang === 'ar' ? '3 أشهر' : '3 Months' })
-      .click();
+    await training.locator('select[name="goal"]').selectOption('skills');
+    await training.locator('select[name="duration"]').selectOption('3m');
     await expect(training.locator('.training-card')).toHaveCount(0);
     await expect(training.locator('.training-filter-empty')).toBeVisible();
     await training.locator('.training-filter-empty button').click();

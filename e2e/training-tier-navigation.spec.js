@@ -18,8 +18,7 @@ for (const [locale, width] of [
     await page.addInitScript((lang) => localStorage.setItem('lha-language', lang), locale);
     await page.goto('/online-training');
     await dismissCookie(page);
-    const durations = page.locator('.training-filter-options').nth(1);
-    await durations.getByRole('button', { name: locale === 'ar' ? '3 أشهر' : '3 Months' }).click();
+    await page.locator('select[name="duration"]').selectOption('3m');
     const card = page.locator('.training-discovery .training-card').filter({ hasText: 'LHA Base' });
     await expect(card.locator('.training-card-plans li')).toHaveCount(1);
     await expect(card.locator('.training-card-plans')).toContainText('40');

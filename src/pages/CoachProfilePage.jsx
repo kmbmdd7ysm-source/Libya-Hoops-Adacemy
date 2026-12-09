@@ -72,7 +72,7 @@ export default function CoachProfilePage() {
         <Breadcrumbs items={crumbs} />
       </div>
 
-      <section className="section detail-hero">
+      <section className="section detail-hero academy-profile-detail">
         <div className="container detail-hero-grid">
           <div className="detail-media">
             <SmartImage

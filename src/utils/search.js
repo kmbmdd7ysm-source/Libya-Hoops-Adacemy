@@ -2,7 +2,7 @@ import { categories } from '../data/categories';
 import { products } from '../data/products';
 import { enabledPrograms } from '../data/programs';
 import { onlineTraining } from '../data/onlineTraining';
-import { events } from '../data/events';
+import { publishedEvents } from '../data/events';
 import { availableCoaches } from '../data/coaches';
 
 export const SEARCH_PAGES = [
@@ -32,7 +32,7 @@ export const SEARCH_PAGES = [
   },
   {
     type: 'page',
-    title: { en: 'Online Training', ar: 'التدريب عبر الإنترنت' },
+    title: { en: 'Online Training', ar: 'التدريب أونلاين' },
     to: '/online-training',
     keywords: { en: ['remote training'], ar: ['تدريب عن بعد'] },
   },
@@ -66,7 +66,7 @@ export const POPULAR_SEARCHES = [
   { id: 'coaches', query: { en: 'Coaches', ar: 'المدربون' }, to: '/coaches' },
   {
     id: 'online-training',
-    query: { en: 'Online Training', ar: 'التدريب عبر الإنترنت' },
+    query: { en: 'Online Training', ar: 'التدريب أونلاين' },
     to: '/online-training',
   },
 ];
@@ -149,7 +149,7 @@ function suggestionCandidates() {
       item,
     }),
   );
-  events.forEach((item) =>
+  publishedEvents().forEach((item) =>
     out.push({
       id: `event:${item.slug}`,
       type: 'event',
@@ -267,7 +267,7 @@ export function searchSite(query = '', limit = 999, filters = {}) {
         .slice(0, limit)
     : [];
   const eventsR = allow('events')
-    ? events
+    ? publishedEvents()
         .filter((item) =>
           hit(
             query,

@@ -3,7 +3,7 @@ import { useLanguage } from '../context/LanguageContext';
 import SmartImage from '../components/common/SmartImage';
 import Price from '../components/common/Price';
 import Icon from '../components/icons/Icon';
-import { trainingDetailPath } from '../data/trainingDiscovery';
+import { trainingDetailPath, trainingOption, trainingSelection } from '../data/trainingDiscovery';
 import ProductCard from '../components/shop/ProductCard';
 import { products, featuredProducts, newArrivals } from '../data/products';
 import { featuredTraining, onlineTraining } from '../data/onlineTraining';
@@ -42,24 +42,68 @@ export default function HomeDeferredContent() {
       {training.length > 0 && (
         <section className="edition-training" aria-labelledby="edition-training-title">
           <header className="edition-heading">
-            <h2 id="edition-training-title">{pick({ en: 'Online training', ar: 'التدريب أونلاين' })}</h2>
-            <Link to="/online-training">{pick({ en: 'All programs', ar: 'كل البرامج' })}<Icon name="arrow" size={18} /></Link>
+            <h2 id="edition-training-title">
+              {pick({ en: 'Online training', ar: 'التدريب أونلاين' })}
+            </h2>
+            <Link to="/online-training">
+              {pick({ en: 'All programs', ar: 'كل البرامج' })}
+              <Icon name="arrow" size={18} />
+            </Link>
           </header>
           <div className="edition-plans">
             {training.map((program) => {
-              const option = program.purchaseOptions?.length ? program.purchaseOptions.reduce((lowest, next) => next.price < lowest.price ? next : lowest) : null;
+              const option = trainingOption(program);
+              const to = trainingDetailPath(program, option?.id);
+              const selection = trainingSelection(program, option);
               return (
-                <Link className="edition-plan" key={program.id} to={trainingDetailPath(program, option?.id)}>
-                  <SmartImage src={program.coverImage} alt="" width={960} height={660} />
+                <article
+                  className="edition-plan"
+                  data-training={program.slug}
+                  data-catalog-entry={program.id}
+                  key={program.id}
+                >
+                  <Link
+                    to={to}
+                    className="edition-plan-photo"
+                    data-catalog-link="photo"
+                    aria-label={pick(program.title)}
+                  >
+                    <SmartImage src={program.coverImage} alt="" width={960} height={660} />
+                  </Link>
                   <div className="edition-plan-copy">
                     <p>{pick(program.outcomes)?.[0]}</p>
-                    <h3><bdi>{pick(program.title)}</bdi></h3>
-                    <div className="edition-plan-meta">
-                      <span>{pick(option?.duration || program.duration)}</span>
-                      <Price amount={option?.price ?? program.price} size="sm" />
-                    </div>
+                    <h3>
+                      <Link to={to} data-catalog-link="name">
+                        <bdi>{pick(program.title)}</bdi>
+                      </Link>
+                    </h3>
+                    {program.purchaseOptions?.length ? (
+                      <div
+                        className="edition-plan-lengths"
+                        role="group"
+                        aria-label={pick({ en: 'Program options', ar: 'مدد البرنامج' })}
+                      >
+                        {program.purchaseOptions.map((tier) => (
+                          <Link
+                            key={tier.id}
+                            to={trainingDetailPath(program, tier.id)}
+                            data-catalog-link={tier.id}
+                          >
+                            <bdi>{pick(tier.duration || tier.label)}</bdi>
+                            <Price amount={tier.price} size="sm" />
+                            <Icon name="arrow" size={17} />
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <Link to={to} className="edition-plan-meta" data-catalog-link="details">
+                        <bdi>{pick(selection.duration)}</bdi>
+                        <Price amount={selection.price} size="sm" />
+                        <Icon name="arrow" size={17} />
+                      </Link>
+                    )}
                   </div>
-                </Link>
+                </article>
               );
             })}
           </div>
@@ -69,15 +113,24 @@ export default function HomeDeferredContent() {
         <section className="edition-gear" aria-labelledby="edition-gear-title">
           <header className="edition-heading">
             <h2 id="edition-gear-title">{pick({ en: 'Academy gear', ar: 'منتجات الأكاديمية' })}</h2>
-            <Link to="/shop">{pick({ en: 'Visit the store', ar: 'ادخل للمتجر' })}<Icon name="arrow" size={18} /></Link>
+            <Link to="/shop">
+              {pick({ en: 'Visit the store', ar: 'ادخل للمتجر' })}
+              <Icon name="arrow" size={18} />
+            </Link>
           </header>
-          <div className="edition-shelf">{gear.map((product) => <ProductCard key={product.id} product={product} editorial />)}</div>
-
+          <div className="edition-shelf">
+            {gear.map((product) => (
+              <ProductCard key={product.id} product={product} editorial />
+            ))}
+          </div>
         </section>
       )}
       <Link className="edition-story" to="/about">
         <img src="/images/programs/youth-development.webp" alt="" loading="lazy" />
-        <span>{pick({ en: 'Our academy', ar: 'قصّة الأكاديمية' })}<Icon name="arrow" /></span>
+        <span>
+          {pick({ en: 'Our academy', ar: 'قصّة الأكاديمية' })}
+          <Icon name="arrow" />
+        </span>
       </Link>
     </div>
   );
