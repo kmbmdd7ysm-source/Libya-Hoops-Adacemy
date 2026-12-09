@@ -85,7 +85,7 @@ test('source previews and academy destinations lead to published content', async
     ).toHaveValue(type);
   }
   await page.goto('/about');
-  await page.locator('.academy-hero-actions a[href="/programs"]').click();
+  await page.locator('.story-index a[href="/programs"]').click();
   await page.locator('.court-program-groups button').nth(3).click();
   await expect(page.locator('.court-program-card')).toHaveCount(4);
   await page.locator('.court-program-card .program-card-link').first().click();

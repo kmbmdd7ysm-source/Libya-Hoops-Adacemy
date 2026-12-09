@@ -6,6 +6,13 @@ import Accordion from '../components/common/Accordion';
 import EmptyState from '../components/common/EmptyState';
 import { faqCategories, allFaqs } from '../data/faqs';
 
+const destinations = {
+  shipping: ['/shipping-returns', { en: 'Shipping and returns', ar: 'الشحن والإرجاع' }],
+  returns: ['/refund-policy', { en: 'Refund policy', ar: 'سياسة الاسترداد' }],
+  sizing: ['/size-guide', { en: 'Open the size guide', ar: 'افتح دليل المقاسات' }],
+  orders: ['/contact?type=order', { en: 'Ask about an order', ar: 'استفسر عن طلب' }],
+};
+
 export default function FaqPage() {
   const { t, pick } = useLanguage();
 
@@ -46,7 +53,10 @@ export default function FaqPage() {
                 <Accordion
                   items={cat.items.map((item) => ({
                     title: pick(item.q),
-                    content: <p>{pick(item.a)}</p>,
+                    content: <>
+                      <p>{pick(item.a)}</p>
+                      {destinations[cat.key] && <Link className="inline-link faq-answer-link" to={destinations[cat.key][0]}>{pick(destinations[cat.key][1])}</Link>}
+                    </>,
                   }))}
                 />
               </div>

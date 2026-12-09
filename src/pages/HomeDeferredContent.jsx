@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import SmartImage from '../components/common/SmartImage';
 import Price from '../components/common/Price';
+import { storyCover } from '../data/academyStory';
 import Icon from '../components/icons/Icon';
 import { trainingDetailPath, trainingOption, trainingSelection } from '../data/trainingDiscovery';
 import ProductCard from '../components/shop/ProductCard';
@@ -126,9 +127,9 @@ export default function HomeDeferredContent() {
         </section>
       )}
       <Link className="edition-story" to="/about">
-        <img src="/images/programs/youth-development.webp" alt="" loading="lazy" />
+        <img src={storyCover} width="1312" height="816" alt="" loading="lazy" />
         <span>
-          {pick({ en: 'Our academy', ar: 'قصّة الأكاديمية' })}
+          {pick({ en: 'About the academy', ar: 'عن الأكاديمية' })}
           <Icon name="arrow" />
         </span>
       </Link>

@@ -44,8 +44,8 @@ export default function PurchaseActions({
       >
         <span>
           {pick({
-            en: favorite ? 'Saved' : 'Favorite',
-            ar: favorite ? 'في المفضلة' : 'المفضلة',
+            en: favorite ? 'Saved' : 'Save to favorites',
+            ar: favorite ? 'في المفضلة' : 'احفظ في المفضلة',
           })}
         </span>
         <Icon name="heart" size={24} />

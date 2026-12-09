@@ -41,15 +41,15 @@ export const releaseCopy = {
   coaches: {
     title: { en: 'Our coaches', ar: 'مدرّبو الأكاديمية' },
     description: {
-      en: 'Meet the people behind the training. Their profiles and specialties will be here when the roster is announced.',
-      ar: 'هنا تتعرّف على الناس اللي ورا التدريب. مع إعلان طاقم الأكاديمية، تلقى نبذة عن كل مدرّب وتخصّصه.',
+      en: 'Coach profiles and specialties will appear with the roster.',
+      ar: 'مع إعلان الطاقم تلقى هنا مسيرة كل مدرّب وتخصّصه.',
     },
   },
   events: {
     title: { en: 'Academy events', ar: 'فعاليات الأكاديمية' },
     description: {
-      en: 'The next time we hit the court together, you’ll find the date, location and registration details here.',
-      ar: 'أول ما يتأكّد موعد الفعالية الجاية، تلقى هنا اليوم والملعب وكيف تسجّل.',
+      en: 'Find dates, courts and registration here once events are confirmed.',
+      ar: 'تلقى هنا الموعد والملعب وطريقة التسجيل مع إعلان كل فعالية.',
     },
   },
   programs: {
@@ -65,8 +65,8 @@ export const releaseCopy = {
     },
   },
   emptyCollection: {
-    en: 'The first pieces in this collection will appear here. Explore the rest of the shop in the meantime.',
-    ar: 'أول قطع المجموعة تلقاها هنا وقت نزولها. تقدر توا تشوف باقي المتجر.',
+    en: 'The first pieces will appear here at release.',
+    ar: 'تلقى هنا أول قطع المجموعة وقت نزولها.',
   },
   previewCollection: {
     en: 'Preview the collection ahead of its release. Ordering opens when the pieces are available.',

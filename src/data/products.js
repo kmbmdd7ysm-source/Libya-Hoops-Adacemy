@@ -77,7 +77,7 @@ export const products = [
     slug: 'all-i-know-is-win-tee',
     sku: 'LHA-TEE-WIN',
     name: { en: 'LHA Win Tee', ar: 'LHA Win Tee' },
-    description: { en: 'Short-sleeve tee featuring the supplied “All I Know Is Win” LHA front graphic and a clean back.', ar: 'تيشيرت قصير الأكمام بطباعة LHA «كل ما أعرفه هو الفوز» في الأمام وظهر سادة.' },
+    description: { en: '“All I Know Is Win” across the front. Short sleeves and a plain back.', ar: 'عبارة «All I Know Is Win» على الصدر، مع أكمام قصيرة وظهر سادة.' },
     category: 'clothing', subcategory: 't-shirts', productType: 'T-Shirt', price: 20,
     colors: [
       { ...C.black, image: '/images/products/all-i-know-is-win-tee-black.webp' },
@@ -85,13 +85,13 @@ export const products = [
     ],
     stockPerVariant: 12, material: { en: 'Performance cotton blend', ar: 'مزيج قطني للأداء' },
     fit: { en: 'Regular athletic fit', ar: 'قصة رياضية عادية' }, care: { en: 'Machine wash cold, wash inside out.', ar: 'يُغسل بارداً ومقلوباً.' },
-    features: { en: ['Supplied LHA front graphic', 'Clean back', 'Short sleeves'], ar: ['طباعة LHA المرفقة في الأمام', 'ظهر سادة', 'أكمام قصيرة'] },
+    features: { en: ['LHA front print', 'Clean back', 'Short sleeves'], ar: ['طباعة LHA في الأمام', 'ظهر سادة', 'أكمام قصيرة'] },
     sizeGuide: 't-shirts', newArrival: true, image: '/images/products/all-i-know-is-win-tee-black.webp', related: ['p015','p016','p020'],
   }),
   product({
     id: 'p015', slug: 'hoops-for-troops-tee', sku: 'LHA-TEE-TROOPS',
     name: { en: 'LHA Troops Tee', ar: 'LHA Troops Tee' },
-    description: { en: 'Performance tee with the supplied Hoops for Troops artwork and a clean back.', ar: 'تيشيرت أداء بتصميم Hoops for Troops المرفق وظهر سادة.' },
+    description: { en: 'The Hoops for Troops print on a training tee with a plain back.', ar: 'تيشيرت تدريب بطبعة Hoops for Troops على الصدر وظهر سادة.' },
     category: 'clothing', subcategory: 't-shirts', productType: 'Performance T-Shirt', price: 20,
     colors: [
       { ...C.black, image: '/images/products/hoops-for-troops-tee-black.webp' },
@@ -99,59 +99,59 @@ export const products = [
     ],
     stockPerVariant: 12, material: { en: 'Moisture-wicking performance knit', ar: 'نسيج أداء طارد للرطوبة' },
     fit: { en: 'Athletic fit', ar: 'قصة رياضية' }, care: { en: 'Machine wash cold, do not iron print.', ar: 'يُغسل بارداً، ولا تُكوى الطباعة.' },
-    features: { en: ['Supplied Hoops for Troops artwork', 'Dri-Fit hem detail', 'Clean back'], ar: ['تصميم Hoops for Troops المرفق', 'تفصيل Dri-Fit عند الحافة', 'ظهر سادة'] },
+    features: { en: ['Hoops for Troops print', 'Dri-Fit hem detail', 'Clean back'], ar: ['تصميم Hoops for Troops', 'تفصيل Dri-Fit عند الحافة', 'ظهر سادة'] },
     sizeGuide: 't-shirts', newArrival: true, image: '/images/products/hoops-for-troops-tee-black.webp', related: ['p014','p016','p020'],
   }),
   product({
     id: 'p016', slug: 'hoopers-performance-tee', sku: 'LHA-TEE-HOOPERS',
     name: { en: 'LHA Hoopers Tee', ar: 'LHA Hoopers Tee' },
-    description: { en: 'Black performance tee featuring the supplied Hoopers badge artwork, Dri-Fit detail and woven lower label.', ar: 'تيشيرت أداء أسود بتصميم هوبرز المرفق وتفصيل Dri-Fit والملصق السفلي المنسوج.' },
+    description: { en: 'A black training tee with the Hoopers badge, Dri-Fit detail and a woven label at the hem.', ar: 'تيشيرت تدريب أسود بشارة هوبرز وتفصيل Dri-Fit وملصق منسوج عند الحافة.' },
     category: 'clothing', subcategory: 't-shirts', productType: 'Performance T-Shirt', price: 20,
     colors: [
       { ...C.black, image: '/images/products/hoopers-performance-tee-black.webp' },
       { ...C.grey, image: '/images/products/hoopers-performance-tee-grey.webp' },
     ], stockPerVariant: 12,
     material: { en: 'Quick-dry performance polyester', ar: 'بوليستر أداء سريع الجفاف' }, fit: { en: 'Athletic fit', ar: 'قصة رياضية' },
-    care: { en: 'Machine wash cold, hang dry.', ar: 'يُغسل بارداً ويُجفف بالتعليق.' }, features: { en: ['Supplied Hoopers badge graphic','Dri-Fit detail','Woven lower label'], ar: ['تصميم شارة هوبرز المرفق','تفصيل Dri-Fit','ملصق سفلي منسوج'] },
+    care: { en: 'Machine wash cold, hang dry.', ar: 'يُغسل بارداً ويُجفف بالتعليق.' }, features: { en: ['Hoopers badge','Dri-Fit detail','Woven lower label'], ar: ['تصميم شارة هوبرز','تفصيل Dri-Fit','ملصق سفلي منسوج'] },
     sizeGuide: 't-shirts', newArrival: true, image: '/images/products/hoopers-performance-tee-black.webp', related: ['p017','p018','p015'],
   }),
   product({
     id: 'p017', slug: 'hoopers-long-sleeve-performance', sku: 'LHA-LS-HOOPERS',
     name: { en: 'LHA Hoopers Long Sleeve', ar: 'LHA Hoopers Long Sleeve' },
-    description: { en: 'Grey long-sleeve performance top featuring the supplied Hoopers badge artwork.', ar: 'قميص أداء رمادي طويل الأكمام بتصميم هوبرز المرفق.' },
+    description: { en: 'A grey long-sleeve training top with the Hoopers badge.', ar: 'قميص تدريب رمادي بأكمام طويلة وشارة Hoopers.' },
     category: 'clothing', subcategory: 'tops', productType: 'Long Sleeve Performance Top', price: 22,
     colors: [
       { ...C.grey, image: '/images/products/hoopers-long-sleeve-performance-grey.webp' },
       { ...C.black, image: '/images/products/hoopers-long-sleeve-performance-black.webp' },
     ], stockPerVariant: 10,
     material: { en: 'Quick-dry stretch performance knit', ar: 'نسيج أداء مرن سريع الجفاف' }, fit: { en: 'Athletic fit', ar: 'قصة رياضية' }, care: { en: 'Machine wash cold, hang dry.', ar: 'يُغسل بارداً ويُجفف بالتعليق.' },
-    features: { en: ['Long sleeves','Supplied Hoopers badge graphic','Dri-Fit detail'], ar: ['أكمام طويلة','تصميم شارة هوبرز المرفق','تفصيل Dri-Fit'] },
+    features: { en: ['Long sleeves','Hoopers badge','Dri-Fit detail'], ar: ['أكمام طويلة','تصميم شارة هوبرز','تفصيل Dri-Fit'] },
     sizeGuide: 'tops', newArrival: true, image: '/images/products/hoopers-long-sleeve-performance-grey.webp', related: ['p016','p019','p015'],
   }),
   product({
     id: 'p018', slug: 'lha-performance-shorts', sku: 'LHA-SHT-PERF',
-    name: { en: 'LHA Court Shorts', ar: 'LHA Court Shorts' }, description: { en: 'Black performance shorts with the supplied white LHA logo.', ar: 'شورت أداء أسود بشعار LHA الأبيض.' },
+    name: { en: 'LHA Court Shorts', ar: 'LHA Court Shorts' }, description: { en: 'Black court shorts with an elastic waist and the LHA mark in white.', ar: 'شورت ملعب أسود بخصر مطاطي وشعار LHA بالأبيض.' },
     category: 'clothing', subcategory: 'shorts', productType: 'Performance Shorts', price: 17,
     colors: [{ ...C.black, image: '/images/products/lha-performance-shorts-black.webp' }], stockPerVariant: 12,
     material: { en: 'Quick-dry performance polyester', ar: 'بوليستر أداء سريع الجفاف' }, fit: { en: 'Regular basketball fit', ar: 'قصة كرة سلة عادية' }, care: { en: 'Machine wash cold, hang dry.', ar: 'يُغسل بارداً ويُجفف بالتعليق.' },
-    features: { en: ['Elastic waistband','Supplied LHA logo','Clean back'], ar: ['خصر مطاطي','شعار LHA المرفق','ظهر سادة'] }, sizeGuide: 'shorts', newArrival: true,
+    features: { en: ['Elastic waistband','LHA logo','Clean back'], ar: ['خصر مطاطي','شعار LHA','ظهر سادة'] }, sizeGuide: 'shorts', newArrival: true,
     image: '/images/products/lha-performance-shorts-black.webp', related: ['p016','p019','p029'],
   }),
   product({
     id: 'p019', slug: 'lha-logo-performance-tee', sku: 'LHA-TEE-LOGO',
-    name: { en: 'LHA Icon Tee', ar: 'LHA Icon Tee' }, description: { en: 'Performance tee with a centered LHA logo and clean back.', ar: 'تيشيرت أداء بشعار LHA في المنتصف وظهر سادة.' },
+    name: { en: 'LHA Icon Tee', ar: 'LHA Icon Tee' }, description: { en: 'The LHA mark centered on the chest. A training tee with a plain back.', ar: 'شعار LHA يتوسّط الصدر على تيشيرت تدريب بظهر سادة.' },
     category: 'clothing', subcategory: 't-shirts', productType: 'Performance T-Shirt', price: 20,
     colors: [
       { ...C.black, image: '/images/products/lha-logo-performance-tee-black.webp' },
       { ...C.grey, image: '/images/products/lha-logo-performance-tee-grey.webp' },
     ], stockPerVariant: 12,
     material: { en: 'Quick-dry performance polyester', ar: 'بوليستر أداء سريع الجفاف' }, fit: { en: 'Athletic fit', ar: 'قصة رياضية' }, care: { en: 'Machine wash cold, hang dry.', ar: 'يُغسل بارداً ويُجفف بالتعليق.' },
-    features: { en: ['Centered supplied LHA logo','Dri-Fit hem detail','Clean back'], ar: ['شعار LHA المرفق في المنتصف','تفصيل Dri-Fit عند الحافة','ظهر سادة'] },
+    features: { en: ['Centered LHA logo','Dri-Fit hem detail','Clean back'], ar: ['شعار LHA في المنتصف','تفصيل Dri-Fit عند الحافة','ظهر سادة'] },
     sizeGuide: 't-shirts', newArrival: true, image: '/images/products/lha-logo-performance-tee-black.webp', related: ['p016','p017','p018'],
   }),
   product({
     id: 'p020', slug: 'libya-hoops-academy-tee', sku: 'LHA-TEE-ACADEMY',
-    name: { en: 'LHA Academy Tee', ar: 'LHA Academy Tee' }, description: { en: 'Clean short-sleeve tee with bold Libya Hoops Academy typography.', ar: 'تيشيرت قصير الأكمام بطباعة أكاديمية ليبيا هوبس الواضحة.' },
+    name: { en: 'LHA Academy Tee', ar: 'LHA Academy Tee' }, description: { en: 'The academy name in bold type on a short-sleeve tee.', ar: 'اسم الأكاديمية بحروف عريضة على تيشيرت قصير الأكمام.' },
     category: 'clothing', subcategory: 't-shirts', productType: 'T-Shirt', price: 20,
     colors: [
       { ...C.black, image: '/images/products/libya-hoops-academy-tee-black.webp' },
@@ -162,7 +162,7 @@ export const products = [
   }),
   product({
     id: 'p021', slug: 'lha-chest-logo-tank', sku: 'LHA-TANK-CHEST',
-    name: { en: 'LHA Pro Tank', ar: 'LHA Pro Tank' }, description: { en: 'Fitted performance tank with a compact LHA chest logo.', ar: 'قميص أداء ضيق بدون أكمام بشعار LHA صغير على الصدر.' },
+    name: { en: 'LHA Pro Tank', ar: 'LHA Pro Tank' }, description: { en: 'A close-fitting training tank with a small LHA mark on the chest.', ar: 'قميص تدريب بلا أكمام، بقصّة ملاصقة للجسم وشعار LHA صغير على الصدر.' },
     category: 'clothing', subcategory: 'compression', productType: 'Performance Tank', price: 16,
     colors: [
       { ...C.white, image: '/images/products/lha-chest-logo-tank-white.webp' },
@@ -173,7 +173,7 @@ export const products = [
   }),
   product({
     id: 'p022', slug: 'lha-center-logo-tank', sku: 'LHA-TANK-CENTER',
-    name: { en: 'LHA Pro Logo Tank', ar: 'LHA Pro Logo Tank' }, description: { en: 'Fitted performance tank with a centered LHA logo.', ar: 'قميص أداء ضيق بدون أكمام بشعار LHA في المنتصف.' },
+    name: { en: 'LHA Pro Logo Tank', ar: 'LHA Pro Logo Tank' }, description: { en: 'A close-fitting training tank with the LHA mark centered on the chest.', ar: 'قميص تدريب بلا أكمام، بقصّة ملاصقة للجسم وشعار LHA في منتصف الصدر.' },
     category: 'clothing', subcategory: 'compression', productType: 'Performance Tank', price: 16,
     colors: [
       { ...C.white, image: '/images/products/lha-center-logo-tank-white.webp' },
@@ -184,7 +184,7 @@ export const products = [
   }),
   product({
     id: 'p023', slug: 'lha-compression-long-sleeve', sku: 'LHA-COMP-LS',
-    name: { en: 'LHA Pro Long Sleeve', ar: 'LHA Pro Long Sleeve' }, description: { en: 'Long-sleeve compression top with a centered LHA logo.', ar: 'قميص ضاغط طويل الأكمام بشعار LHA في المنتصف.' },
+    name: { en: 'LHA Pro Long Sleeve', ar: 'LHA Pro Long Sleeve' }, description: { en: 'A long-sleeve compression layer with the LHA mark at the center of the chest.', ar: 'قميص ضاغط بأكمام طويلة وشعار LHA في منتصف الصدر.' },
     category: 'clothing', subcategory: 'compression', productType: 'Compression Top', price: 17,
     colors: [
       { ...C.white, image: '/images/products/lha-compression-long-sleeve-white.webp' },
@@ -200,8 +200,8 @@ export const products = [
     sku: 'LHA-CMP-FULL',
     name: { en: 'LHA Pro Tights', ar: 'LHA Pro Tights' },
     description: {
-      en: 'Full-length compression tights with a secure performance waistband and LHA lower-leg logo.',
-      ar: 'بنطال ضاغط كامل الطول بخصر رياضي ثابت وشعار LHA أسفل الساق.',
+      en: 'Full-length compression tights with a firm waistband and the LHA mark on the lower leg.',
+      ar: 'بنطال ضاغط بطول الساق، بخصر ثابت وشعار LHA فوق الكاحل.',
     },
     category: 'clothing',
     subcategory: 'compression',
@@ -231,8 +231,8 @@ export const products = [
     sku: 'LHA-CMP-ONELEG',
     name: { en: 'LHA Pro One-Leg Tights', ar: 'LHA Pro One-Leg Tights' },
     description: {
-      en: 'Asymmetric one-leg compression tights designed for basketball movement, support and layering.',
-      ar: 'بنطال ضاغط غير متماثل بساق واحدة مصمم لحركة كرة السلة والدعم والارتداء تحت الزي.',
+      en: 'One full compression leg and one short leg, cut to layer under court shorts.',
+      ar: 'بنطال ضاغط بساق طويلة وأخرى قصيرة، يُلبس تحت شورت الملعب.',
     },
     category: 'clothing',
     subcategory: 'compression',
@@ -262,8 +262,8 @@ export const products = [
     sku: 'LHA-TEE-SLEEVE',
     name: { en: 'LHA Pro Tee', ar: 'LHA Pro Tee' },
     description: {
-      en: 'Fitted short-sleeve performance tee with clean front and back panels and LHA logos on both sleeves.',
-      ar: 'تيشيرت أداء ضيق قصير الأكمام بواجهة وظهر سادة وشعارات LHA على كلا الكمين.',
+      en: 'LHA marks on both sleeves leave the front and back of this fitted tee plain.',
+      ar: 'تيشيرت بقصّة ملاصقة للجسم. شعار LHA على كل كمّ والصدر والظهر سادة.',
     },
     category: 'clothing',
     subcategory: 'compression',
@@ -294,8 +294,8 @@ export const products = [
     sku: 'LHA-BAG-ELITE',
     name: { en: 'LHA Elite Pack', ar: 'LHA Elite Pack' },
     description: {
-      en: 'Premium basketball backpack with a structured base, multiple zip compartments, side bottle pocket and bold ELITE branding.',
-      ar: 'حقيبة ظهر فاخرة لكرة السلة بقاعدة ثابتة، وجيوب متعددة بسحّاب، وجيب جانبي للزجاجة، وتصميم ELITE بارز.',
+      en: 'A basketball backpack with a structured base, zipped compartments and a side pocket for your bottle. ELITE lettering on the front.',
+      ar: 'حقيبة كرة سلّة بقاعدة ثابتة وجيوب بسحّاب وجيب جانبي للقارورة. على الواجهة كلمة ELITE.',
     },
     category: 'accessories',
     subcategory: 'bags',
@@ -325,8 +325,8 @@ export const products = [
     sku: 'LHA-BAG-ACADEMY',
     name: { en: 'LHA Academy Pack', ar: 'LHA Academy Pack' },
     description: {
-      en: 'Clean everyday academy backpack with a spacious main compartment, front pocket and dual side mesh pockets.',
-      ar: 'حقيبة أكاديمية يومية بتصميم نظيف، وقسم رئيسي واسع، وجيب أمامي، وجيبين شبكيين جانبيين.',
+      en: 'An everyday backpack with a roomy main compartment, a front pocket and mesh pockets on both sides.',
+      ar: 'حقيبة ظهر يومية بقسم رئيسي واسع وجيب أمامي وجيب شبكي على كل جانب.',
     },
     category: 'accessories',
     subcategory: 'bags',
@@ -358,8 +358,8 @@ export const products = [
     sku: 'LHA-CMP-SHORTS',
     name: { en: 'LHA Pro Shorts', ar: 'LHA Pro Shorts' },
     description: {
-      en: 'Supportive basketball compression shorts with a secure waistband, flat seams and LHA logo detail.',
-      ar: 'شورت ضاغط لكرة السلة بخصر ثابت وحياكة مسطحة وتفاصيل شعار LHA.',
+      en: 'Compression shorts with flat seams, a firm waistband and the LHA mark.',
+      ar: 'شورت ضاغط بخياطة مسطّحة وخصر ثابت وشعار LHA.',
     },
     category: 'clothing',
     subcategory: 'compression',
@@ -389,8 +389,8 @@ export const products = [
     sku: 'LHA-SOCK-PERF',
     name: { en: 'LHA Court Socks', ar: 'LHA Court Socks' },
     description: {
-      en: 'Cushioned performance basketball socks with ribbed support, breathable zones and embroidered LHA branding.',
-      ar: 'جوارب أداء مبطنة لكرة السلة بدعم مضلع ومناطق جيدة التهوية وشعار LHA مطرز.',
+      en: 'Cushioned basketball socks with ribbed support, ventilation zones and an embroidered LHA mark.',
+      ar: 'جوارب كرة سلّة مبطّنة، بنسيج مضلّع ومناطق تهوية وشعار LHA مطرّز.',
     },
     category: 'accessories',
     subcategory: 'socks',
@@ -420,8 +420,8 @@ export const products = [
     sku: 'LHA-FLC-PREMIUM',
     name: { en: 'LHA Own The Game Fleece Set', ar: 'LHA Own The Game Fleece Set' },
     description: {
-      en: 'A premium unisex fleece set with an oversized hoodie, relaxed joggers and subtle LHA Own the Game branding.',
-      ar: 'طقم فليس فاخر للجنسين يتكون من هودي واسع وبنطال مريح مع شعار LHA وعبارة Own the Game بتصميم هادئ.',
+      en: 'A heavyweight fleece set with an oversized hoodie and relaxed drawcord joggers. Cut for all genders.',
+      ar: 'طقم فليس ثقيل للجنسين. هودي واسع وبنطال بقصّة مريحة ورباط عند الخصر.',
     },
     category: 'clothing',
     subcategory: 'fleece-sets',
@@ -453,13 +453,13 @@ export const products = [
     related: ['p019', 'p017', 'p018'],
   }),
 
-  product({ id:'p032', slug:'own-the-game-essential-tee', sku:'LHA-TEE-OTG', name:{en:'LHA Own The Game Tee',ar:'LHA Own The Game Tee'}, description:{en:'Premium relaxed tee with the small LHA Own The Game chest mark.',ar:'تيشيرت فاخر بقصة مريحة مع شعار LHA الصغير وعبارة امتلك اللعبة.'}, category:'clothing', subcategory:'t-shirts', productType:'T-Shirt', available: false, comingSoon: true, price:0, colors:[{...C.black,image:'/images/products/own-the-game-essential-tee-black.webp'},{...C.grey,image:'/images/products/own-the-game-essential-tee-grey.webp'},{...C.white,image:'/images/products/own-the-game-essential-tee-white.webp'}], stockPerVariant:12, material:{en:'Premium cotton blend',ar:'مزيج قطني فاخر'}, fit:{en:'Relaxed athletic fit',ar:'قصة رياضية مريحة'}, care:{en:'Machine wash cold.',ar:'يُغسل بارداً.'}, features:{en:['Small LHA chest mark','Three colours'],ar:['شعار LHA صغير','ثلاثة ألوان']}, sizeGuide:'t-shirts',newArrival:true,featured:true,image:'/images/products/own-the-game-essential-tee-black.webp',related:['p033','p014'] }),
-  product({ id:'p033', slug:'own-the-game-sleeveless-top', sku:'LHA-TOP-OTG', name:{en:'LHA Own The Game Sleeveless Top',ar:'LHA Own The Game Sleeveless Top'}, description:{en:'Oversized sleeveless basketball top with a small LHA chest mark.',ar:'توب كرة سلة واسع بدون أكمام مع شعار LHA صغير.'}, category:'clothing', subcategory:'tops', productType:'Sleeveless Top', available: false, comingSoon: true, price:0, colors:[{...C.black,image:'/images/products/own-the-game-sleeveless-top-black.webp'},{...C.white,image:'/images/products/own-the-game-sleeveless-top-white.webp'},{...C.grey,image:'/images/products/own-the-game-sleeveless-top-grey.webp'}], stockPerVariant:12, material:{en:'Breathable cotton blend',ar:'مزيج قطني جيد التهوية'}, fit:{en:'Oversized sleeveless fit',ar:'قصة واسعة بدون أكمام'}, care:{en:'Machine wash cold.',ar:'يُغسل بارداً.'}, features:{en:['Sleeveless basketball cut','Three colours'],ar:['قصة كرة سلة بدون أكمام','ثلاثة ألوان']}, sizeGuide:'tops',newArrival:true,featured:true,image:'/images/products/own-the-game-sleeveless-top-black.webp',related:['p032','p020'] }),
+  product({ id:'p032', slug:'own-the-game-essential-tee', sku:'LHA-TEE-OTG', name:{en:'LHA Own The Game Tee',ar:'LHA Own The Game Tee'}, description:{en:'A relaxed tee with the small Own The Game mark on the chest.',ar:'تيشيرت بقصّة مريحة وعبارة Own The Game بحجم صغير على الصدر.'}, category:'clothing', subcategory:'t-shirts', productType:'T-Shirt', available: false, comingSoon: true, price:0, colors:[{...C.black,image:'/images/products/own-the-game-essential-tee-black.webp'},{...C.grey,image:'/images/products/own-the-game-essential-tee-grey.webp'},{...C.white,image:'/images/products/own-the-game-essential-tee-white.webp'}], stockPerVariant:12, material:{en:'Premium cotton blend',ar:'مزيج قطني فاخر'}, fit:{en:'Relaxed athletic fit',ar:'قصة رياضية مريحة'}, care:{en:'Machine wash cold.',ar:'يُغسل بارداً.'}, features:{en:['Small LHA chest mark','Three colours'],ar:['شعار LHA صغير','ثلاثة ألوان']}, sizeGuide:'t-shirts',newArrival:true,featured:true,image:'/images/products/own-the-game-essential-tee-black.webp',related:['p033','p014'] }),
+  product({ id:'p033', slug:'own-the-game-sleeveless-top', sku:'LHA-TOP-OTG', name:{en:'LHA Own The Game Sleeveless Top',ar:'LHA Own The Game Sleeveless Top'}, description:{en:'An oversized sleeveless basketball top with a small LHA chest mark.',ar:'قميص كرة سلّة واسع بلا أكمام وشعار LHA صغير على الصدر.'}, category:'clothing', subcategory:'tops', productType:'Sleeveless Top', available: false, comingSoon: true, price:0, colors:[{...C.black,image:'/images/products/own-the-game-sleeveless-top-black.webp'},{...C.white,image:'/images/products/own-the-game-sleeveless-top-white.webp'},{...C.grey,image:'/images/products/own-the-game-sleeveless-top-grey.webp'}], stockPerVariant:12, material:{en:'Breathable cotton blend',ar:'مزيج قطني جيد التهوية'}, fit:{en:'Oversized sleeveless fit',ar:'قصة واسعة بدون أكمام'}, care:{en:'Machine wash cold.',ar:'يُغسل بارداً.'}, features:{en:['Sleeveless basketball cut','Three colours'],ar:['قصة كرة سلة بدون أكمام','ثلاثة ألوان']}, sizeGuide:'tops',newArrival:true,featured:true,image:'/images/products/own-the-game-sleeveless-top-black.webp',related:['p032','p020'] }),
 
   product({
     id: 'p034', slug: 'own-the-game-zip-hoodie', sku: 'LHA-HOOD-ZIP-OTG',
     name: { en: 'LHA Own The Game Zip Hoodie', ar: 'LHA Own The Game Zip Hoodie' },
-    description: { en: 'Premium relaxed full-zip hoodie with subtle LHA Own The Game chest branding.', ar: 'هودي فاخر مريح بسحّاب كامل وشعار LHA وعبارة امتلك اللعبة على الصدر.' },
+    description: { en: 'A relaxed hoodie with a full-length zip and the Own The Game mark on the chest.', ar: 'هودي بقصّة مريحة وسحّاب بطول الواجهة وعبارة Own The Game على الصدر.' },
     category: 'clothing', subcategory: 'hoodies', productType: 'Full-Zip Hoodie', available: false, comingSoon: true, price: 0,
     colors: [
       { ...C.black, image: '/images/products/own-the-game-zip-hoodie-black.webp' },
@@ -477,7 +477,7 @@ export const products = [
   product({
     id: 'p035', slug: 'own-the-game-crewneck', sku: 'LHA-CREW-OTG',
     name: { en: 'LHA Own The Game Crewneck', ar: 'LHA Own The Game Crewneck' },
-    description: { en: 'Premium relaxed crewneck sweatshirt with minimal LHA Own The Game chest branding.', ar: 'سويت شيرت فاخر مريح برقبة دائرية وشعار LHA وعبارة امتلك اللعبة بتصميم بسيط.' },
+    description: { en: 'A relaxed crewneck sweatshirt with the Own The Game mark on the chest.', ar: 'سويت شيرت بياقة دائرية وقصّة مريحة وعبارة Own The Game على الصدر.' },
     category: 'clothing', subcategory: 'tops', productType: 'Crewneck Sweatshirt', available: false, comingSoon: true, price: 0,
     colors: [
       { ...C.black, image: '/images/products/own-the-game-crewneck-black.webp' },
@@ -496,7 +496,7 @@ export const products = [
   product({
     id: 'p036', slug: 'own-the-game-fleece-shorts', sku: 'LHA-SHORT-FLEECE-OTG',
     name: { en: 'LHA Own The Game Fleece Shorts', ar: 'LHA Own The Game Fleece Shorts' },
-    description: { en: 'Premium relaxed fleece shorts with an elastic drawcord waist, side pockets and subtle LHA Own The Game branding.', ar: 'شورت فليس فاخر بقصة مريحة وخصر مطاطي برباط وجيوب جانبية وشعار LHA امتلك اللعبة بشكل بسيط.' },
+    description: { en: 'Fleece shorts with side pockets, an elastic drawcord waist and the Own The Game mark.', ar: 'شورت فليس بجيوب جانبية وخصر مطاطي برباط وعبارة Own The Game.' },
     category: 'clothing', subcategory: 'shorts', productType: 'Fleece Shorts', available: false, comingSoon: true, price: 0,
     colors: [
       { ...C.black, image: '/images/products/own-the-game-fleece-shorts-black.webp' },
@@ -513,7 +513,7 @@ export const products = [
   product({
     id: 'p037', slug: 'own-the-game-pullover-hoodie', sku: 'LHA-HOOD-PULL-OTG',
     name: { en: 'LHA Own The Game Pullover Hoodie', ar: 'LHA Own The Game Pullover Hoodie' },
-    description: { en: 'Premium oversized pullover hoodie with a kangaroo pocket and minimal LHA Own The Game chest branding.', ar: 'هودي فاخر واسع بدون سحّاب مع جيب أمامي وشعار LHA امتلك اللعبة على الصدر.' },
+    description: { en: 'An oversized pullover hoodie with a kangaroo pocket and the Own The Game mark on the chest.', ar: 'هودي واسع بجيب أمامي متّصل وعبارة Own The Game على الصدر.' },
     category: 'clothing', subcategory: 'hoodies', productType: 'Pullover Hoodie', available: false, comingSoon: true, price: 0,
     colors: [
       { ...C.black, image: '/images/products/own-the-game-pullover-hoodie-black.webp' },
@@ -531,7 +531,7 @@ export const products = [
   product({
     id: 'p038', slug: 'own-the-game-fleece-pants', sku: 'LHA-PANT-FLEECE-OTG',
     name: { en: 'LHA Own The Game Fleece Joggers', ar: 'LHA Own The Game Fleece Joggers' },
-    description: { en: 'Premium relaxed fleece pants with an adjustable drawcord waist, side pockets and subtle LHA Own The Game branding.', ar: 'سروال فليس فاخر بقصة مريحة وخصر برباط قابل للتعديل وجيوب جانبية وشعار LHA امتلك اللعبة.' },
+    description: { en: 'Relaxed fleece pants with an adjustable drawcord, side pockets and the Own The Game mark.', ar: 'بنطال فليس بقصّة مريحة ورباط خصر قابل للتعديل وجيوب جانبية وعبارة Own The Game.' },
     category: 'clothing', subcategory: 'pants', productType: 'Fleece Pants', available: false, comingSoon: true, price: 0,
     colors: [
       { ...C.black, image: '/images/products/own-the-game-fleece-pants-black.webp' },

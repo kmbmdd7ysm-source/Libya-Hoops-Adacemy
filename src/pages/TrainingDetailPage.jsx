@@ -282,9 +282,12 @@ export default function TrainingDetailPage() {
             {!comingSoon && (
               <p className="training-delivery-note">
                 {pick({
-                  en: 'Digital training. Your order records the selected plan. Contact the academy for delivery details.',
-                  ar: 'تدريب رقمي. طلبك يحفظ الخطة اللي اخترتها. لتفاصيل الاستلام تواصل مع الأكاديمية.',
+                  en: 'Access details follow payment confirmation.',
+                  ar: 'تلقى تعليمات الوصول بعد تأكيد الدفع.',
                 })}
+                {' '}<Link className="inline-link training-contact-link" to={'/contact?' + new URLSearchParams({ type: 'program', program: 'online/' + program.slug })}>
+                  {pick({ en: 'Ask about this program', ar: 'استفسر عن البرنامج' })}
+                </Link>
               </p>
             )}
             {facts.length > 0 && (

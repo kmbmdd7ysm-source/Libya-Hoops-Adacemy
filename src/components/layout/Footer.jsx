@@ -32,7 +32,6 @@ export default function Footer() {
             />
           </Link>
           <p className="footer-slogan">{pick(SITE.slogan)}</p>
-          <p className="footer-tagline">{t.footer.tagline}</p>
           <div className="footer-social" role="group" aria-label={t.footer.socialLinks}>
             {footerContacts.map(({ id, href, labelKey, external, icon }) => (
               <a

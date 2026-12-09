@@ -369,10 +369,7 @@ function AccountView() {
         <Seo title={pick({ en: 'Account', ar: 'الحساب' })} path="/account" />
         <section className="section account-access-section">
           <div className="container account-access-layout">
-            <aside
-              className="account-access-art"
-              aria-label={pick({ en: 'Academy training', ar: 'تدريب الأكاديمية' })}
-            >
+            <div className="account-access-art" aria-hidden="true">
               <img
                 src="/images/programs/youth-development.webp"
                 alt=""
@@ -381,17 +378,7 @@ function AccountView() {
                 loading="eager"
                 decoding="async"
               />
-              <div className="account-access-art-content">
-                <span>{pick({ en: 'LIBYA HOOPS ACADEMY', ar: 'ليبيا هوبس أكاديمي' })}</span>
-                <strong>{pick({ en: 'YOUR GAME. YOUR SPACE.', ar: 'لعبتك. مساحتك.' })}</strong>
-                <p>
-                  {pick({
-                    en: 'Access your orders, profile and saved essentials in one place.',
-                    ar: 'طلباتك وملفك الشخصي ومفضلاتك كلها في مكان واحد.',
-                  })}
-                </p>
-              </div>
-            </aside>
+            </div>
             <form
               className="account-panel auth-form account-access-form"
               onSubmit={submit}

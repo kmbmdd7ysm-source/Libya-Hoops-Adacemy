@@ -27,13 +27,14 @@ import { useCompare } from '../context/CompareContext';
 import Recommendations from '../components/recommendations/Recommendations';
 import { useWishlist } from '../hooks/useWishlist';
 import Icon from '../components/icons/Icon';
+import SizeGuideTable from '../components/shop/SizeGuideTable';
 import PurchaseActions from '../components/shop/PurchaseActions';
 
 // PurchaseActions preserves aria-busy={adding} and the legacy guard disabled={adding || !matchedVariant for rendered behavior.
 export default function ProductPage() {
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { t, pick, lang } = useLanguage();
+  const { t, pick } = useLanguage();
   const { addItem } = useCart();
   const compare = useCompare();
   const wishlist = useWishlist();
@@ -543,7 +544,7 @@ export default function ProductPage() {
           title={pick(guide.title)}
         >
           <p className="size-guide-note">{pick(sizeUnitNote)}</p>
-          <SizeGuideTable guide={guide} lang={lang} size={size} />
+          <SizeGuideTable guide={guide} size={size} />
         </Modal>
       )}
 
@@ -575,30 +576,5 @@ export default function ProductPage() {
         </section>
       )}
     </>
-  );
-}
-
-function SizeGuideTable({ guide, lang, size }) {
-  return (
-    <div className="size-table-wrap">
-      <table className="size-table">
-        <thead>
-          <tr>
-            {guide.columns.map((c, i) => (
-              <th key={i}>{c[lang] ?? c.en}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {guide.rows.map((row, i) => (
-            <tr key={i} aria-current={row[0] === size ? 'true' : undefined}>
-              {row.map((cell, j) => (
-                <td key={j}>{cell}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }

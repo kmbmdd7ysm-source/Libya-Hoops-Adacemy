@@ -44,7 +44,7 @@ export default function OnlineTrainingPage() {
   return (
     <>
       <Seo title={t.training.title} description={t.training.sub} path="/online-training" />
-      <PageHero label={t.training.label} title={t.training.title} description={t.training.sub} />
+      <PageHero title={t.training.title} image="/images/training/full-body-strength.webp" position="center 42%" />
       <div className="container">
         <Breadcrumbs items={[{ label: t.training.title }]} />
       </div>

@@ -270,7 +270,9 @@ export default function ShopPage() {
         path={path}
         jsonLd={jsonLd}
       />
-      {releaseHeader || <PageHero label={t.shop.label} title={heading} description={t.shop.sub} />}
+      {releaseHeader || <PageHero title={heading}
+        image={sub ? undefined : category === 'accessories' ? collectionArt.src : '/images/categories/clothing-hero-player.webp'}
+        position={category === 'accessories' ? collectionArt.focus : 'center 37%'} />}
       <div className="container">
         <Breadcrumbs items={crumbs} />
       </div>
