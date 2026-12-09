@@ -101,6 +101,7 @@ export function CartProvider({ children }) {
     writeScoped(STORAGE_KEYS.cart, scope, items);
     channel.current?.post('cart', items, { scope: scope || 'guest', version: Date.now() });
   }, [items, scope]);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const addItem = useCallback((item, { openDrawer = true } = {}) => {
       dispatch({ type: 'ADD', item });
       trackEvent('add_to_cart', { item_id: item.id, item_type: item.type, value: item.price });
@@ -136,7 +137,7 @@ export function CartProvider({ children }) {
           digitalOnly,
           drawerOpen,
           openDrawer: () => setDrawerOpen(true),
-          closeDrawer: () => setDrawerOpen(false),
+          closeDrawer,
         }),
         [
           items,
@@ -150,6 +151,7 @@ export function CartProvider({ children }) {
           hasPhysical,
           digitalOnly,
           drawerOpen,
+          closeDrawer,
         ],
       )}
     >
