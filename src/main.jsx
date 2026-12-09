@@ -81,3 +81,5 @@ if (typeof window !== 'undefined') {
 }
 
 import './styles/checkout.css';
+
+import './styles/account-services.css';

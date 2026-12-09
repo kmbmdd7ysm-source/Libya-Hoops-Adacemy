@@ -1,7 +1,7 @@
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
-import PageHero from '../components/common/PageHero';
-import Breadcrumbs from '../components/common/Breadcrumbs';
+import ServiceHeading from '../components/common/ServiceHeading';
 import Accordion from '../components/common/Accordion';
 import EmptyState from '../components/common/EmptyState';
 import { faqCategories, allFaqs } from '../data/faqs';
@@ -24,12 +24,8 @@ export default function FaqPage() {
   return (
     <>
       <Seo title={t.faq.title} description={t.faq.sub} path="/faq" jsonLd={jsonLd} />
-      <PageHero label={t.faq.label} title={t.faq.title} description={t.faq.sub} />
-      <div className="container">
-        <Breadcrumbs items={[{ label: t.faq.title }]} />
-      </div>
-
-      <section className="section">
+      <ServiceHeading title={t.faq.title} />
+      <section className="service-section">
         <div className="container">
           <nav
             className="faq-jump-nav"
@@ -57,11 +53,16 @@ export default function FaqPage() {
             ))
           ) : (
             <EmptyState
-                icon="help"
+              icon="help"
               message={t.faq.empty}
               action={{ label: t.common.contactUs, to: '/contact' }}
             />
           )}
+        </div>
+        <div className="container faq-contact">
+          <Link className="inline-link" to="/contact">
+            {t.common.contactUs}
+          </Link>
         </div>
       </section>
     </>

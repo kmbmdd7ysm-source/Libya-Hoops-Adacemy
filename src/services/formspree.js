@@ -48,7 +48,7 @@ async function postJson(path, body) {
   if (!response.ok) throw new Error(`${path}:${response.status}:${text.slice(0, 300)}`);
   let result = {};
   try { result = text ? JSON.parse(text) : {}; } catch { result = {}; }
-  if (result.ok === false) throw new Error(`${path}:provider_rejected`);
+  if ((path === '/api/order-notification' ? result?.ok === false : result?.ok !== true)) throw new Error(`${path}:provider_rejected`);
   return result;
 }
 
@@ -80,6 +80,8 @@ async function postDirect(body) {
   });
   const detail = await response.text().catch(() => '');
   if (!response.ok) throw new Error(`formspree:${response.status}:${detail.slice(0, 300)}`);
+  const receipt=JSON.parse(detail);
+  if(receipt?.ok!==true && receipt?.success!==true) throw new Error('formspree:unconfirmed');
   return { ok: true, provider: 'formspree-direct' };
 }
 
@@ -88,21 +90,24 @@ const readQueue = () => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY
 const writeQueue = (items) => localStorage.setItem(QUEUE_KEY, JSON.stringify(items.slice(-25)));
 const queuePayload = (body) => writeQueue([...readQueue(), { id: crypto.randomUUID?.() || String(Date.now()), body }]);
 
-export async function retryPendingFormspree() {
-  const pending = readQueue();
-  const remaining = [];
-  let sent = 0;
-  for (const item of pending) {
-    try { await retry(() => postJson('/api/formspree', item.body), 2); sent += 1; }
-    catch { remaining.push(item); }
-  }
-  writeQueue(remaining);
-  return { sent, remaining: remaining.length };
+let pendingReplay;
+export function retryPendingFormspree() {
+  if(pendingReplay) return pendingReplay;
+  pendingReplay=(async()=>{
+    let sent=0;
+    for(const item of readQueue()){
+      try {
+        await retry(()=>postJson('/api/formspree',item.body),2);
+        writeQueue(readQueue().filter(queued=>queued.id!==item.id));sent++;
+      } catch { /* Keep this message for the next connection. */ }
+    }
+    return {sent,remaining:readQueue().length};
+  })().finally(()=>{pendingReplay=null;});
+  return pendingReplay;
 }
-
 export async function sendFormspree(payload, subject = 'Libya Hoops Academy website message') {
   const body = normalizePayload(payload, subject);
-  const errors = [];
+
   const isOrder = body.form_type === 'order';
 
   // Orders must complete through the authoritative server route. Do not
@@ -115,10 +120,10 @@ export async function sendFormspree(payload, subject = 'Libya Hoops Academy webs
     }, 3);
   }
   try { return await retry(() => postJson('/api/formspree', body), 3); }
-  catch (error) { errors.push(error); }
+  catch { /* Try the alternate delivery route. */ }
   try { return await retry(() => postDirect(body), 2); }
-  catch (error) { errors.push(error); }
+  catch { /* Retain this request for the existing offline replay. */ }
 
   queuePayload(body);
-  throw new Error(errors.map((error) => error?.message || String(error)).join('; '));
+  return {ok:false,queued:true};
 }

@@ -1,0 +1,363 @@
+.service-heading,
+.account-link-state {
+  padding-block: clamp(1.4rem, 4.8vw, 4.5rem) clamp(1.25rem, 3vw, 2.5rem);
+}
+.service-heading h1,
+.account-link-state h1 {
+  margin: 0;
+  font-size: clamp(2.05rem, 4.8vw, 4.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+[dir='rtl'] .service-heading h1,
+[dir='rtl'] .account-access-form h1 {
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+.service-heading a,
+.address-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+}
+.service-heading a {
+  color: #565656;
+}
+[dir='rtl']
+  :is(.service-heading, .account-destinations, .help-featured-link)
+  :is([data-icon='back'], [data-icon='next']) {
+  transform: scaleX(-1);
+}
+.service-section,
+.section.help-page {
+  padding-block: 0 clamp(3rem, 7vw, 6rem);
+}
+.service-section .container.legal-doc {
+  max-width: 820px;
+}
+.service-section .legal-doc p {
+  line-height: 1.75;
+  font-size: clamp(1rem, 1.5vw, 1.125rem);
+}
+.policy-index,
+.contact-extra {
+  border-block: 1px solid #d6d6d3;
+  padding-block: 0.25rem;
+}
+.policy-index summary,
+.contact-extra summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 0.7rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.policy-index nav {
+  display: grid;
+  gap: 0.3rem;
+  padding-block: 0.5rem;
+}
+.policy-index a,
+.faq-contact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.legal-section,
+.faq-category {
+  scroll-margin-top: calc(var(--header-h, 76px) + 1rem);
+}
+.help-page .container.narrow {
+  max-width: 960px;
+}
+.help-page .search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  border: 0;
+  border-bottom: 1px solid #444;
+  padding: 0.25rem 0.15rem;
+  background: transparent;
+}
+.help-page .search-input-wrap input {
+  border: 0 !important;
+  box-shadow: none;
+  min-width: 0;
+  flex: 1;
+  font-size: 1rem;
+}
+.help-page .search-input-wrap:focus-within {
+  outline: 2px solid #222;
+  outline-offset: 3px;
+}
+.help-page .help-featured-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.75rem, 2vw, 2rem);
+  margin: 1.4rem 0 2.4rem;
+}
+.help-page .help-featured-link,
+.account-destinations > a {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  gap: 0.7rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #ccc;
+  color: #171717;
+  padding: 0.7rem 0.15rem;
+  min-width: 0;
+}
+.help-page .help-featured-link > svg {
+  flex-shrink: 0;
+  align-self: center;
+  margin: 0;
+}
+.help-page .help-featured-link > svg:last-child,
+.account-destinations > a > small {
+  margin-inline-start: auto;
+}
+.help-page .help-featured-link > span {
+  gap: 0.2rem;
+}
+.help-page .help-featured-link small {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.help-topics-heading {
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+}
+.help-topic > h3 > button {
+  min-height: 52px;
+}
+.service-section .faq-jump-nav {
+  gap: 0.4rem 1rem;
+}
+.service-section .faq-jump-nav a {
+  border: 0;
+  border-block-end: 1px solid #c7c7c7;
+  font-size: 0.95rem;
+  padding-inline: 0.12rem;
+}
+.contact-extra[open] .field-row {
+  padding-block: 0.6rem;
+}
+.contact-extra small,
+.access-hint {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #4f4f4f;
+}
+.contact-form :is(input, textarea),
+.account-form input,
+.account-access-form input {
+  scroll-margin-block: 8rem 4rem;
+}
+.account-access-section .account-access-layout {
+  border: 0;
+}
+.account-access-section .account-access-form {
+  gap: 0.7rem;
+}
+.account-access-section .account-access-form h1 {
+  margin: 0 0 0.6rem;
+}
+.account-access-form .field-error,
+.contact-form .form-error,
+.address-form .field-error {
+  font-size: 0.9rem;
+  color: #8b2a20;
+  font-weight: 550;
+}
+.account-access-form [aria-invalid='true'],
+.address-form [aria-invalid='true'] {
+  outline: 1px solid #8b2a20;
+}
+.account-access-form .password-field {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.account-access-form .password-field input {
+  width: 100%;
+  padding-inline-end: 5rem;
+}
+.account-access-form .password-field button {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  width: 4.6rem;
+  min-height: 44px;
+  text-align: center;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: 0;
+  color: #333;
+}
+.account-access-form .account-switch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+.account-access-form .account-switch button,
+.cookie-settings-link {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.account-access-guest-note {
+  margin: 0;
+}
+.account-section-picker {
+  display: none;
+}
+.account-destinations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 2rem;
+}
+.account-destinations > a {
+  font-weight: 600;
+}
+.account-destinations small {
+  color: #505050;
+  font-variant-numeric: tabular-nums;
+}
+.account-destinations svg {
+  flex-shrink: 0;
+}
+.account-destinations a:hover,
+.help-page .help-featured-link:hover {
+  border-color: #222;
+}
+.account-section-heading .section-label {
+  display: none;
+}
+.account-page .account-content {
+  min-width: 0;
+}
+.address-toolbar {
+  display: flex;
+  justify-content: flex-start;
+  margin-block-end: 1rem;
+}
+.address-actions button,
+.address-form .form-actions button {
+  min-height: 44px;
+}
+.address-form {
+  scroll-margin-top: 7rem;
+  margin-top: 1.1rem;
+  border-top: 1px solid #ddd;
+  padding-top: 1.25rem;
+}
+.address-country-field {
+  display: grid;
+  gap: 0.35rem;
+}
+.account-form .form-grid input,
+.account-section-picker select,
+.security-stack input,
+.contact-form textarea,
+.newsletter-form input[type='email'] {
+  font-size: 1rem;
+}
+.cookie-banner[role='dialog'] {
+  max-block-size: 85dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.cookie-settings-link {
+  color: inherit;
+}
+.account-link-state {
+  max-width: 52rem;
+}
+@media (max-width: 800px) {
+  .account-access-section .account-access-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .account-access-section .account-access-art {
+    min-height: clamp(140px, 22vw, 205px);
+  }
+  .account-access-section .account-access-art img {
+    object-position: center 38%;
+  }
+  .account-access-section .account-access-art-content {
+    inset-inline: var(--gutter, 1rem);
+    bottom: 1rem;
+    gap: 0.15rem;
+  }
+  .account-access-section .account-access-art-content strong {
+    font-size: clamp(1.6rem, 5vw, 2.5rem);
+    max-width: 100%;
+    line-height: 1.25;
+  }
+  .account-access-section .account-access-art-content p {
+    display: none;
+  }
+  .account-access-section .account-access-form {
+    padding: 1.35rem var(--gutter, 1rem) 2.25rem;
+  }
+  .account-page .account-layout {
+    display: block;
+  }
+  .account-page .account-nav {
+    display: none !important;
+  }
+  .account-section-picker {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0 0 1.1rem;
+    font-size: 0.9rem;
+  }
+  .account-section-picker select {
+    width: 100%;
+    padding: 0.6rem 0.8rem;
+    background: #fff;
+    color: #111;
+    border: 1px solid #bbb;
+  }
+  .help-page .help-featured-links {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-bottom: 1.6rem;
+  }
+  .help-page .help-featured-link {
+    min-height: 60px;
+  }
+}
+@media (max-width: 559px) {
+  .account-destinations {
+    grid-template-columns: 1fr;
+  }
+  .account-page .account-heading {
+    flex-wrap: wrap;
+  }
+  .account-page .account-heading bdi {
+    overflow-wrap: anywhere;
+  }
+  .contact-form .field-row,
+  .address-form .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .cookie-banner-inner {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+[dir='rtl'] .account-access-form .password-field input {
+  padding-inline-start: 5rem;
+  padding-inline-end: 0.8rem;
+}

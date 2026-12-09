@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   listAddresses,
   saveAddress,
@@ -6,6 +6,8 @@ import {
   setDefaultAddress,
   validateAddress,
 } from '../../services/account/addressService';
+import { useLanguage } from '../../context/LanguageContext';
+import Icon from '../icons/Icon';
 import { errorText } from '../../utils/errors';
 import CountrySelect from '../common/CountrySelect';
 import { getAddressRequirements, getCountryName, normalizeCountryCode } from '../../data/countries';
@@ -38,6 +40,30 @@ const fromDb = (a) => ({
   isDefault: Boolean(a.is_default),
 });
 export default function AddressesSection({ userId, pick, language }) {
+  const [formOpen, setFormOpen] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const formRef = useRef(null),
+    openerRef = useRef(null),
+    draftId = useRef(null);
+  const openForm = (address) => {
+    draftId.current = crypto.randomUUID();
+    setEditing(address?.id || null);
+    setForm(
+      address
+        ? fromDb(address)
+        : { ...EMPTY, isDefault: !list.length, label: language === 'ar' ? 'المنزل' : 'Home' },
+    );
+    setErrors({});
+    setMessage('');
+    setFormOpen(true);
+    requestAnimationFrame(() => formRef.current?.querySelector('input')?.focus());
+  };
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditing(null);
+    setErrors({});
+    requestAnimationFrame(() => openerRef.current?.focus());
+  };
   const [list, setList] = useState([]),
     [form, setForm] = useState(EMPTY),
     [editing, setEditing] = useState(null),
@@ -45,13 +71,21 @@ export default function AddressesSection({ userId, pick, language }) {
     [busy, setBusy] = useState(false),
     [errors, setErrors] = useState({}),
     [message, setMessage] = useState('');
+  const updateForm = (next) => {
+    setForm(next);
+    setErrors((current) =>
+      Object.fromEntries(Object.entries(current).filter(([key]) => next[key] === form[key])),
+    );
+  };
   const load = async () => {
     setLoading(true);
-    setMessage('');
+    setLoadError(false);
     try {
       setList(await listAddresses(userId));
-    } catch (e) {
-      setMessage(errorText(e, language));
+      return true;
+    } catch {
+      setLoadError(true);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -63,31 +97,38 @@ export default function AddressesSection({ userId, pick, language }) {
     e.preventDefault();
     const v = validateAddress(form);
     setErrors(v.errors);
-    if (!v.valid) return;
+    if (!v.valid) {
+      requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid=true]')?.focus());
+      return;
+    }
     setBusy(true);
     try {
-      await saveAddress(userId, form, editing);
-      setForm(EMPTY);
-      setEditing(null);
+      await saveAddress(userId, form, editing, draftId.current);
+      closeForm();
       await load();
       setMessage(pick({ en: 'Address saved.', ar: 'تم حفظ العنوان.' }));
     } catch (e) {
-      setMessage(errorText(e, language));
+      if (e.savedId) setEditing(e.savedId);
+      setMessage(
+        e.savedId
+          ? pick({
+              en: 'Address saved. Try setting it as default again.',
+              ar: 'حُفظ العنوان. حاول تعيينه افتراضياً مرة أخرى.',
+            })
+          : errorText(e, language),
+      );
     } finally {
       setBusy(false);
     }
-  };
-  const edit = (a) => {
-    setEditing(a.id);
-    setForm(fromDb(a));
-    setErrors({});
   };
   const remove = async (a) => {
     if (!confirm(pick({ en: 'Delete this address?', ar: 'حذف هذا العنوان؟' }))) return;
     setBusy(true);
     try {
       await deleteAddress(userId, a.id);
+      if (editing === a.id) closeForm();
       await load();
+      setMessage(pick({ en: 'Address deleted.', ar: 'تم حذف العنوان.' }));
     } catch (e) {
       setMessage(errorText(e, language));
     } finally {
@@ -96,28 +137,31 @@ export default function AddressesSection({ userId, pick, language }) {
   };
   return (
     <section className="address-section" data-clarity-mask="true">
-      <div className="account-section-heading">
-        <div>
-          <h2>{pick({ en: 'Saved addresses', ar: 'العناوين المحفوظة' })}</h2>
-          <p>
-            {pick({
-              en: 'Manage delivery addresses. These details are never sent to analytics.',
-              ar: 'أدر عناوين التوصيل. لا تُرسل هذه البيانات إلى التحليلات.',
-            })}
-          </p>
-        </div>
+      <div className="address-toolbar">
+        <button
+          ref={openerRef}
+          className="btn-secondary"
+          type="button"
+          aria-expanded={formOpen}
+          disabled={busy}
+          onClick={() => openForm(null)}
+        >
+          <Icon name="plus" size={18} />
+          {pick({ en: 'Add address', ar: 'إضافة عنوان' })}
+        </button>
       </div>
       {loading ? (
         <p role="status">{pick({ en: 'Loading addresses…', ar: 'جارٍ تحميل العناوين…' })}</p>
+      ) : loadError ? (
+        <div role="alert">
+          {pick({ en: 'Could not load your addresses.', ar: 'تعذّر تحميل عناوينك.' })}{' '}
+          <button className="link-btn" onClick={load}>
+            {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
+          </button>
+        </div>
       ) : list.length === 0 ? (
         <div className="account-empty">
           <h3>{pick({ en: 'No saved addresses', ar: 'لا توجد عناوين محفوظة' })}</h3>
-          <p>
-            {pick({
-              en: 'Add an address when you are ready. Guest checkout remains available.',
-              ar: 'أضف عنوانًا عندما تكون جاهزًا. يظل الدفع كضيف متاحًا.',
-            })}
-          </p>
         </div>
       ) : (
         <div className="address-grid">
@@ -145,21 +189,34 @@ export default function AddressesSection({ userId, pick, language }) {
                 </p>
               </div>
               <div className="address-actions">
-                <button type="button" onClick={() => edit(a)}>
+                <button type="button" disabled={busy} onClick={() => openForm(a)}>
                   {pick({ en: 'Edit', ar: 'تعديل' })}
                 </button>
                 {!a.is_default && (
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={async () => {
-                      await setDefaultAddress(userId, a.id);
-                      await load();
+                      setBusy(true);
+                      try {
+                        setList(await setDefaultAddress(userId, a.id));
+                        setMessage(
+                          pick({
+                            en: 'Default address updated.',
+                            ar: 'تم تحديث العنوان الافتراضي.',
+                          }),
+                        );
+                      } catch (e) {
+                        setMessage(errorText(e, language));
+                      } finally {
+                        setBusy(false);
+                      }
                     }}
                   >
                     {pick({ en: 'Set default', ar: 'تعيين افتراضي' })}
                   </button>
                 )}
-                <button type="button" onClick={() => remove(a)}>
+                <button type="button" disabled={busy} onClick={() => remove(a)}>
                   {pick({ en: 'Delete', ar: 'حذف' })}
                 </button>
               </div>
@@ -167,152 +224,152 @@ export default function AddressesSection({ userId, pick, language }) {
           ))}
         </div>
       )}
-      <form className="account-form address-form" onSubmit={submit} noValidate>
-        <h3>
-          {editing
-            ? pick({ en: 'Edit address', ar: 'تعديل العنوان' })
-            : pick({ en: 'Add address', ar: 'إضافة عنوان' })}
-        </h3>
-        <div className="form-grid">
-          <Field
-            name="label"
-            label={pick({ en: 'Label', ar: 'التسمية' })}
-            value={form.label}
-            set={setForm}
-            form={form}
-            auto="section-shipping address-level1"
-          />
-          <Field
-            name="firstName"
-            label={pick({ en: 'First name', ar: 'الاسم الأول' })}
-            value={form.firstName}
-            set={setForm}
-            form={form}
-            error={errors.firstName}
-            auto="shipping given-name"
-          />
-          <Field
-            name="lastName"
-            label={pick({ en: 'Last name', ar: 'اسم العائلة' })}
-            value={form.lastName}
-            set={setForm}
-            form={form}
-            error={errors.lastName}
-            auto="shipping family-name"
-          />
-          <Field
-            name="company"
-            label={pick({ en: 'Company (optional)', ar: 'الشركة (اختياري)' })}
-            value={form.company}
-            set={setForm}
-            form={form}
-            auto="shipping organization"
-          />
-          <Field
-            name="addressLine1"
-            label={pick({ en: 'Address line 1', ar: 'العنوان 1' })}
-            value={form.addressLine1}
-            set={setForm}
-            form={form}
-            error={errors.addressLine1}
-            auto="shipping address-line1"
-          />
-          <Field
-            name="addressLine2"
-            label={pick({ en: 'Address line 2 (optional)', ar: 'العنوان 2 (اختياري)' })}
-            value={form.addressLine2}
-            set={setForm}
-            form={form}
-            auto="shipping address-line2"
-          />
-          <Field
-            name="city"
-            label={pick({ en: 'City', ar: 'المدينة' })}
-            value={form.city}
-            set={setForm}
-            form={form}
-            error={errors.city}
-            auto="shipping address-level2"
-          />
-          <Field
-            name="region"
-            label={pick({ en: 'State / region', ar: 'الولاية / المنطقة' })}
-            value={form.region}
-            set={setForm}
-            form={form}
-            error={errors.region}
-            auto="shipping address-level1"
-          />
-          <Field
-            name="postalCode"
-            label={pick({ en: 'Postal code', ar: 'الرمز البريدي' })}
-            value={form.postalCode}
-            set={setForm}
-            form={form}
-            error={errors.postalCode}
-            auto="shipping postal-code"
-            inputMode="text"
-          />
-          <label htmlFor="address-country">
-            {pick({ en: 'Country', ar: 'الدولة' })}
-            <CountrySelect
-              id="address-country"
-              value={form.country}
-              onChange={(country) => {
-                const requirements = getAddressRequirements(country);
-                setForm((current) => ({
-                  ...current,
-                  country,
-                  postalCode: requirements?.postalCodeRequired ? current.postalCode : '',
-                }));
-              }}
-              required
-              aria-describedby={errors.country ? 'address-country-error' : undefined}
+      {formOpen && (
+        <form ref={formRef} className="account-form address-form" onSubmit={submit} noValidate>
+          <h3>
+            {editing
+              ? pick({ en: 'Edit address', ar: 'تعديل العنوان' })
+              : pick({ en: 'Add address', ar: 'إضافة عنوان' })}
+          </h3>
+          <div className="form-grid">
+            <Field
+              name="label"
+              label={pick({ en: 'Label', ar: 'التسمية' })}
+              value={form.label}
+              set={updateForm}
+              form={form}
+              auto="off"
             />
-            {errors.country && (
-              <span id="address-country-error" className="field-error" role="alert">
-                {pick({ en: 'Select a valid country.', ar: 'اختر دولة صالحة.' })}
-              </span>
+            <Field
+              name="firstName"
+              label={pick({ en: 'First name', ar: 'الاسم الأول' })}
+              value={form.firstName}
+              set={updateForm}
+              form={form}
+              error={errors.firstName}
+              auto="shipping given-name"
+            />
+            <Field
+              name="lastName"
+              label={pick({ en: 'Last name', ar: 'اسم العائلة' })}
+              value={form.lastName}
+              set={updateForm}
+              form={form}
+              error={errors.lastName}
+              auto="shipping family-name"
+            />
+            <Field
+              name="company"
+              label={pick({ en: 'Company (optional)', ar: 'الشركة (اختياري)' })}
+              value={form.company}
+              set={updateForm}
+              form={form}
+              auto="shipping organization"
+            />
+            <div className="address-country-field">
+              <label htmlFor="address-country">{pick({ en: 'Country', ar: 'الدولة' })}</label>
+              <CountrySelect
+                id="address-country"
+                value={form.country}
+                onChange={(country) => {
+                  const requirements = getAddressRequirements(country);
+                  setForm((current) => ({
+                    ...current,
+                    country,
+                    postalCode: requirements?.postalCodeRequired ? current.postalCode : '',
+                  }));
+                }}
+                required
+                aria-describedby={errors.country ? 'address-country-error' : undefined}
+              />
+              {errors.country && (
+                <span id="address-country-error" className="field-error" role="alert">
+                  {pick({ en: 'Select a valid country.', ar: 'اختر دولة صالحة.' })}
+                </span>
+              )}
+            </div>
+            <Field
+              name="addressLine1"
+              label={pick({ en: 'Address line 1', ar: 'العنوان 1' })}
+              value={form.addressLine1}
+              set={updateForm}
+              form={form}
+              error={errors.addressLine1}
+              auto="shipping address-line1"
+            />
+            <Field
+              name="addressLine2"
+              label={pick({ en: 'Address line 2 (optional)', ar: 'العنوان 2 (اختياري)' })}
+              value={form.addressLine2}
+              set={updateForm}
+              form={form}
+              auto="shipping address-line2"
+            />
+            <Field
+              name="city"
+              label={pick({ en: 'City', ar: 'المدينة' })}
+              value={form.city}
+              set={updateForm}
+              form={form}
+              error={errors.city}
+              auto="shipping address-level2"
+            />
+            {(form.country !== 'LY' || form.region) && (
+              <Field
+                name="region"
+                label={pick({ en: 'State / region', ar: 'الولاية / المنطقة' })}
+                value={form.region}
+                set={updateForm}
+                form={form}
+                error={errors.region}
+                auto="shipping address-level1"
+              />
             )}
+            {(form.country !== 'LY' || form.postalCode) && (
+              <Field
+                name="postalCode"
+                label={pick({ en: 'Postal code', ar: 'الرمز البريدي' })}
+                value={form.postalCode}
+                set={updateForm}
+                form={form}
+                error={errors.postalCode}
+                auto="shipping postal-code"
+                inputMode="text"
+              />
+            )}
+
+            <Field
+              name="phone"
+              label={pick({ en: 'Delivery phone (optional)', ar: 'هاتف التوصيل (اختياري)' })}
+              value={form.phone}
+              set={updateForm}
+              form={form}
+              auto="shipping tel"
+              inputMode="tel"
+            />
+          </div>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={form.isDefault}
+              onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
+            />
+            {pick({ en: 'Make this my default address', ar: 'اجعل هذا عنواني الافتراضي' })}
           </label>
-          <Field
-            name="phone"
-            label={pick({ en: 'Delivery phone (optional)', ar: 'هاتف التوصيل (اختياري)' })}
-            value={form.phone}
-            set={setForm}
-            form={form}
-            auto="shipping tel"
-            inputMode="tel"
-          />
-        </div>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={form.isDefault}
-            onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
-          />
-          {pick({ en: 'Make this my default address', ar: 'اجعل هذا عنواني الافتراضي' })}
-        </label>
-        <div className="form-actions">
-          <button className="btn-primary" disabled={busy}>
-            {busy
-              ? pick({ en: 'Saving…', ar: 'جارٍ الحفظ…' })
-              : pick({ en: 'Save address', ar: 'حفظ العنوان' })}
-          </button>
-          {editing && (
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => {
-                setEditing(null);
-                setForm(EMPTY);
-              }}
-            >
-              {pick({ en: 'Cancel', ar: 'إلغاء' })}
+          <div className="form-actions">
+            <button className="btn-primary" disabled={busy}>
+              {busy
+                ? pick({ en: 'Saving…', ar: 'جارٍ الحفظ…' })
+                : pick({ en: 'Save address', ar: 'حفظ العنوان' })}
             </button>
-          )}
-        </div>
-      </form>
+            {formOpen && (
+              <button type="button" className="btn-secondary" disabled={busy} onClick={closeForm}>
+                {pick({ en: 'Cancel', ar: 'إلغاء' })}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
       {message && (
         <p role="status" aria-live="polite">
           {message}
@@ -322,6 +379,7 @@ export default function AddressesSection({ userId, pick, language }) {
   );
 }
 function Field({ name, label, value, set, form, error, auto, inputMode, maxLength }) {
+  const { pick } = useLanguage();
   const id = `address-${name}`;
   return (
     <label htmlFor={id}>
@@ -339,7 +397,9 @@ function Field({ name, label, value, set, form, error, auto, inputMode, maxLengt
       />
       {error && (
         <span id={`${id}-error`} className="field-error" role="alert">
-          {error === 'required' ? 'Required' : 'Invalid value'}
+          {error === 'required'
+            ? pick({ en: 'Required', ar: 'هذا الحقل مطلوب' })
+            : pick({ en: 'Check this value.', ar: 'راجع القيمة المدخلة.' })}
         </span>
       )}
     </label>

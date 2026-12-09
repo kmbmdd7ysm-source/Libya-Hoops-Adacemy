@@ -19,8 +19,8 @@ export default function NotFoundPage() {
             <Link to="/shop" className="btn-secondary block">
               {t.errors.visitShop}
             </Link>
-            <Link to="/programs" className="btn-ghost block">
-              {t.errors.explorePrograms}
+            <Link to="/online-training" className="btn-ghost block">
+              {t.nav.onlineTraining}
             </Link>
             <Link to="/search" className="btn-ghost block">
               {t.errors.searchSite}

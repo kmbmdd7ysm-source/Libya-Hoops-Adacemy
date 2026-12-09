@@ -73,25 +73,27 @@ export default function CookieBanner() {
             </div>
           )}
           <div className="cookie-buttons">
-            <button className="btn-primary" onClick={() => save(true)}>
-              {t.cookie.accept}
-            </button>
-            <button className="btn-secondary" onClick={() => save(false)}>
-              {t.cookie.reject}
-            </button>
             {manage ? (
-              <button className="btn-secondary" onClick={() => save(analytics)}>
-                {t.cookie.save}
-              </button>
+              <>
+                <button className="btn-primary" onClick={() => save(analytics)}>
+                  {t.cookie.save}
+                </button>
+                <button className="btn-secondary" onClick={closePreferences}>
+                  {t.cookie.close}
+                </button>
+              </>
             ) : (
-              <button className="btn-secondary" onClick={openPreferences}>
-                {t.cookie.manage}
-              </button>
-            )}
-            {manage && (
-              <button className="btn-ghost" onClick={closePreferences}>
-                {t.cookie.close}
-              </button>
+              <>
+                <button className="btn-primary" onClick={() => save(true)}>
+                  {t.cookie.accept}
+                </button>
+                <button className="btn-secondary" onClick={() => save(false)}>
+                  {t.cookie.reject}
+                </button>
+                <button className="cookie-settings-link" onClick={openPreferences}>
+                  {t.cookie.manage}
+                </button>
+              </>
             )}
           </div>
         </div>

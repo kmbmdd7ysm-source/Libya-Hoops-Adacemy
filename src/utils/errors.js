@@ -16,8 +16,8 @@ const MAP = {
     ar: 'انتهت صلاحية الجلسة. يرجى تسجيل الدخول مجددًا.',
   },
   offline: {
-    en: 'You are offline. Changes are saved locally until connection returns.',
-    ar: 'أنت غير متصل. حُفظت التغييرات محليًا حتى يعود الاتصال.',
+    en: 'You are offline. Reconnect and try again.',
+    ar: 'الاتصال مقطوع. اتصل بالإنترنت وحاول من جديد.',
   },
   sync_failed: {
     en: 'We could not sync your changes yet. They remain safely on this device.',
@@ -32,20 +32,20 @@ const MAP = {
     ar: 'يوجد حساب بهذا البريد بالفعل. سجّل الدخول بدلًا من ذلك.',
   },
   signup_disabled: {
-    en: 'Account creation is temporarily disabled in Supabase settings.',
-    ar: 'إنشاء الحسابات متوقف مؤقتًا من إعدادات Supabase.',
+    en: 'Account creation is temporarily unavailable.',
+    ar: 'إنشاء الحسابات غير متاح حالياً.',
   },
   signup_database: {
-    en: 'The account database setup is incomplete. Run the included Supabase account migration, then try again.',
-    ar: 'إعداد قاعدة بيانات الحسابات غير مكتمل. شغّل ملف إعداد حسابات Supabase المرفق ثم حاول مرة أخرى.',
+    en: 'Your account could not be created. Please try again later.',
+    ar: 'تعذّر إنشاء الحساب. حاول مرة أخرى لاحقاً.',
   },
   email_delivery: {
-    en: 'The account was created, but the verification email could not be delivered. Check the Supabase email provider, then resend verification.',
-    ar: 'تم إنشاء الحساب لكن تعذر إرسال رسالة التأكيد. تحقق من إعدادات البريد في Supabase ثم أعد إرسال التأكيد.',
+    en: 'The verification email could not be delivered. Please try again.',
+    ar: 'تعذّر إرسال رسالة تأكيد البريد. حاول مرة أخرى.',
   },
   cloud_config: {
-    en: 'Cloud accounts are not connected. Add the Supabase URL and publishable key in Vercel, then redeploy.',
-    ar: 'الحسابات السحابية غير متصلة. أضف رابط Supabase والمفتاح العام في Vercel ثم أعد النشر.',
+    en: 'The account service is currently unavailable. Please try again later.',
+    ar: 'خدمة الحساب غير متاحة حالياً. حاول مرة أخرى لاحقاً.',
   },
   auth_network: {
     en: 'The account service could not be reached. Check your connection and try again.',

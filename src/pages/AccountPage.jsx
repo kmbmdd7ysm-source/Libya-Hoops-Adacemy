@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useUserData } from '../context/UserDataContext';
@@ -14,6 +14,7 @@ import { errorText, mapError } from '../utils/errors';
 import { createProfileImageDataUrl, validateProfileImage } from '../utils/profileImage';
 import { getMyOrders } from '../services/orders';
 import { safeInternalReturnPath } from '../utils/safeReturnPath';
+import Icon from '../components/icons/Icon';
 import OrderCard from '../components/account/OrderCard';
 
 const ACCOUNT_SECTIONS = [
@@ -31,6 +32,10 @@ const clean = (s) =>
     .trim()
     .slice(0, 100);
 export default function AccountPage() {
+  const auth = useAuth();
+  return <AccountView key={auth.user?.id || 'guest'} />;
+}
+function AccountView() {
   const { pick, lang } = useLanguage(),
     auth = useAuth(),
     data = useUserData(),
@@ -39,6 +44,7 @@ export default function AccountPage() {
     commerce = useCommerce();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const returnTo = safeInternalReturnPath(params.get('returnTo'), '');
   const requestedSection = params.get('section');
   const initialSection = ACCOUNT_SECTIONS.includes(requestedSection)
@@ -48,8 +54,9 @@ export default function AccountPage() {
   const initialMode = ['signin', 'signup', 'reset', 'reset-password'].includes(requestedMode)
     ? requestedMode
     : 'signin';
-  const [mode, setMode] = useState(initialMode),
-    [section, setSection] = useState(initialSection),
+  const mode = initialMode;
+  const [fieldError, setFieldError] = useState(null);
+  const [section, setSection] = useState(initialSection),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
     [fullName, setFullName] = useState(''),
@@ -89,11 +96,11 @@ export default function AccountPage() {
         auth.user?.user_metadata?.avatar_url ||
         '',
     }));
+  const dirty = useRef(new Set());
   const nameRef = useRef(null),
     emailRef = useRef(null),
     passwordRef = useRef(null),
-    confirmRef = useRef(null),
-    photoRef = useRef(null);
+    confirmRef = useRef(null);
   const focusField = (ref) =>
     requestAnimationFrame(() => {
       const node = ref?.current;
@@ -108,25 +115,34 @@ export default function AccountPage() {
       : 'overview';
     setSection(nextSection);
   }, [params]);
+  function changeMode(nextMode, replace = false) {
+    const next = new URLSearchParams(params);
+    next.set('mode', nextMode);
+    setParams(next, { replace });
+  }
   useEffect(() => {
-    const nextMode = params.get('mode');
-    if (['signin', 'signup', 'reset', 'reset-password'].includes(nextMode)) setMode(nextMode);
-  }, [params]);
+    setFieldError(null);
+    setMsg('');
+    setVerificationEmail('');
+    setPassword('');
+    setConfirmPassword('');
+    setShow(false);
+  }, [mode]);
   useEffect(() => {
     if (auth.loading || params.get('verified') !== '1') return;
-    setMode('signin');
-    setVerificationEmail(auth.user?.email || '');
+    const verified = Boolean(auth.user?.email_confirmed_at || auth.user?.confirmed_at);
     setMsg(
-      auth.user
-        ? pick({
-            en: 'Email verified successfully. Your account is ready on every device.',
-            ar: 'تم تأكيد البريد بنجاح. حسابك جاهز لتسجيل الدخول من أي جهاز.',
-          })
+      verified
+        ? pick({ en: 'Email verified.', ar: 'تم تأكيد البريد الإلكتروني.' })
         : pick({
-            en: 'Email verified successfully. Sign in with your email and password on this or any other device.',
-            ar: 'تم تأكيد البريد بنجاح. سجّل الدخول ببريدك وكلمة المرور من هذا الجهاز أو أي جهاز آخر.',
+            en: 'Sign in to check your email verification.',
+            ar: 'سجّل الدخول للتحقق من حالة بريدك.',
           }),
     );
+    if (verified && returnTo) {
+      navigate(returnTo, { replace: true });
+      return;
+    }
     const nextParams = new URLSearchParams(params);
     nextParams.delete('verified');
     nextParams.delete('mode');
@@ -134,31 +150,32 @@ export default function AccountPage() {
   }, [auth.loading, auth.user?.id, params, pick, setParams]);
   useEffect(() => {
     if (!auth.user) return;
-    setAccountEmail(auth.user.email || '');
+    if (!dirty.current.has('email')) setAccountEmail(auth.user.email || '');
+    const saved = data.profile || {};
+    const meta = auth.user.user_metadata || {};
+    const values = {
+      firstName: saved.firstName ?? saved.first_name ?? meta.first_name ?? '',
+      lastName: saved.lastName ?? saved.last_name ?? meta.last_name ?? '',
+      displayName:
+        saved.displayName ?? saved.display_name ?? meta.display_name ?? meta.fullName ?? '',
+      phone: saved.phone ?? meta.phone ?? '',
+      avatarUrl: saved.avatarUrl ?? saved.avatar_url ?? meta.avatar_url ?? '',
+      preferredSize: saved.preferredSize ?? saved.preferred_size ?? meta.preferred_size ?? '',
+      marketingConsent:
+        saved.marketingConsent ?? saved.marketing_consent ?? meta.marketing_consent ?? false,
+    };
     setProfile((current) => ({
       ...current,
-      firstName: current.firstName || auth.user.user_metadata?.first_name || '',
-      lastName: current.lastName || auth.user.user_metadata?.last_name || '',
-      displayName:
-        current.displayName ||
-        auth.user.user_metadata?.display_name ||
-        auth.user.user_metadata?.fullName ||
-        '',
-      phone: auth.user.user_metadata?.phone || current.phone || '',
-      avatarUrl:
-        current.avatarUrl ||
-        data?.profile?.avatar_url ||
-        data?.profile?.avatarUrl ||
-        auth.user.user_metadata?.avatar_url ||
-        '',
+      ...Object.fromEntries(Object.entries(values).filter(([k]) => !dirty.current.has(k))),
     }));
-  }, [auth.user?.id, auth.user?.user_metadata, data?.profile]);
+  }, [auth.user?.id, auth.user?.email, auth.user?.user_metadata, data?.profile]);
   const selectSection = (nextSection) => {
     setSection(nextSection);
     const nextParams = new URLSearchParams(params);
     if (nextSection === 'overview') nextParams.delete('section');
     else nextParams.set('section', nextSection);
-    setParams(nextParams, { replace: true });
+    setMsg('');
+    setParams(nextParams);
   };
   useEffect(
     () => () => {
@@ -201,7 +218,9 @@ export default function AccountPage() {
     );
   const submit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
+    setFieldError(null);
     setMsg('');
     try {
       const normalizedEmail = email.trim().toLowerCase();
@@ -217,7 +236,9 @@ export default function AccountPage() {
           pick({ en: 'Enter a valid email address.', ar: 'أدخل عنوان بريد إلكتروني صالحًا.' }),
           emailRef,
         );
-      if (mode !== 'reset' && password.length < 8)
+      if (mode === 'signin' && !password)
+        fail(pick({ en: 'Enter your password.', ar: 'أدخل كلمة المرور.' }), passwordRef);
+      if (['signup', 'reset-password'].includes(mode) && password.length < 8)
         fail(
           pick({
             en: 'Password must be at least 8 characters.',
@@ -225,7 +246,7 @@ export default function AccountPage() {
           }),
           passwordRef,
         );
-      if (mode === 'signup' && password !== confirmPassword)
+      if (['signup', 'reset-password'].includes(mode) && password !== confirmPassword)
         fail(
           pick({ en: 'Passwords do not match.', ar: 'كلمتا المرور غير متطابقتين.' }),
           confirmRef,
@@ -246,11 +267,28 @@ export default function AccountPage() {
           last_name: lastName,
           display_name: normalizedName,
         });
-      } else if (mode === 'reset') r = await auth.reset(normalizedEmail);
-      else if (mode === 'reset-password') r = await auth.updatePassword(password);
+      } else if (mode === 'reset') {
+        if (!auth.cloudConfigured) {
+          setMsg(
+            pick({
+              en: 'Email recovery is unavailable on this device.',
+              ar: 'استرجاع الحساب بالبريد غير متاح على هذا الجهاز.',
+            }),
+          );
+          return;
+        }
+        r = await auth.reset(normalizedEmail);
+      } else if (mode === 'reset-password') r = await auth.updatePassword(password);
       else r = await auth.signIn(normalizedEmail, password);
       if (r?.error) throw r.error;
-      if (mode === 'reset-password') setMode('signin');
+      if (mode === 'reset-password') {
+        if (returnTo) navigate(returnTo, { replace: true });
+        else
+          navigate('/account?section=security', {
+            replace: true,
+            state: { passwordUpdated: true },
+          });
+      }
       if (mode === 'signup' && !r?.data?.session && auth.cloudConfigured) {
         setVerificationEmail(normalizedEmail);
       } else if (mode !== 'signin') {
@@ -260,7 +298,7 @@ export default function AccountPage() {
         pick({
           en:
             mode === 'reset'
-              ? 'Check your email for a secure reset link.'
+              ? 'If this email has an account, you’ll receive a reset link.'
               : mode === 'signup'
                 ? auth.cloudConfigured
                   ? 'Check your email to verify your account.'
@@ -270,7 +308,7 @@ export default function AccountPage() {
                   : 'Signed in successfully.',
           ar:
             mode === 'reset'
-              ? 'راجع بريدك الإلكتروني لرابط إعادة التعيين الآمن.'
+              ? 'لو عندك حساب بهذا البريد، حيوصلك رابط استرجاع.'
               : mode === 'signup'
                 ? auth.cloudConfigured
                   ? 'راجع بريدك لتأكيد الحساب.'
@@ -285,12 +323,46 @@ export default function AccountPage() {
     } catch (x) {
       const mapped = mapError(x);
       if (mapped.code === 'auth_unverified') setVerificationEmail(email.trim().toLowerCase());
-      setMsg(mapped.message[lang] || mapped.message.en);
-      focusField(x.fieldRef);
+      const ref =
+        x.fieldRef ||
+        { auth_invalid: passwordRef, weak_password: passwordRef, email_exists: emailRef }[
+          mapped.code
+        ];
+      const message = x.fieldRef ? x.message : mapped.message[lang] || mapped.message.en;
+      if (ref) {
+        setFieldError({ ref, message });
+        focusField(ref);
+      } else setMsg(message);
     } finally {
       setBusy(false);
     }
   };
+  const errorProps = (ref) => ({
+    'aria-invalid': fieldError?.ref === ref || undefined,
+    'aria-describedby': fieldError?.ref === ref ? 'account-field-error' : undefined,
+  });
+  const errorFor = (ref) =>
+    fieldError?.ref === ref && (
+      <span id="account-field-error" className="field-error" role="alert">
+        {fieldError.message}
+      </span>
+    );
+  if (!auth.user && mode === 'reset-password') {
+    return (
+      <section className="container account-link-state">
+        <h1>{pick({ en: 'Request a new reset link', ar: 'اطلب رابط استرجاع جديد' })}</h1>
+        <p>
+          {pick({
+            en: 'Open the latest link from your account email or request another below.',
+            ar: 'افتح أحدث رابط وصلك على بريد حسابك أو اطلب رابطاً جديداً.',
+          })}
+        </p>
+        <button className="btn-primary" onClick={() => changeMode('reset', true)}>
+          {pick({ en: 'Reset password', ar: 'استرجاع كلمة المرور' })}
+        </button>
+      </section>
+    );
+  }
   if (!auth.user || mode === 'reset-password')
     return (
       <>
@@ -325,7 +397,6 @@ export default function AccountPage() {
               onSubmit={submit}
               noValidate
             >
-              <p className="section-label">{pick({ en: 'LHA ACCOUNT', ar: 'حساب الأكاديمية' })}</p>
               <h1>
                 {pick({
                   en:
@@ -346,11 +417,22 @@ export default function AccountPage() {
                           : 'تسجيل الدخول',
                 })}
               </h1>
+              {location.state?.signedOut && mode === 'signin' && (
+                <p role="status">{pick({ en: 'You’re signed out.', ar: 'تم تسجيل الخروج.' })}</p>
+              )}
+              {mode === 'reset' && (
+                <p className="access-hint">
+                  {pick({
+                    en: 'Enter your account email to receive a reset link.',
+                    ar: 'أدخل بريد حسابك لاستلام رابط استرجاع كلمة المرور.',
+                  })}
+                </p>
+              )}
               {!auth.configured && (
                 <p className="form-notice">
                   {pick({
-                    en: 'Cloud accounts require Supabase configuration. Guest shopping remains available.',
-                    ar: 'تحتاج الحسابات السحابية إلى إعداد Supabase. يظل التسوق كضيف متاحًا.',
+                    en: 'Account sign-in is currently unavailable. You can continue as a guest.',
+                    ar: 'تسجيل الدخول غير متاح حالياً. تقدر تكمل كضيف.',
                   })}
                 </p>
               )}
@@ -360,58 +442,17 @@ export default function AccountPage() {
                     {pick({ en: 'Full name', ar: 'الاسم الكامل' })}
                     <input
                       ref={nameRef}
+                      {...errorProps(nameRef)}
                       autoComplete="name"
                       required
                       value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {pick({ en: 'Profile photo (optional)', ar: 'الصورة الشخصية (اختيارية)' })}
-                    <input
-                      ref={photoRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const result = await validateProfileImage(f);
-                        if (!result.valid) {
-                          const message =
-                            result.reason === 'signature'
-                              ? pick({
-                                  en: 'This file is not a valid image.',
-                                  ar: 'هذا الملف ليس صورة صالحة.',
-                                })
-                              : pick({
-                                  en: 'Choose a JPG, PNG, or WebP image.',
-                                  ar: 'اختر صورة بصيغة JPG أو PNG أو WebP.',
-                                });
-                          setMsg(message);
-                          e.target.value = '';
-                          focusField(photoRef);
-                          return;
-                        }
-                        if (photoPreview) URL.revokeObjectURL(photoPreview);
-                        setPhotoPreview(URL.createObjectURL(f));
-                        setMsg('');
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        if (fieldError?.ref === nameRef) setFieldError(null);
                       }}
                     />
+                    {errorFor(nameRef)}
                   </label>
-                  {photoPreview && (
-                    <div className="profile-photo-preview">
-                      <img
-                        src={photoPreview}
-                        alt={pick({ en: 'Profile preview', ar: 'معاينة الصورة الشخصية' })}
-                        width="320"
-                        height="320"
-                        decoding="async"
-                      />
-                      <button type="button" onClick={clearPhotoPreview}>
-                        {pick({ en: 'Remove', ar: 'إزالة' })}
-                      </button>
-                    </div>
-                  )}
                 </>
               )}
               {mode !== 'reset-password' && (
@@ -419,13 +460,18 @@ export default function AccountPage() {
                   {pick({ en: 'Email', ar: 'البريد الإلكتروني' })}
                   <input
                     ref={emailRef}
+                    {...errorProps(emailRef)}
                     type="email"
                     dir="ltr"
                     autoComplete="email"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (fieldError?.ref === emailRef) setFieldError(null);
+                    }}
                   />
+                  {errorFor(emailRef)}
                 </label>
               )}
               {mode !== 'reset' && (
@@ -434,16 +480,21 @@ export default function AccountPage() {
                   <span className="password-field">
                     <input
                       ref={passwordRef}
+                      {...errorProps(passwordRef)}
                       type={show ? 'text' : 'password'}
                       dir="ltr"
                       minLength="8"
                       autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                       required
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (fieldError?.ref === passwordRef) setFieldError(null);
+                      }}
                     />
                     <button
                       type="button"
+                      aria-pressed={show}
                       onClick={() => setShow((v) => !v)}
                       aria-label={pick(
                         show
@@ -454,34 +505,46 @@ export default function AccountPage() {
                       {pick(show ? { en: 'Hide', ar: 'إخفاء' } : { en: 'Show', ar: 'إظهار' })}
                     </button>
                   </span>
+                  {errorFor(passwordRef)}
                 </label>
               )}
-              {mode === 'signup' && (
+              {['signup', 'reset-password'].includes(mode) && (
                 <label>
                   {pick({ en: 'Confirm new password', ar: 'تأكيد كلمة المرور الجديدة' })}
                   <input
                     ref={confirmRef}
+                    {...errorProps(confirmRef)}
                     type={show ? 'text' : 'password'}
                     dir="ltr"
                     autoComplete="new-password"
                     required
                     minLength="8"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (fieldError?.ref === confirmRef) setFieldError(null);
+                    }}
                   />
+                  {errorFor(confirmRef)}
                 </label>
               )}
               <button className="btn-primary" type="submit" disabled={busy || !auth.configured}>
                 {busy
-                  ? pick({ en: 'Please wait…', ar: 'يرجى الانتظار…' })
+                  ? pick({ en: 'Please wait…', ar: 'جارٍ التنفيذ…' })
                   : pick(
-                      mode === 'signup'
-                        ? { en: 'Create Account', ar: 'إنشاء الحساب' }
-                        : { en: 'Continue', ar: 'متابعة' },
+                      {
+                        signin: { en: 'Sign in', ar: 'تسجيل الدخول' },
+                        signup: { en: 'Create Account', ar: 'إنشاء الحساب' },
+                        reset: { en: 'Send reset link', ar: 'إرسال رابط الاسترجاع' },
+                        'reset-password': {
+                          en: 'Save new password',
+                          ar: 'حفظ كلمة المرور الجديدة',
+                        },
+                      }[mode],
                     )}
               </button>
               {msg && (
-                <p id="account-error-summary" role="alert" aria-live="assertive">
+                <p id="account-error-summary" role="status">
                   {msg}
                 </p>
               )}
@@ -523,7 +586,7 @@ export default function AccountPage() {
                       type="button"
                       className="account-verification-signin"
                       onClick={() => {
-                        setMode('signin');
+                        changeMode('signin');
                         setEmail(verificationEmail);
                         setPassword('');
                       }}
@@ -538,7 +601,7 @@ export default function AccountPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setMode('signin');
+                      changeMode('signin');
                       setVerificationEmail('');
                       setMsg('');
                     }}
@@ -550,7 +613,7 @@ export default function AccountPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setMode('signup');
+                      changeMode('signup');
                       setVerificationEmail('');
                       setMsg('');
                     }}
@@ -562,7 +625,7 @@ export default function AccountPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setMode('reset');
+                      changeMode('reset');
                       setVerificationEmail('');
                       setMsg('');
                     }}
@@ -572,11 +635,15 @@ export default function AccountPage() {
                 )}
               </div>
               <p className="account-access-guest-note">
-                {pick({
-                  en: 'Just shopping? You can browse and use guest checkout without creating an account.',
-                  ar: 'تبي تتسوق بس؟ تقدر تتصفح وتكمل الشراء كضيف من غير حساب.',
-                })}{' '}
-                <Link to="/shop">{pick({ en: 'Explore shop', ar: 'تصفح المتجر' })}</Link>
+                {returnTo === '/checkout' ? (
+                  <Link to="/checkout">
+                    {pick({ en: 'Return to guest checkout', ar: 'العودة للدفع كضيف' })}
+                  </Link>
+                ) : (
+                  <Link to="/shop">
+                    {pick({ en: 'Continue shopping as a guest', ar: 'متابعة التسوق كضيف' })}
+                  </Link>
+                )}
               </p>
             </form>
           </div>
@@ -587,8 +654,30 @@ export default function AccountPage() {
     e.preventDefault();
     setBusy(true);
     try {
+      if (section === 'preferences') {
+        const preferences = {
+          preferredCurrency: commerce.currency,
+          preferredCountry: commerce.countryCode,
+          preferredSize: profile.preferredSize.trim(),
+          marketingConsent: profile.marketingConsent,
+        };
+        await data.saveProfile(preferences);
+        if (!auth.cloudConfigured) {
+          const result = await auth.updateMetadata({
+            preferred_size: preferences.preferredSize,
+            marketing_consent: preferences.marketingConsent,
+          });
+          if (result?.error) throw result.error;
+        }
+        dirty.current.delete('preferredSize');
+        dirty.current.delete('marketingConsent');
+        setMsg(pick({ en: 'Preferences saved.', ar: 'تم حفظ التفضيلات.' }));
+        return;
+      }
       await data.saveProfile({
         ...profile,
+        preferredCurrency: commerce.currency,
+        preferredCountry: commerce.countryCode,
         firstName: clean(profile.firstName),
         lastName: clean(profile.lastName),
         displayName: clean(profile.displayName),
@@ -666,6 +755,8 @@ export default function AccountPage() {
                     const avatarUrl = await createProfileImageDataUrl(file);
                     const nextProfile = {
                       ...profile,
+                      preferredCurrency: commerce.currency,
+                      preferredCountry: commerce.countryCode,
                       avatarUrl,
                       avatar_url: avatarUrl,
                     };
@@ -690,8 +781,8 @@ export default function AccountPage() {
                     clearPhotoPreview();
                     setMsg(
                       pick({
-                        en: 'Profile photo updated and saved on every device.',
-                        ar: 'تم تحديث الصورة الشخصية وحفظها على جميع الأجهزة.',
+                        en: 'Profile photo updated.',
+                        ar: 'تم تحديث الصورة الشخصية.',
                       }),
                     );
                   } catch (error) {
@@ -715,22 +806,41 @@ export default function AccountPage() {
             <div>
               <p className="section-label">{pick({ en: 'LHA ACCOUNT', ar: 'حساب الأكاديمية' })}</p>
               <h1>{pick({ en: 'Your account', ar: 'حسابك' })}</h1>
-              <p>{auth.user.email}</p>
+              <p>
+                <bdi>{auth.user.email}</bdi>
+              </p>
             </div>
             <button
               className="btn-secondary"
+              disabled={busy}
               onClick={async () => {
+                setBusy(true);
                 try {
-                  await data.flush?.();
-                } catch {}
-                data.clearAuthenticatedState?.();
-                await auth.signOut();
+                  await data.flush?.().catch(() => {});
+                  const result = await auth.signOut('local');
+                  if (result?.error) throw result.error;
+                  navigate('/account', { replace: true, state: { signedOut: true } });
+                } catch (error) {
+                  setMsg(errorText(error, lang));
+                } finally {
+                  setBusy(false);
+                }
               }}
             >
               {pick({ en: 'Sign out', ar: 'تسجيل الخروج' })}
             </button>
           </div>
           <div className="account-layout">
+            <label className="account-section-picker">
+              <span>{pick({ en: 'Account section', ar: 'قسم الحساب' })}</span>
+              <select value={section} onChange={(e) => selectSection(e.target.value)}>
+                {Object.entries(t).map(([key, title]) => (
+                  <option key={key} value={key}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </label>
             <nav
               className="account-nav"
               aria-label={pick({ en: 'Account sections', ar: 'أقسام الحساب' })}
@@ -752,30 +862,30 @@ export default function AccountPage() {
                 <h2>{t[section]}</h2>
               </div>
               {section === 'overview' && (
-                <div className="account-grid">
-                  <article>
-                    <h2>{pick({ en: 'Cart', ar: 'السلة' })}</h2>
-                    <strong>{cart.count}</strong>
-                  </article>
-                  <article>
-                    <h2>{pick({ en: 'Wishlist', ar: 'المفضلة' })}</h2>
-                    <strong>{data.wishlist.length}</strong>
-                  </article>
-                  <article>
-                    <h2>{pick({ en: 'Comparisons', ar: 'المقارنات' })}</h2>
-                    <strong>{compare.count}</strong>
-                  </article>
-                  <article>
-                    <h2>{pick({ en: 'Orders', ar: 'الطلبات' })}</h2>
-                    <strong>{ordersState.orders.length}</strong>
-                    <button
-                      type="button"
-                      className="account-text-link"
-                      onClick={() => selectSection('orders')}
-                    >
-                      {pick({ en: 'View My Orders', ar: 'عرض طلباتي' })}
-                    </button>
-                  </article>
+                <div className="account-destinations">
+                  {[
+                    ['/cart', 'bag', pick({ en: 'Shopping bag', ar: 'الحقيبة' }), cart.count],
+                    [
+                      '/favorites',
+                      'heart',
+                      pick({ en: 'Favorites', ar: 'المفضلة' }),
+                      data.wishlist.length,
+                    ],
+                    ['/compare', 'compare', pick({ en: 'Compare', ar: 'المقارنة' }), compare.count],
+                    [
+                      '/account?section=orders',
+                      'orders',
+                      t.orders,
+                      ordersState.state === 'loading' ? '…' : ordersState.orders.length,
+                    ],
+                  ].map(([href, icon, label, count]) => (
+                    <Link key={href} to={href}>
+                      <Icon name={icon} size={22} />
+                      <span>{label}</span>
+                      <small>{count}</small>
+                      <Icon name="next" size={18} />
+                    </Link>
+                  ))}
                 </div>
               )}
               {section === 'orders' && (
@@ -839,7 +949,10 @@ export default function AccountPage() {
                       <input
                         type="email"
                         value={accountEmail}
-                        onChange={(event) => setAccountEmail(event.target.value)}
+                        onChange={(event) => {
+                          dirty.current.add('email');
+                          setAccountEmail(event.target.value);
+                        }}
                         dir="ltr"
                         autoComplete="email"
                       />
@@ -882,21 +995,30 @@ export default function AccountPage() {
                     {pick({ en: 'First name', ar: 'الاسم الأول' })}
                     <input
                       value={profile.firstName}
-                      onChange={(e) => setProfile({ ...profile, firstName: e.target.value })}
+                      onChange={(e) => {
+                        dirty.current.add('firstName');
+                        setProfile({ ...profile, firstName: e.target.value });
+                      }}
                     />
                   </label>
                   <label>
                     {pick({ en: 'Last name', ar: 'اسم العائلة' })}
                     <input
                       value={profile.lastName}
-                      onChange={(e) => setProfile({ ...profile, lastName: e.target.value })}
+                      onChange={(e) => {
+                        dirty.current.add('lastName');
+                        setProfile({ ...profile, lastName: e.target.value });
+                      }}
                     />
                   </label>
                   <label>
                     {pick({ en: 'Display name', ar: 'الاسم الظاهر' })}
                     <input
                       value={profile.displayName}
-                      onChange={(e) => setProfile({ ...profile, displayName: e.target.value })}
+                      onChange={(e) => {
+                        dirty.current.add('displayName');
+                        setProfile({ ...profile, displayName: e.target.value });
+                      }}
                     />
                   </label>
                   <label>
@@ -906,7 +1028,10 @@ export default function AccountPage() {
                       dir="ltr"
                       autoComplete="tel"
                       value={profile.phone}
-                      onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                      onChange={(e) => {
+                        dirty.current.add('phone');
+                        setProfile({ ...profile, phone: e.target.value });
+                      }}
                     />
                   </label>
                   {profile.avatarUrl && (
@@ -917,7 +1042,13 @@ export default function AccountPage() {
                       onClick={async () => {
                         setBusy(true);
                         try {
-                          const nextProfile = { ...profile, avatarUrl: '', avatar_url: null };
+                          const nextProfile = {
+                            ...profile,
+                            preferredCurrency: commerce.currency,
+                            preferredCountry: commerce.countryCode,
+                            avatarUrl: '',
+                            avatar_url: null,
+                          };
                           const [profileResult, metadataResult] = await Promise.allSettled([
                             data.saveProfile(nextProfile),
                             auth.updateMetadata({ avatar_url: null }),
@@ -939,8 +1070,8 @@ export default function AccountPage() {
                           setProfile((current) => ({ ...current, avatarUrl: '' }));
                           setMsg(
                             pick({
-                              en: 'Profile photo removed on every device.',
-                              ar: 'تمت إزالة الصورة الشخصية من جميع الأجهزة.',
+                              en: 'Profile photo removed.',
+                              ar: 'تمت إزالة الصورة الشخصية.',
                             }),
                           );
                         } catch (error) {
@@ -960,19 +1091,30 @@ export default function AccountPage() {
               )}
               {section === 'saved' && (
                 <div>
-                  <h2>{pick({ en: 'Saved activity', ar: 'النشاط المحفوظ' })}</h2>
-                  <p>
-                    {pick({
-                      en: `${data.wishlist.length} wishlist items, ${data.recentlyViewed.length} recently viewed, ${compare.count} compared.`,
-                      ar: `${data.wishlist.length} في المفضلة، ${data.recentlyViewed.length} شوهدت مؤخرًا، ${compare.count} في المقارنة.`,
-                    })}
-                  </p>
+                  <div className="account-destinations">
+                    <Link to="/favorites">
+                      <Icon name="heart" />
+                      <span>{pick({ en: 'Favorites', ar: 'المفضلة' })}</span>
+                      <small>{data.wishlist.length}</small>
+                      <Icon name="next" />
+                    </Link>
+                    <Link to="/compare">
+                      <Icon name="compare" />
+                      <span>{pick({ en: 'Compare', ar: 'المقارنة' })}</span>
+                      <small>{compare.count}</small>
+                      <Icon name="next" />
+                    </Link>
+                  </div>
                 </div>
               )}
               {section === 'addresses' && (
                 <>
-                {returnTo === '/checkout' && <Link className="inline-link" to="/checkout">{pick({en:'Return to checkout',ar:'العودة إلى الدفع'})}</Link>}
-                <AddressesSection userId={auth.user.id} pick={pick} language={lang} />
+                  {returnTo === '/checkout' && (
+                    <Link className="inline-link" to="/checkout">
+                      {pick({ en: 'Return to checkout', ar: 'العودة إلى الدفع' })}
+                    </Link>
+                  )}
+                  <AddressesSection userId={auth.user.id} pick={pick} language={lang} />
                 </>
               )}{' '}
               {section === 'preferences' && (
@@ -1007,33 +1149,54 @@ export default function AccountPage() {
                     {pick({ en: 'Preferred size', ar: 'المقاس المفضل' })}
                     <input
                       value={profile.preferredSize}
-                      onChange={(e) => setProfile({ ...profile, preferredSize: e.target.value })}
+                      onChange={(e) => {
+                        dirty.current.add('preferredSize');
+                        setProfile({ ...profile, preferredSize: e.target.value });
+                      }}
                     />
                   </label>
                   <label className="check-row">
                     <input
                       type="checkbox"
                       checked={profile.marketingConsent}
-                      onChange={(e) =>
-                        setProfile({ ...profile, marketingConsent: e.target.checked })
-                      }
+                      onChange={(e) => {
+                        dirty.current.add('marketingConsent');
+                        setProfile({ ...profile, marketingConsent: e.target.checked });
+                      }}
                     />
                     {pick({
                       en: 'Receive academy and product updates',
                       ar: 'استلام تحديثات الأكاديمية والمنتجات',
                     })}
                   </label>
-                  <button className="btn-primary">
+                  <button className="btn-primary" disabled={busy}>
                     {pick({ en: 'Save preferences', ar: 'حفظ التفضيلات' })}
                   </button>
                   <button
                     type="button"
                     className="btn-secondary"
-                    onClick={data.clearPersonalization}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          pick({
+                            en: 'Clear your favorites and recently viewed items?',
+                            ar: 'تمسح المفضلة والعناصر المشاهدة مؤخراً؟',
+                          }),
+                        )
+                      ) {
+                        data.clearPersonalization();
+                        setMsg(pick({ en: 'Saved history cleared.', ar: 'تم مسح السجل المحفوظ.' }));
+                      }
+                    }}
                   >
                     {pick({ en: 'Clear personalization history', ar: 'مسح سجل التخصيص' })}
                   </button>
                 </form>
+              )}
+              {location.state?.passwordUpdated && section === 'security' && (
+                <p role="status">
+                  {pick({ en: 'New password saved.', ar: 'تم حفظ كلمة المرور الجديدة.' })}
+                </p>
               )}
               {section === 'security' && <Security auth={auth} pick={pick} lang={lang} />}{' '}
               {msg && (
@@ -1056,7 +1219,8 @@ function Security({ auth, pick, lang }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await auth.updatePassword(p);
+      const result = await auth.updatePassword(p);
+      if (result?.error) throw result.error;
       setP('');
       setMsg(pick({ en: 'Password changed.', ar: 'تم تغيير كلمة المرور.' }));
     } catch (x) {
@@ -1078,19 +1242,36 @@ function Security({ auth, pick, lang }) {
     <div className="security-stack">
       <form onSubmit={change}>
         <h2>{pick({ en: 'Change password', ar: 'تغيير كلمة المرور' })}</h2>
-        <input
-          type="password"
-          minLength="8"
-          autoComplete="new-password"
-          value={p}
-          onChange={(e) => setP(e.target.value)}
-          required
-        />
+        <label>
+          {pick({ en: 'New password', ar: 'كلمة المرور الجديدة' })}
+          <input
+            type="password"
+            minLength="8"
+            autoComplete="new-password"
+            value={p}
+            onChange={(e) => setP(e.target.value)}
+            required
+          />
+        </label>
         <button className="btn-primary" disabled={busy}>
           {pick({ en: 'Update password', ar: 'تحديث كلمة المرور' })}
         </button>
       </form>
-      <button className="btn-secondary" onClick={() => auth.signOut('global')}>
+      <button
+        className="btn-secondary"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const result = await auth.signOut('global');
+            if (result?.error) throw result.error;
+          } catch (error) {
+            setMsg(errorText(error, lang));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
         {pick({ en: 'Sign out all devices', ar: 'تسجيل الخروج من جميع الأجهزة' })}
       </button>
       <button className="danger-button" onClick={remove}>
