@@ -1,3 +1,4 @@
+import { safeInternalReturnPath } from '../utils/safeReturnPath';
 let clientPromise;
 let configPromise;
 let configStatus = { checked: false, configured: false, source: 'none' };
@@ -127,6 +128,8 @@ export function authRedirectUrl(mode = 'confirm') {
   const url = new URL('/account', globalThis.location?.origin || 'https://www.libyahoopsacademy.com');
   if (mode === 'recovery') url.searchParams.set('mode', 'reset-password');
   else url.searchParams.set('verified', '1');
+  const returnTo=safeInternalReturnPath(new URLSearchParams(globalThis.location?.search).get('returnTo'));
+  if(returnTo) url.searchParams.set('returnTo',returnTo);
   return url.toString();
 }
 

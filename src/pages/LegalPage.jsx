@@ -1,13 +1,14 @@
+import { useCookies } from '../context/CookieContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SITE } from '../config';
 import Seo from '../components/common/Seo';
-import PageHero from '../components/common/PageHero';
-import Breadcrumbs from '../components/common/Breadcrumbs';
+import ServiceHeading from '../components/common/ServiceHeading';
 import { getLegal } from '../data/legal';
 import NotFoundPage from './NotFoundPage';
 
 export default function LegalPage({ docKey }) {
   const { t, pick } = useLanguage();
+  const { openPreferences } = useCookies();
   const doc = getLegal(docKey);
 
   if (!doc) return <NotFoundPage />;
@@ -15,19 +16,30 @@ export default function LegalPage({ docKey }) {
   return (
     <>
       <Seo title={pick(doc.title)} description={pick(doc.intro)} path={`/${docKey}`} />
-      <PageHero label={t.footer.legal} title={pick(doc.title)} />
-      <div className="container">
-        <Breadcrumbs items={[{ label: pick(doc.title) }]} />
-      </div>
-
-      <section className="section">
+      <ServiceHeading title={pick(doc.title)} />
+      <section className="service-section">
         <div className="container legal-doc">
           <p className="legal-updated">
             {t.legal.lastUpdated}: {pick(SITE.legalUpdated)}
           </p>
           {doc.intro && <p className="lead">{pick(doc.intro)}</p>}
+          {docKey === 'cookies' && (
+            <button type="button" className="btn-secondary" onClick={openPreferences}>
+              {t.cookie.manage}
+            </button>
+          )}
+          <details className="policy-index">
+            <summary>{pick({ en: 'On this page', ar: 'في هالصفحة' })}</summary>
+            <nav aria-label={pick({ en: 'Policy sections', ar: 'أقسام السياسة' })}>
+              {doc.sections.map((s, i) => (
+                <a key={i} href={'#policy-' + (i + 1)}>
+                  {pick(s.h)}
+                </a>
+              ))}
+            </nav>
+          </details>
           {doc.sections.map((s, i) => (
-            <section key={i} className="legal-section">
+            <section key={i} id={'policy-' + (i + 1)} tabIndex={-1} className="legal-section">
               <h2>{pick(s.h)}</h2>
               <p>{pick(s.p)}</p>
             </section>

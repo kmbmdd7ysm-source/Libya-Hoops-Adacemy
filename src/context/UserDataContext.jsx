@@ -248,8 +248,8 @@ export function UserDataProvider({ children }) {
     saveProfile = useCallback(
       async (p) => {
         const clean = { ...profile, ...p };
-        setProfile(clean);
         if (uid) await upsertProfile(uid, clean);
+        setProfile(clean);
         return clean;
       },
       [uid, profile],

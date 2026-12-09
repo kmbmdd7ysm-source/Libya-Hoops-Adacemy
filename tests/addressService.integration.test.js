@@ -46,7 +46,8 @@ function mutationQuery(result) {
 
 describe('address service', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    localStorage.clear();
     getSupabase.mockResolvedValue(mockClient);
   });
 
@@ -102,11 +103,12 @@ describe('address service', () => {
     ).toBe(true);
   });
 
-  it('fails when the provider is unavailable', async () => {
-    getSupabase.mockResolvedValueOnce(null);
-    await expect(listAddresses('user-1')).rejects.toThrow('Supabase is not configured');
+  it('reads a device-scoped address book when cloud accounts are disabled', async () => {
+    getSupabase.mockResolvedValue(null);
+    await saveAddress('user-1', validAddress);
+    await expect(listAddresses('user-1')).resolves.toHaveLength(1);
+    await expect(listAddresses('user-2')).resolves.toEqual([]);
   });
-
   it('lists addresses, supports cancellation, and maps null data to an empty list', async () => {
     const signal = new AbortController().signal;
     const query = listQuery({ data: [{ id: 'a' }], error: null }, true);
@@ -165,27 +167,23 @@ describe('address service', () => {
     }
   });
 
-  it('uses atomic default RPC for create and edit, then returns the refreshed single-default list', async () => {
+  it('switches the default on the confirmed row through the existing database function', async () => {
+    const m = mutationQuery({ data: { id: 'd' }, error: null });
+    mockClient.from.mockReturnValue({ update: () => m.query });
     mockClient.rpc.mockResolvedValue({ error: null });
-    mockClient.from.mockReturnValue(
-      listQuery({ data: [{ id: 'd', is_default: true }], error: null }),
-    );
     await expect(
       saveAddress('user-1', { ...validAddress, isDefault: true }, 'd'),
-    ).resolves.toHaveLength(1);
-    expect(mockClient.rpc).toHaveBeenCalledWith('set_default_address', {
-      p_address_id: 'd',
-      p_address: expect.objectContaining({ is_default: true }),
-    });
+    ).resolves.toMatchObject({ id: 'd', is_default: true });
+    expect(mockClient.rpc).toHaveBeenCalledWith('make_address_default', { p_address_id: 'd' });
   });
-
-  it('propagates both default-address RPC failure paths', async () => {
-    const first = new Error('default create failed');
-    mockClient.rpc.mockResolvedValueOnce({ error: first });
-    await expect(saveAddress('user-1', { ...validAddress, isDefault: true })).rejects.toBe(first);
-    const second = { code: 'rpc_failed' };
-    mockClient.rpc.mockResolvedValueOnce({ error: second });
-    await expect(setDefaultAddress('user-1', 'a')).rejects.toBe(second);
+  it('retains the saved row ID when selecting it as default fails', async () => {
+    const m = mutationQuery({ data: { id: 'd' }, error: null });
+    mockClient.from.mockReturnValue({ insert: () => m.query });
+    mockClient.rpc.mockResolvedValue({ error: new Error('default change failed') });
+    await expect(saveAddress('user-1', { ...validAddress, isDefault: true })).rejects.toMatchObject(
+      { savedId: 'd' },
+    );
+    await expect(setDefaultAddress('user-1', 'd')).rejects.toThrow('default change failed');
   });
 
   it('deletes only an owned address and propagates delete failures', async () => {

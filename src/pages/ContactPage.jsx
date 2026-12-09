@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { SITE } from '../config';
 import Seo from '../components/common/Seo';
@@ -38,11 +38,16 @@ export default function ContactPage() {
     event: params.get('event') || '',
     orderNumber: '',
   });
+  const formRef = useRef(null);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k) => (e) => {
+    const value = e.target.value;
+    setErrors((old) => ({ ...old, [k]: undefined }));
+    setForm((old) => ({ ...old, [k]: value }));
+  };
 
   const socials = Object.entries(SITE.social).filter(([, v]) => v);
   const hasInfo =
@@ -51,21 +56,34 @@ export default function ContactPage() {
   const validate = () => {
     const e = {};
     if (!form.fullName.trim()) e.fullName = t.contact.required;
-    if (!EMAIL_RE.test(form.email)) e.email = t.contact.invalidEmail;
+    if (!EMAIL_RE.test(form.email.trim())) e.email = t.contact.invalidEmail;
     if (!form.message.trim()) e.message = t.contact.required;
     if (!consent) e.consent = t.contact.required;
     setErrors(e);
+    if (Object.keys(e).length)
+      requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
     return Object.keys(e).length === 0;
   };
 
   const submit = async (ev) => {
     ev.preventDefault();
-    if (!validate()) return;
+    if (status === 'sending' || !validate()) return;
     setStatus('sending');
-    const payload = { ...form, language: lang, submittedAt: new Date().toISOString() };
+    const payload = {
+      ...form,
+      email: form.email.trim(),
+      program: form.inquiryType === 'program' ? form.program : '',
+      event: form.inquiryType === 'event' ? form.event : '',
+      orderNumber: form.inquiryType === 'order' ? form.orderNumber : '',
+      language: lang,
+      submittedAt: new Date().toISOString(),
+    };
     try {
-      await sendFormspree(payload, `LHA contact: ${form.subject || form.inquiryType}`);
-      setStatus('success');
+      const receipt = await sendFormspree(
+        payload,
+        `LHA contact: ${form.subject || form.inquiryType}`,
+      );
+      setStatus(receipt.queued ? 'queued' : 'success');
     } catch {
       setStatus('error');
     }
@@ -82,12 +100,27 @@ export default function ContactPage() {
       <section className="section contact-section">
         <div className={`container contact-grid${hasInfo ? '' : ' contact-grid--single'}`}>
           <div className="contact-form-wrap">
-            {status === 'success' ? (
+            {['success', 'queued'].includes(status) ? (
               <div className="notice notice--ok" role="status">
-                <h2>{t.contact.success}</h2>
+                <h2>
+                  {status === 'queued'
+                    ? pick({ en: 'Message saved for delivery', ar: 'حُفظت رسالتك للإرسال' })
+                    : t.contact.success}
+                </h2>
+                {status === 'queued' && (
+                  <p>
+                    {pick({
+                      en: 'We’ll retry from this browser when you reconnect or revisit the site.',
+                      ar: 'بنعاودوا الإرسال من هذا المتصفح لما يرجع الاتصال أو تزور الموقع من جديد.',
+                    })}
+                  </p>
+                )}
+                <Link to="/help" className="inline-link">
+                  {pick({ en: 'Back to help', ar: 'العودة للمساعدة' })}
+                </Link>
               </div>
             ) : (
-              <form className="contact-form" onSubmit={submit} noValidate>
+              <form ref={formRef} className="contact-form" onSubmit={submit} noValidate>
                 <label className="field">
                   <span>{t.contact.inquiryType}</span>
                   <select value={form.inquiryType} onChange={set('inquiryType')}>
@@ -106,48 +139,69 @@ export default function ContactPage() {
                       value={form.fullName}
                       onChange={set('fullName')}
                       autoComplete="name"
+                      aria-describedby={errors.fullName ? 'contact-fullName-error' : undefined}
                       aria-invalid={!!errors.fullName}
                     />
-                    {errors.fullName && <span className="form-error">{errors.fullName}</span>}
+                    {errors.fullName && (
+                      <span id="contact-fullName-error" className="form-error">
+                        {errors.fullName}
+                      </span>
+                    )}
                   </label>
                   <label className="field">
                     <span>{t.contact.email}</span>
                     <input
                       type="email"
+                      dir="ltr"
+                      required
                       value={form.email}
                       onChange={set('email')}
                       autoComplete="email"
+                      aria-describedby={errors.email ? 'contact-email-error' : undefined}
                       aria-invalid={!!errors.email}
                     />
-                    {errors.email && <span className="form-error">{errors.email}</span>}
+                    {errors.email && (
+                      <span id="contact-email-error" className="form-error">
+                        {errors.email}
+                      </span>
+                    )}
                   </label>
                 </div>
 
-                <div className="field-row">
-                  <label className="field">
-                    <span>{t.contact.phone}</span>
-                    <input
-                      type="tel"
-                      value={form.phone}
-                      onChange={set('phone')}
-                      autoComplete="tel"
-                    />
-                  </label>
-                  <label className="field">
-                    <span>{t.contact.country}</span>
-                    <input
-                      value={form.country}
-                      onChange={set('country')}
-                      autoComplete="country-name"
-                    />
-                  </label>
-                  <label className="field">
-                    <span>{t.contact.city}</span>
-                    <input value={form.city} onChange={set('city')} autoComplete="address-level2" />
-                  </label>
-                </div>
-
-                {form.inquiryType === 'program' && (
+                <details className="contact-extra">
+                  <summary>
+                    {pick({ en: 'Additional details (optional)', ar: 'تفاصيل إضافية (اختياري)' })}
+                  </summary>
+                  <div className="field-row">
+                    <label className="field">
+                      <span>{t.contact.phone}</span>
+                      <input
+                        type="tel"
+                        dir="ltr"
+                        value={form.phone}
+                        onChange={set('phone')}
+                        autoComplete="tel"
+                      />
+                    </label>
+                    <label className="field">
+                      <span>{t.contact.country}</span>
+                      <input
+                        value={form.country}
+                        onChange={set('country')}
+                        autoComplete="country-name"
+                      />
+                    </label>
+                    <label className="field">
+                      <span>{t.contact.city}</span>
+                      <input
+                        value={form.city}
+                        onChange={set('city')}
+                        autoComplete="address-level2"
+                      />
+                    </label>
+                  </div>
+                </details>
+                {form.inquiryType === 'program' && enabledPrograms().length > 0 && (
                   <label className="field">
                     <span>{t.contact.program}</span>
                     <select value={form.program} onChange={set('program')}>
@@ -160,7 +214,7 @@ export default function ContactPage() {
                     </select>
                   </label>
                 )}
-                {form.inquiryType === 'event' && (
+                {form.inquiryType === 'event' && upcomingEvents().length > 0 && (
                   <label className="field">
                     <span>{t.contact.event}</span>
                     <select value={form.event} onChange={set('event')}>
@@ -181,7 +235,9 @@ export default function ContactPage() {
                 )}
 
                 <label className="field">
-                  <span>{t.contact.subject}</span>
+                  <span>
+                    {t.contact.subject} <small>{pick({ en: '(optional)', ar: '(اختياري)' })}</small>
+                  </span>
                   <input value={form.subject} onChange={set('subject')} />
                 </label>
                 <label className="field">
@@ -190,21 +246,44 @@ export default function ContactPage() {
                     rows="6"
                     value={form.message}
                     onChange={set('message')}
+                    aria-describedby={errors.message ? 'contact-message-error' : undefined}
                     aria-invalid={!!errors.message}
                   />
-                  {errors.message && <span className="form-error">{errors.message}</span>}
+                  {errors.message && (
+                    <span id="contact-message-error" className="form-error">
+                      {errors.message}
+                    </span>
+                  )}
                 </label>
 
                 <label className="field-check contact-consent">
                   <input
                     type="checkbox"
                     checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
+                    onChange={(e) => {
+                      setConsent(e.target.checked);
+                      setErrors((old) => ({ ...old, consent: undefined }));
+                    }}
+                    aria-describedby={errors.consent ? 'contact-consent-error' : undefined}
                     aria-invalid={!!errors.consent}
                   />
-                  <span>{t.contact.consent}</span>
+                  <span>
+                    {t.contact.consent}{' '}
+                    <Link
+                      to="/privacy-policy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-link"
+                    >
+                      {t.nav.privacy}
+                    </Link>
+                  </span>
                 </label>
-                {errors.consent && <span className="form-error">{errors.consent}</span>}
+                {errors.consent && (
+                  <span id="contact-consent-error" className="form-error">
+                    {errors.consent}
+                  </span>
+                )}
 
                 {status === 'error' && (
                   <div className="notice notice--info" role="alert">

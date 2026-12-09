@@ -18,7 +18,7 @@ describe('final profile photo and quality corrections', () => {
   it('removes the avatar from both profile storage and auth metadata', () => {
     const account = read('src/pages/AccountPage.jsx');
     expect(account).toContain("auth.updateMetadata({ avatar_url: null })");
-    expect(account).toContain("avatarUrl: '', avatar_url: null");
+    expect(account).toMatch(/avatarUrl: '',\s*avatar_url: null/);
   });
 
   it('does not load the large hero video from a synthetic initial scroll event', () => {

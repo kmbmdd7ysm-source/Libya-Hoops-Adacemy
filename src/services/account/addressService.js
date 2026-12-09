@@ -8,7 +8,7 @@ const readLocal = (userId) => {
 };
 const writeLocal = (userId, rows) => localStorage.setItem(localKey(userId), JSON.stringify(rows));
 const now = () => new Date().toISOString();
-const normalizeRow = (row = {}) => ({
+const normalizeRow = (row = {}) => row.line1 === undefined && row.line2 === undefined ? row : ({
   ...row,
   address_line_1: row.address_line_1 || row.line1 || '',
   address_line_2: row.address_line_2 || row.line2 || null,
@@ -79,46 +79,49 @@ export async function listAddresses(userId, options = {}) {
     throw error;
   }
 }
-export async function saveAddress(userId, input, id) {
+export async function saveAddress(userId, input, id, draftId) {
   const { value, errors, valid } = validateAddress(input);
   if (!valid) throw Object.assign(Error('Invalid address'), { code: 'VALIDATION', fields: errors });
-  const localRecord = localSave(userId, value, id);
   const s = await cloud();
-  if (!s) return localRecord;
-  try {
-    if (value.is_default) {
-      const { error } = await s.from('addresses').update({ is_default: false, updated_at: now() }).eq('user_id', userId).eq('is_default', true);
-      if (error) throw error;
-    }
-    const payload = cloudPayload(value, userId);
-    const query = id ? s.from('addresses').update(payload).eq('id', id).eq('user_id', userId) : s.from('addresses').insert(payload);
-    const { data, error } = await query.select().single();
-    if (error) throw error;
-    const rows = readLocal(userId).map((row) => row.id === localRecord.id ? data : row);
-    writeLocal(userId, rows);
-    return normalizeRow(data);
-  } catch (error) {
-    console.warn('Address saved locally; cloud sync unavailable', error);
-    return localRecord;
+  if (!s) return localSave(userId, value, id);
+  const payload = cloudPayload(value, userId);
+  // A default switch uses the existing transactional function. An update that
+  // fails must leave the previously selected address available for checkout.
+  if (value.is_default) delete payload.is_default;
+  const table = s.from('addresses');
+  const query = id ? table.update(payload).eq('id', id).eq('user_id', userId)
+    : draftId ? table.upsert({ ...payload, id: draftId }, { onConflict: 'id' })
+    : table.insert(payload);
+  const { data, error } = await query.select().single();
+  if (error) throw error;
+  if (value.is_default) {
+    const { error: defaultError } = await s.rpc('make_address_default', { p_address_id: data.id });
+    if (defaultError) throw Object.assign(new Error('address_default_failed'), { savedId:data.id });
   }
+  const record = normalizeRow(value.is_default ? { ...data, is_default:true } : data);
+  const prior = readLocal(userId).filter(row => row.id !== record.id);
+  writeLocal(userId, [record,...prior.map(row => record.is_default ? {...row,is_default:false}:row)]);
+  return record;
 }
 export async function deleteAddress(userId, id) {
-  writeLocal(userId, readLocal(userId).filter((row) => row.id !== id));
-  const s = await cloud();
-  if (!s) return;
-  const { error } = await s.from('addresses').delete().eq('id', id).eq('user_id', userId);
-  if (error) console.warn('Cloud address delete failed', error);
-}
-export async function setDefaultAddress(userId, id) {
-  const rows = readLocal(userId).map((row) => ({ ...row, is_default: row.id === id, updated_at: now() }));
-  writeLocal(userId, rows);
   const s = await cloud();
   if (s) {
-    try {
-      await s.from('addresses').update({ is_default: false, updated_at: now() }).eq('user_id', userId);
-      const { error } = await s.from('addresses').update({ is_default: true, updated_at: now() }).eq('id', id).eq('user_id', userId);
-      if (error) throw error;
-    } catch (error) { console.warn('Cloud default address update failed', error); }
+    const { error } = await s.from('addresses').delete().eq('id', id).eq('user_id', userId);
+    if (error) throw error;
+  }
+  const remaining = readLocal(userId).filter(row=>row.id!==id);
+  if (!s && remaining.length && !remaining.some(row=>row.is_default)) remaining[0]={...remaining[0],is_default:true};
+  writeLocal(userId,remaining);
+}
+export async function setDefaultAddress(userId, id) {
+  const s=await cloud();
+  if(s) {
+    const {error}=await s.rpc('make_address_default',{p_address_id:id});
+    if(error) throw error;
+  } else {
+    const rows=readLocal(userId);
+    if(!rows.some(row=>row.id===id))throw new Error('address_not_found');
+    writeLocal(userId,rows.map(row=>({...row,is_default:row.id===id})));
   }
   return listAddresses(userId);
 }

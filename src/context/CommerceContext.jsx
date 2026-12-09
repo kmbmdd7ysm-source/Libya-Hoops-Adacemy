@@ -23,7 +23,7 @@ import {
   writeCurrencyPreference,
   writePendingCommercePreference,
 } from '../services/commercePreferences';
-import { fetchProfile, upsertProfile } from '../services/sync/cloudState';
+import { fetchProfile, updateCommercePreferences } from '../services/sync/cloudState';
 import { createChannel } from '../services/sync/storage';
 import { trackEvent } from '../utils/analytics';
 import { useAuth } from './AuthContext';
@@ -198,8 +198,7 @@ export function CommerceProvider({ children }) {
       setPreferenceStatus('syncing');
       cloudTimer.current = setTimeout(async () => {
         try {
-          const existing = (await fetchProfile(userId)) || {};
-          await upsertProfile(userId, { ...existing, ...patch });
+          await updateCommercePreferences(userId, patch);
           clearPendingCommercePreference(userId);
           setPreferenceStatus('synced');
         } catch {

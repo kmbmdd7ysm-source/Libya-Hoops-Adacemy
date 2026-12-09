@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Seo from '../components/common/Seo';
-import PageHero from '../components/common/PageHero';
+import ServiceHeading from '../components/common/ServiceHeading';
 import { useLanguage } from '../context/LanguageContext';
-import { useAuth } from '../context/AuthContext';
+import { useSearchParams } from 'react-router-dom';
 import { normalizeSearchText } from '../utils/search';
 import Icon from '../components/icons/Icon';
 
@@ -12,8 +12,8 @@ const HELP_TOPICS = [
     id: 'returns',
     title: { en: 'Returns & Exchanges', ar: 'الإرجاع والاستبدال' },
     summary: {
-      en: 'Review the official return and exchange conditions before sending an item back. Eligibility, timing and refund handling are governed by the current Shipping & Returns and Refund Policy pages.',
-      ar: 'راجع شروط الإرجاع والاستبدال الرسمية قبل إعادة أي منتج. تخضع الأهلية والمدة وطريقة رد المبلغ لصفحات الشحن والإرجاع وسياسة الاسترداد الحالية.',
+      en: 'Check return conditions, exchanges and refunds before sending an item back.',
+      ar: 'راجع شروط الإرجاع والاستبدال والاسترداد قبل ما ترجع أي قطعة.',
     },
     keywords: {
       en: ['return', 'exchange', 'refund', 'damaged item'],
@@ -28,8 +28,8 @@ const HELP_TOPICS = [
     id: 'shipping',
     title: { en: 'Shipping & Delivery', ar: 'الشحن والتوصيل' },
     summary: {
-      en: 'Find current delivery coverage, timing and return-shipping information on the Shipping & Returns page. Use Order Tracking for an order already placed.',
-      ar: 'اعثر على نطاق التوصيل والمدد ومعلومات شحن الإرجاع الحالية في صفحة الشحن والإرجاع. استخدم تتبع الطلب للطلبات التي تم إنشاؤها بالفعل.',
+      en: 'Check delivery options or track an order you have already placed.',
+      ar: 'راجع خيارات التوصيل أو تتبّع طلبك.',
     },
     keywords: {
       en: ['shipping', 'delivery', 'arrival', 'tracking'],
@@ -44,8 +44,8 @@ const HELP_TOPICS = [
     id: 'orders',
     title: { en: 'Orders & Payment', ar: 'الطلبات والدفع' },
     summary: {
-      en: 'Guests can look up an order with both the order number and checkout email. Signed-in customers can review My Orders. Payment methods are shown only when configured; an online payment is never treated as paid without provider confirmation.',
-      ar: 'يمكن للضيوف البحث عن الطلب باستخدام رقم الطلب والبريد المستخدم عند الدفع معاً. ويمكن للمستخدم المسجل مراجعة طلباتي. تظهر طرق الدفع فقط عند تهيئتها، ولا يعتبر الدفع الإلكتروني مدفوعاً دون تأكيد موثوق من مزود الدفع.',
+      en: 'Track a guest order with its number and checkout email, or open your account orders.',
+      ar: 'تتبّع طلب الضيف برقمه وبريد الشراء، أو افتح طلباتك من الحساب.',
     },
     keywords: {
       en: ['order', 'payment', 'cash on delivery', 'my orders', 'track'],
@@ -61,8 +61,8 @@ const HELP_TOPICS = [
     id: 'shopping',
     title: { en: 'Shopping', ar: 'التسوق' },
     summary: {
-      en: 'Browse real products and variants, check sizing, add items to the shared cart, save Favorites and use Compare without creating duplicate shopping state.',
-      ar: 'تصفح المنتجات والخيارات الفعلية، وراجع المقاسات، وأضف العناصر إلى السلة المشتركة، واحفظ المفضلة واستخدم المقارنة دون إنشاء حالة تسوق مكررة.',
+      en: 'Find your size, save a favorite or compare pieces before adding to your bag.',
+      ar: 'اختار مقاسك واحفظ القطع في المفضلة أو قارن بينها قبل إضافتها للحقيبة.',
     },
     keywords: {
       en: ['shop', 'variant', 'cart', 'favorites', 'compare', 'size'],
@@ -79,8 +79,8 @@ const HELP_TOPICS = [
     id: 'programs',
     title: { en: 'Programs & Registration', ar: 'البرامج والتسجيل' },
     summary: {
-      en: 'Explore the academy programs and upcoming events currently published on the site. Registration actions are available only where the relevant program or event page provides them.',
-      ar: 'استكشف برامج الأكاديمية والفعاليات القادمة المنشورة حالياً على الموقع. تتوفر إجراءات التسجيل فقط عندما تعرضها صفحة البرنامج أو الفعالية المعنية.',
+      en: 'Find online training, on-court programs and upcoming events.',
+      ar: 'اكتشف التدريب أونلاين والبرامج الحضورية والفعاليات القادمة.',
     },
     keywords: {
       en: ['program', 'registration', 'event', 'training'],
@@ -89,7 +89,7 @@ const HELP_TOPICS = [
     links: [
       { to: '/programs', label: { en: 'Programs', ar: 'البرامج' } },
       { to: '/events', label: { en: 'Events', ar: 'الفعاليات' } },
-      { to: '/online-training', label: { en: 'Online Training', ar: 'التدريب عبر الإنترنت' } },
+      { to: '/online-training', label: { en: 'Online Training', ar: 'التدريب أونلاين' } },
       { to: '/faq', label: { en: 'Frequently Asked Questions', ar: 'الأسئلة الشائعة' } },
     ],
   },
@@ -97,8 +97,8 @@ const HELP_TOPICS = [
     id: 'account',
     title: { en: 'Account & Privacy', ar: 'الحساب والخصوصية' },
     summary: {
-      en: 'Sign in to manage saved account information and view orders associated with your authenticated user ID. Privacy handling is described in the authoritative Privacy Policy.',
-      ar: 'سجّل الدخول لإدارة بيانات الحساب المحفوظة وعرض الطلبات المرتبطة بمعرف المستخدم الموثق. توضح سياسة الخصوصية الرسمية كيفية التعامل مع البيانات.',
+      en: 'Manage your account details, addresses and privacy settings.',
+      ar: 'عدّل بيانات حسابك وعناوينك وراجع إعدادات الخصوصية.',
     },
     keywords: {
       en: ['account', 'sign in', 'privacy', 'saved details'],
@@ -114,8 +114,8 @@ const HELP_TOPICS = [
     id: 'product',
     title: { en: 'Product & Size Help', ar: 'مساعدة المنتجات والمقاسات' },
     summary: {
-      en: 'Each product page contains the available product details and options. Use the Size Guide for measurement guidance, or contact support when a listed detail is unclear.',
-      ar: 'تحتوي كل صفحة منتج على التفاصيل والخيارات المتاحة. استخدم دليل المقاسات لإرشادات القياس، أو تواصل مع الدعم عندما تكون إحدى التفاصيل غير واضحة.',
+      en: 'Use the size guide or send us a question about a piece.',
+      ar: 'راجع دليل المقاسات أو تواصل معنا بخصوص قطعة.',
     },
     keywords: {
       en: ['product', 'size', 'fit', 'measurement', 'variant'],
@@ -131,8 +131,8 @@ const HELP_TOPICS = [
     id: 'contact',
     title: { en: 'Contact Support', ar: 'التواصل مع الدعم' },
     summary: {
-      en: 'Use the Contact page for order, product, program or account questions that are not answered in the published help and policy pages.',
-      ar: 'استخدم صفحة التواصل لأسئلة الطلبات أو المنتجات أو البرامج أو الحسابات التي لا تجيب عنها صفحات المساعدة والسياسات المنشورة.',
+      en: 'Contact the academy about an order, a program or your account.',
+      ar: 'تواصل مع الأكاديمية بخصوص طلب أو برنامج أو حسابك.',
     },
     keywords: {
       en: ['contact', 'support', 'message', 'question'],
@@ -146,8 +146,14 @@ export { HELP_TOPICS };
 
 export default function HelpPage() {
   const { pick, lang } = useLanguage();
-  const auth = useAuth();
-  const [query, setQuery] = useState('');
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') || '';
+  const setQuery = (value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set('q', value);
+    else next.delete('q');
+    setParams(next, { replace: true });
+  };
   const [open, setOpen] = useState('');
   const normalizedQuery = normalizeSearchText(query);
   const filtered = useMemo(
@@ -178,65 +184,15 @@ export default function HelpPage() {
         })}
         path="/help"
       />
-      <PageHero
-        label={pick({ en: 'Support', ar: 'الدعم' })}
-        title={pick({ en: 'Get Help', ar: 'احصل على المساعدة' })}
-        description={pick({
-          en: 'Find clear answers and the right next step.',
-          ar: 'اعثر على إجابات واضحة والخطوة المناسبة التالية.',
-        })}
-      />
+      <ServiceHeading to={null} title={pick({ en: 'How can we help?', ar: 'كيف نقدر نساعدك؟' })} />
       <section className="section help-page">
         <div className="container narrow">
-          <div
-            className="help-featured-links"
-            aria-label={pick({ en: 'Quick help', ar: 'مساعدة سريعة' })}
-          >
-            <Link to="/order-tracking" className="help-featured-link">
-              <Icon name="orders" size={22} />
-              <span>
-                <strong>{pick({ en: 'Track an order', ar: 'تتبع طلب' })}</strong>
-                <small>
-                  {pick({
-                    en: 'Look up your current order status',
-                    ar: 'اعرف الحالة الحالية لطلبك',
-                  })}
-                </small>
-              </span>
-              <Icon name="chevron" size={18} />
-            </Link>
-            <Link to="/account?section=orders" className="help-featured-link">
-              <Icon name="user" size={22} />
-              <span>
-                <strong>{pick({ en: 'My account', ar: 'حسابي' })}</strong>
-                <small>
-                  {pick({
-                    en: 'Orders, details and saved addresses',
-                    ar: 'الطلبات والبيانات والعناوين المحفوظة',
-                  })}
-                </small>
-              </span>
-              <Icon name="chevron" size={18} />
-            </Link>
-            <Link to="/contact" className="help-featured-link">
-              <Icon name="help" size={22} />
-              <span>
-                <strong>{pick({ en: 'Contact support', ar: 'تواصل مع الدعم' })}</strong>
-                <small>
-                  {pick({
-                    en: 'Questions about training or shopping',
-                    ar: 'استفسارات التدريب والشراء',
-                  })}
-                </small>
-              </span>
-              <Icon name="chevron" size={18} />
-            </Link>
-          </div>
           <div className="help-search">
-            <label htmlFor="help-search-input">
+            <label className="sr-only" htmlFor="help-search-input">
               {pick({ en: 'What can we help you with?', ar: 'كيف يمكننا مساعدتك؟' })}
             </label>
             <div className="search-input-wrap">
+              <Icon name="search" size={21} />
               <input
                 id="help-search-input"
                 type="search"
@@ -252,7 +208,10 @@ export default function HelpPage() {
               {query && (
                 <button
                   type="button"
-                  onClick={() => setQuery('')}
+                  onClick={() => {
+                    setQuery('');
+                    document.getElementById('help-search-input')?.focus();
+                  }}
                   aria-label={pick({ en: 'Clear help search', ar: 'مسح بحث المساعدة' })}
                 >
                   <Icon name="close" size={20} />
@@ -260,37 +219,53 @@ export default function HelpPage() {
               )}
             </div>
           </div>
-          <div className="help-account-callout">
-            <h2>
-              {auth.user
-                ? pick({ en: 'Personalized support', ar: 'دعم مخصص' })
-                : pick({ en: 'Get a personalized experience', ar: 'احصل على تجربة مخصصة' })}
-            </h2>
-            <p>
-              {auth.user
-                ? pick({
-                    en: 'Review your orders and saved account details from one place.',
-                    ar: 'راجع طلباتك وبيانات حسابك المحفوظة من مكان واحد.',
-                  })
-                : pick({
-                    en: 'Sign in to access your orders and saved details.',
-                    ar: 'سجّل الدخول للوصول إلى طلباتك وبياناتك المحفوظة.',
+          <div
+            className="help-featured-links"
+            aria-label={pick({ en: 'Quick help', ar: 'مساعدة سريعة' })}
+          >
+            <Link to="/order-tracking" className="help-featured-link">
+              <Icon name="orders" size={22} />
+              <span>
+                <strong>{pick({ en: 'Track an order', ar: 'تتبع طلب' })}</strong>
+                <small>
+                  {pick({
+                    en: 'Look up your current order status',
+                    ar: 'اعرف الحالة الحالية لطلبك',
                   })}
-            </p>
-            <div className="button-row">
-              <Link className="btn-primary" to={auth.user ? '/account?section=orders' : '/account'}>
-                {auth.user
-                  ? pick({ en: 'My Orders', ar: 'طلباتي' })
-                  : pick({ en: 'Sign In', ar: 'تسجيل الدخول' })}
-              </Link>
-              {!auth.user && (
-                <Link className="btn-secondary" to="/account?mode=signup">
-                  {pick({ en: 'Create Account', ar: 'إنشاء حساب' })}
-                </Link>
-              )}
-            </div>
+                </small>
+              </span>
+              <Icon name="next" size={18} />
+            </Link>
+            <Link to="/account?section=orders" className="help-featured-link">
+              <Icon name="user" size={22} />
+              <span>
+                <strong>{pick({ en: 'My account', ar: 'حسابي' })}</strong>
+                <small>
+                  {pick({
+                    en: 'Orders, details and saved addresses',
+                    ar: 'الطلبات والبيانات والعناوين المحفوظة',
+                  })}
+                </small>
+              </span>
+              <Icon name="next" size={18} />
+            </Link>
+            <Link to="/contact" className="help-featured-link">
+              <Icon name="help" size={22} />
+              <span>
+                <strong>{pick({ en: 'Contact support', ar: 'تواصل مع الدعم' })}</strong>
+                <small>
+                  {pick({
+                    en: 'Questions about training or shopping',
+                    ar: 'استفسارات التدريب والشراء',
+                  })}
+                </small>
+              </span>
+              <Icon name="next" size={18} />
+            </Link>
           </div>
-          <h2>{pick({ en: 'Quick Assists', ar: 'مساعدة سريعة' })}</h2>
+          <h2 className="help-topics-heading">
+            {pick({ en: 'Help topics', ar: 'مواضيع المساعدة' })}
+          </h2>
           <p className="help-result-count" role="status" aria-live="polite">
             {pick({ en: `${filtered.length} topics`, ar: `${filtered.length} مواضيع` })}
           </p>
@@ -332,7 +307,14 @@ export default function HelpPage() {
                     ar: 'لا توجد مواضيع مساعدة مطابقة لبحثك.',
                   })}
                 </p>
-                <button type="button" className="link-btn" onClick={() => setQuery('')}>
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => {
+                    setQuery('');
+                    document.getElementById('help-search-input')?.focus();
+                  }}
+                >
                   {pick({ en: 'Clear search', ar: 'مسح البحث' })}
                 </button>
               </div>
