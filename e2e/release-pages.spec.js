@@ -96,3 +96,22 @@ test('small-screen artwork can fall back to the wide image and missing photos ke
   await page.locator('.release-secondary').click();
   await expect(page).toHaveURL(/type=coaching/);
 });
+
+test('Arabic release actions fit the narrowest viewport when type is doubled', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 710 });
+  await page.addInitScript(() => {
+    localStorage.setItem('lha-language', 'ar');
+    localStorage.setItem('lha-cookie-consent', '{}');
+  });
+  await page.goto('/shop/accessories/sleeves-and-armbands');
+  const primary = page.locator('.release-primary');
+  await expect(primary).toBeVisible();
+  await page.addStyleTag({ content: 'html {font-size:200% !important}' });
+  await page.evaluate(() => document.fonts.ready);
+  const bounds = await primary.boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await primary.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.release-secondary')).toBeFocused();
+});

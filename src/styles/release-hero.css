@@ -78,6 +78,11 @@
   margin-top: 1.25rem;
 }
 .release-actions a {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -88,7 +93,7 @@
   line-height: 1.4;
 }
 .release-primary {
-  padding: 0.7rem 1.25rem;
+  padding: 0.7rem min(1.25rem, 5vw);
   border-radius: 100vmax;
   background: #fff;
   color: #151714;
