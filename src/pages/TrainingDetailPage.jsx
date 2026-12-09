@@ -1,4 +1,9 @@
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useCatalogParams } from '../hooks/useCatalogParams';
+import { writeScoped } from '../services/sync/storage';
+import { useCommerce } from '../context/CommerceContext';
+import { formatMoney } from '../services/money';
+import { Link, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
 import { SITE } from '../config';
@@ -11,7 +16,7 @@ import ShareButtons from '../components/common/ShareButtons';
 import Accordion from '../components/common/Accordion';
 import TrainingCard from '../components/training/TrainingCard';
 import { getTraining, relatedTraining } from '../data/onlineTraining';
-import { trainingDetailPath } from '../data/trainingDiscovery';
+import { trainingDetailPath, trainingOption, trainingSelection } from '../data/trainingDiscovery';
 import NotFoundPage from './NotFoundPage';
 import PurchaseActions from '../components/shop/PurchaseActions';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
@@ -20,27 +25,37 @@ import { useWishlist } from '../hooks/useWishlist';
 
 export default function TrainingDetailPage() {
   const { slug } = useParams();
-  const { t, pick } = useLanguage();
+  const { t, pick, lang } = useLanguage();
+  const { convert, currency } = useCommerce();
+  const userId = useAuth()?.user?.id;
   const { addItem } = useCart();
   const wishlist = useWishlist();
   const program = getTraining(slug);
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useCatalogParams();
   const selectedOptionId = params.get('plan');
   const selectOption = (optionId) => {
-    setParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set('plan', optionId);
-      return next;
-    }, { replace: true });
+    const next = new URLSearchParams(params);
+    next.set('plan', optionId);
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   if (!program) return <NotFoundPage />;
 
   const comingSoon = program.available === false;
   const paymentsConfigured = isPaymentsConfigured();
-  const selectedOption = program.purchaseOptions?.find((option) => option.id === selectedOptionId) || program.purchaseOptions?.[0] || null;
-  const activePrice = selectedOption?.price ?? program.price ?? 0;
-  const activeCompareAt = selectedOption?.compareAt ?? program.compareAt;
+  const selectedOption = trainingOption(program, selectedOptionId);
+  const {
+    price: activePrice,
+    compareAt: activeCompareAt,
+    duration,
+    sessions,
+    resources,
+  } = trainingSelection(program, selectedOption);
+  const toggleFavorite = () => {
+    if (!wishlist.has(program.id))
+      writeScoped(`lha.training-plan.${program.id}`, userId, selectedOption?.id || null);
+    wishlist.toggle(program.id);
+  };
   const crumbs = [
     { label: t.training.title, to: '/online-training' },
     { label: pick(program.title) },
@@ -70,7 +85,12 @@ export default function TrainingDetailPage() {
       fulfillmentType: 'digital_training',
       id: program.id,
       slug: program.slug,
-      name: selectedOption ? { en: `${program.title.en} — ${selectedOption.label.en}`, ar: `${program.title.ar} — ${selectedOption.label.ar}` } : program.title,
+      name: selectedOption
+        ? {
+            en: `${program.title.en} — ${selectedOption.label.en}`,
+            ar: `${program.title.ar} — ${selectedOption.label.ar}`,
+          }
+        : program.title,
       image: program.coverImage,
       price: activePrice,
       href: trainingDetailPath(program, selectedOption?.id),
@@ -87,8 +107,8 @@ export default function TrainingDetailPage() {
   const facts = [
     program.level && { label: t.training.level, value: pick(program.level) },
     program.recommendedAge && { label: t.training.age, value: pick(program.recommendedAge) },
-    program.duration && { label: t.training.duration, value: pick(program.duration) },
-    program.sessions && { label: t.training.sessions, value: String(program.sessions) },
+    duration && { label: t.training.duration, value: pick(duration) },
+    sessions && { label: t.training.sessions, value: String(sessions) },
     program.deliveryType && { label: t.training.delivery, value: pick(program.deliveryType) },
   ].filter(Boolean);
 
@@ -116,11 +136,13 @@ export default function TrainingDetailPage() {
         ? {
             offers: {
               '@type': 'Offer',
-              price: program.purchaseOptions?.[0]?.price ?? program.price,
+              price: activePrice,
+              url: SITE.domain + trainingDetailPath(program, selectedOption?.id),
               priceCurrency: SITE.currency,
-              availability: comingSoon || !paymentsConfigured
-                ? 'https://schema.org/OutOfStock'
-                : 'https://schema.org/InStock',
+              availability:
+                comingSoon || !paymentsConfigured
+                  ? 'https://schema.org/OutOfStock'
+                  : 'https://schema.org/InStock',
             },
           }
         : {}),
@@ -140,87 +162,107 @@ export default function TrainingDetailPage() {
         <Breadcrumbs items={crumbs} />
       </div>
 
-      <section className="section detail-hero">
+      <section
+        className={`section detail-hero academy-training-detail${program.coverImage || program.trailerUrl ? '' : ' text-detail'}`}
+        data-training={program.slug}
+      >
         <div className="container detail-hero-grid">
-          <div className="detail-media">
-            {program.trailerUrl ? (
-              <div className="video-embed">
-                <iframe
-                  src={program.trailerUrl}
-                  title={pick(program.title)}
-                  loading="lazy"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
+          {(program.coverImage || program.trailerUrl) && (
+            <div className="detail-media">
+              {program.trailerUrl ? (
+                <div className="video-embed">
+                  <iframe
+                    src={program.trailerUrl}
+                    title={pick(program.title)}
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              ) : (
+                <SmartImage
+                  src={program.coverImage}
+                  alt={pick(program.title)}
+                  eager
+                  className="detail-image"
                 />
-              </div>
-            ) : (
-              <SmartImage
-                src={program.coverImage}
-                alt={pick(program.title)}
-                eager
-                className="detail-image"
-              />
-            )}
-          </div>
+              )}
+            </div>
+          )}
           <div className="detail-intro">
-            <p className="section-label">{t.training.label}</p>
-            <h1 className="detail-title">{pick(program.title)}</h1>
-            <p className="lead">{pick(program.marketingCaption || program.description)}</p>
-            {program.marketingCaption && program.marketingCaption !== program.description && <p>{pick(program.description)}</p>}
-            {program.sourceDocument && <p className="section-label">{pick({ en: "Based on supplied file", ar: "مبني على الملف المرفق" })}: {program.sourceDocument}</p>}
-            {facts.length > 0 && (
-              <dl className="fact-list">
-                {facts.map((f, i) => (
-                  <div key={i} className="fact">
-                    <dt>{f.label}</dt>
-                    <dd>{f.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            <header className="plan-intro-heading">
+              <h1 className="detail-title">
+                <bdi>{pick(program.title)}</bdi>
+              </h1>
+              <p className="lead">{pick(program.marketingCaption || program.description)}</p>
+            </header>
             <div className="detail-cta">
               {program.purchaseOptions?.length > 0 && (
-                <div className="training-purchase-options" role="radiogroup" aria-label={pick({ en: 'Choose access length', ar: 'اختار مدة الوصول' })}>
-                  {program.purchaseOptions.map((option) => (
-                    <label key={option.id} className={`training-purchase-option${selectedOption?.id === option.id ? ' active' : ''}`}>
-                      <input
-                        className="sr-only"
-                        type="radio"
-                        name="training-access-plan"
-                        value={option.id}
-                        checked={selectedOption?.id === option.id}
-                        onChange={() => selectOption(option.id)}
-                      />
-                      <span><strong>{pick(option.label)}</strong>{option.duration && <small>{pick(option.duration)}</small>}</span>
-                      <span><Price amount={option.price} compareAt={option.compareAt} size="sm" />{option.savings && <small className="option-saving">{pick(option.savings)}</small>}</span>
-                    </label>
-                  ))}
-                </div>
+                <fieldset className="training-purchase-options">
+                  <legend>{pick({ en: 'Choose your duration', ar: 'اختار مدة البرنامج' })}</legend>
+                  {program.purchaseOptions.map((option) => {
+                    const before =
+                      option.compareAt > option.price ? convert(option.compareAt) : null;
+                    const now = convert(option.price);
+                    const saving = before != null && now != null ? before - now : 0;
+                    return (
+                      <label
+                        key={option.id}
+                        className={`training-purchase-option${selectedOption?.id === option.id ? ' active' : ''}`}
+                      >
+                        <input
+                          className="sr-only"
+                          type="radio"
+                          name="training-access-plan"
+                          value={option.id}
+                          checked={selectedOption?.id === option.id}
+                          onChange={() => selectOption(option.id)}
+                        />
+                        <span className="plan-choice-label">
+                          <i aria-hidden="true" />
+                          <strong>{pick(option.duration || option.label)}</strong>
+                        </span>
+                        <span>
+                          <Price amount={option.price} compareAt={option.compareAt} size="sm" />
+                          {saving > 0 && (
+                            <small className="option-saving">
+                              {pick({ en: 'Save', ar: 'وفّر' })}{' '}
+                              <bdi>{formatMoney(saving, currency, lang)}</bdi>
+                            </small>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
               )}
               {!comingSoon && (
                 <div className="training-active-price" aria-live="polite" aria-atomic="true">
-                  {selectedOption && <span>{pick(selectedOption.duration || selectedOption.label)}</span>}
+                  <span>
+                    {pick({ en: 'Plan total', ar: 'سعر الخطة' })}
+                    {duration && (
+                      <>
+                        {' '}
+                        · <bdi>{pick(duration)}</bdi>
+                      </>
+                    )}
+                  </span>
                   <Price amount={activePrice} compareAt={activeCompareAt} size="lg" />
                 </div>
               )}
-              {comingSoon ? (
-                <p className="training-delivery-note" role="note">
+              {comingSoon && (
+                <p className="training-delivery-note">
                   {pick({
-                    en: 'Preview only. This system cannot be purchased or downloaded while its original contents, pricing and release permissions are reviewed.',
-                    ar: 'للمعاينة فقط. لا يمكن شراء أو تنزيل هذا النظام قبل مراجعة المحتوى الأصلي والسعر وصلاحيات النشر.',
-                  })}
-                </p>
-              ) : (
-                <p className="training-delivery-note" role="note">
-                  {pick({
-                    en: 'Your selection is saved in the order. Digital access is handled separately from checkout; this page does not provide an instant download. Confirm delivery details with the academy before purchase.',
-                    ar: 'يُحفظ اختيارك في الطلب. الوصول للملفات الرقمية يتم بشكل منفصل عن الدفع، وما فيش تنزيل فوري من هذه الصفحة. تأكد من تفاصيل التسليم مع الأكاديمية قبل الشراء.',
+                    en: 'This program is in preparation and cannot be purchased yet.',
+                    ar: 'البرنامج قيد التجهيز ولا يمكن شراء الخطة حالياً.',
                   })}
                 </p>
               )}
               {!comingSoon && !paymentsConfigured && <TrainingPaymentNotice />}
               {comingSoon ? (
-                <span className="status-pill">{t.training.comingSoon}</span>
+                <Link to="/online-training" className="academy-text-link">
+                  {pick({ en: 'Explore available programs', ar: 'شوف البرامج المتاحة' })}
+                </Link>
               ) : (
                 <PurchaseActions
                   quantity={1}
@@ -228,10 +270,35 @@ export default function TrainingDetailPage() {
                   onAdd={addToCart}
                   addDisabled={!paymentsConfigured}
                   favorite={wishlist.has(program.id)}
-                  onFavorite={() => wishlist.toggle(program.id)}
+                  onFavorite={toggleFavorite}
+                  actionLabel={
+                    !paymentsConfigured
+                      ? pick({ en: 'Purchases unavailable', ar: 'الشراء غير متاح حالياً' })
+                      : undefined
+                  }
                 />
               )}
             </div>
+            {!comingSoon && (
+              <p className="training-delivery-note">
+                {pick({
+                  en: 'Digital training. Your order records the selected plan. Contact the academy for delivery details.',
+                  ar: 'تدريب رقمي. طلبك يحفظ الخطة اللي اخترتها. لتفاصيل الاستلام تواصل مع الأكاديمية.',
+                })}
+              </p>
+            )}
+            {facts.length > 0 && (
+              <dl className="plan-facts">
+                {facts.map((f) => (
+                  <div key={f.label}>
+                    <dt>{f.label}</dt>
+                    <dd>
+                      <bdi>{f.value}</bdi>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <ShareButtons
               title={pick(program.title)}
               text={pick(program.description)}
@@ -241,21 +308,34 @@ export default function TrainingDetailPage() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section academy-plan-body">
         <div className="container detail-body">
           <div className="detail-lists">
-            {renderList(pick({ en: 'Program highlights', ar: 'مميزات البرنامج' }), program.programHighlights)}
+            {program.marketingCaption &&
+              pick(program.marketingCaption) !== pick(program.description) && (
+                <div className="detail-list-block">
+                  <h2>{pick({ en: 'Program overview', ar: 'عن البرنامج' })}</h2>
+                  <p>{pick(program.description)}</p>
+                </div>
+              )}
+            {renderList(
+              pick({ en: 'Program highlights', ar: 'مميزات البرنامج' }),
+              program.programHighlights,
+            )}
             {Array.isArray(program.phasePreview) && program.phasePreview.length > 0 && (
               <div className="detail-list-block">
-                <h3>{pick({ en: 'Training phases', ar: 'مراحل التدريب' })}</h3>
-                <ul className="tick-list">
+                <h3>{pick({ en: 'Phases of the full program', ar: 'مراحل البرنامج الكامل' })}</h3>
+                <ol className="training-phases">
                   {program.phasePreview.map((phase) => (
                     <li key={phase.phase}>
-                      <strong>{pick({ en: 'Phase', ar: 'المرحلة' })} {phase.phase}: {pick(phase.title)}</strong>
-                      {' — '}{pick(phase.days)}
+                      <strong>
+                        {pick({ en: 'Phase', ar: 'المرحلة' })} {phase.phase}: {pick(phase.title)}
+                      </strong>
+                      {' — '}
+                      {pick(phase.days)}
                     </li>
                   ))}
-                </ul>
+                </ol>
               </div>
             )}
             {renderList(t.training.outcomes, program.outcomes)}
@@ -266,13 +346,23 @@ export default function TrainingDetailPage() {
               </div>
             )}
             {renderList(t.training.equipment, program.equipment)}
-            {renderList(t.training.included, program.includedResources)}
+            {renderList(t.training.included, resources)}
           </div>
 
           {curriculum.length > 0 && (
             <div className="detail-copy">
               <h2 className="section-title">{t.training.curriculum}</h2>
-              <Accordion items={curriculum} />
+              {program.curriculum.some((mod) => pick(mod.lessons)?.length) ? (
+                <Accordion items={curriculum} />
+              ) : (
+                <ul className="academy-outline">
+                  {curriculum.map((mod) => (
+                    <li key={mod.title}>
+                      <bdi>{mod.title}</bdi>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>

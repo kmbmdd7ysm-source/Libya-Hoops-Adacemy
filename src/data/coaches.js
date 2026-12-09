@@ -34,5 +34,5 @@
 
 export const coaches = [];
 
-export const getCoach = (slug) => coaches.find((c) => c.slug === slug);
+export const getCoach = (slug) => coaches.find((c) => c.slug === slug && c.available !== false);
 export const availableCoaches = () => coaches.filter((c) => c.available !== false);

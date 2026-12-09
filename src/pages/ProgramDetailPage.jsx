@@ -38,7 +38,7 @@ export default function ProgramDetailPage() {
   const facts = [
     program.ages && { label: t.programs.ages, value: pick(program.ages) },
     program.level && { label: t.programs.level, value: pick(program.level) },
-    program.schedule && { label: t.programs.schedule, value: pick(program.schedule) },
+
     program.location && { label: t.programs.location, value: pick(program.location) },
   ].filter(Boolean);
 
@@ -79,7 +79,7 @@ export default function ProgramDetailPage() {
         <Breadcrumbs items={crumbs} />
       </div>
 
-      <section className="section detail-hero">
+      <section className="section detail-hero academy-profile-detail">
         <div className="container detail-hero-grid">
           <div className="detail-media">
             <SmartImage
@@ -90,7 +90,7 @@ export default function ProgramDetailPage() {
             />
           </div>
           <div className="detail-intro">
-            <p className="section-label">{t.programs.label}</p>
+
             <h1 className="detail-title">{pick(program.name)}</h1>
             <p className="lead">{pick(program.summary)}</p>
             {facts.length > 0 && (
@@ -105,7 +105,7 @@ export default function ProgramDetailPage() {
             )}
             <div className="detail-cta">
               <span className="inquiry-tag">
-                {pick({ en: 'On-court preview only', ar: 'تدريب الملعب للمعاينة بس' })}
+                {pick({ en: 'In-person registration has yet to open.', ar: 'التسجيل في الملعب ما فتحش توا.' })}
               </span>
               <Link to="/online-training" className="btn-primary block">
                 {t.nav.onlineTraining}

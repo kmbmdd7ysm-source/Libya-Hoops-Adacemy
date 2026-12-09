@@ -36,7 +36,7 @@ export default function EventDetailPage() {
   const comingSoon = event.comingSoon === true;
   const ended = !comingSoon && isEventEnded(event);
   const open = !comingSoon && canRegister(event);
-  const full = event.status === 'full' || event.remaining <= 0;
+  const full = event.status === 'full' || event.remaining === 0;
   const isFree = !event.price || event.price === 0;
   const crumbs = [{ label: t.events.title, to: '/events' }, { label: pick(event.title) }];
   const related = relatedEvents(event);
@@ -169,11 +169,7 @@ export default function EventDetailPage() {
       '@type': 'Event',
       name: pick(event.title),
       description: pick(event.description),
-      startDate: event.startDate,
-      endDate: event.endDate || event.startDate,
-      eventStatus: ended
-        ? 'https://schema.org/EventScheduled'
-        : 'https://schema.org/EventScheduled',
+      ...(!comingSoon && event.startDate ? {startDate: event.startDate, endDate: event.endDate || event.startDate, eventStatus:'https://schema.org/EventScheduled'} : {}),
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       location: { '@type': 'Place', name: pick(event.venue), address: pick(event.address) },
       image: `${SITE.domain}${event.coverImage}`,
@@ -182,13 +178,13 @@ export default function EventDetailPage() {
         name: event.organizer ? pick(event.organizer) : SITE.name,
         url: SITE.domain,
       },
-      offers: {
+      ...(!comingSoon && Number.isFinite(event.price) ? {offers: {
         '@type': 'Offer',
         price: event.price || 0,
         priceCurrency: SITE.currency,
-        availability: open ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+        availability: open ? 'https://schema.org/InStock' : full ? 'https://schema.org/SoldOut' : 'https://schema.org/OutOfStock',
         url: `${SITE.domain}/events/${event.slug}`,
-      },
+      }} : {}),
     },
   ];
 
@@ -206,7 +202,7 @@ export default function EventDetailPage() {
         <Breadcrumbs items={crumbs} />
       </div>
 
-      <section className="section detail-hero">
+      <section className="section detail-hero academy-profile-detail">
         <div className="container detail-hero-grid">
           <div className="detail-media">
             <SmartImage

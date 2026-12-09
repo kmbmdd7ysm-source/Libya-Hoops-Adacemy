@@ -13,12 +13,6 @@ export default function TrainingPaymentNotice({ children }) {
           })}
         </strong>
       </p>
-      <p>
-        {pick({
-          en: 'You can browse the plans, but purchases are not open yet.',
-          ar: 'تقدر تشوف البرامج، لكن الشراء مش مفتوح توا.',
-        })}
-      </p>
       {children}
     </div>
   );

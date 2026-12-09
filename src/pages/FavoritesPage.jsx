@@ -70,11 +70,11 @@ export default function FavoritesPage() {
               {savedTraining.length > 0 && (
                 <div className="favorites-training-section">
                   <h2 className="section-title">
-                    {pick({ en: 'Online training', ar: 'التدريب عبر الإنترنت' })}
+                    {pick({ en: 'Online training', ar: 'التدريب أونلاين' })}
                   </h2>
                   <div className="card-grid card-grid--3">
                     {savedTraining.map((program) => (
-                      <TrainingCard key={program.id} program={program} />
+                      <TrainingCard saved key={program.id} program={program} />
                     ))}
                   </div>
                 </div>

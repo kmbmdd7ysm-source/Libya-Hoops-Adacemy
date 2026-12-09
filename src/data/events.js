@@ -219,8 +219,7 @@ const startOfTodayTripoli = () => {
 
 export const isEventEnded = (event, today = startOfTodayTripoli()) =>
   event.status === 'ended' ||
-  event.status === 'closed' ||
-  (Boolean(event.endDate) && event.endDate < today);
+  Boolean((event.endDate || event.startDate) && (event.endDate || event.startDate) < today);
 export const canRegister = (event, today = startOfTodayTripoli()) =>
   event.verified === true &&
   event.status === 'open' &&
@@ -230,11 +229,11 @@ export const canRegister = (event, today = startOfTodayTripoli()) =>
   event.registrationDeadline >= today;
 export const upcomingEvents = (today = startOfTodayTripoli()) =>
   publishedEvents()
-    .filter((event) => !isEventEnded(event, today) && event.startDate >= today)
+    .filter((event) => event.startDate && !event.comingSoon && !isEventEnded(event, today))
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 export const pastEvents = (today = startOfTodayTripoli()) =>
   publishedEvents()
-    .filter((event) => isEventEnded(event, today))
+    .filter((event) => !event.comingSoon && isEventEnded(event, today))
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
 export const featuredEvents = (today = startOfTodayTripoli()) =>
   upcomingEvents(today).filter((event) => event.featured);

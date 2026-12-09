@@ -7,8 +7,8 @@ export default function ProgramCard({ program, eager = false }) {
   const { t, pick } = useLanguage();
   const to = `/programs/${program.slug}`;
   return (
-    <article className="program-card">
-      <Link to={to} className="program-card-media" aria-label={pick(program.name)}>
+    <article className="program-card court-program-card" data-catalog-entry={program.id}>
+      <Link to={to} className="program-card-media" data-catalog-link="photo" aria-label={pick(program.name)}>
         <SmartImage
           src={program.image}
           alt={pick(program.name)}
@@ -21,14 +21,14 @@ export default function ProgramCard({ program, eager = false }) {
       </Link>
       <div className="program-card-body">
         <h3 className="program-card-title">
-          <Link to={to}>{pick(program.name)}</Link>
+          <Link to={to} data-catalog-link="name">{pick(program.name)}</Link>
         </h3>
         <p className="program-card-sub">{pick(program.summary)}</p>
         <ul className="program-card-tags">
           <li>{pick(program.ages)}</li>
           <li>{pick(program.level)}</li>
         </ul>
-        <Link to={to} className="program-card-link">
+        <Link to={to} className="program-card-link" data-catalog-link="details">
           {t.common.viewProgram} <Icon name="arrow" size={18} />
         </Link>
       </div>
