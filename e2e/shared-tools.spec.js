@@ -66,6 +66,13 @@ for (const lang of ['ar', 'en']) {
       await expect(page).toHaveURL(/\/search\?q=/);
       await expect(page.getByRole('main')).toHaveCount(1);
       const facets = page.locator('.search-facets');
+      if (width <= 720) {
+        const toggle = facets.getByRole('button', {
+          name: ar ? 'تصفية النتائج' : 'Filter Results',
+        });
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await toggle.click();
+      }
       const clear = facets.locator('.filter-head button');
       await expect(clear).toBeDisabled();
       expect(await clear.evaluate((el) => el.offsetHeight)).toBeGreaterThanOrEqual(44);
