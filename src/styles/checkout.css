@@ -237,3 +237,65 @@
     grid-template-columns: 1fr;
   }
 }
+
+.tracking-heading.container,
+.receipt-page.container {
+  width: min(100% - 2rem, 42rem);
+  margin-inline: auto;
+}
+.tracking-section .track-form { max-width: none; }
+.tracking-support {
+  margin: 0;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--border);
+}
+.tracking-support a,
+.receipt-enquiry,
+.order-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  text-underline-offset: .22em;
+}
+.orders-list .order-card {
+  background: transparent;
+  padding: 1.25rem 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  border-radius: 0;
+}
+.order-card-link { justify-self: start; }
+[dir='rtl'] .order-card-link svg { transform: scaleX(-1); }
+.receipt-page h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.2; }
+.receipt-page .order-detail { margin-block: 2rem 1rem; }
+.order-detail-head { border-block-start: 2px solid currentColor; padding-block: 1.25rem; }
+.order-detail-head h2 { font-size: clamp(1.25rem, 4vw, 2rem); margin: .2rem 0; overflow-wrap: anywhere; }
+.order-detail-head time, .receipt-snapshot { color: #515151; }
+.receipt-page .order-detail-status,
+.receipt-page .order-totals,
+.receipt-page .order-detail-items { margin: 0 0 1.5rem; padding: 0; }
+.order-detail-status > div, .order-totals > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  border-block-end: 1px solid var(--border);
+  padding-block: .65rem;
+}
+.order-detail-status dd, .order-totals dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+.receipt-current, .order-totals > :last-child { font-weight: 700; }
+.order-detail-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .3rem 1rem;
+  padding-block: .95rem;
+  border-block-end: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.order-detail-items li > div { grid-column: 1; grid-row: 1; }
+.order-detail-items li > span { grid-column: 1; grid-row: 2; font-size: .9rem; color: #515151; }
+.order-detail-items li > strong { grid-column: 2; grid-row: 1; }
+.order-detail-items li small { display: block; }
+.checkout-return .return-reference bdi { display: inline-block; font-weight: 650; overflow-wrap: anywhere; max-width: 100%; }

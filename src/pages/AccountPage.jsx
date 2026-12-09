@@ -848,7 +848,6 @@ function AccountView() {
             </nav>
             <div className="account-content" id="account-section-content">
               <div className="account-section-heading" aria-live="polite">
-                <p className="section-label">{pick({ en: 'ACCOUNT', ar: 'الحساب' })}</p>
                 <h2>{t[section]}</h2>
               </div>
               {section === 'overview' && (

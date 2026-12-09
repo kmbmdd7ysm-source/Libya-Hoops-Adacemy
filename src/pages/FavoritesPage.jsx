@@ -84,7 +84,7 @@ export default function FavoritesPage() {
           ) : userData?.status === 'error' || userData?.status === 'offline' ? (
             <div className="empty-state">
               <h2>
-                {pick({ en: 'No local favorites are available', ar: 'لا توجد مفضلات محلية متاحة' })}
+                {pick({ en: 'No local favorites are available', ar: 'ما فيش عناصر محفوظة على هذا الجهاز' })}
               </h2>
               <p>
                 {pick({
@@ -99,8 +99,8 @@ export default function FavoritesPage() {
               <h2>{pick({ en: 'No saved items yet', ar: 'لا توجد عناصر محفوظة بعد' })}</h2>
               <p>
                 {pick({
-                  en: 'Save products or training programs with the heart icon and they will appear here.',
-                  ar: 'احفظ المنتجات أو برامج التدريب باستخدام رمز القلب وستظهر هنا.',
+                  en: 'Tap the heart on a product or training program to save it here.',
+                  ar: 'اضغط القلب على قطعة أو برنامج تدريب باش تلقاه هنا.',
                 })}
               </p>
               <div className="saved-empty-actions">

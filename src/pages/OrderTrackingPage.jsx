@@ -9,8 +9,12 @@ import OrderCard from '../components/account/OrderCard';
 const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 export default function OrderTrackingPage() {
-  const { t, pick } = useLanguage();
   const auth = useAuth();
+  return <Tracking key={auth.user?.id || 'guest'} auth={auth} />;
+}
+
+function Tracking({ auth }) {
+  const { t, pick } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [orderNumber, setOrderNumber] = useState(location.state?.orderNumber || '');
@@ -24,8 +28,11 @@ export default function OrderTrackingPage() {
       ...current,
       state: current.orders.length ? 'retrying' : 'loading',
     }));
-    const result = await getMyOrders(auth.user.id);
-    setOrdersState(result);
+    try {
+      setOrdersState(await getMyOrders(auth.user.id));
+    } catch {
+      setOrdersState((current) => ({ ...current, state: current.orders.length ? 'partial' : 'error' }));
+    }
   }, [auth.user?.id]);
   useEffect(() => {
     load();
@@ -77,7 +84,7 @@ export default function OrderTrackingPage() {
         path="/order-tracking"
         noindex
       />
-      <header className="container checkout-heading"><h1>{t.orderTracking.title}</h1></header>
+      <header className="container checkout-heading tracking-heading"><h1>{t.orderTracking.title}</h1></header>
       <section className="tracking-section">
         <div className="container narrow order-destination">
           {auth.user && (
@@ -102,8 +109,8 @@ export default function OrderTrackingPage() {
               {ordersState.state === 'partial' && (
                 <div className="notice notice--info" role="status">
                   {pick({
-                    en: 'Cloud synchronization is temporarily unavailable. The local orders shown below may not include purchases from another device.',
-                    ar: 'المزامنة السحابية غير متاحة مؤقتاً. قد لا تشمل الطلبات المحلية المعروضة أدناه المشتريات من جهاز آخر.',
+                    en: 'Some orders could not be loaded. Try again for the latest list.',
+                    ar: 'تعذّر تحميل كل الطلبات. أعد المحاولة لعرض آخر تحديث.',
                   })}
                 </div>
               )}
@@ -117,14 +124,14 @@ export default function OrderTrackingPage() {
                   </p>
                 </div>
               )}
-              {!['loading', 'error'].includes(ordersState.state) &&
+              {['success', 'partial', 'retrying'].includes(ordersState.state) &&
                 (ordersState.orders.length ? (
                   <div className="orders-list">
                     {ordersState.orders.map((order) => (
                       <OrderCard key={order.id} order={order} />
                     ))}
                   </div>
-                ) : (
+                ) : ordersState.state === 'success' && (
                   <div className="notice notice--muted">
                     <p>{pick({ en: 'No orders yet.', ar: 'لا توجد طلبات حتى الآن.' })}</p>
                     <Link to="/shop">{pick({ en: 'Start shopping', ar: 'ابدأ التسوق' })}</Link>
@@ -133,20 +140,20 @@ export default function OrderTrackingPage() {
             </section>
           )}
           <section aria-labelledby="guest-lookup-title">
-            <h2 id="guest-lookup-title">
+            <h2 id="guest-lookup-title" className={auth.user ? undefined : 'sr-only'}>
               {pick({ en: 'Find your order', ar: 'ابحث عن طلبك' })}
             </h2>
             <p>
               {pick({
-                en: 'Use the order number and the same email used at checkout.',
-                ar: 'استخدم رقم الطلب ونفس البريد المستخدم عند الدفع.',
+                en: 'Enter your order number and checkout email.',
+                ar: 'أدخل رقم طلبك والبريد اللي استخدمته عند الشراء.',
               })}
             </p>
             <form className="track-form" onSubmit={submit} noValidate>
               <label className="field">
                 <span>{t.orderTracking.orderNumber}</span>
                 <input
-                  name="orderNumber" dir="ltr" aria-invalid={missingNumber} aria-describedby={missingNumber ? 'track-number-error' : undefined} value={orderNumber}
+                  name="orderNumber" dir="ltr" autoCapitalize="characters" spellCheck={false} aria-invalid={missingNumber} aria-describedby={missingNumber ? 'track-number-error' : undefined} value={orderNumber}
                   onChange={(event) => editField(setOrderNumber, event.target.value)}
                   autoComplete="off"
                   required
@@ -191,7 +198,7 @@ export default function OrderTrackingPage() {
               </div>
             )}
           </section>
-          <p className="notice notice--muted">
+          <p className="tracking-support">
             {t.orderTracking.note} <Link to="/contact?type=order" state={{ orderNumber: orderNumber.trim() }}>{t.orderTracking.contact}</Link>
           </p>
         </div>

@@ -16,13 +16,13 @@ export default function NotFoundPage() {
             <Link to="/" className="btn-primary block">
               {t.errors.returnHome}
             </Link>
-            <Link to="/shop" className="btn-secondary block">
+            <Link to="/shop" className="inline-link">
               {t.errors.visitShop}
             </Link>
-            <Link to="/online-training" className="btn-ghost block">
+            <Link to="/online-training" className="inline-link">
               {t.nav.onlineTraining}
             </Link>
-            <Link to="/search" className="btn-ghost block">
+            <Link to="/search" className="inline-link">
               {t.errors.searchSite}
             </Link>
           </div>

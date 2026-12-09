@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import Icon from '../icons/Icon';
 import { presentOrderStatus } from '../../services/orderStatus';
 
 export default function OrderCard({ order, compact = false }) {
@@ -56,8 +57,8 @@ export default function OrderCard({ order, compact = false }) {
           ))}
         </ul>
       )}
-      <Link className="link-btn" to={`/order-tracking/${encodeURIComponent(order.orderNumber)}`}>
-        {pick({ en: 'View Details', ar: 'عرض التفاصيل' })}
+      <Link className="order-card-link" to={`/order-tracking/${encodeURIComponent(order.orderNumber)}`}>
+        {pick({ en: 'View order', ar: 'عرض الطلب' })}<span className="sr-only"> {order.orderNumber}</span><Icon name="arrow" size={18} />
       </Link>
     </article>
   );

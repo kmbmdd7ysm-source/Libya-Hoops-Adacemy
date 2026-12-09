@@ -40,7 +40,7 @@ describe('SmartImage fallback', () => {
     fireEvent.error(screen.getByRole('img', {name:'Camp'}));
     expect(screen.getByRole('img', {name:'Camp'}).getAttribute('src')).toContain('/camps.webp');
     fireEvent.error(screen.getByRole('img', {name:'Camp'}));
-    expect(screen.getByRole('img', {name:'Camp'})).toHaveTextContent('Media coming soon');
+    expect(screen.getByRole('img', {name:'Camp'})).toHaveTextContent('Image unavailable');
   });
   it('renders an accessible branded missing-media state rather than unrelated imagery', () => {
     render(

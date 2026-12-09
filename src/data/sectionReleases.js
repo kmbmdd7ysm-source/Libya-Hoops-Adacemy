@@ -41,8 +41,8 @@ export const releaseCopy = {
   coaches: {
     title: { en: 'Our coaches', ar: 'مدرّبو الأكاديمية' },
     description: {
-      en: 'Coach profiles and specialties will appear with the roster.',
-      ar: 'مع إعلان الطاقم تلقى هنا مسيرة كل مدرّب وتخصّصه.',
+      en: 'Meet the coaches and see what each one trains when the roster is announced.',
+      ar: 'مع إعلان الطاقم، تعرّف على كل مدرّب وشن يدرّب في الملعب.',
     },
   },
   events: {
@@ -56,8 +56,8 @@ export const releaseCopy = {
     title: { en: 'On-court training', ar: 'التدريب في الملعب' },
     status: { en: 'Registration coming soon', ar: 'التسجيل قريباً' },
     description: {
-      en: 'Explore the training by age, level and skill. Dates and sign-ups will follow when sessions are confirmed.',
-      ar: 'تعرّف على برامج الملعب حسب عمرك ومستواك والمهارة اللي تبي تطوّرها. نعلن المواعيد والتسجيل لما تتأكّد الحصص.',
+      en: 'Find your program by age, level or skill. Registration opens once sessions are confirmed.',
+      ar: 'اختار برنامجك حسب عمرك أو مستواك أو المهارة اللي تبي تطوّرها. يفتح التسجيل بعد تأكيد الحصص.',
     },
     empty: {
       en: 'On-court sessions are in preparation. Program details and registration will appear here.',
