@@ -24,6 +24,9 @@ export default function TrainingCard({ program, eager = false, duration = 'all' 
           className="training-card-img"
           eager={eager}
         />
+        <span className="training-card-play" aria-hidden="true">
+          <Icon name="play" size={20} />
+        </span>
         <div className="training-card-badges">
           {program.available === false && <Badge tone="limited">{t.training.comingSoon}</Badge>}
         </div>

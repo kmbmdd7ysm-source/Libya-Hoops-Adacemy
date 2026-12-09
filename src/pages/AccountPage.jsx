@@ -349,8 +349,8 @@ export default function AccountPage() {
               {!auth.configured && (
                 <p className="form-notice">
                   {pick({
-                    en: 'Online account services are currently unavailable. You can still shop as a guest.',
-                    ar: 'خدمات الحساب أونلاين غير متاحة حالياً. تقدر تكمّل التسوّق كضيف.',
+                    en: 'Cloud accounts require Supabase configuration. Guest shopping remains available.',
+                    ar: 'تحتاج الحسابات السحابية إلى إعداد Supabase. يظل التسوق كضيف متاحًا.',
                   })}
                 </p>
               )}
@@ -477,11 +477,7 @@ export default function AccountPage() {
                   : pick(
                       mode === 'signup'
                         ? { en: 'Create Account', ar: 'إنشاء الحساب' }
-                        : mode === 'reset'
-                          ? { en: 'Send reset link', ar: 'أرسل رابط الاسترجاع' }
-                          : mode === 'reset-password'
-                            ? { en: 'Save new password', ar: 'احفظ كلمة المرور الجديدة' }
-                            : { en: 'Sign in', ar: 'تسجيل الدخول' },
+                        : { en: 'Continue', ar: 'متابعة' },
                     )}
               </button>
               {msg && (

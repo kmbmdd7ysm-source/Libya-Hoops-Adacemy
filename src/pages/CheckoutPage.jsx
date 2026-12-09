@@ -540,7 +540,7 @@ export default function CheckoutPage() {
               {!auth.user && !checkoutMode && (
                 <section className="checkout-entry" aria-labelledby="checkout-entry-title">
                   <h2 id="checkout-entry-title">
-                    {pick({ en: 'Continue your order', ar: 'كمّل طلبك' })}
+                    {pick({ en: 'How would you like to checkout?', ar: 'كيف تريد إكمال الدفع؟' })}
                   </h2>
                   <div className="checkout-entry-actions">
                     <button
@@ -550,7 +550,7 @@ export default function CheckoutPage() {
                         trackEvent('guest_checkout_selected');
                       }}
                     >
-                      {pick({ en: 'Continue as guest', ar: 'كمّل كضيف' })}
+                      {pick({ en: 'Checkout as Guest', ar: 'الدفع كضيف' })}
                     </button>
                     <Link
                       className="btn-secondary"

@@ -633,7 +633,7 @@ export const translations = {
       shop: 'المتجر',
       programs: 'البرامج',
       events: 'الفعاليات',
-      onlineTraining: 'التدريب أونلاين',
+      onlineTraining: 'التدريب عبر الإنترنت',
       coaches: 'المدربون',
       contact: 'تواصل معنا',
       shopAll: 'تسوّق الكل',
