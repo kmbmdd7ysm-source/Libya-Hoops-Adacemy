@@ -9,7 +9,12 @@ import Badge from '../common/Badge';
 import { useCompare } from '../../context/CompareContext';
 import Icon from '../icons/Icon';
 
-export default function ProductCard({ product, eager = false, displayColor = null, editorial = false }) {
+export default function ProductCard({
+  product,
+  eager = false,
+  displayColor = null,
+  editorial = false,
+}) {
   const { t, pick } = useLanguage();
   const navigate = useNavigate();
   const needsSelection = product.variants.length > 1;
@@ -20,6 +25,15 @@ export default function ProductCard({ product, eager = false, displayColor = nul
   const soldOut = product.availability === 'sold-out';
   const onSale = product.compareAt && product.compareAt > product.price;
   const low = isLowStock(product);
+  const badges = [
+    [comingSoon, 'limited', pick({ en: 'Coming soon', ar: 'قريباً' })],
+    [soldOut, 'sold', t.badge.soldOut],
+    [onSale, 'sale', t.badge.sale],
+    [product.newArrival, 'new', t.badge.new],
+    [low, 'limited', t.badge.limited],
+    [product.bestSeller, 'best', t.badge.best],
+  ];
+  const badge = badges.find(([visible]) => visible);
   const to = `/products/${product.slug}${displayColor ? `?color=${displayColor}` : ''}`;
   const cardColor = product.colors.find((c) => c.key === displayColor);
   const cardImage = cardColor?.image || product.image;
@@ -73,14 +87,11 @@ export default function ProductCard({ product, eager = false, displayColor = nul
             />
           )}
         </Link>
-        {!editorial && <div className="product-card-badges">
-          {comingSoon && <Badge tone="limited">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</Badge>}
-          {!comingSoon && soldOut && <Badge tone="sold">{t.badge.soldOut}</Badge>}
-          {!comingSoon && !soldOut && onSale && <Badge tone="sale">{t.badge.sale}</Badge>}
-          {!comingSoon && !soldOut && product.newArrival && <Badge tone="new">{t.badge.new}</Badge>}
-          {!comingSoon && !soldOut && product.bestSeller && <Badge tone="best">{t.badge.best}</Badge>}
-          {!comingSoon && !soldOut && low && <Badge tone="limited">{t.badge.limited}</Badge>}
-        </div>}
+        {!editorial && badge && (
+          <div className="product-card-badges">
+            <Badge tone={badge[1]}>{badge[2]}</Badge>
+          </div>
+        )}
         <button
           type="button"
           className={`wishlist-btn${has(product.id) ? ' active' : ''}`}
@@ -90,39 +101,48 @@ export default function ProductCard({ product, eager = false, displayColor = nul
         >
           <Icon name="heart" />
         </button>
-        {!editorial && <button
-          type="button"
-          className={`compare-btn${compare.has(product.id) ? ' active' : ''}`}
-          onClick={() => compare.toggle(product.id)}
-          aria-pressed={compare.has(product.id)}
-          aria-label={pick({ en: 'Compare product', ar: 'قارن المنتج' })}
-        >
-          <Icon name="compare" />
-        </button>}
-        {!editorial && !comingSoon && !soldOut && (
-          <button type="button" className="quick-add" onClick={quickAdd}>
-            {needsSelection ? pick({ en: 'Choose options', ar: 'اختار الخيارات' }) : t.common.quickAdd}
-          </button>
-        )}
       </div>
       <div className="product-card-body">
         <Link to={to} className="product-card-name">
           {pick(product.name)}
         </Link>
         <div className="product-card-meta">
-          {comingSoon ? (
-            <span className="status-pill">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
-          ) : (
-            <Price amount={product.price} compareAt={product.compareAt} size="sm" />
-          )}
+          {!comingSoon && <Price amount={product.price} compareAt={product.compareAt} size="sm" />}
           {product.colors.length > 1 && (
-            <span className="color-dots" aria-hidden="true">
-              {product.colors.slice(0, 4).map((c) => (
-                <span key={c.key} className="color-dot" style={{ background: c.hex }} />
+            <div className="tile-colors">
+              {product.colors.map((color) => (
+                <Link
+                  key={color.key}
+                  to={`/products/${product.slug}?color=${encodeURIComponent(color.key)}`}
+                  aria-label={`${pick(product.name)} · ${pick(color.name)}`}
+                  title={pick(color.name)}
+                >
+                  <span style={{ background: color.hex }} />
+                </Link>
               ))}
-            </span>
+            </div>
           )}
         </div>
+        {!editorial && (
+          <div className="product-tile-actions">
+            <button
+              type="button"
+              className={`compare-btn${compare.has(product.id) ? ' active' : ''}`}
+              onClick={() => compare.toggle(product.id)}
+              aria-pressed={compare.has(product.id)}
+              aria-label={pick({ en: 'Compare product', ar: 'قارن المنتج' })}
+            >
+              <Icon name="compare" />
+            </button>
+            {!comingSoon && !soldOut && (
+              <button type="button" className="tile-choose" onClick={quickAdd}>
+                {needsSelection
+                  ? pick({ en: 'Choose options', ar: 'اختار الخيارات' })
+                  : t.common.quickAdd}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );

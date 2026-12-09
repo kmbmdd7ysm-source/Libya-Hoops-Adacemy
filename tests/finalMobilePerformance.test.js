@@ -23,12 +23,12 @@ describe('final mobile performance hardening', () => {
 
   it('uses a lightweight poster and respects reduced motion and data savings without a playback button', () => {
     const hero = read('src/components/experience/CinematicHero.jsx');
-    expect(hero).toContain('ball-handling.opt.webp');
+    expect(hero).toContain('lha-hero-poster-mobile.webp');
     expect(hero).toContain('prefers-reduced-motion: reduce');
     expect(hero).toContain('connection?.saveData');
     expect(hero).not.toContain('<button');
     expect(hero).toContain('preload="none"');
-    expect(statSync('public/images/training/ball-handling.opt.webp').size).toBeLessThan(30000);
+    expect(statSync('public/media/hero/lha-hero-poster-mobile.webp').size).toBeLessThan(30000);
   });
 
   it('defers cloud, geo and offline-shell work for anonymous first paint', () => {

@@ -72,10 +72,7 @@ export default function HomeDeferredContent() {
             <Link to="/shop">{pick({ en: 'Visit the store', ar: 'ادخل للمتجر' })}<Icon name="arrow" size={18} /></Link>
           </header>
           <div className="edition-shelf">{gear.map((product) => <ProductCard key={product.id} product={product} editorial />)}</div>
-          <nav className="edition-categories" aria-label={pick({ en: 'Collections', ar: 'المجموعات' })}>
-            <Link to="/shop/clothing">{pick({ en: 'Clothing', ar: 'الملابس' })}<Icon name="arrow" size={18} /></Link>
-            <Link to="/shop/accessories">{pick({ en: 'Accessories', ar: 'الإكسسوارات' })}<Icon name="arrow" size={18} /></Link>
-          </nav>
+
         </section>
       )}
       <Link className="edition-story" to="/about">

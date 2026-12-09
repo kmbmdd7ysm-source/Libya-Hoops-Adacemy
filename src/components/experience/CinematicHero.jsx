@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import Icon from '../icons/Icon';
 
 export default function CinematicHero() {
   const { pick } = useLanguage();
@@ -32,10 +31,13 @@ export default function CinematicHero() {
         film.pause();
       }
     };
-    const observer = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      update();
-    }) : null;
+    const observer =
+      'IntersectionObserver' in window
+        ? new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            update();
+          })
+        : null;
     observer?.observe(film);
     motion.addEventListener('change', update);
     connection?.addEventListener('change', update);
@@ -53,19 +55,80 @@ export default function CinematicHero() {
   }, []);
 
   return (
-    <section className="court-opening">
-      <img src="/images/training/ball-handling.opt.webp" fetchPriority="high" alt="" />
-      <video ref={video} muted playsInline preload="none" aria-hidden="true"
-        onPlaying={(event) => event.currentTarget.classList.add('is-visible')}
-        onError={(event) => event.currentTarget.classList.remove('is-visible')} />
-      <div className="court-opening-copy">
-        <p>{pick({ en: 'Libya Hoops Academy', ar: 'ليبيا هوبس أكاديمي' })}</p>
-        <h1>{pick({ en: 'Built to hoop.', ar: 'طوّر لعبتك.' })}</h1>
-        <div className="opening-actions">
-          <Link to="/online-training">{pick({ en: 'Explore training', ar: 'اكتشف التدريب' })}<Icon name="arrow" size={19} /></Link>
-          <Link to="/shop">{pick({ en: 'Shop academy gear', ar: 'تسوّق منتجات الأكاديمية' })}</Link>
+    <section
+      className="hero cinematic-hero home-v2-hero"
+      aria-label={pick({ en: 'Libya Hoops Academy', ar: 'ليبيا هوبس أكاديمي' })}
+    >
+      <div className="hero-media" aria-hidden="true">
+        <picture className="hero-poster-picture">
+          <source media="(max-width: 767px)" srcSet="/media/hero/lha-hero-poster-mobile.webp" />
+          <img
+            className="hero-poster"
+            src="/media/hero/lha-hero-poster.webp"
+            alt=""
+            width="1940"
+            height="1024"
+            fetchPriority="high"
+            decoding="async"
+          />
+        </picture>
+        <video
+          ref={video}
+          className="hero-film"
+          muted
+          playsInline
+          preload="none"
+          width="970"
+          height="512"
+          onPlaying={(event) => event.currentTarget.classList.add('is-visible')}
+          onError={(event) => event.currentTarget.classList.remove('is-visible')}
+        />
+      </div>
+
+      <div className="container hero-inner">
+        <p className="hero-kicker">
+          {pick({ en: 'LIBYA HOOPS ACADEMY', ar: 'ليبيا هوبس أكاديمي' })}
+        </p>
+        <h1 className="hero-title display-title">
+          {pick({
+            en: (
+              <>
+                <span>BUILT TO</span>
+                <br />
+                <span className="outline">HOOP.</span>
+              </>
+            ),
+            ar: (
+              <>
+                <span>طوّر</span>
+                <br />
+                <span className="outline">لعبتك.</span>
+              </>
+            ),
+          })}
+        </h1>
+        <p className="hero-text">
+          {pick({
+            en: 'Online basketball training and gear built for the court.',
+            ar: 'تدريب كرة سلة أونلاين ومستلزمات الأكاديمية للملعب.',
+          })}
+        </p>
+        <div className="hero-actions home-v2-hero-actions">
+          <Link to="/online-training" className="btn-primary block">
+            {pick({ en: 'Online Training', ar: 'التدريب أونلاين' })}
+          </Link>
+          <Link to="/shop" className="btn-secondary block">
+            {pick({ en: 'Shop Academy Gear', ar: 'تسوّق منتجات الأكاديمية' })}
+          </Link>
         </div>
       </div>
+
+      <a className="hero-scroll" href="#home-paths">
+        <span className="sr-only">
+          {pick({ en: 'Explore training and store paths', ar: 'استكشف خيارات التدريب والمتجر' })}
+        </span>
+        <span className="hero-scroll-dot" aria-hidden="true" />
+      </a>
     </section>
   );
 }
