@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
@@ -38,6 +38,7 @@ export default function ProductPage() {
 
   const product = getProduct(slug);
 
+  const sizesRef = useRef(null);
   const [color, setColor] = useState('');
   const [size, setSize] = useState('');
   const [qty, setQty] = useState(1);
@@ -102,7 +103,8 @@ export default function ProductPage() {
         ? requestedColor
         : product.colors[0]?.key || '';
       setColor(initialColor);
-      setSize(product.sizes.length === 1 ? product.sizes[0] : '');
+      const requestedSize = searchParams.get('size');
+      setSize(product.sizes.includes(requestedSize) ? requestedSize : product.sizes.length === 1 ? product.sizes[0] : '');
       setQty(1);
       setActiveImg(0);
       setError('');
@@ -162,6 +164,7 @@ export default function ProductPage() {
       return;
     }
     if (needsSize && !size) {
+      sizesRef.current?.querySelector('button.size-pill:enabled')?.focus();
       setError(t.product.chooseSize);
       return;
     }
@@ -184,7 +187,8 @@ export default function ProductPage() {
       color: matchedVariant.color,
       sku: matchedVariant.sku,
       maxStock: effectiveStock(matchedVariant),
-      href: `/products/${product.slug}`,
+      colorName: product.colors.find((choice) => choice.key === matchedVariant.color)?.name,
+      href: `/products/${product.slug}?${new URLSearchParams({ color: matchedVariant.color, size: matchedVariant.size })}`,
       quantity: qty,
     });
     trackEvent('add_to_cart', {
@@ -271,7 +275,20 @@ export default function ProductPage() {
 
       <section className="section product-detail">
         <div className="container product-layout">
-          {/* Gallery */}
+          <header className="piece-heading">
+            {sub && <p className="section-label">{pick(sub.name)}</p>}
+            <h1 className="product-title">{pick(product.name)}</h1>
+            <div className="product-price-row">
+              {comingSoon ? (
+                <span className="status-pill">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
+              ) : (
+                <Price amount={product.price} compareAt={product.compareAt} size="lg" />
+              )}
+              <span className="product-sku">
+                {t.product.sku}: {product.sku}
+              </span>
+            </div>
+          </header>
           <div className="product-gallery">
             <div className="gallery-main">
               <button
@@ -286,8 +303,15 @@ export default function ProductPage() {
                   eager
                   className="gallery-image"
                 />
-                <span>{pick({ en: 'View full screen', ar: 'عرض كامل' })}</span>
+                <span className="piece-zoom"><Icon name="expand" size={19} /></span>
               </button>
+              {gallery.length > 1 && (
+                <div className="piece-frames">
+                  <button type="button" aria-label={pick({ en: 'Previous image', ar: 'الصورة السابقة' })} onClick={() => setActiveImg((i) => (i + gallery.length - 1) % gallery.length)}><Icon name="previous" size={16} /></button>
+                  <bdi aria-live="polite">{activeImg + 1} / {gallery.length}</bdi>
+                  <button type="button" aria-label={pick({ en: 'Next image', ar: 'الصورة التالية' })} onClick={() => setActiveImg((i) => (i + 1) % gallery.length)}><Icon name="next" size={16} /></button>
+                </div>
+              )}
               <div className="product-card-badges">
                 {comingSoon && <Badge tone="limited">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</Badge>}
                 {!comingSoon && soldOut && <Badge tone="sold">{t.badge.soldOut}</Badge>}
@@ -315,20 +339,6 @@ export default function ProductPage() {
 
           {/* Info */}
           <div className="product-info">
-            {sub && <p className="section-label">{pick(sub.name)}</p>}
-            <h1 className="product-title">{pick(product.name)}</h1>
-            <div className="product-price-row">
-              {comingSoon ? (
-                <span className="status-pill">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
-              ) : (
-                <Price amount={product.price} compareAt={product.compareAt} size="lg" />
-              )}
-              <span className="product-sku">
-                {t.product.sku}: {product.sku}
-              </span>
-            </div>
-            <p className="product-desc">{pick(product.description)}</p>
-
             {!comingSoon && !soldOut && (
               <>
                 <ColorSelector
@@ -336,16 +346,21 @@ export default function ProductPage() {
                   value={color}
                   onChange={(c) => {
                     setColor(c);
+                    setQty(1);
+                    const keepSize = product.variants.some((v) => v.color === c && v.size === size && effectiveStock(v) > 0);
+                    if (!keepSize) setSize('');
                     setActiveImg(0);
                     setError('');
                     setSearchParams((params) => {
                       params.set('color', c);
+                      if (keepSize) params.set('size', size);
+                      else params.delete('size');
                       return params;
                     }, { replace: true });
                   }}
                 />
                 {needsSize && (
-                  <div className="size-block">
+                  <div className="size-block" ref={sizesRef}>
                     <div className="size-head">
                       <span className="variant-label">{t.common.size}</span>
                       {guide && (
@@ -364,6 +379,12 @@ export default function ProductPage() {
                       value={size}
                       onChange={(s) => {
                         setSize(s);
+                        setSearchParams((params) => {
+                          params.set('size', s);
+                          params.set('color', color);
+                          return params;
+                        }, { replace: true });
+                        setQty(1);
                         setError('');
                       }}
                       stockFor={stockForSize}
@@ -380,7 +401,8 @@ export default function ProductPage() {
                   onQuantityChange={setQty}
                   max={maxStock || 1}
                   onAdd={addToCart}
-                  addDisabled={!matchedVariant || effectiveStock(matchedVariant) <= 0}
+                  actionLabel={needsSize && !size ? pick({ en: 'Select a size', ar: 'اختار المقاس' }) : undefined}
+                  addDisabled={needsSize && !size ? !product.variants.some((v) => (!needsColor || v.color === color) && effectiveStock(v) > 0) : !matchedVariant || effectiveStock(matchedVariant) <= 0}
                   adding={adding}
                   favorite={wishlist.has(product.id)}
                   onFavorite={() => wishlist.toggle(product.id)}
@@ -392,6 +414,8 @@ export default function ProductPage() {
                 )}
               </>
             )}
+
+            <p className="product-desc">{pick(product.description)}</p>
 
             {comingSoon && (
               <div className="soldout-block">
@@ -428,11 +452,10 @@ export default function ProductPage() {
               })}
             </button>
 
-            <ShareButtons
-              title={pick(product.name)}
-              text={pick(product.description)}
-              label={t.product.share}
-            />
+            <details className="product-share">
+              <summary>{t.product.share}</summary>
+              <ShareButtons title={pick(product.name)} text={pick(product.description)} />
+            </details>
 
             <div className="product-accordion">
               <Accordion items={details} />

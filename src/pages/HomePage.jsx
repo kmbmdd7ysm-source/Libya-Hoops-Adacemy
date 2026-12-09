@@ -111,7 +111,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="home-v2-path-grid">
-            {pathways.map((path, index) => (
+            {pathways.map((path) => (
               <Link to={path.href} className="home-v2-path" key={path.id} data-path={path.id}>
                 <img
                   src={path.image}
@@ -123,7 +123,6 @@ export default function HomePage() {
                 />
                 <span className="home-v2-path-shade" aria-hidden="true" />
                 <span className="home-v2-path-content">
-                  <span className="home-v2-path-index">{String(index + 1).padStart(2, '0')}</span>
                   <strong>{pick(path.title)}</strong>
                   <span className="home-v2-path-description">{pick(path.description)}</span>
                   <span className="home-v2-path-action">
