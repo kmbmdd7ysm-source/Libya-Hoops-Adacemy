@@ -41,8 +41,8 @@ export const faqCategories = [
       {
         q: { en: 'How do I enrol in a program?', ar: 'كيف أسجّل في برنامج؟' },
         a: {
-          en: 'Open the program page and use the registration or contact button. For pricing on inquiry-only programs, send us a message and our team will respond.',
-          ar: 'افتح صفحة البرنامج واستخدم زر التسجيل أو التواصل. للأسعار في البرامج المتاحة عبر الاستفسار، أرسل لنا رسالة وسيرد فريقنا.',
+          en: 'You can preview the on-court programs by age and level. In-person registration will open after sessions are confirmed. For a question about a program, choose “Program” on the contact page.',
+          ar: 'تقدر تشوف برامج الملعب حسب العمر والمستوى. يفتح التسجيل الحضوري بعد تأكيد الحصص. للاستفسار عن برنامج، اختار قسم البرامج في صفحة التواصل.',
         },
       },
     ],
@@ -54,8 +54,8 @@ export const faqCategories = [
       {
         q: { en: 'How do I register for an event?', ar: 'كيف أسجّل في فعالية؟' },
         a: {
-          en: 'Open the event page and add the registration to your cart, then complete checkout. Registration closes at capacity or at the listed deadline.',
-          ar: 'افتح صفحة الفعالية وأضف التسجيل إلى سلتك ثم أكمل الدفع. يُغلق التسجيل عند اكتمال العدد أو عند الموعد النهائي المعلن.',
+          en: 'When an event opens for registration, its page lists the date, places and how to register. For paid events, review the registration in your bag before checkout.',
+          ar: 'لما يفتح التسجيل، تلقى في صفحة الفعالية الموعد والأماكن المتاحة وطريقة التسجيل. لو الفعالية برسوم، تراجع تسجيلك في الحقيبة قبل الدفع.',
         },
       },
     ],

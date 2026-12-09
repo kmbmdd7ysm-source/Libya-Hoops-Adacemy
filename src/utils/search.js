@@ -20,13 +20,13 @@ export const SEARCH_PAGES = [
   },
   {
     type: 'page',
-    title: { en: 'Programs', ar: 'البرامج' },
+    title: { en: 'On-court training', ar: 'التدريب في الملعب' },
     to: '/programs',
-    keywords: { en: ['basketball training'], ar: ['تدريب كرة السلة'] },
+    keywords: { en: ['basketball training', 'programs', 'in person'], ar: ['تدريب كرة السلة', 'البرامج', 'حضوري'] },
   },
   {
     type: 'page',
-    title: { en: 'Upcoming Events', ar: 'الفعاليات القادمة' },
+    title: { en: 'Academy events', ar: 'فعاليات الأكاديمية' },
     to: '/events',
     keywords: { en: ['events'], ar: ['فعاليات'] },
   },

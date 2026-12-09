@@ -1,32 +1,12 @@
-// ============================================================================
-// ANNOUNCEMENT BAR  —  EDIT HERE. Set `enabled: false` to hide the bar.
-// Multiple messages rotate. `link` is optional.
-// ============================================================================
+import { SHIPPING_MESSAGES } from '../config/shipping';
 
 export const announcementBar = {
   enabled: true,
-  rotateMs: 5000,
-  messages: [
-    {
-      en: 'Registration is now open — join Libya Hoops Academy.',
-      ar: 'التسجيل مفتوح الآن — انضم إلى أكاديمية ليبيا هوبس.',
-      link: '/programs',
-    },
-    {
-      en: 'New academy collection available.',
-      ar: 'مجموعة الأكاديمية الجديدة متوفرة.',
-      link: '/shop?new=1',
-    },
-    {
-      en: 'Upcoming camp registration is live.',
-      ar: 'تسجيل المعسكر القادم متاح الآن.',
-      link: '/events',
-    },
-    {
-      type: 'free-shipping',
-      en: 'Free shipping threshold available.',
-      ar: 'حد الشحن المجاني متاح.',
-      link: '/shop',
-    },
-  ],
+  training: {
+    en: 'Explore the online training programs',
+    ar: 'اكتشف برامج التدريب أونلاين',
+    link: '/online-training',
+  },
+  gear: { en: 'Explore academy gear', ar: 'اكتشف مستلزمات الأكاديمية', link: '/shop' },
+  shop: { ...SHIPPING_MESSAGES.announcement, link: '/shipping-returns' },
 };

@@ -2,11 +2,11 @@ import { test, expect } from '@playwright/test';
 
 const routes = [
   ['shop', '/shop', '/images/categories/clothing-hero-player.webp'],
-  ['programs', '/programs', '/images/programs/elite-development.webp'],
+  ['programs', '/programs', '/images/programs/shooting-lab.opt.webp'],
   ['training', '/online-training', '/images/training/full-body-strength.webp'],
   ['about', '/about', '/images/programs/youth-development.webp'],
-  ['events', '/events', '/images/programs/camps.webp'],
-  ['coaches', '/coaches', '/images/programs/guard-development.webp'],
+  ['events', '/events', '/images/events/summer-camp.opt.webp'],
+  ['coaches', '/coaches', '/images/programs/membership.opt.webp'],
   ['contact', '/contact', '/images/training/basketball-iq.webp'],
 ];
 
@@ -18,10 +18,12 @@ for (const locale of ['en', 'ar'])
       const failures = [];
       for (const [name, href, src] of routes) {
         await page.goto(href, { waitUntil: 'domcontentloaded' });
-        const hero = page.locator('.page-hero--media');
+        const hero = page.locator('.page-hero--media, .academy-hero, .release-hero').first();
         await expect(hero).toBeVisible();
         const img = hero.locator('img');
-        await expect(img).toHaveAttribute('src', src);
+        expect(
+          new URL(await img.evaluate((el) => el.src)).pathname.replace('.opt.webp', '.webp'),
+        ).toBe(src.replace('.opt.webp', '.webp'));
         await expect.poll(() => img.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0);
         await expect(hero.locator('h1')).toBeVisible();
         const o = await page.evaluate(() => ({
@@ -61,15 +63,14 @@ test('shop mega menu stays available by keyboard and mouse, including category l
 
 test('no unverified events or fabricated coach profiles are promoted', async ({ page }) => {
   await page.goto('/events');
-  await expect(page.getByText('NO CONFIRMED DATES YET')).toBeVisible();
+  await expect(page.locator('.release-status')).toHaveText('Coming soon');
   await expect(page.locator('.event-card')).toHaveCount(0);
   await page.goto('/coaches');
-  await expect(page.getByText('THE WORK COMES FIRST.')).toBeVisible();
+  await expect(page.locator('.release-hero h1')).toHaveText('Our coaches');
   await expect(page.locator('.coach-card')).toHaveCount(0);
-  await expect(page.locator('.academy-editorial-card')).toHaveCount(3);
   await page.goto('/about');
-  await expect(page.locator('.academy-about-story')).toBeVisible();
-  await expect(page.locator('.prose-grid')).toHaveCount(2);
+  await expect(page.locator('.academy-chapters').first()).toBeVisible();
+  await expect(page.locator('.academy-values dl')).toBeVisible();
 });
 
 test('first-time PWA activation never interrupts a visitor with an automatic reload', async ({

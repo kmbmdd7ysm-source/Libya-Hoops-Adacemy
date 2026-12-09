@@ -1,0 +1,98 @@
+import { expect, test } from '@playwright/test';
+
+for (const lang of ['en', 'ar'])
+  for (const width of [320, 390, 768, 1440]) {
+    test(`unreleased sections, previews and ordinary empty results · ${lang} · ${width}`, async ({
+      page,
+    }) => {
+      test.setTimeout(90000);
+      await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript((value) => {
+        localStorage.setItem('lha-language', value);
+        localStorage.setItem('lha-cookie-consent', '{}');
+      }, lang);
+      for (const [path, topic] of [
+        ['coaches', 'coaching'],
+        ['events', 'event'],
+      ]) {
+        await page.goto('/' + path);
+        const hero = page.locator('.release-hero');
+        await expect(hero.locator('h1')).toBeVisible();
+        await expect(page.locator('.announcement-bar a')).toHaveAttribute(
+          'href',
+          '/online-training',
+        );
+        await expect(page.locator('head link[rel=canonical]')).toHaveCount(1);
+        await expect(hero.locator('.release-status')).toHaveText(
+          lang === 'ar' ? 'قريباً' : 'Coming soon',
+        );
+        await expect
+          .poll(() => hero.locator('img').evaluate((el) => el.naturalWidth))
+          .toBeGreaterThan(0);
+        await expect(hero.locator('.release-primary')).toHaveAttribute('href', '/online-training');
+        await hero.locator('.release-secondary').click();
+        await expect(
+          page
+            .locator('select')
+            .filter({ has: page.locator(`option[value="${topic}"]`) })
+            .first(),
+        ).toHaveValue(topic);
+        await page.goBack();
+        await expect(hero).toBeVisible();
+      }
+      for (const sub of ['balls', 'hats', 'towels', 'sleeves-and-armbands', 'other']) {
+        await page.goto('/shop/accessories/' + sub);
+        await expect(page.locator('.release-hero h1')).toBeVisible();
+        await expect(page.locator('.release-primary')).toHaveAttribute('href', '/shop/accessories');
+        await expect(page.locator('.release-hero img')).toBeVisible();
+        await expect
+          .poll(() => page.locator('.release-hero img').evaluate((el) => el.naturalWidth))
+          .toBeGreaterThan(0);
+        await expect(page.locator('.shop-count,.product-card')).toHaveCount(0);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        ).toBeLessThanOrEqual(1);
+      }
+      await page.goto('/programs');
+      await page.locator('.release-primary').click();
+      await expect(page.locator('#court-programs')).toBeInViewport();
+      await expect(page.locator('.court-program-card')).toHaveCount(12);
+      for (const path of [
+        '/shop/accessories/bags',
+        '/shop/clothing/fleece-sets',
+        '/shop/clothing/hoodies',
+        '/shop/clothing/pants',
+      ]) {
+        await page.goto(path);
+        await page.locator('.release-primary').click();
+        await expect(page.locator('#collection-products')).toBeInViewport();
+        await expect(page.locator('.product-card').first()).toBeVisible();
+      }
+      await page.goto('/shop/clothing/socks');
+      await expect(page.locator('.product-card').first()).toBeVisible();
+      await expect(page.locator('.release-hero')).toHaveCount(0);
+      await page.goto('/shop/clothing/t-shirts?size=missing-size');
+      await page.locator('.shop-main .empty-state button').click();
+      await expect(page.locator('.product-card').first()).toBeVisible();
+      await page.goto('/shop/accessories/does-not-exist');
+      await expect(page.locator('.notfound-code')).toHaveText('404');
+    });
+  }
+
+test('small-screen artwork can fall back to the wide image and missing photos keep readable actions', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('lha-cookie-consent', '{}'));
+  await page.route('**/courtside-bench-mobile.webp', (route) => route.abort());
+  await page.goto('/shop/accessories/hats');
+  const img = page.locator('.release-hero img');
+  await expect.poll(() => img.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0);
+  expect(await img.evaluate((el) => el.currentSrc)).toMatch(/courtside-bench\.webp$/);
+  await page.route('**/images/programs/membership*.webp', (route) => route.abort());
+  await page.goto('/coaches');
+  await expect(page.locator('.release-hero h1')).toBeVisible();
+  await expect(page.locator('.release-primary')).toBeVisible();
+  await page.locator('.release-secondary').click();
+  await expect(page).toHaveURL(/type=coaching/);
+});

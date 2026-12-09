@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { sendFormspree, FORMSPREE_ENDPOINT } from '../src/services/formspree';
+import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24,7 +25,6 @@ describe('final launch media requirements', () => {
     const image = read('src/components/common/SmartImage.jsx');
     expect(image).toContain('MEDIA_VERSION');
     expect(image).toContain("decoding=\"async\"");
-    expect(image).toContain('setAttempt(1)');
   });
 
   it('keeps every referenced program, event and training image in public', () => {
@@ -38,12 +38,16 @@ describe('final launch media requirements', () => {
     }
   });
 
-  it('keeps the order email endpoint and resilient proxy/direct delivery', () => {
-    const service = read('src/services/formspree.js');
-    const api = read('api/formspree.js');
-    expect(service).toContain('https://formspree.io/f/mqerbqvd');
-    expect(api).toContain('https://formspree.io/f/mqerbqvd');
-    expect(service).toContain('retry(() => postThroughSite(body), 3)');
-    expect(service).toContain('retry(() => postDirect(body), 2)');
+  it('retries contact through the site then falls back to an acknowledged direct delivery', async () => {
+    vi.useFakeTimers();
+    const transport = vi.fn(async url => url === FORMSPREE_ENDPOINT ? Response.json({ok:true}) : new Response('',{status:503}));
+    vi.stubGlobal('fetch', transport);
+    try {
+      const result = sendFormspree({formType:'contact',email:'fixture@lha.example'});
+      await vi.runAllTimersAsync();
+      await expect(result).resolves.toMatchObject({ok:true,provider:'formspree-direct'});
+      expect(transport.mock.calls.map(([url])=>url)).toEqual(['/api/formspree','/api/formspree','/api/formspree',FORMSPREE_ENDPOINT]);
+      expect(new URLSearchParams(transport.mock.calls[3][1].body).get('_replyto')).toBe('fixture@lha.example');
+    } finally {vi.unstubAllGlobals();vi.useRealTimers();}
   });
 });

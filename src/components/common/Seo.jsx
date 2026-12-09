@@ -14,7 +14,8 @@ export default function Seo({
 }) {
   const { lang } = useLanguage();
   const canonical = `${SITE.domain}${path === '/' ? '' : path}`;
-  const absoluteImage = image?.startsWith('http') ? image : `${SITE.domain}${image}`;
+  const artwork = image || SITE.defaultOg;
+  const absoluteImage = artwork.startsWith('http') ? artwork : `${SITE.domain}${artwork}`;
   const fullTitle =
     title?.includes(SITE.name) || title?.includes('ليبيا هوبس') ? title : `${title} | ${SITE.name}`;
   const schemas = (Array.isArray(jsonLd) ? jsonLd : [jsonLd]).filter(Boolean);
@@ -33,9 +34,9 @@ export default function Seo({
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:image" content={absoluteImage} />
-      <meta property="og:image:width" content="1200" />
-      <meta property="og:image:height" content="630" />
-      <meta property="og:image:type" content="image/png" />
+      {artwork === SITE.defaultOg && <meta property="og:image:width" content="1200" />}
+      {artwork === SITE.defaultOg && <meta property="og:image:height" content="630" />}
+      {artwork === SITE.defaultOg && <meta property="og:image:type" content="image/png" />}
       <meta property="og:locale" content={lang === 'ar' ? 'ar_AR' : 'en_US'} />
       <meta property="og:locale:alternate" content={lang === 'ar' ? 'en_US' : 'ar_AR'} />
       <meta name="twitter:card" content="summary_large_image" />

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { sendFormspree } from '../src/services/formspree';
+import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 
 const read = (file) => fs.readFileSync(file, 'utf8');
@@ -54,17 +55,20 @@ it('portals mobile filter and sort sheets to document.body and removes off-scree
   expect(css).toContain('transform: none !important');
 });
 
-it('sends order notifications with a reply address and bounded retries', () => {
-  const service = read('src/services/formspree.js');
-  const checkout = read('src/pages/CheckoutPage.jsx');
-  expect(service).toContain('_replyto: customerEmail');
-  expect(service).toContain('for (let attempt = 0; attempt < 3; attempt += 1)');
-  expect(service).toContain('application/x-www-form-urlencoded');
-  expect(service).toContain('toFormBody(body)');
-  expect(checkout).toContain("formType: 'order'");
-  expect(checkout).toContain('email: payload.customer.email');
-  expect(checkout).toContain('message: orderMessage');
-  expect(checkout).toContain('displayTotal');
+it('sends the reply address and retries an order only through its persistence endpoint', async () => {
+  vi.useFakeTimers();
+  const transport = vi.fn(async()=>new Response('',{status:503}));
+  vi.stubGlobal('fetch',transport);
+  try {
+    const pending = expect(sendFormspree({formType:'order',email:'qa@lha.example'})).rejects.toThrow();
+    await vi.runAllTimersAsync();
+    await pending;
+    expect(transport).toHaveBeenCalledTimes(3);
+    for (const [url, request] of transport.mock.calls) {
+      expect(url).toBe('/api/order-notification');
+      expect(JSON.parse(request.body)._replyto).toBe('qa@lha.example');
+    }
+  } finally {vi.unstubAllGlobals();vi.useRealTimers();}
 });
 
 it('hard-locks English and Arabic layouts to the viewport without horizontal page movement', () => {

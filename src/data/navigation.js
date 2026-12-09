@@ -51,7 +51,7 @@ export const megaMenu = {
           to: '/shop/accessories/sleeves-and-armbands',
           label: { en: 'Sleeves & Armbands', ar: 'أكمام وأربطة الذراع' },
         },
-        { to: '/shop/accessories/other', label: { en: 'Other', ar: 'أخرى' } },
+        { to: '/shop/accessories/other', label: { en: 'More accessories', ar: 'إكسسوارات أخرى' } },
       ],
     },
   ],
@@ -82,7 +82,7 @@ export const footerNav = {
   academy: [
     { to: '/about', key: 'about' },
     { to: '/online-training', key: 'onlineTraining' },
-    { to: '/programs', label: { en: 'On-Court Preview', ar: 'معاينة التدريب في الملعب' } },
+    { to: '/programs', label: { en: 'On-court training', ar: 'التدريب في الملعب' } },
     { to: '/events', key: 'events' },
     { to: '/coaches', key: 'coaches' },
     { to: '/contact', key: 'contact' },

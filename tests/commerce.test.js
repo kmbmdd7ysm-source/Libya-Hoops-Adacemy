@@ -27,7 +27,8 @@ describe('manual currency system', () => {
 
   it('rounds intentionally to two minor units and handles zero', () => {
     expect(convertPrice(10.005, 'USD', 'USD')).toBe(10.01);
-    expect(formatMoney(0, 'LYD', 'en')).toContain('0.00');
+    expect(formatMoney(0, 'USD', 'en')).toBe('$0.00');
+    expect(formatMoney(0, 'LYD', 'en')).toContain('0 LYD');
   });
 
   it('rejects invalid rates without a client-side fallback', () => {

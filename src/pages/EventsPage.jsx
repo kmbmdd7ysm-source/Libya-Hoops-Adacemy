@@ -1,40 +1,58 @@
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
+import ReleaseHero from '../components/academy/ReleaseHero';
+import { releaseArt, releaseCopy } from '../data/sectionReleases';
 import AcademyHero from '../components/academy/AcademyHero';
 import EventCard from '../components/events/EventCard';
-import { upcomingEvents, pastEvents } from '../data/events';
+import { upcomingEvents, pastEvents, publishedEvents, isEventEnded } from '../data/events';
 
 export default function EventsPage() {
   const { t, pick } = useLanguage();
   const upcoming = upcomingEvents();
   const past = pastEvents();
-  const description = upcoming.length
-    ? t.events.sub
-    : pick({
-        en: 'The next academy event date has yet to be confirmed. Check here for dates and registration.',
-        ar: 'موعد الفعالية الجاية ما تأكّدش توا. تلقى هنا الموعد وتفاصيل التسجيل وقت الإعلان.',
-      });
+  const announced = publishedEvents().filter((event) => event.comingSoon && !isEventEnded(event));
+  const hasContent = Boolean(upcoming.length || past.length || announced.length);
+  const description = hasContent ? t.events.sub : pick(releaseCopy.events.description);
   return (
     <>
-      <Seo title={t.events.title} description={description} path="/events" />
-      <AcademyHero
-        scene="events"
-        image="/images/programs/camps.webp"
+      <Seo
         title={t.events.title}
         description={description}
-      >
-        {!upcoming.length && (
-          <Link className="academy-text-link" to="/contact?type=event">
-            {pick({ en: 'Ask about events', ar: 'استفسر عن الفعاليات' })}
+        path="/events"
+        image={releaseArt.events.src}
+      />
+      {!hasContent ? (
+        <ReleaseHero
+          art={releaseArt.events}
+          title={releaseCopy.events.title}
+          description={description}
+          primary={{ to: '/online-training', label: t.nav.onlineTraining }}
+          secondary={{
+            to: '/contact?type=event',
+            label: { en: 'Ask about events', ar: 'استفسر عن الفعاليات' },
+          }}
+        />
+      ) : (
+        <AcademyHero
+          scene="events"
+          image="/images/programs/camps.webp"
+          title={t.events.title}
+          description={description}
+        >
+          {!upcoming.length && (
+            <Link className="academy-text-link" to="/contact?type=event">
+              {pick({ en: 'Ask about events', ar: 'استفسر عن الفعاليات' })}
+            </Link>
+          )}
+          <Link className="academy-text-link" to="/online-training">
+            {t.nav.onlineTraining}
           </Link>
-        )}
-        <Link className="academy-text-link" to="/online-training">
-          {t.nav.onlineTraining}
-        </Link>
-      </AcademyHero>
+        </AcademyHero>
+      )}
       {[
         [t.events.upcoming, upcoming],
+        [pick({ en: 'Dates to be announced', ar: 'فعاليات بانتظار تحديد الموعد' }), announced],
         [t.events.past, past],
       ]
         .filter(([, list]) => list.length)

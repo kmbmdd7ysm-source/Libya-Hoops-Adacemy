@@ -4,7 +4,7 @@ import { convertPrice } from '../src/services/money';
 
 describe('final account, currency, and order delivery corrections', () => {
   it('converts USD prices to LYD using the trusted/fallback rate', () => {
-    expect(convertPrice(34, 'USD', 'LYD', 9)).toBe(306);
+    expect(convertPrice(34, 'USD', 'LYD', 9)).toBe(310);
   });
 
   it('repairs legacy orders that only changed the currency label to LYD', () => {

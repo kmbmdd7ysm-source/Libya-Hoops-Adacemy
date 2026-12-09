@@ -226,11 +226,6 @@ export default function ProductPage() {
     { title: t.product.shipping, content: <p>{t.product.shippingText}</p> },
   ].filter(Boolean);
 
-  const availabilitySchema = comingSoon
-    ? 'https://schema.org/PreOrder'
-    : soldOut
-      ? 'https://schema.org/OutOfStock'
-      : 'https://schema.org/InStock';
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -240,13 +235,13 @@ export default function ProductPage() {
       sku: product.sku,
       image: `${SITE.domain}${gallery[0]}`,
       brand: { '@type': 'Brand', name: SITE.name },
-      offers: {
+      ...(!comingSoon && { offers: {
         '@type': 'Offer',
         priceCurrency: product.currency || SITE.currency,
-        ...(comingSoon ? {} : { price: product.price }),
-        availability: availabilitySchema,
+        price: product.price,
+        availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
         url: `${SITE.domain}/products/${product.slug}`,
-      },
+      } }),
     },
     {
       '@context': 'https://schema.org',

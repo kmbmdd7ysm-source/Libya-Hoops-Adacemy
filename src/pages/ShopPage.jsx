@@ -5,6 +5,10 @@ import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { SITE } from '../config';
 import Seo from '../components/common/Seo';
+import ReleaseHero from '../components/academy/ReleaseHero';
+import { collectionArtwork, releaseCopy } from '../data/sectionReleases';
+import { collectionState } from '../data/collectionState';
+import NotFoundPage from './NotFoundPage';
 import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import Filters from '../components/shop/Filters';
@@ -223,170 +227,212 @@ export default function ShopPage() {
     },
   ];
 
+  if ((category && !cat) || (subcategory && !sub)) return <NotFoundPage />;
+  const state = sub || cat ? collectionState(category, subcategory) : 'open';
+  const releaseDescription =
+    state === 'empty' ? releaseCopy.emptyCollection : releaseCopy.previewCollection;
+  const collectionArt = collectionArtwork(category, subcategory, state);
+  const parentLink = sub ? `/shop/${category}` : '/shop';
+  const parentLabel = sub
+    ? pick({ en: `Explore ${cat.name.en.toLowerCase()}`, ar: `شوف كل ${cat.name.ar}` })
+    : t.nav.shop;
+  const releaseHeader = state !== 'open' && (
+    <ReleaseHero
+      art={collectionArt}
+      title={heading}
+      description={releaseDescription}
+      primary={
+        state === 'empty'
+          ? { to: parentLink, label: parentLabel }
+          : { to: '#collection-products', label: { en: 'Preview the pieces', ar: 'شوف القطع' } }
+      }
+      secondary={
+        state === 'empty'
+          ? { to: '/online-training', label: t.nav.onlineTraining }
+          : { to: parentLink, label: parentLabel }
+      }
+    />
+  );
   return (
     <>
       <Seo
         title={heading}
-        description={sub ? pick(sub.name) : cat ? pick(cat.name) : t.shop.sub}
+        description={
+          releaseHeader
+            ? pick(releaseDescription)
+            : sub
+              ? pick(sub.name)
+              : cat
+                ? pick(cat.name)
+                : t.shop.sub
+        }
+        image={releaseHeader ? collectionArt.src : cat?.image}
         path={path}
         jsonLd={jsonLd}
       />
-      <PageHero label={t.shop.label} title={heading} description={t.shop.sub} />
+      {releaseHeader || <PageHero label={t.shop.label} title={heading} description={t.shop.sub} />}
       <div className="container">
         <Breadcrumbs items={crumbs} />
       </div>
 
-      <section className="section shop-layout">
-        <div className="container shop-grid">
-          <aside className="shop-sidebar">
-            <Filters
-              currency={priceCurrency}
-              filters={filters}
-              onChange={onChange}
-              onClear={onClear}
-            />
-          </aside>
+      {state !== 'empty' && (
+        <section
+          className="section shop-layout"
+          id="collection-products"
+          tabIndex={-1}
+          aria-label={heading}
+        >
+          <div className="container shop-grid">
+            <aside className="shop-sidebar">
+              <Filters
+                currency={priceCurrency}
+                filters={filters}
+                onChange={onChange}
+                onClear={onClear}
+              />
+            </aside>
 
-          <div className="shop-main">
-            <nav
-              className="shop-category-scroll"
-              aria-label={pick({ en: 'Shop categories', ar: 'فئات المتجر' })}
-            >
-              <button
-                type="button"
-                className={!filters.category ? 'active' : ''}
-                aria-current={!filters.category ? 'page' : undefined}
-                onClick={() => onChange({ category: '' })}
-              >
-                {t.common.all}
-              </button>
-              {categories.map((item) => (
-                <button
-                  key={item.slug}
-                  type="button"
-                  className={filters.category === item.slug ? 'active' : ''}
-                  aria-current={filters.category === item.slug ? 'page' : undefined}
-                  onClick={() => onChange({ category: item.slug })}
-                >
-                  {pick(item.name)}
-                </button>
-              ))}
-            </nav>
-            {cat && (
+            <div className="shop-main">
               <nav
-                className="shop-subcategory-scroll"
-                aria-label={pick({
-                  en: `${pick(cat.name)} subcategories`,
-                  ar: `فئات ${pick(cat.name)}`,
-                })}
+                className="shop-category-scroll"
+                aria-label={pick({ en: 'Shop categories', ar: 'فئات المتجر' })}
               >
                 <button
                   type="button"
-                  className={!filters.subcategory ? 'active' : ''}
-                  aria-current={!filters.subcategory ? 'page' : undefined}
-                  onClick={() => onChange({ subcategory: '' })}
+                  className={!filters.category ? 'active' : ''}
+                  aria-current={!filters.category ? 'page' : undefined}
+                  onClick={() => onChange({ category: '' })}
                 >
-                  {pick({ en: `All ${pick(cat.name)}`, ar: `كل ${pick(cat.name)}` })}
+                  {t.common.all}
                 </button>
-                {cat.subcategories.map((item) => (
+                {categories.map((item) => (
                   <button
                     key={item.slug}
                     type="button"
-                    className={filters.subcategory === item.slug ? 'active' : ''}
-                    aria-current={filters.subcategory === item.slug ? 'page' : undefined}
-                    onClick={() => onChange({ subcategory: item.slug })}
+                    className={filters.category === item.slug ? 'active' : ''}
+                    aria-current={filters.category === item.slug ? 'page' : undefined}
+                    onClick={() => onChange({ category: item.slug })}
                   >
                     {pick(item.name)}
                   </button>
                 ))}
               </nav>
-            )}
-            <div className="mobile-filter-pills" aria-label={t.common.filters}>
-              <button
-                type="button"
-                onClick={(event) => {
-                  filterTriggerRef.current = event.currentTarget;
-                  openSheet('filter', '');
-                }}
-              >
-                <Icon name="filter" /> {t.common.filters}
-                {chips.length > 0 && <b>{chips.length}</b>}
-              </button>
-              <button
-                type="button"
-                onClick={(event) => {
-                  sortTriggerRef.current = event.currentTarget;
-                  openSheet('sort');
-                }}
-              >
-                <Icon name="sort" size={18} /> {t.shop.sortBy}
-              </button>
-            </div>
-            <div className="shop-toolbar">
-              <button
-                type="button"
-                className="btn-secondary compact shop-filter-btn"
-                onClick={(event) => {
-                  filterTriggerRef.current = event.currentTarget;
-                  openSheet('filter');
-                }}
-              >
-                <Icon name="filter" size={18} /> {t.shop.openFilters}
-              </button>
-              <p className="shop-count" role="status">
-                {filtered.length} {filtered.length === 1 ? t.common.result : t.common.results}
-              </p>
-              <SortSelect
-                value={sort}
-                onChange={(v) =>
-                  updateParams((p) => (v === 'featured' ? p.delete('sort') : p.set('sort', v)))
-                }
-              />
-            </div>
-
-            {chips.length > 0 && (
-              <div className="catalog-applied">
-                {chips.map(({ key, value, label }) => (
+              {cat && (
+                <nav
+                  className="shop-subcategory-scroll"
+                  aria-label={pick({
+                    en: `${pick(cat.name)} subcategories`,
+                    ar: `فئات ${pick(cat.name)}`,
+                  })}
+                >
                   <button
                     type="button"
-                    key={`${key}-${value}`}
-                    aria-label={pick({ en: `Remove ${label}`, ar: `إزالة ${label}` })}
-                    onClick={() => updateParams((next) => next.delete(key, value))}
+                    className={!filters.subcategory ? 'active' : ''}
+                    aria-current={!filters.subcategory ? 'page' : undefined}
+                    onClick={() => onChange({ subcategory: '' })}
                   >
-                    <bdi>{label}</bdi>
-                    <Icon name="close" size={15} />
+                    {pick({ en: `All ${pick(cat.name)}`, ar: `كل ${pick(cat.name)}` })}
                   </button>
-                ))}
+                  {cat.subcategories.map((item) => (
+                    <button
+                      key={item.slug}
+                      type="button"
+                      className={filters.subcategory === item.slug ? 'active' : ''}
+                      aria-current={filters.subcategory === item.slug ? 'page' : undefined}
+                      onClick={() => onChange({ subcategory: item.slug })}
+                    >
+                      {pick(item.name)}
+                    </button>
+                  ))}
+                </nav>
+              )}
+              <div className="mobile-filter-pills" aria-label={t.common.filters}>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    filterTriggerRef.current = event.currentTarget;
+                    openSheet('filter', '');
+                  }}
+                >
+                  <Icon name="filter" /> {t.common.filters}
+                  {chips.length > 0 && <b>{chips.length}</b>}
+                </button>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    sortTriggerRef.current = event.currentTarget;
+                    openSheet('sort');
+                  }}
+                >
+                  <Icon name="sort" size={18} /> {t.shop.sortBy}
+                </button>
               </div>
-            )}
-            {filtered.length > 0 ? (
-              <div className="product-grid">
-                {filtered.map(({ product, color, choices }, i) => (
-                  <ProductCard
-                    key={`${product.id}-${color}`}
-                    product={product}
-                    displayColor={color}
-                    choices={choices}
-                    preferredSize={filters.sizes.length === 1 ? filters.sizes[0] : ''}
-                    eager={i < 4}
-                  />
-                ))}
+              <div className="shop-toolbar">
+                <button
+                  type="button"
+                  className="btn-secondary compact shop-filter-btn"
+                  onClick={(event) => {
+                    filterTriggerRef.current = event.currentTarget;
+                    openSheet('filter');
+                  }}
+                >
+                  <Icon name="filter" size={18} /> {t.shop.openFilters}
+                </button>
+                <p className="shop-count" role="status">
+                  {filtered.length} {filtered.length === 1 ? t.common.result : t.common.results}
+                </p>
+                <SortSelect
+                  value={sort}
+                  onChange={(v) =>
+                    updateParams((p) => (v === 'featured' ? p.delete('sort') : p.set('sort', v)))
+                  }
+                />
               </div>
-            ) : (
-              <EmptyState
-                icon="filter"
-                message={t.shop.empty}
-                hint={t.shop.emptyHint}
-                action={
-                  chips.length
-                    ? { label: t.common.clearAll, onClick: onClear }
-                    : { label: t.nav.shop, onClick: () => navigate('/shop') }
-                }
-              />
-            )}
+
+              {chips.length > 0 && (
+                <div className="catalog-applied">
+                  {chips.map(({ key, value, label }) => (
+                    <button
+                      type="button"
+                      key={`${key}-${value}`}
+                      aria-label={pick({ en: `Remove ${label}`, ar: `إزالة ${label}` })}
+                      onClick={() => updateParams((next) => next.delete(key, value))}
+                    >
+                      <bdi>{label}</bdi>
+                      <Icon name="close" size={15} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {filtered.length > 0 ? (
+                <div className="product-grid">
+                  {filtered.map(({ product, color, choices }, i) => (
+                    <ProductCard
+                      key={`${product.id}-${color}`}
+                      product={product}
+                      displayColor={color}
+                      choices={choices}
+                      preferredSize={filters.sizes.length === 1 ? filters.sizes[0] : ''}
+                      eager={i < 4}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon="filter"
+                  message={t.shop.empty}
+                  hint={t.shop.emptyHint}
+                  action={
+                    chips.length
+                      ? { label: t.common.clearAll, onClick: onClear }
+                      : { label: t.nav.shop, onClick: () => navigate('/shop') }
+                  }
+                />
+              )}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Mobile filters drawer is portalled to body so transformed page ancestors cannot hide it. */}
       {mobileOpen &&

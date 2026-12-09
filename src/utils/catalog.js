@@ -1,7 +1,8 @@
 import { stockOf } from '../hooks/useCatalogInventory';
 import { readScoped, writeScoped } from '../services/sync/storage';
 
-export const isUpcoming = (p) => p.available === false || p.comingSoon === true;
+import { isUpcoming, matchesCollection } from '../data/collectionState';
+export { isUpcoming };
 
 export function productLink(product, color, size) {
   const params = new URLSearchParams();
@@ -28,10 +29,7 @@ export function catalogCards(products, filters, sort, pick, stock, filterPrice =
   const cards = [];
   const query = filters.q.trim().toLowerCase();
   for (const product of products) {
-    const sharedSocks =
-      product.subcategory === 'socks' && ['clothing', 'accessories'].includes(filters.category);
-    if (filters.category && !sharedSocks && product.category !== filters.category) continue;
-    if (filters.subcategory && product.subcategory !== filters.subcategory) continue;
+    if (!matchesCollection(product, filters.category, filters.subcategory)) continue;
     if (
       filters.collection === 'essentials' &&
       !['t-shirts', 'shorts', 'socks'].includes(product.subcategory)
