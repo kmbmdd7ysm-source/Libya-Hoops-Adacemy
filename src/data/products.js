@@ -549,6 +549,13 @@ export const products = [
 // ── Selectors ──
 export const getProduct = (slug) => products.find((p) => p.slug === slug);
 export const getProductById = (id) => products.find((p) => p.id === id);
+
+export function getCartColorName(item) {
+  if (!item.color) return item.colorName || '';
+  const product = getProduct(item.slug) || getProductById(item.id);
+  const color = product?.colors.find((choice) => choice.key === item.color);
+  return color?.name || item.colorName || C[item.color]?.name || item.color;
+}
 export const featuredProducts = () => products.filter((p) => p.featured);
 export const newArrivals = () => products.filter((p) => p.newArrival);
 export const bestSellers = () => products.filter((p) => p.bestSeller);

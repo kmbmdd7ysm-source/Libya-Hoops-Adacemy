@@ -19,8 +19,8 @@ test('guest COD keeps a cart until a real order receipt, even if notification is
     ok: true,
     provider: 'center-vision',
     centerVision: 'synced',
-    orderNumber: 'LH-ORD-LOCAL-QA',
-    centerVisionOrderPublicId: 'LH-ORD-LOCAL-QA',
+    orderNumber: 'LH-ORD-0000001',
+    centerVisionOrderPublicId: 'LH-ORD-0000001',
     duplicate: false,
     notification: 'pending',
   };
@@ -43,10 +43,29 @@ test('guest COD keeps a cart until a real order receipt, even if notification is
     if (submitted.length === 2) return route.fulfill({ status: 200, body: '' });
     return route.fulfill({ json: { ...receipt, centerVisionOrderPublicId: 'LH-ORD-OTHER-QA' } });
   });
+  let trackedOrder;
+  await page.route('**/api/center-vision-order-lookup', (route) => {
+    trackedOrder = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        order: {
+          publicId: receipt.orderNumber,
+          orderDate: '2026-12-09',
+          currencyCode: 'USD',
+          total: 20,
+          paymentStatus: 'pending',
+          status: 'pending',
+          fulfillmentStatus: 'unfulfilled',
+        },
+      },
+    });
+  });
   await page.addInitScript((item) => {
     localStorage.setItem('lha-language', 'en');
     localStorage.setItem('lha-checkout-country:guest', JSON.stringify('LY'));
-    localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
+    if (localStorage.getItem('lha-cart:guest') === null) {
+      localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
+    }
   }, gear);
   await page.setViewportSize({ width: 390, height: 860 });
   await page.goto('/checkout');
@@ -86,4 +105,13 @@ test('guest COD keeps a cart until a real order receipt, even if notification is
   await expect
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest') || '[]')))
     .toEqual([]);
+  const tracker = page.getByRole('link', { name: 'Track order', exact: true });
+  await expect(tracker).toHaveAttribute('href', `/order-tracking/${receipt.orderNumber}`);
+  await tracker.click();
+  await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
+  expect(trackedOrder).toEqual({ orderNumber: receipt.orderNumber, email: 'fixture@lha.example' });
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
 });

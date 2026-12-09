@@ -5,16 +5,14 @@ import { useCommerce } from '../context/CommerceContext';
 import { getLibyaFreeShippingProgress, SHIPPING_MESSAGES } from '../config/shipping';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
-import SmartImage from '../components/common/SmartImage';
-import QuantitySelector from '../components/common/QuantitySelector';
+import CartLine from '../components/cart/CartLine';
 import EmptyState from '../components/common/EmptyState';
-import { getProduct } from '../data/products';
 import Icon from '../components/icons/Icon';
 
 export default function CartPage() {
-  const { t, pick, lang } = useLanguage();
+  const { t, lang } = useLanguage();
   const { format } = useCommerce();
-  const { items, updateQuantity, removeItem, subtotal, hasPhysical } = useCart();
+  const { items, subtotal, hasPhysical } = useCart();
 
   const freeShipping = getLibyaFreeShippingProgress(subtotal);
   const showFreeShip = hasPhysical;
@@ -28,6 +26,7 @@ export default function CartPage() {
         <div className="container">
           {items.length === 0 ? (
             <EmptyState
+              icon="bag"
               message={t.cart.empty}
               hint={t.cart.emptyHint}
               action={{ label: t.cart.startShopping, to: '/shop' }}
@@ -55,57 +54,9 @@ export default function CartPage() {
                 )}
 
                 <ul className="cart-list">
-                  {items.map((item) => {
-                    const product = item.type === 'product' ? getProduct(item.slug) : null;
-                    return (
-                      <li key={item.key} className="cart-line">
-                        <Link to={item.href || '#'} className="cart-line-media">
-                          <SmartImage src={item.image} alt={pick(item.name)} />
-                        </Link>
-                        <div className="cart-line-body">
-                          <Link to={item.href || '#'} className="cart-line-name">
-                            {pick(item.name)}
-                          </Link>
-                          <p className="cart-line-meta">
-                            {item.type === 'product' && item.color && product && (
-                              <span>
-                                {pick(product.colors.find((c) => c.key === item.color)?.name) ||
-                                  item.color}
-                              </span>
-                            )}
-                            {item.type === 'product' && item.size && item.size !== 'OS' && (
-                              <span> · {item.size}</span>
-                            )}
-                            {item.type === 'training' && <span>{t.cart.digital}</span>}
-                            {item.type === 'event' && <span>{t.cart.event}</span>}
-                          </p>
-                          <div className="cart-line-controls">
-                            {item.type === 'product' ? (
-                              <QuantitySelector
-                                value={item.quantity}
-                                onChange={(q) => updateQuantity(item.key, q)}
-                                min={1}
-                                max={item.maxStock || 99}
-                                compact
-                              />
-                            ) : (
-                              <span className="cart-qty-fixed">{t.cart.qty}: 1</span>
-                            )}
-                            <button
-                              type="button"
-                              className="link-btn danger"
-                              onClick={() => removeItem(item.key)}
-                            >
-                              {t.cart.remove}
-                            </button>
-                          </div>
-                        </div>
-                        <div className="cart-line-price">
-                          {format(item.price * item.quantity, lang)}
-                        </div>
-                      </li>
-                    );
-                  })}
+                  {items.map((item) => (
+                    <CartLine key={item.key} item={item} />
+                  ))}
                 </ul>
 
                 <Link to="/shop" className="link-btn cart-continue">

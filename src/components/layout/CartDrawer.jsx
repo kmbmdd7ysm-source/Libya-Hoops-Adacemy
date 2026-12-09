@@ -4,19 +4,16 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useCart } from '../../context/CartContext';
 import { useCommerce } from '../../context/CommerceContext';
 import { getLibyaFreeShippingProgress, SHIPPING_MESSAGES } from '../../config/shipping';
-import SmartImage from '../common/SmartImage';
-import QuantitySelector from '../common/QuantitySelector';
+import CartLine from '../cart/CartLine';
 import Icon from '../icons/Icon';
 
 export default function CartDrawer() {
-  const { t, pick, lang } = useLanguage();
+  const { t, lang } = useLanguage();
   const { format } = useCommerce();
   const {
     items,
     drawerOpen,
     closeDrawer,
-    updateQuantity,
-    removeItem,
     subtotal,
     count,
     hasPhysical,
@@ -54,8 +51,6 @@ export default function CartDrawer() {
   }, [drawerOpen, closeDrawer]);
 
   const freeShipping = getLibyaFreeShippingProgress(subtotal);
-  const typeLabel = (type) =>
-    type === 'training' ? t.cart.digital : type === 'event' ? t.cart.event : '';
 
   return (
     <>
@@ -84,12 +79,12 @@ export default function CartDrawer() {
 
         {items.length === 0 ? (
           <div className="cart-drawer-empty">
-            <span aria-hidden="true">🏀</span>
+            <Icon name="bag" size={36} />
             <p>{t.cart.empty}</p>
             <span className="muted">{t.cart.emptyHint}</span>
-            <button className="btn-primary" onClick={closeDrawer}>
+            <Link to="/shop" className="btn-primary" onClick={closeDrawer}>
               {t.cart.startShopping}
-            </button>
+            </Link>
           </div>
         ) : (
           <>
@@ -126,47 +121,7 @@ export default function CartDrawer() {
             )}
             <ul className="cart-drawer-items">
               {items.map((item) => (
-                <li key={item.key} className="cart-line">
-                  <Link to={item.href || '#'} className="cart-line-media" onClick={closeDrawer}>
-                    <SmartImage src={item.image} alt={pick(item.name)} />
-                  </Link>
-                  <div className="cart-line-info">
-                    <Link to={item.href || '#'} className="cart-line-name" onClick={closeDrawer}>
-                      {pick(item.name)}
-                    </Link>
-                    {typeLabel(item.type) && (
-                      <span className="cart-line-type">{typeLabel(item.type)}</span>
-                    )}
-                    {item.size && item.size !== 'OS' && (
-                      <span className="cart-line-variant">
-                        {t.common.size}: {item.size}
-                      </span>
-                    )}
-                    {item.color && (
-                      <span className="cart-line-variant">
-                        {t.common.color}: {item.color}
-                      </span>
-                    )}
-                    <div className="cart-line-controls">
-                      {item.type === 'product' ? (
-                        <QuantitySelector
-                          value={item.quantity}
-                          onChange={(q) => updateQuantity(item.key, q)}
-                          max={item.maxStock || 99}
-                          compact
-                        />
-                      ) : (
-                        <span className="cart-line-qty1">×1</span>
-                      )}
-                      <button className="cart-line-remove" onClick={() => removeItem(item.key)}>
-                        {t.cart.remove}
-                      </button>
-                    </div>
-                  </div>
-                  <span className="cart-line-price" dir="ltr">
-                    {format(item.price * item.quantity, lang)}
-                  </span>
-                </li>
+                <CartLine key={item.key} item={item} onNavigate={closeDrawer} />
               ))}
             </ul>
 

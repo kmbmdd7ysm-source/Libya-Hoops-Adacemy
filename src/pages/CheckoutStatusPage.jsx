@@ -1,54 +1,46 @@
-import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import { useCart } from '../context/CartContext';
 import Seo from '../components/common/Seo';
 import Icon from '../components/icons/Icon';
 
-export default function CheckoutStatusPage({ status = 'success' }) {
+export default function CheckoutStatusPage({ status }) {
   const { t } = useLanguage();
-  const { clearCart } = useCart();
   const [params] = useSearchParams();
-  const ref = params.get('ref') || params.get('session_id') || '';
-
-  useEffect(() => {
-    // Only clear the cart once a real provider redirect confirms success.
-    if (status === 'success') clearCart();
-  }, [status]);
-
-  const success = status === 'success';
-
+  const copy = t.checkoutStatus;
+  const cancelled = status === 'cancelled';
+  const hasReference = Boolean(params.get('ref')?.trim() || params.get('session_id')?.trim());
+  const title = cancelled
+    ? copy.cancelledTitle
+    : hasReference
+      ? copy.pendingTitle
+      : copy.unverifiedTitle;
+  const description = cancelled
+    ? copy.cancelledText
+    : hasReference
+      ? copy.pendingText
+      : copy.unverifiedText;
   return (
     <>
       <Seo
-        title={success ? t.checkoutStatus.successTitle : t.checkoutStatus.cancelledTitle}
+        title={title}
         description=""
-        path={`/checkout/${success ? 'success' : 'cancelled'}`}
+        path={cancelled ? '/checkout/cancelled' : '/checkout/success'}
         noindex
       />
-      <section className="section status-page">
+      <section className="section status-page checkout-return">
         <div className="container status-inner">
-          <div className={`status-mark ${success ? 'ok' : 'warn'}`} aria-hidden="true">
-            <Icon name={success ? 'check' : 'alert'} size={34} strokeWidth={2.2} />
-          </div>
-          <h1 className="display-title">
-            {success ? t.checkoutStatus.successTitle : t.checkoutStatus.cancelledTitle}
-          </h1>
-          <p>{success ? t.checkoutStatus.successText : t.checkoutStatus.cancelledText}</p>
-          {success && ref && (
-            <p className="order-ref">
-              {t.checkoutStatus.orderRef}: <strong>{ref}</strong>
-            </p>
-          )}
+          <span className="return-symbol">
+            <Icon name={cancelled ? 'back' : hasReference ? 'clock' : 'orders'} size={32} />
+          </span>
+          <h1 className="display-title">{title}</h1>
+          <p>{description}</p>
           <div className="hero-actions">
-            <Link to="/shop" className="btn-primary block">
-              {t.checkoutStatus.backShop}
+            <Link to={cancelled ? '/cart' : '/order-tracking'} className="btn-primary">
+              {cancelled ? copy.viewBag : t.orderTracking.title}
             </Link>
-            {!success && (
-              <Link to="/cart" className="btn-secondary block">
-                {t.checkoutStatus.viewBag}
-              </Link>
-            )}
+            <Link to={cancelled ? '/shop' : '/cart'} className="btn-secondary">
+              {cancelled ? copy.backShop : copy.viewBag}
+            </Link>
           </div>
         </div>
       </section>

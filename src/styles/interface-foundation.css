@@ -48,3 +48,58 @@
 @media (prefers-reduced-motion:reduce) {
   :is(.icon-btn,.wishlist-btn,.compare-btn,.purchase-primary,.share-control) { transition:none !important; }
 }
+
+/* The bag, its checkout summary and its receipt share legible action labels. */
+:is(.cart-drawer, .cart-grid, .checkout-return, .order-confirmed) :is(.btn-primary, .btn-secondary),
+.empty-state:has([data-icon="bag"]) .btn-secondary {
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.cart-drawer-empty { justify-items: center; }
+.cart-list .cart-line, .cart-drawer-items .cart-line {
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  grid-template-areas: "photo detail price" "photo actions actions";
+  gap: 8px 16px;
+}
+.cart-line .cart-line-media { grid-area: photo; width: 100%; }
+.cart-line-info { grid-area: detail; min-width: 0; }
+.cart-line-name { overflow-wrap: anywhere; font-size: 1.0625rem; line-height: 1.4; }
+.cart-line-price { grid-area: price; }
+.cart-line-price, .summary-item-price { white-space: nowrap; }
+.cart-line-controls { grid-area: actions; flex-wrap: wrap; gap: 4px 14px; }
+.cart-line-controls .cart-line-remove {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 2px;
+  border: 0;
+  color: var(--text);
+  font-size: .875rem;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.cart-variant { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.cart-variant .cart-line-variant { font-size: .875rem; line-height: 1.5; }
+.cart-drawer-items .cart-line, .cart-list .cart-line {
+  border-block-end: 1px solid var(--border);
+  padding-block-end: 16px;
+}
+.cart-drawer-items .cart-line {
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-areas: "photo detail" "photo price" "photo actions";
+}
+.cart-drawer-items .cart-line-price { justify-self: start; }
+.cart-drawer .freeship-bar { padding: 12px var(--gutter); }
+.cart-drawer .freeship-bar p { margin: 0; font-size: .9375rem; line-height: 1.55; text-wrap: pretty; }
+.cart-drawer .cart-drawer-foot { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.checkout-return .return-symbol { display: grid; place-items: center; color: var(--text); }
+[dir='rtl'] .checkout-return [data-icon='back'] { transform: scaleX(-1); }
+@media (max-width: 540px) {
+  .cart-list .cart-line {
+    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-areas: "photo detail" "photo price" "photo actions";
+  }
+  .cart-grid, .cart-list, .cart-lines { min-width: 0; }
+}
