@@ -376,3 +376,21 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+
+@media (min-width: 1000px) and (max-width: 1150px) {
+  .site-header .header-inner {
+    display: flex;
+    width: 100%;
+    padding-inline: 16px;
+    gap: 8px;
+  }
+  .site-header .desktop-nav {
+    position: static;
+    transform: none;
+    flex: 1 1 auto;
+    margin: 0;
+  }
+  .site-header .desktop-nav .nav-link {
+    padding-inline: 6px;
+  }
+}

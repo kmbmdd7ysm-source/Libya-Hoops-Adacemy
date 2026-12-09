@@ -217,3 +217,26 @@ test.describe('touch and slow-loading states', () => {
     });
   }
 });
+
+for (const lang of ['ar', 'en']) {
+  test(`header controls stay separate on small laptops · ${lang}`, async ({ page, baseURL }) => {
+    await start(page, baseURL, lang, 1024);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [1000, 1024, 1050, 1070, 1100, 1150, 1151, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const collisions = await page.locator('.header-inner').evaluate((root) => {
+        const boxes = [...root.querySelectorAll('a,button,select')]
+          .filter(
+            (el) => el.getClientRects().length && getComputedStyle(el).visibility === 'visible',
+          )
+          .map((el) => el.getBoundingClientRect())
+          .sort((a, b) => a.left - b.left);
+        return boxes.filter(
+          (box, i) =>
+            box.left < -1 || box.right > innerWidth + 1 || (i && boxes[i - 1].right > box.left + 1),
+        ).length;
+      });
+      expect(collisions, `header at ${width}px`).toBe(0);
+    }
+  });
+}
