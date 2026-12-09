@@ -10,7 +10,7 @@ export default function OrderCard({ order, compact = false }) {
     <article className={`order-card${compact ? ' order-card--compact' : ''}`}>
       <div className="order-card-head">
         <div>
-          <h3>{order.orderNumber}</h3>
+          <h3><bdi>{order.orderNumber}</bdi></h3>
           <time dateTime={order.createdAt}>
             {new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', { dateStyle: 'medium' }).format(
               new Date(order.createdAt),
@@ -43,7 +43,7 @@ export default function OrderCard({ order, compact = false }) {
         <div>
           <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
           <dd>
-            {(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}
+            <bdi>{(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}</bdi>
           </dd>
         </div>
       </dl>
@@ -51,7 +51,7 @@ export default function OrderCard({ order, compact = false }) {
         <ul>
           {order.items.map((item, index) => (
             <li key={`${item.id || item.sku}-${index}`}>
-              {item.quantity} × {item.name}
+              <bdi>{item.quantity} ×</bdi> <bdi>{item.name}</bdi>
             </li>
           ))}
         </ul>

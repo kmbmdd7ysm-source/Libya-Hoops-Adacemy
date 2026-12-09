@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { getMyOrders, lookupGuestOrder } from '../services/orders';
 import Seo from '../components/common/Seo';
 import OrderCard from '../components/account/OrderCard';
+
+const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 export default function OrderTrackingPage() {
   const { t, pick } = useLanguage();
@@ -29,15 +31,32 @@ export default function OrderTrackingPage() {
     load();
   }, [load]);
 
+  const request = useRef(0);
+  useEffect(() => () => { request.current += 1; }, []);
+  const missingNumber = lookup.state === 'invalid' && !orderNumber.trim();
+  const missingEmail = lookup.state === 'invalid' && !validEmail(email);
+  function editField(setter, value) {
+    request.current += 1;
+    setter(value);
+    setLookup((previous) => previous.state === 'invalid' ? previous : { state: 'idle', order: null, error: null });
+  }
+
   const submit = async (event) => {
     event.preventDefault();
-    if (!orderNumber.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    const attempt = ++request.current;
+    if (!orderNumber.trim() || !validEmail(email)) {
       event.currentTarget.elements.namedItem(!orderNumber.trim() ? 'orderNumber' : 'email')?.focus();
       setLookup({ state: 'invalid', order: null, error: null });
       return;
     }
     setLookup({ state: 'loading', order: null, error: null });
-    const result = await lookupGuestOrder(orderNumber, email);
+    let result;
+    try {
+      result = await lookupGuestOrder(orderNumber, email);
+    } catch {
+      result = { state: 'error', order: null };
+    }
+    if (attempt !== request.current) return;
     setLookup(result);
     if (result.order) {
       sessionStorage.setItem(
@@ -127,21 +146,23 @@ export default function OrderTrackingPage() {
               <label className="field">
                 <span>{t.orderTracking.orderNumber}</span>
                 <input
-                  name="orderNumber" dir="ltr" aria-invalid={lookup.state === 'invalid' && !orderNumber.trim()} value={orderNumber}
-                  onChange={(event) => setOrderNumber(event.target.value)}
+                  name="orderNumber" dir="ltr" aria-invalid={missingNumber} aria-describedby={missingNumber ? 'track-number-error' : undefined} value={orderNumber}
+                  onChange={(event) => editField(setOrderNumber, event.target.value)}
                   autoComplete="off"
                   required
                 />
+                {missingNumber && <span id="track-number-error" className="form-error">{pick({ en: 'Enter your order number.', ar: 'اكتب رقم طلبك.' })}</span>}
               </label>
               <label className="field">
                 <span>{t.orderTracking.email}</span>
                 <input
                   type="email"
-                  name="email" dir="ltr" aria-invalid={lookup.state === 'invalid' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())} value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  name="email" dir="ltr" aria-invalid={missingEmail} aria-describedby={missingEmail ? 'track-email-error' : undefined} value={email}
+                  onChange={(event) => editField(setEmail, event.target.value)}
                   autoComplete="email"
                   required
                 />
+                {missingEmail && <span id="track-email-error" className="form-error">{t.contact.invalidEmail}</span>}
               </label>
               <button
                 type="submit"
@@ -153,14 +174,6 @@ export default function OrderTrackingPage() {
                   : t.orderTracking.track}
               </button>
             </form>
-            {lookup.state === 'invalid' && (
-              <div className="notice notice--info" role="alert">
-                {pick({
-                  en: 'Enter both a valid order number and order email.',
-                  ar: 'أدخل رقم طلب وبريد إلكتروني صحيحين.',
-                })}
-              </div>
-            )}
             {lookup.state === 'not-found' && (
               <div className="notice notice--info" role="alert">
                 {pick({
@@ -179,7 +192,7 @@ export default function OrderTrackingPage() {
             )}
           </section>
           <p className="notice notice--muted">
-            {t.orderTracking.note} <Link to="/contact?type=order">{t.orderTracking.contact}</Link>
+            {t.orderTracking.note} <Link to="/contact?type=order" state={{ orderNumber: orderNumber.trim() }}>{t.orderTracking.contact}</Link>
           </p>
         </div>
       </section>

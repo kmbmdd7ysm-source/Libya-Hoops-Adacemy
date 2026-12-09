@@ -18,7 +18,7 @@ for (const locale of ['en', 'ar'])
       const failures = [];
       for (const [name, href, src] of routes) {
         await page.goto(href, { waitUntil: 'domcontentloaded' });
-        const hero = page.locator('.page-hero--media, .academy-hero, .release-hero, .story-cover, .contact-mast').first();
+        const hero = page.locator('.page-hero--media, .academy-hero, .release-hero, .story-cover').first();
         await expect(hero).toBeVisible();
         const img = hero.locator('img');
         expect(

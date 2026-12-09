@@ -61,6 +61,8 @@ export function ColorSelector({ colors, value, onChange }) {
 export function SizeSelector({ sizes, value, onChange, stockFor }) {
   const { t, pick } = useLanguage();
   if (!sizes || (sizes.length === 1 && sizes[0] === 'OS')) return null;
+  const available = sizes.filter((size) => !stockFor || stockFor(size) > 0);
+  const focusableSize = available.includes(value) ? value : available[0];
   return (
     <div className="variant-group size-selector-group">
       <div
@@ -71,14 +73,14 @@ export function SizeSelector({ sizes, value, onChange, stockFor }) {
         aria-label={t.a11y.selectSize}
       >
         {sizes.map((s) => {
-          const outOfStock = stockFor && stockFor(s) <= 0;
+          const outOfStock = !available.includes(s);
           return (
             <button
               key={s}
               type="button"
               role="radio"
               aria-checked={value === s}
-              tabIndex={(value || sizes.find((v) => !stockFor || stockFor(v) > 0)) === s ? 0 : -1}
+              tabIndex={focusableSize === s ? 0 : -1}
               disabled={outOfStock}
               aria-label={outOfStock ? pick({ en: `${s} unavailable`, ar: `${s} غير متوفر` }) : s}
               className={`size-pill${value === s ? ' selected' : ''}${outOfStock ? ' out' : ''}`}

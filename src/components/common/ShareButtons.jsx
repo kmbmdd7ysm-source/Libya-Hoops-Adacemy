@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { share } from '../../utils/sharing';
@@ -10,6 +10,10 @@ export default function ShareButtons({ title, text, label }) {
   const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
   const trigger = useRef(null);
+  const manual = useRef(null);
+  useEffect(() => {
+    if (feedback === 'manual') manual.current?.focus();
+  }, [feedback]);
   const request = useRef(0);
   const location = useLocation();
   const url = new URL(location.pathname + location.search + location.hash, window.location.origin)
@@ -67,6 +71,7 @@ export default function ShareButtons({ title, text, label }) {
             )}
             {['whatsapp', 'x', 'email'].map((method) => (
               <button key={method} type="button" onClick={() => act(method)}>
+                <Icon name={method} size={20} />
                 {t.common[method]}
               </button>
             ))}
@@ -87,6 +92,7 @@ export default function ShareButtons({ title, text, label }) {
               <input
                 aria-label={pick({ en: 'Link to copy', ar: 'رابط للنسخ' })}
                 dir="ltr"
+                ref={manual}
                 readOnly
                 value={url}
                 onFocus={(event) => event.target.select()}

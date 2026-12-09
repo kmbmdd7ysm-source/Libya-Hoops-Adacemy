@@ -4,6 +4,7 @@ import { useWishlist } from '../hooks/useWishlist';
 import { useUserData } from '../context/UserDataContext';
 import { products } from '../data/products';
 import { onlineTraining } from '../data/onlineTraining';
+import Icon from '../components/icons/Icon';
 import Seo from '../components/common/Seo';
 import ProductCard from '../components/shop/ProductCard';
 import TrainingCard from '../components/training/TrainingCard';
@@ -94,6 +95,7 @@ export default function FavoritesPage() {
             </div>
           ) : (
             <div className="empty-state">
+              <Icon name="heart" size={32} />
               <h2>{pick({ en: 'No saved items yet', ar: 'لا توجد عناصر محفوظة بعد' })}</h2>
               <p>
                 {pick({
@@ -101,9 +103,12 @@ export default function FavoritesPage() {
                   ar: 'احفظ المنتجات أو برامج التدريب باستخدام رمز القلب وستظهر هنا.',
                 })}
               </p>
+              <div className="saved-empty-actions">
               <Link className="btn-primary" to="/shop">
                 {pick({ en: 'Browse shop', ar: 'تصفح المتجر' })}
               </Link>
+              <Link className="inline-link" to="/online-training">{pick({ en: 'Explore training', ar: 'اكتشف التدريب' })}</Link>
+              </div>
             </div>
           )}
         </div>

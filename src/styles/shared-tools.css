@@ -377,7 +377,7 @@
   overscroll-behavior: contain;
 }
 
-@media (min-width: 1000px) and (max-width: 1150px) {
+@media (min-width: 1000px) and (max-width: 1230px) {
   .site-header .header-inner {
     display: flex;
     width: 100%;
@@ -391,6 +391,16 @@
     margin: 0;
   }
   .site-header .desktop-nav .nav-link {
-    padding-inline: 6px;
+    padding-inline: 4px;
+    text-transform: none;
   }
+  .site-header .desktop-utilities { gap: 2px; }
 }
+
+.clear-list-description { margin: 0 0 1.4rem; line-height: 1.6; }
+.clear-list-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.clear-list-actions button { flex: 1 1 8rem; min-height: 44px; }
+.share-destinations button svg, .password-field button svg { flex: 0 0 auto; }
+.password-field button svg { display: block; margin: auto; }
+.saved-empty-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .75rem 1.5rem; }
+.saved-empty-actions a { min-height: 44px; display: inline-flex; align-items: center; }

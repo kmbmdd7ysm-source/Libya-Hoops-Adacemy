@@ -14,6 +14,7 @@ import { errorText, mapError } from '../utils/errors';
 import { createProfileImageDataUrl, validateProfileImage } from '../utils/profileImage';
 import { getMyOrders } from '../services/orders';
 import { safeInternalReturnPath } from '../utils/safeReturnPath';
+import ClearListDialog from '../components/common/ClearListDialog';
 import Icon from '../components/icons/Icon';
 import OrderCard from '../components/account/OrderCard';
 
@@ -96,6 +97,8 @@ function AccountView() {
         auth.user?.user_metadata?.avatar_url ||
         '',
     }));
+  const [confirmHistory, setConfirmHistory] = useState(false);
+  const historyTrigger = useRef(null);
   const dirty = useRef(new Set());
   const nameRef = useRef(null),
     emailRef = useRef(null),
@@ -489,7 +492,7 @@ function AccountView() {
                           : { en: 'Show password', ar: 'إظهار كلمة المرور' },
                       )}
                     >
-                      {pick(show ? { en: 'Hide', ar: 'إخفاء' } : { en: 'Show', ar: 'إظهار' })}
+                      <Icon name={show ? 'eyeOff' : 'eye'} size={21} />
                     </button>
                   </span>
                   {errorFor(passwordRef)}
@@ -1162,22 +1165,21 @@ function AccountView() {
                   <button
                     type="button"
                     className="btn-secondary"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          pick({
-                            en: 'Clear your favorites and recently viewed items?',
-                            ar: 'تمسح المفضلة والعناصر المشاهدة مؤخراً؟',
-                          }),
-                        )
-                      ) {
-                        data.clearPersonalization();
-                        setMsg(pick({ en: 'Saved history cleared.', ar: 'تم مسح السجل المحفوظ.' }));
-                      }
-                    }}
+                    ref={historyTrigger}
+                    aria-haspopup="dialog"
+                    onClick={() => setConfirmHistory(true)}
                   >
                     {pick({ en: 'Clear personalization history', ar: 'مسح سجل التخصيص' })}
                   </button>
+                  <ClearListDialog open={confirmHistory} triggerRef={historyTrigger} onClose={() => setConfirmHistory(false)}
+                    title={pick({ en: 'Clear saved history?', ar: 'تمسح السجل المحفوظ؟' })}
+                    description={pick({ en: 'This clears your favorites and recently viewed items.', ar: 'بنمسح المفضلة والقطع اللي شفتها مؤخراً.' })}
+                    action={pick({ en: 'Clear history', ar: 'امسح السجل' })}
+                    onConfirm={() => {
+                      data.clearPersonalization();
+                      setConfirmHistory(false);
+                      setMsg(pick({ en: 'Saved history cleared.', ar: 'تم مسح السجل المحفوظ.' }));
+                    }} />
                 </form>
               )}
               {location.state?.passwordUpdated && section === 'security' && (

@@ -1,51 +1,71 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { getOrderDetails } from '../services/orders';
 import { presentOrderStatus } from '../services/orderStatus';
+import CartVariant from '../components/cart/CartVariant';
 import Seo from '../components/common/Seo';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 
 export default function OrderDetailPage() {
   const { orderNumber = '' } = useParams();
-  const location = useLocation();
   const auth = useAuth();
+  return <OrderDetail key={JSON.stringify([auth.user?.id, orderNumber])} orderNumber={orderNumber} auth={auth} />;
+}
+
+function OrderDetail({ orderNumber, auth }) {
+  const location = useLocation();
   const { pick, lang } = useLanguage();
-  const [email, setEmail] = useState(
-    location.state?.verifiedEmail ||
-      sessionStorage.getItem(`lha-order-verification:${orderNumber}`) ||
-      '',
-  );
+  const [initialEmail] = useState(() => location.state?.verifiedEmail ||
+    sessionStorage.getItem(`lha-order-verification:${orderNumber}`) || auth.user?.email || '');
+  const [email, setEmail] = useState(initialEmail);
+  const [verifiedEmail, setVerifiedEmail] = useState('');
   const [state, setState] = useState({ state: 'loading', order: null, error: null });
-  const load = async (verifiedEmail = email || auth.user?.email || '') => {
-    setState((current) => ({ ...current, state: 'loading' }));
-    setState(await getOrderDetails({ orderNumber, userId: auth.user?.id, email: verifiedEmail }));
-  };
+  const request = useRef(0);
+  const load = useCallback(async (address) => {
+    const attempt = ++request.current;
+    setVerifiedEmail('');
+    setState({ state: 'loading', order: null, error: null });
+    let result;
+    try {
+      result = await getOrderDetails({ orderNumber, userId: auth.user?.id, email: address });
+    } catch {
+      result = { state: 'error', order: null };
+    }
+    if (attempt !== request.current) return;
+    setState(result);
+    if (result.order && address) {
+      setVerifiedEmail(address);
+      sessionStorage.setItem(`lha-order-verification:${orderNumber}`, address);
+    }
+  }, [auth.user?.id, orderNumber]);
   useEffect(() => {
-    if (!auth.loading) load();
-  }, [auth.loading, auth.user?.id, orderNumber]);
-  // Refresh only verified orders while the customer keeps the tracker open.
-  // Do not replace an already visible order with a loading placeholder.
+    if (!auth.loading) load(initialEmail);
+    return () => { request.current += 1; };
+  }, [auth.loading, load, initialEmail]);
   useEffect(() => {
-    const verifiedEmail = email || auth.user?.email || '';
-    if (auth.loading || !verifiedEmail) return undefined;
+    if (!verifiedEmail) return;
     let active = true;
+    let pending = false;
     const refresh = async () => {
-      if (document.visibilityState === 'hidden') return;
-      const result = await getOrderDetails({
-        orderNumber,
-        userId: auth.user?.id,
-        email: verifiedEmail,
-      });
-      if (active && result.order) setState(result);
+      if (pending || document.visibilityState === 'hidden') return;
+      pending = true;
+      try {
+        const result = await getOrderDetails({ orderNumber, userId: auth.user?.id, email: verifiedEmail });
+        if (active && result.order) setState(result);
+      } catch {
+        // Keep the last verified order on screen until the next refresh.
+      } finally {
+        pending = false;
+      }
     };
     const interval = setInterval(refresh, 30_000);
     return () => {
       active = false;
       clearInterval(interval);
     };
-  }, [auth.loading, auth.user?.id, orderNumber, email]);
+  }, [auth.user?.id, orderNumber, verifiedEmail]);
   const order = state.order;
   const verifiedTraining = (state.source === 'cloud' || state.source === 'center-vision') &&
     order?.items.some(item => item.type === 'training' || item.fulfillmentType === 'digital_training');
@@ -81,11 +101,7 @@ export default function OrderDetailPage() {
               className="track-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                sessionStorage.setItem(
-                  `lha-order-verification:${orderNumber}`,
-                  email.trim().toLowerCase(),
-                );
-                load(email);
+                load(email.trim().toLowerCase());
               }}
             >
               <p>
@@ -97,7 +113,7 @@ export default function OrderDetailPage() {
               <label className="field">
                 <span>{pick({ en: 'Order email', ar: 'بريد الطلب' })}</span>
                 <input
-                  type="email"
+                  type="email" dir="ltr" autoComplete="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   required
@@ -122,7 +138,7 @@ export default function OrderDetailPage() {
                     })}
               </p>
               {!auth.user && <button className="btn-secondary" onClick={() => setState({state:'verification-required',order:null,error:null})}>{pick({en:'Change email', ar:'تغيير البريد'})}</button>}
-              <button className="btn-secondary" onClick={() => load()}>
+              <button className="btn-secondary" onClick={() => load(email.trim().toLowerCase())}>
                 {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
               </button>
             </div>
@@ -170,7 +186,7 @@ export default function OrderDetailPage() {
                 {order.shipment?.trackingNumber && (
                   <div>
                     <dt>{pick({ en: 'Tracking number', ar: 'رقم تتبع الشحنة' })}</dt>
-                    <dd>{order.shipment.trackingNumber}</dd>
+                    <dd><bdi>{order.shipment.trackingNumber}</bdi></dd>
                   </div>
                 )}
                 <div>
@@ -188,7 +204,7 @@ export default function OrderDetailPage() {
                   <p>{order.paymentStatus === 'paid' && !['cancelled','refunded'].includes(order.orderStatus)
                     ? pick({en:'Use your order email for training access details.',ar:'راجع بريد الطلب للاطلاع على تفاصيل الوصول إلى التدريب.'})
                     : pick({en:'Training access requires confirmed payment.',ar:'الوصول إلى التدريب يحتاج إلى دفع مؤكّد.'})}</p>
-                  <Link className="inline-link" to="/contact?type=order">{pick({en:'Ask about this order',ar:'استفسر عن هذا الطلب'})}</Link>
+                  <Link className="inline-link" to="/contact?type=order" state={{ orderNumber: order.orderNumber }}>{pick({en:'Ask about this order',ar:'استفسر عن هذا الطلب'})}</Link>
                 </section>
               )}
               <h2>{pick({ en: 'Items', ar: 'العناصر' })}</h2>
@@ -196,21 +212,19 @@ export default function OrderDetailPage() {
                 {order.items.map((item, index) => (
                   <li key={`${item.id || item.sku}-${index}`}>
                     <div>
-                      <strong>{item.name}</strong>
-                      {item.variant && (
-                        <small>
-                          {typeof item.variant === 'string'
-                            ? item.variant
-                            : JSON.stringify(item.variant)}
-                        </small>
+                      <strong><bdi>{item.name}</bdi></strong>
+                      {typeof item.variant === 'string' ? (
+                        <small><bdi>{item.variant}</bdi></small>
+                      ) : item.variant && (
+                        <CartVariant item={{ ...item.variant, id: item.id, type: 'product' }} />
                       )}
                     </div>
                     <span>
-                      {item.quantity} × {(item.displayUnitPrice ?? item.unitPrice).toFixed(2)}{' '}
-                      {order.displayCurrency}
+                      <bdi>{item.quantity} × {(item.displayUnitPrice ?? item.unitPrice).toFixed(2)}{' '}
+                      {order.displayCurrency}</bdi>
                     </span>
                     <strong>
-                      {(item.displayLineTotal ?? item.lineTotal).toFixed(2)} {order.displayCurrency}
+                      <bdi>{(item.displayLineTotal ?? item.lineTotal).toFixed(2)} {order.displayCurrency}</bdi>
                     </strong>
                   </li>
                 ))}
@@ -219,20 +233,20 @@ export default function OrderDetailPage() {
                 <div>
                   <dt>{pick({ en: 'Subtotal', ar: 'المجموع الفرعي' })}</dt>
                   <dd>
-                    {(order.displaySubtotal ?? order.subtotal).toFixed(2)} {order.displayCurrency}
+                    <bdi>{(order.displaySubtotal ?? order.subtotal).toFixed(2)} {order.displayCurrency}</bdi>
                   </dd>
                 </div>
                 <div>
                   <dt>{pick({ en: 'Shipping', ar: 'الشحن' })}</dt>
                   <dd>
-                    {(order.displayShippingTotal ?? order.shippingTotal).toFixed(2)}{' '}
-                    {order.displayCurrency}
+                    <bdi>{(order.displayShippingTotal ?? order.shippingTotal).toFixed(2)}{' '}
+                    {order.displayCurrency}</bdi>
                   </dd>
                 </div>
                 <div>
                   <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
                   <dd>
-                    {(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}
+                    <bdi>{(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}</bdi>
                   </dd>
                 </div>
               </dl>

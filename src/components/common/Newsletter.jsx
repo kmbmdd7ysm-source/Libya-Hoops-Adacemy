@@ -20,13 +20,13 @@ export default function Newsletter({ compact = false }) {
     setError('');
     setInvalid('');
     if (!EMAIL_RE.test(email.trim())) {
-      setError(t.newsletter.invalid);
+      setError('invalid');
       setInvalid('email');
       e.currentTarget.elements.namedItem('newsletterEmail')?.focus();
       return;
     }
     if (!consent) {
-      setError(t.newsletter.required);
+      setError('required');
       setInvalid('consent');
       e.currentTarget.elements.namedItem('newsletterConsent')?.focus();
       return;
@@ -50,7 +50,7 @@ export default function Newsletter({ compact = false }) {
       trackEvent('newsletter_success', { source: compact ? 'footer' : 'section' });
     } catch {
       setStatus('error');
-      setError(t.newsletter.error);
+      setError('error');
     }
   };
 
@@ -118,7 +118,7 @@ export default function Newsletter({ compact = false }) {
       </label>
       {error && (
         <p id={uid + '-error'} className="form-error" role="alert">
-          {error}
+          {t.newsletter[error]}
         </p>
       )}
     </form>

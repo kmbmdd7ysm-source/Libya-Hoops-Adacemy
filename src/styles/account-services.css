@@ -363,21 +363,7 @@
 }
 
 .tool-mast { padding-bottom: 1rem; }
-.tool-mast + .section, .tool-mast + .container + .section, .contact-mast + .container + .contact-section { padding-top: clamp(1rem, 2.5vw, 2.4rem); }
+.tool-mast + .section, .tool-mast + .container + .section { padding-top: clamp(1rem, 2.5vw, 2.4rem); }
 .tool-mast p { max-width: 52ch; line-height: 1.65; margin: .65rem 0 0; }
 .tool-mast .search-page-form { margin-block: 1rem .5rem; }
 .tool-mast .search-page-form input { min-width: 0; }
-.contact-mast { background: #f0efea; color: #191a18; position: relative; display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,.7fr); align-items: stretch; }
-.contact-mast-photo { grid-area: 1 / 2; }
-.contact-mast-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.contact-mast-copy.container { width: auto; max-width: 48rem; grid-area: 1 / 1; margin: 0; align-self: center; padding: clamp(1.5rem,4vw,5rem) clamp(1.4rem,5vw,7rem); }
-.contact-mast-copy .display-title { margin: 0; color: inherit; text-transform: none; font-size: clamp(2.15rem,4.7vw,4.75rem); line-height: 1.1; }
-.contact-mast-copy .page-description { margin: .8rem 0 0; color: #373932; max-width: 35ch; line-height: 1.6; }
-[dir=rtl] .contact-mast-copy .display-title { line-height: 1.35; letter-spacing: normal; }
-.contact-mast-photo { max-height: 18rem; overflow: hidden; }
-@media (max-width: 640px) {
-  .contact-mast { grid-template-columns: minmax(0,1fr) 28%; }
-  .contact-mast-copy.container { padding: 1.4rem 1rem; }
-  .contact-mast-copy .display-title { font-size: clamp(1.8rem,7vw,2.5rem); }
-  .contact-mast-copy .page-description { font-size: 1rem; }
-}
