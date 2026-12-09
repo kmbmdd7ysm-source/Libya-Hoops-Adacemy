@@ -48,7 +48,7 @@ for (const lang of ['en', 'ar']) {
       await link.click();
       await expect(page.locator('.size-pill[aria-checked=true]')).toHaveText('XL');
       await page.locator('.size-head .link-btn').click();
-      await expect(page.locator('.size-table tr[aria-current=true] td').first()).toHaveText('XL');
+      await expect(page.locator('.size-table tr[aria-current=true]').getByRole('rowheader')).toHaveText('XL');
       await page.keyboard.press('Escape');
       await page.goBack();
       await expect(page.locator('.shop-count')).toBeVisible();
