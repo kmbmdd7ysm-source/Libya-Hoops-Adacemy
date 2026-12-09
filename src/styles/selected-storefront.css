@@ -164,3 +164,41 @@ html[lang='ar'] .product-info .product-title { line-height: 1.4; letter-spacing:
 .guide-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 16px; }
 .guide-picker select { min-height: 44px; padding-inline: 12px; color: inherit; background: white; border: 1px solid #aaa; font: inherit; }
 .catalog-tile .price-now, .catalog-tile .price-was { white-space: nowrap; }
+
+/* Keep secondary product actions together, away from the purchase button. */
+.product-detail .piece-tools {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0 1.5rem;
+  padding-block: .45rem; border-block: 1px solid #d8d8d3; margin-block: 1.2rem;
+}
+.product-detail .piece-tools .compare-product,
+.product-detail .piece-tools .share-trigger {
+  display: inline-flex; align-items: center; justify-content: flex-start;
+  width: auto; min-height: 44px; gap: .55rem; padding: .45rem 0; margin: 0;
+  color: #292a27; background: transparent; border: 0; box-shadow: none;
+  font: inherit; font-size: .95rem; font-weight: 550; text-align: start;
+}
+.piece-tools .share-row { margin: 0; padding: 0; border: 0; }
+.product-detail .piece-tools button:disabled { color: #676863; }
+.piece-tools button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: .24em; }
+.product-card.catalog-tile .product-tile-actions {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: .25rem; padding: 0; border: 0;
+}
+.product-card.catalog-tile .tile-choose {
+  display: inline-flex; justify-content: flex-start; min-width: 0; gap: .4rem;
+  font-size: .9rem; line-height: 1.35; text-decoration: none; font-weight: 600;
+}
+.product-card.catalog-tile .tile-choose:hover { text-decoration: underline; text-underline-offset: .25em; }
+.product-card.catalog-tile .tile-choose svg { flex-shrink: 0; }
+[dir=rtl] .tile-choose [data-icon=arrow] { transform: scaleX(-1); }
+.product-card.catalog-tile .product-tile-actions .compare-btn {
+  flex: 0 0 44px; min-height: 44px; color: #464740;
+}
+.product-card.catalog-tile .product-tile-actions .compare-btn[aria-pressed=true] {
+  background: transparent; color: #171817;
+}
+.product-detail .qty-selector, .cart-line .qty-selector {
+  border: 0; border-bottom: 1px solid #a4a49f; border-radius: 0; background: transparent;
+}
+.product-card.catalog-tile .product-tile-actions { flex-wrap: nowrap; }
+.product-card.catalog-tile .tile-choose { flex: 0 1 auto; }

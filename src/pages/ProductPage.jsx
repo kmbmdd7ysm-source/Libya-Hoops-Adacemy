@@ -488,9 +488,10 @@ export default function ProductPage() {
               </div>
             )}
 
+            <div className="piece-tools">
             <button
               type="button"
-              className={`btn-secondary compare-product${compare.has(product.id) ? ' active' : ''}`}
+              className={`compare-product${compare.has(product.id) ? ' active' : ''}`}
               disabled={compareFull}
               aria-pressed={compare.has(product.id)}
               onClick={() => {
@@ -499,6 +500,7 @@ export default function ProductPage() {
                 compare.toggle(product.id);
               }}
             >
+              <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
               {pick({
                 en: compareFull
                   ? 'Comparison is full'
@@ -518,6 +520,8 @@ export default function ProductPage() {
               title={pick(product.name)}
               text={pick(product.description)}
             />
+
+            </div>
 
             <div className="product-accordion">
               <Accordion items={details} />

@@ -708,6 +708,7 @@ export default function ShopPage() {
                       }}
                     >
                       {labels[value]}
+                      {sort === value && <Icon name="check" size={19} />}
                     </button>
                   );
                 })}

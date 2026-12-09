@@ -6024,18 +6024,6 @@ canvas {
   transform: none !important;
 }
 
-.compare-product,
-.compare-product:hover,
-.compare-product:focus,
-.compare-product:focus-visible,
-.compare-product:active,
-.compare-product.active {
-  color: #111 !important;
-  background: transparent !important;
-  border: 1px solid #111 !important;
-  box-shadow: none !important;
-  transform: none !important;
-}
 .compare-product.active {
   font-weight: 800;
 }

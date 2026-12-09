@@ -367,3 +367,14 @@
 .tool-mast p { max-width: 52ch; line-height: 1.65; margin: .65rem 0 0; }
 .tool-mast .search-page-form { margin-block: 1rem .5rem; }
 .tool-mast .search-page-form input { min-width: 0; }
+
+.help-page .help-featured-links .help-featured-link {
+  display: grid; grid-template-columns: 26px minmax(0,1fr) 20px;
+  align-items: center; column-gap: .9rem; min-height: 82px;
+  padding-block: 1rem; text-align: start;
+}
+.help-page .help-featured-link > svg:last-child {
+  justify-self: end; align-self: center; margin: 0;
+}
+.help-page .help-featured-link strong { font-size: 1.05rem; }
+.help-page .help-featured-link small { color: #585953; }

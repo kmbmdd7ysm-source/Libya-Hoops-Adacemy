@@ -104,6 +104,8 @@ test('search facets, favorites and compare reopen the chosen variant', async ({
 }) => {
   await setup(page, baseURL, 'en', 1440);
   await page.goto('/search?q=tee');
+  const filterToggle = page.locator('.search-filter-toggle');
+  if (await filterToggle.isVisible()) await filterToggle.click();
   await page.locator('.search-facets').getByLabel('White', { exact: true }).check();
   const result = page.locator('.catalog-tile').first();
   await expect(result).toHaveAttribute('data-color', 'white');
@@ -112,6 +114,7 @@ test('search facets, favorites and compare reopen the chosen variant', async ({
   await page.locator('.favorite-product').click();
   await page.locator('.compare-product').click();
   await page.goBack();
+  if (await filterToggle.isVisible() && await filterToggle.getAttribute('aria-expanded') === 'false') await filterToggle.click();
   await expect(page.locator('.search-facets').getByLabel('White', { exact: true })).toBeChecked();
   await page.goto('/favorites');
   await expect(page.locator('.product-card-name').first()).toHaveAttribute(
