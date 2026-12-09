@@ -1,3 +1,5 @@
+import { releaseArt } from './sectionReleases.js';
+
 // ============================================================================
 // SHOP CATEGORIES  —  EDIT HERE to add / rename categories & subcategories.
 // `slug` values drive the URLs:  /shop/:category/:subcategory
@@ -12,33 +14,33 @@ export const categories = [
       {
         slug: 't-shirts',
         name: { en: 'T-Shirts', ar: 'تيشيرتات' },
-        image: '/images/categories/t-shirts.jpg',
+        image: '/images/products/lha-logo-performance-tee-black.webp',
       },
       {
         slug: 'tops',
         name: { en: 'Tops', ar: 'قمصان علوية' },
-        image: '/images/categories/tops.jpg',
+        image: '/images/products/hoopers-long-sleeve-performance-grey.webp',
       },
       {
         slug: 'shorts',
         name: { en: 'Shorts', ar: 'شورتات' },
-        image: '/images/categories/shorts.jpg',
+        image: '/images/products/lha-performance-shorts-black.webp',
       },
       {
         slug: 'compression',
         name: { en: 'Compression', ar: 'ملابس ضاغطة' },
-        image: '/images/categories/compression.jpg',
+        image: '/images/products/lha-full-length-compression-tights-black.webp',
       },
       {
         slug: 'hoodies',
         name: { en: 'Hoodies', ar: 'هوديز' },
-        image: '/images/categories/hoodies.jpg',
+        image: '/images/products/own-the-game-zip-hoodie-black.webp',
       },
-      { slug: 'pants', name: { en: 'Pants', ar: 'بناطيل' }, image: '/images/categories/pants.jpg' },
+      { slug: 'pants', name: { en: 'Pants', ar: 'بناطيل' }, image: '/images/products/own-the-game-fleece-pants-black.webp' },
       {
         slug: 'fleece-sets',
         name: { en: 'Fleece Sets', ar: 'أطقم فليس' },
-        image: '/images/categories/fleece-sets.jpg',
+        image: '/images/products/lha-premium-fleece-set-black.webp',
       },
       {
         slug: 'socks',
@@ -52,13 +54,13 @@ export const categories = [
     name: { en: 'Accessories', ar: 'الإكسسوارات' },
     image: '/images/categories/accessories-hero-player.webp',
     subcategories: [
-      { slug: 'bags', name: { en: 'Bags', ar: 'حقائب' }, image: '/images/categories/bags.jpg' },
+      { slug: 'bags', name: { en: 'Bags', ar: 'حقائب' }, image: '/images/products/lha-academy-backpack-black.webp' },
       { slug: 'socks', name: { en: 'Socks', ar: 'جوارب' }, image: '/images/products/performance-socks-black-white.webp' },
-      { slug: 'balls', name: { en: 'Balls', ar: 'كرات' }, image: '/images/categories/balls.jpg' },
-      { slug: 'hats', name: { en: 'Hats', ar: 'قبعات' }, image: '/images/categories/hats.jpg' },
-      { slug: 'towels', name: { en: 'Towels', ar: 'مناشف' }, image: '/images/categories/towels.jpg' },
-      { slug: 'sleeves-and-armbands', name: { en: 'Sleeves & Armbands', ar: 'أكمام وأربطة الذراع' }, image: '/images/categories/sleeves-and-armbands.jpg' },
-      { slug: 'other', name: { en: 'Other', ar: 'أخرى' }, image: '/images/categories/other.jpg' },
+      { slug: 'balls', name: { en: 'Balls', ar: 'كرات' }, image: releaseArt.accessories.src },
+      { slug: 'hats', name: { en: 'Hats', ar: 'قبعات' }, image: releaseArt.accessories.src },
+      { slug: 'towels', name: { en: 'Towels', ar: 'مناشف' }, image: releaseArt.accessories.src },
+      { slug: 'sleeves-and-armbands', name: { en: 'Sleeves & Armbands', ar: 'أكمام وأربطة الذراع' }, image: releaseArt.accessories.src },
+      { slug: 'other', name: { en: 'More accessories', ar: 'إكسسوارات أخرى' }, image: releaseArt.accessories.src },
     ],
   },
 ];

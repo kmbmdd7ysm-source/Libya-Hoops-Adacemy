@@ -34,7 +34,8 @@ describe('final hardening invariants', () => {
 
   it('ranks exact and prefix search matches deterministically without duplicate IDs', () => {
     const exact = getSearchSuggestions('Programs', 20);
-    expect(exact[0].label.en).toBe('Programs');
+    expect(exact[0]).toMatchObject({ to: '/programs', label: {en: 'On-court training'} });
+    expect(getSearchSuggestions('On-court training', 20)[0].to).toBe('/programs');
     const prefix = getSearchSuggestions('hoo', 20);
     expect(new Set(prefix.map((item) => item.id)).size).toBe(prefix.length);
     expect(getSearchSuggestions('hoo', 20).map((item) => item.id)).toEqual(

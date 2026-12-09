@@ -16,8 +16,9 @@ describe('final catalog pricing and availability', () => {
     expect(byId(products,'p025').price).toBe(17);
     expect(byId(products,'p030').price).toBe(16);
     expect(byId(products,'p031').price).toBe(5);
-    expect(byId(products,'p027').price).toBe(25);
-    expect(byId(products,'p028').price).toBe(20);
+    for (const id of ['p027', 'p028']) {
+      expect(byId(products, id)).toMatchObject({price: 0, available: false, comingSoon: true});
+    }
   });
   it('marks the Own The Game collection as coming soon without a sellable price', () => {
     for (const id of ['p029','p032','p033','p034','p035','p036','p037','p038']) {

@@ -10,7 +10,8 @@ describe('production money invariants', () => {
     [45, 405],
     [999999.99, 8999999.91],
   ])('converts USD %s to LYD %s without drift', (usd, lyd) => {
-    expect(convertPrice(usd, 'USD', 'LYD', 9)).toBe(lyd);
+    expect(Money.fromMajor(usd, 'USD').convert('LYD', 9).toMajor()).toBe(lyd);
+    expect(convertPrice(usd, 'USD', 'LYD', 9)).toBe(Math.ceil(lyd / 5) * 5);
   });
 
   it('round-trips repeatedly without cumulative drift', () => {
@@ -50,7 +51,7 @@ describe('production money invariants', () => {
 
   it('formats all supported language/currency combinations safely', () => {
     expect(formatMoney(45, 'USD', 'en')).toBe('$45.00');
-    expect(formatMoney(405, 'LYD', 'en')).toContain('405.00 LYD');
+    expect(formatMoney(405, 'LYD', 'en')).toContain('405 LYD');
     expect(formatMoney(45, 'USD', 'ar')).toContain('USD');
     expect(formatMoney(405, 'LYD', 'ar')).toContain('د.ل');
     expect(formatMoney(NaN, 'USD', 'en')).toBe('Price unavailable');

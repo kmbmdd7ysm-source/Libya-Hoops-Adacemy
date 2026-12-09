@@ -7,7 +7,7 @@ vi.mock('../src/services/supabase', () => ({
 
 import { fetchUsdToLydRate, validateUsdToLydRate } from '../src/services/commerceSettings';
 import { resolveShipping } from '../src/config/shipping';
-import { events } from '../src/data/events';
+import { events, canRegister, getEvent } from '../src/data/events';
 
 beforeEach(() => rpc.mockReset());
 
@@ -41,8 +41,10 @@ describe('backend-authoritative exchange rate', () => {
 });
 
 describe('event catalog consistency', () => {
-  it('keeps ev03 explicitly full and unavailable rather than registerable free', () => {
+  it('keeps the closed, zero-capacity-remaining demo event private and unregistrable', () => {
     const event = events.find(({ id }) => id === 'ev03');
-    expect(event).toMatchObject({ price: 0, status: 'full', remaining: 0, capacity: 50 });
+    expect(event).toMatchObject({ price: 0, status: 'closed', remaining: 0, capacity: 50 });
+    expect(canRegister(event)).toBe(false);
+    expect(getEvent(event.slug)).toBeUndefined();
   });
 });

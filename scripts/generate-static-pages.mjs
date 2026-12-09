@@ -16,7 +16,11 @@ import { fileURLToPath } from 'node:url';
 import { SITE } from '../src/config.js';
 import { products } from '../src/data/products.js';
 import { programs } from '../src/data/programs.js';
-import { onlineTraining } from '../src/data/onlineTraining.js';
+import { onlineTraining, suppliedTrainingPrograms } from '../src/data/onlineTraining.js';
+import { availableCoaches } from '../src/data/coaches.js';
+import { categories } from '../src/data/categories.js';
+import { collectionState } from '../src/data/collectionState.js';
+import { collectionArtwork, releaseArt, releaseCopy } from '../src/data/sectionReleases.js';
 import { publishedEvents } from '../src/data/events.js';
 import { legal } from '../src/data/legal.js';
 
@@ -50,6 +54,12 @@ function render(route) {
     : OG;
   const desc = esc(route.description || '');
   let html = template;
+  if (route.path !== '/') {
+    html = html.replace(/<link\b[^>]*\bhref="\/media\/hero\/lha-hero-poster\.webp"[^>]*>/gi, '');
+  }
+  if (image !== OG) {
+    html = html.replace(/<meta\s+property="og:image:(?:type|width|height)"[^>]*>/gi, '');
+  }
 
   // <title>
   html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`);
@@ -78,7 +88,11 @@ function render(route) {
   set('name', 'twitter:description', desc);
   set('name', 'twitter:image', esc(image));
 
-  return html;
+  // Let Helmet replace these static values when the language or route changes.
+  return html.replace(
+    /<(?:meta\s+(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")|link\s+rel="canonical")[^>]*>/gi,
+    (tag) => tag.replace(/\s*\/?>(?=$)/, ' data-rh="true">'),
+  );
 }
 
 async function emit(route) {
@@ -108,10 +122,18 @@ const routes = [
   },
   {
     path: '/programs',
-    title: 'Programs',
-    description: 'In-person basketball training programs for every level.',
+    title: releaseCopy.programs.title.en,
+    description: releaseCopy.programs.status.en + '. ' + releaseCopy.programs.description.en,
+    image: releaseArt.programs.src,
   },
-  { path: '/events', title: 'Events', description: 'Upcoming camps, clinics and tournaments.' },
+  {
+    path: '/events',
+    title: 'Academy events',
+    description: publishedEvents().length
+      ? 'Academy events, dates and details.'
+      : 'Coming soon. ' + releaseCopy.events.description.en,
+    image: releaseArt.events.src,
+  },
   {
     path: '/online-training',
     title: 'Online Training',
@@ -120,7 +142,10 @@ const routes = [
   {
     path: '/coaches',
     title: 'Coaches',
-    description: 'Explore coaching principles and basketball development at Libya Hoops Academy.',
+    description: availableCoaches().length
+      ? 'Meet the academy coaches.'
+      : 'Coming soon. ' + releaseCopy.coaches.description.en,
+    image: releaseArt.coaches.src,
   },
   { path: '/contact', title: 'Contact', description: 'Get in touch with Libya Hoops Academy.' },
   {
@@ -150,6 +175,37 @@ const routes = [
   },
 ];
 
+for (const category of categories) {
+  for (const sub of [null, ...category.subcategories]) {
+    const state = collectionState(category.slug, sub?.slug);
+    const title = (sub || category).name.en;
+    routes.push({
+      path: '/shop/' + [category.slug, sub?.slug].filter(Boolean).join('/'),
+      title,
+      description:
+        state === 'open'
+          ? `Explore ${title.toLowerCase()} at Libya Hoops Academy.`
+          : 'Coming soon. ' +
+            (state === 'preview'
+              ? releaseCopy.previewCollection.en
+              : releaseCopy.emptyCollection.en),
+      image:
+        state === 'open'
+          ? (sub || category).image
+          : collectionArtwork(category.slug, sub?.slug, state).src,
+    });
+  }
+}
+for (const coach of availableCoaches()) {
+  routes.push({
+    path: '/coaches/' + coach.slug,
+    title: en(coach.name),
+    description: en(coach.bio) || en(coach.role),
+    image: coach.image,
+    type: 'profile',
+  });
+}
+
 // ---- Legal ----
 for (const key of Object.keys(legal)) {
   routes.push({ path: `/${key}`, title: en(legal[key].title), description: en(legal[key].intro) });
@@ -171,7 +227,7 @@ for (const p of programs.filter((x) => x.enabled))
     description: en(p.summary),
     image: p.image,
   });
-for (const t of onlineTraining)
+for (const t of [...onlineTraining, ...suppliedTrainingPrograms])
   routes.push({
     path: `/online-training/${t.slug}`,
     title: en(t.title),
@@ -193,4 +249,16 @@ for (const route of routes) {
   count++;
 }
 
+// Include public collection and detail URLs in the same build that creates their page metadata.
+const sitemapFile = join(DIST, 'sitemap.xml');
+const sitemap = await readFile(sitemapFile, 'utf8');
+const known = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]));
+const newUrls = routes
+  .filter((route) =>
+    /^\/(shop|products|programs|online-training|events|coaches)\//.test(route.path),
+  )
+  .map((route) => ABS(route.path))
+  .filter((url) => !known.has(url))
+  .map((url) => `  <url><loc>${esc(url)}</loc></url>`);
+await writeFile(sitemapFile, sitemap.replace('</urlset>', newUrls.join('\n') + '\n</urlset>'));
 console.log(`\n✓ Pre-rendered ${count} static HTML pages into dist/.\n`);

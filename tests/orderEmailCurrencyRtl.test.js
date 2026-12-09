@@ -54,14 +54,15 @@ describe('final order email, tracking currency and RTL corrections', () => {
     expect(order.items[0].displayUnitPrice).toBeCloseTo(306, 2);
   });
 
-  it('does not show order success when Formspree delivery fails', () => {
+  it('requires the persisted order number before rendering a COD confirmation', () => {
     const checkout = read('src/pages/CheckoutPage.jsx');
-    expect(checkout).toContain('Order email notification failed');
-    expect(checkout).toContain('Press Place Order again to retry delivery');
-    const failureIndex = checkout.indexOf('Order email notification failed');
-    const confirmationIndex = checkout.indexOf('setOrderConfirmed(confirmedNumber)');
-    expect(failureIndex).toBeGreaterThan(-1);
-    expect(confirmationIndex).toBeGreaterThan(failureIndex);
+    const received = checkout.indexOf('canonicalNumber = notification.orderNumber');
+    const failure = checkout.indexOf('catch (notificationError)',received);
+    const confirmed = checkout.indexOf('setOrderConfirmed(receipt)',failure);
+    expect(received).toBeGreaterThan(-1);
+    expect(failure).toBeGreaterThan(received);
+    expect(confirmed).toBeGreaterThan(failure);
+    expect(checkout.slice(failure,confirmed)).toMatch(/setFailed\([\s\S]*?return;[\s\S]*?number: canonicalNumber/);
   });
 
   it('keeps the html RTL attribute while forcing Safari viewport geometry to LTR', () => {

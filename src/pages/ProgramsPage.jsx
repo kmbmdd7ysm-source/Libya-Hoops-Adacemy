@@ -1,10 +1,9 @@
-import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCatalogParams } from '../hooks/useCatalogParams';
 import Seo from '../components/common/Seo';
-import AcademyHero from '../components/academy/AcademyHero';
+import ReleaseHero from '../components/academy/ReleaseHero';
+import { releaseArt, releaseCopy } from '../data/sectionReleases';
 import ProgramCard from '../components/programs/ProgramCard';
-import EmptyState from '../components/common/EmptyState';
 import { enabledPrograms } from '../data/programs';
 
 const groups = [
@@ -37,10 +36,7 @@ export default function ProgramsPage() {
   const options = groups.filter((g) => list.some((p) => g.slugs.includes(p.slug)));
   const active = options.find((g) => g.id === params.get('group'));
   const shown = active ? list.filter((p) => active.slugs.includes(p.slug)) : list;
-  const preview = pick({
-    en: 'Explore the on-court programs. In-person registration has yet to open.',
-    ar: 'تعرّف على برامج الملعب. التسجيل الحضوري ما فتحش توا.',
-  });
+  const preview = pick(list.length ? releaseCopy.programs.description : releaseCopy.programs.empty);
   function select(id) {
     const next = new URLSearchParams(params);
     if (id) next.set('group', id);
@@ -49,48 +45,60 @@ export default function ProgramsPage() {
   }
   return (
     <>
-      <Seo title={t.programs.title} description={preview} path="/programs" />
-      <AcademyHero
-        scene="programs"
-        image="/images/programs/guard-development.webp"
-        title={pick({ en: 'On-court programs', ar: 'برامج الملعب' })}
+      <Seo
+        title={pick(releaseCopy.programs.title)}
         description={preview}
-      >
-        <Link to="/online-training" className="academy-text-link">
-          {t.nav.onlineTraining}
-        </Link>
-      </AcademyHero>
-      <section className="section academy-court-index">
-        <div className="container">
-          <div className="court-program-groups" role="group" aria-label={t.programs.title}>
-            <button type="button" aria-pressed={!active} onClick={() => select('')}>
-              {t.common.all}
-            </button>
-            {options.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                aria-pressed={active?.id === g.id}
-                onClick={() => select(g.id)}
-              >
-                {pick(g.label)}
+        path="/programs"
+        image={releaseArt.programs.src}
+      />
+      <ReleaseHero
+        art={releaseArt.programs}
+        title={releaseCopy.programs.title}
+        description={preview}
+        status={releaseCopy.programs.status}
+        primary={
+          list.length
+            ? { to: '#court-programs', label: { en: 'Explore the programs', ar: 'اكتشف البرامج' } }
+            : { to: '/online-training', label: t.nav.onlineTraining }
+        }
+        secondary={
+          list.length
+            ? { to: '/online-training', label: t.nav.onlineTraining }
+            : { to: '/contact?type=program', label: t.common.contactUs }
+        }
+      />
+      {list.length > 0 && (
+        <section
+          className="section academy-court-index"
+          id="court-programs"
+          aria-label={t.programs.title}
+          tabIndex={-1}
+        >
+          <div className="container">
+            <div className="court-program-groups" role="group" aria-label={t.programs.title}>
+              <button type="button" aria-pressed={!active} onClick={() => select('')}>
+                {t.common.all}
               </button>
-            ))}
-          </div>
-          {shown.length ? (
+              {options.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  aria-pressed={active?.id === g.id}
+                  onClick={() => select(g.id)}
+                >
+                  {pick(g.label)}
+                </button>
+              ))}
+            </div>
+
             <div className="card-grid card-grid--3">
               {shown.map((program, i) => (
                 <ProgramCard key={program.id} program={program} eager={i < 2} />
               ))}
             </div>
-          ) : (
-            <EmptyState
-              message={t.programs.empty}
-              action={{ label: t.nav.onlineTraining, to: '/online-training' }}
-            />
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
     </>
   );
 }

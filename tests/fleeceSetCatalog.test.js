@@ -7,8 +7,10 @@ describe('premium fleece set catalogue entry', () => {
   it('provides one bilingual product with three colour variants and complete inventory', () => {
     const product = getProduct('lha-premium-fleece-set');
     expect(product).toBeTruthy();
-    expect(product.name.en).toBe('LHA Premium Fleece Set');
-    expect(product.name.ar).toBe('طقم LHA فليس فاخر');
+    expect(product.name.en).toBe('LHA Own The Game Fleece Set');
+    expect(product.name.ar).toContain('Own The Game');
+    expect(product.description.ar).toContain('فليس');
+    expect(product.comingSoon).toBe(true);
     expect(product.category).toBe('clothing');
     expect(product.subcategory).toBe('fleece-sets');
     expect(product.colors.map((color) => color.key)).toEqual(['black', 'grey', 'cream']);

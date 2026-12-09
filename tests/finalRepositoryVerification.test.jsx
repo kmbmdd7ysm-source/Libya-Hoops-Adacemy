@@ -76,10 +76,8 @@ describe('final repository-wide verification', () => {
     expect(violations).toEqual([]);
   });
 
-  it('keeps only the final production implementation report', () => {
-    const reports = fs
-      .readdirSync(process.cwd())
-      .filter((name) => /(?:REPORT|REVIEW).*\.md$/i.test(name));
-    expect(reports).toEqual(['FINAL_MANDATORY_CORRECTION_REPORT.md']);
+  it('keeps implementation reports in the repository and out of the public website', () => {
+    expect(fs.existsSync('FINAL_MANDATORY_CORRECTION_REPORT.md')).toBe(true);
+    expect(fs.readdirSync('public',{recursive:true}).filter(name=>/(?:REPORT|REVIEW).*\.md$/i.test(name))).toEqual([]);
   });
 });

@@ -4,11 +4,11 @@
 
 ## Main pages
 
-- [Home](https://www.libyahoopsacademy.com/): Academy overview and featured programs, training, events, coaches, and products.
-- [Programs](https://www.libyahoopsacademy.com/programs): In-person basketball development programs.
+- [Home](https://www.libyahoopsacademy.com/): Academy overview, online training and featured gear.
+- [Programs](https://www.libyahoopsacademy.com/programs): Preview of on-court programs. Registration details follow when sessions are confirmed.
 - [Online Training](https://www.libyahoopsacademy.com/online-training): Remote basketball and athletic performance plans.
-- [Events](https://www.libyahoopsacademy.com/events): Upcoming LHA events and registration information.
-- [Coaches](https://www.libyahoopsacademy.com/coaches): Coaching profiles and experience.
+- [Events](https://www.libyahoopsacademy.com/events): Academy events, with dates and registration once announced.
+- [Coaches](https://www.libyahoopsacademy.com/coaches): The coaching roster and specialties are listed here once announced.
 - [Shop](https://www.libyahoopsacademy.com/shop): LHA clothing and accessories.
 - [Account](https://www.libyahoopsacademy.com/account): Secure account access, profile, saved items, addresses, and orders.
 - [Order Tracking](https://www.libyahoopsacademy.com/order-tracking): Order lookup and status details.

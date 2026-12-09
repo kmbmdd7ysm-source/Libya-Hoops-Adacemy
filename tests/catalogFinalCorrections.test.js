@@ -14,8 +14,8 @@ describe('final catalogue corrections', () => {
   it('uses supplied black and white sock images', () => {
     const socks = products.find((item) => item.id === 'p031');
     expect(socks.colors.map((color) => color.image)).toEqual([
-      '/images/products/lha-court-socks-black.jpeg',
-      '/images/products/lha-court-socks-white.jpeg',
+      '/images/products/lha-court-socks-black.webp',
+      '/images/products/lha-court-socks-white.webp',
     ]);
   });
   it('rounds LYD upward to the next five and removes decimals', () => {

@@ -30,7 +30,9 @@ describe('final profile photo and quality corrections', () => {
   it('provides descriptive hero link text and a valid root llms file', () => {
     const hero = read('src/components/experience/CinematicHero.jsx');
     const llms = read('public/llms.txt');
-    expect(hero).toContain('Scroll to academy content');
+    expect(hero).toContain('Explore training and store paths');
+    expect(hero).toContain('استكشف خيارات التدريب والمتجر');
+    expect(hero).toContain('href="#home-paths"');
     expect(llms.startsWith('# Libya Hoops Academy')).toBe(true);
     expect(llms).toContain('> Libya Hoops Academy');
     expect(llms).toContain('## Main pages');
