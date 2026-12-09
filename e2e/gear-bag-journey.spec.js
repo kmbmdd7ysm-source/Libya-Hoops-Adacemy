@@ -62,3 +62,52 @@ for (const [locale, width] of [['en', 390], ['ar', 390], ['ar', 320], ['en', 144
     await expect(page.locator('.cart-lines .qty-selector button').last()).toBeDisabled();
   });
 }
+
+for (const [locale, choose, change, width] of [
+  ['ar', 'اختار المقاس', 'غيّر المقاس', 390],
+  ['en', 'Choose size', 'Change size', 320],
+]) {
+  test(`product first screen leads to an available size in ${locale}`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript((lang) => localStorage.setItem('lha-language', lang), locale);
+    const origin = new URL(baseURL).origin;
+    await page.route('**/*', (route) => {
+      const request = route.request();
+      return request.method() === 'GET' && new URL(request.url()).origin === origin
+        ? route.continue()
+        : route.abort();
+    });
+    await page.route('**/api/center-vision-inventory', (route) =>
+      route.fulfill({
+        json: {
+          authority: 'center-vision',
+          variants: inStock.map((item) => ({ sku: item.sku, available: 2 })),
+        },
+      }),
+    );
+    const response = page.waitForResponse('**/api/center-vision-inventory');
+    await page.goto(`/products/${product.slug}`);
+    await response;
+    const jump = page.locator('.product-size-jump');
+    await expect(jump).toHaveText(choose);
+    const cookie = page.locator('.cookie-banner');
+    await expect(cookie).toBeVisible();
+    const rect = await jump.boundingBox();
+    expect(rect.y + rect.height).toBeLessThan((await cookie.boundingBox()).y);
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    await cookie.getByRole('button', { name: /رفض|reject/i }).click();
+    await jump.focus();
+    await page.keyboard.press('Enter');
+    const large = page.getByRole('radio', { name: 'L', exact: true });
+    await expect(large).toBeFocused();
+    await expect(large).toBeInViewport();
+    await expect(large).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('.purchase-primary')).toBeDisabled();
+    await page.keyboard.press('Space');
+    await expect(large).toHaveAttribute('aria-checked', 'true');
+    await expect(jump).toHaveText(change);
+    await expect(page.locator('.purchase-primary')).toBeEnabled();
+    await expect(page.locator('.cart-drawer.open')).toHaveCount(0);
+  });
+}
