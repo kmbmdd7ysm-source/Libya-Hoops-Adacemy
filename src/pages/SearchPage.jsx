@@ -9,7 +9,7 @@ import EventCard from '../components/events/EventCard';
 import TrainingCard from '../components/training/TrainingCard';
 import CoachCard from '../components/coaches/CoachCard';
 import EmptyState from '../components/common/EmptyState';
-import { searchSite, searchFacets } from '../utils/search';
+import { searchSite, searchFacets, searchColorLabels } from '../utils/search';
 export default function SearchPage() {
   const { t, pick, lang } = useLanguage(),
     [params, setParams] = useSearchParams(),
@@ -47,6 +47,7 @@ export default function SearchPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.search.placeholder}
+            aria-label={t.search.placeholder}
           />
           <button className="btn-primary compact">{t.common.search}</button>
         </form>
@@ -57,6 +58,8 @@ export default function SearchPage() {
             <div className="filter-head">
               <strong>{lang === 'ar' ? 'تصفية النتائج' : 'Filter Results'}</strong>
               <button
+                type="button"
+                disabled={!types.length && !colors.length && !ages.length}
                 onClick={() => {
                   setTypes([]);
                   setColors([]);
@@ -76,21 +79,23 @@ export default function SearchPage() {
             <Facet
               title={lang === 'ar' ? 'العمر' : 'Age'}
               vals={searchFacets.ages}
+              labels={{ 'All ages': pick({ en: 'All ages', ar: 'كل الأعمار' }) }}
               active={ages}
               toggle={(v) => toggle(v, setAges)}
             />
             <Facet
               title={lang === 'ar' ? 'اللون' : 'Color'}
               vals={searchFacets.colors}
+              labels={Object.fromEntries(searchFacets.colors.map((color) => [color, pick(searchColorLabels[color])]))}
               active={colors}
               toggle={(v) => toggle(v, setColors)}
             />
           </aside>
-          <main>
+          <div className="search-result-column">
             {!query.trim() && !types.length && !colors.length && !ages.length ? (
-              <EmptyState message={t.search.typeToSearch} />
+              <EmptyState icon="search" message={t.search.typeToSearch} />
             ) : R.total === 0 ? (
-              <EmptyState message={t.search.noResults} />
+              <EmptyState icon="search" message={t.search.noResults} />
             ) : (
               <div className="search-results">
                 <p className="shop-count">
@@ -154,7 +159,7 @@ export default function SearchPage() {
                 )}
               </div>
             )}
-          </main>
+          </div>
         </div>
       </section>
     </>
@@ -167,7 +172,7 @@ function Facet({ title, vals, active, toggle, labels = {} }) {
       {vals.map((v) => (
         <label key={v}>
           <input type="checkbox" checked={active.includes(v)} onChange={() => toggle(v)} />
-          <span>{labels[v] || v}</span>
+          <bdi>{labels[v] || v}</bdi>
         </label>
       ))}
     </fieldset>

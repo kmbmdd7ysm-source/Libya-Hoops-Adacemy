@@ -57,6 +57,7 @@ export default function FaqPage() {
             ))
           ) : (
             <EmptyState
+                icon="help"
               message={t.faq.empty}
               action={{ label: t.common.contactUs, to: '/contact' }}
             />

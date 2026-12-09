@@ -1,55 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
 
 // Accessible modal with focus handling + Escape to close + backdrop click.
-export default function Modal({ open, onClose, title, children, labelledBy }) {
-  const { t } = useLanguage();
+export default function Modal({ open, onClose, title, children, labelledBy, triggerRef }) {
+  const { t, dir } = useLanguage();
   const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const previous = document.activeElement;
-    const overflow = document.body.style.overflow;
-    ref.current?.querySelector('.modal-close')?.focus();
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-      if (e.key !== 'Tab' || !ref.current) return;
-      const focusable = [
-        ...ref.current.querySelectorAll(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ].filter((node) => node.getClientRects().length > 0);
-      if (!focusable.length) {
-        e.preventDefault();
-        ref.current.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = overflow;
-      previous?.focus?.();
-    };
-  }, [open, onClose]);
+  const titleId = useId();
+  useDialogFocus(open, ref, onClose, { initial: '.modal-close', trigger: triggerRef });
   if (!open) return null;
-  return (
+  return createPortal(
     <div
       className="modal-backdrop"
+      dir={dir}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -58,13 +23,16 @@ export default function Modal({ open, onClose, title, children, labelledBy }) {
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby={labelledBy || undefined}
-        aria-label={labelledBy ? undefined : title}
+        aria-labelledby={labelledBy || titleId}
         ref={ref}
         tabIndex={-1}
       >
         <div className="modal-head">
-          {title && <h2 className="modal-title">{title}</h2>}
+          {title && (
+            <h2 id={titleId} className="modal-title">
+              {title}
+            </h2>
+          )}
           <button
             type="button"
             className="modal-close"
@@ -76,6 +44,7 @@ export default function Modal({ open, onClose, title, children, labelledBy }) {
         </div>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

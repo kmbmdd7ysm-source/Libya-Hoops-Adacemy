@@ -45,9 +45,10 @@ describe('final hardening invariants', () => {
   it('validates popular discovery routes and bilingual labels', () => {
     const known = new Set([
       ...SEARCH_PAGES.map((page) => page.to),
-      '/shop/t-shirts',
-      '/shop/hoodies',
-      '/shop/shorts',
+      '/shop?new=1',
+      '/shop/clothing/t-shirts',
+      '/shop/clothing/hoodies',
+      '/shop/clothing/shorts',
     ]);
     for (const item of POPULAR_SEARCHES) {
       expect(item.query.en).toBeTruthy();

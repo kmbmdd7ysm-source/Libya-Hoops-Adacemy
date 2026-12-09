@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -35,7 +35,7 @@ describe('final focused visual corrections', () => {
     expect(footer).not.toContain('src={SITE.logoLight}');
     expect(footer).toContain('src={SITE.wordmarkLight}');
     expect(footer.match(/footer-brand-wordmark/g)).toHaveLength(1);
-    expect(footer).toContain("['apple-pay', 'Apple Pay']");
+    expect(footer).toMatch(/\['apple-pay', 'Apple Pay', \d+, \d+\]/);
     expect(header).toContain('src={SITE.logo}');
     expect(css).not.toMatch(/payment-logo--apple-pay\s*\{[^}]*background:\s*#fff/s);
   });
@@ -49,11 +49,9 @@ describe('final focused visual corrections', () => {
     await waitFor(() => expect(input).toHaveFocus());
     expect(document.body.style.overflow).toBe('hidden');
     fireEvent.change(input, { target: { value: 'hoopers' } });
-    expect(screen.getByRole('link', { name: /Hoopers Tee/i })).toHaveAttribute(
-      'href',
-      '/products/core-logo-tee',
-    );
-    expect(screen.getByText('$34.00')).toBeInTheDocument();
+    const result = screen.getByRole('link', { name: /LHA Hoopers Tee/i });
+    expect(result).toHaveAttribute('href', '/products/hoopers-performance-tee');
+    expect(within(result).getByText('$20.00')).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.getByText('closed')).toBeInTheDocument();
     expect(document.body.style.overflow).toBe('auto');
@@ -63,7 +61,9 @@ describe('final focused visual corrections', () => {
     renderSearch();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'zzzz-no-product' } });
     expect(screen.getByText(/No results/i)).toBeInTheDocument();
-    expect(searchSite('هوبرز').products.some((p) => p.slug === 'core-logo-tee')).toBe(true);
+    expect(searchSite('هوبرز').products.some((p) => p.slug === 'hoopers-performance-tee')).toBe(
+      true,
+    );
   });
 
   it('renders exactly one FAQ state icon and updates aria-expanded', () => {

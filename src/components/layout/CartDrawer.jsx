@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCart } from '../../context/CartContext';
@@ -6,6 +6,7 @@ import { useCommerce } from '../../context/CommerceContext';
 import { getLibyaFreeShippingProgress, SHIPPING_MESSAGES } from '../../config/shipping';
 import CartLine from '../cart/CartLine';
 import Icon from '../icons/Icon';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 export default function CartDrawer() {
   const { t, lang } = useLanguage();
@@ -21,34 +22,7 @@ export default function CartDrawer() {
   const ref = useRef(null);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    if (!drawerOpen) return undefined;
-    const prev = document.activeElement;
-    ref.current?.querySelector('.cart-drawer-head button')?.focus();
-    const onKey = (event) => {
-      if (event.key === 'Escape') closeDrawer();
-      if (event.key !== 'Tab') return;
-      const controls = Array.from(ref.current.querySelectorAll('a[href], button:not(:disabled)'))
-        .filter((element) => element.getClientRects().length > 0);
-      const first = controls[0];
-      const last = controls.at(-1);
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-      prev?.focus?.();
-    };
-  }, [drawerOpen, closeDrawer]);
+  useDialogFocus(drawerOpen, ref, closeDrawer, { initial: '.cart-drawer-head button' });
 
   const freeShipping = getLibyaFreeShippingProgress(subtotal);
 
@@ -60,6 +34,7 @@ export default function CartDrawer() {
         aria-hidden={!drawerOpen}
       />
       <aside
+        id="shopping-bag-dialog"
         ref={ref}
         tabIndex={-1}
         className={`cart-drawer${drawerOpen ? ' open' : ''}`}

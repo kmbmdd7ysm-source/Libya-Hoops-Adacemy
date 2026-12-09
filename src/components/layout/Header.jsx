@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { NavLink, Link, useLocation } from 'react-router-dom';
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { SITE } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCart } from '../../context/CartContext';
@@ -12,6 +12,7 @@ import AnnouncementBar from './AnnouncementBar';
 import CurrencySelector from '../common/CurrencySelector';
 
 import Icon from '../icons/Icon';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 const SearchOverlay = lazy(() => import('./SearchOverlay'));
 
@@ -28,7 +29,8 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const navigate = useNavigate();
+  const searchOpen = Boolean(location.state?.lhaSearchOverlay);
   const searchButton = useRef(null);
   const menuButton = useRef(null),
     menuPanel = useRef(null),
@@ -42,6 +44,7 @@ export default function Header() {
     priorPathname.current = location.pathname;
     setMobileOpen(false);
     setMegaOpen(false);
+    setMobileShopOpen(false);
   }, [location.pathname]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -49,40 +52,19 @@ export default function Header() {
     addEventListener('scroll', onScroll, { passive: true });
     return () => removeEventListener('scroll', onScroll);
   }, []);
+  useDialogFocus(mobileOpen, menuPanel, () => setMobileOpen(false), {
+    initial: '.mobile-menu-head button',
+    trigger: menuButton,
+  });
   useEffect(() => {
     if (!mobileOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const focusable = () => [
-      ...menuPanel.current.querySelectorAll('a[href],button:not([disabled]),select'),
-    ];
-    focusable()[0]?.focus();
-    const key = (e) => {
-      if (e.key === 'Escape') {
-        setMobileOpen(false);
-        return;
-      }
-      if (e.key === 'Tab') {
-        const f = focusable();
-        if (!f.length) return;
-        const first = f[0],
-          last = f.at(-1);
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
+    const onResize = () => {
+      if (!menuButton.current?.getClientRects().length) setMobileOpen(false);
     };
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('keydown', key);
-      document.body.style.overflow = previous;
-      menuButton.current?.focus();
-    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
   }, [mobileOpen]);
+  useEffect(() => () => clearTimeout(megaTimer.current), []);
   const toggleLang = () => {
     const next = lang === 'en' ? 'ar' : 'en';
     setLang(next);
@@ -127,7 +109,6 @@ export default function Header() {
                   <NavLink
                     to={item.to}
                     className="nav-link"
-                    aria-haspopup="true"
                     aria-expanded={megaOpen}
                     aria-controls="shop-mega-menu"
                     onKeyDown={(event) => {
@@ -157,8 +138,14 @@ export default function Header() {
               ref={searchButton}
               onClick={() => {
                 setMobileOpen(false);
-                setSearchOpen(true);
+                setMegaOpen(false);
+                navigate(location.pathname + location.search + location.hash, {
+                  state: { ...location.state, lhaSearchOverlay: true },
+                  preventScrollReset: true,
+                });
               }}
+              aria-haspopup="dialog"
+              aria-expanded={searchOpen}
               aria-label={t.a11y.openSearch}
             >
               <Icon name="search" />
@@ -181,10 +168,14 @@ export default function Header() {
               <Link
                 className="icon-btn"
                 to="/compare"
-                aria-label={pick({ en: 'Compare products', ar: 'مقارنة المنتجات' })}
+                aria-label={`${pick({ en: 'Compare products', ar: 'مقارنة المنتجات' })}${compare.count ? `, ${compare.count}` : ''}`}
               >
                 <Icon name="compare" />
-                {compare.count > 0 && <span className="cart-count">{compare.count}</span>}
+                {compare.count > 0 && (
+                  <span className="cart-count" aria-hidden="true">
+                    {compare.count}
+                  </span>
+                )}
               </Link>
               <Link
                 className="icon-btn"
@@ -208,16 +199,20 @@ export default function Header() {
                 trackEvent('bag_header_click');
                 openDrawer();
               }}
+              aria-haspopup="dialog"
               aria-label={`${t.a11y.openCart}${count ? `, ${count}` : ''}`}
             >
               <Icon name="bag" />
-              {count > 0 && <span className="cart-count">{count}</span>}
+              {count > 0 && (
+                <span className="cart-count" aria-hidden="true">
+                  {count > 99 ? '99+' : count}
+                </span>
+              )}
             </button>
             <button
               ref={menuButton}
               className="icon-btn mobile-more-action"
               onClick={() => {
-                setSearchOpen(false);
                 setMobileOpen(true);
               }}
               aria-expanded={mobileOpen}
@@ -238,6 +233,9 @@ export default function Header() {
             if (!focus?.closest('.nav-mega-wrap, #shop-mega-menu')) {
               setMegaOpen(false);
             }
+          }}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setMegaOpen(false);
           }}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
@@ -272,7 +270,10 @@ export default function Header() {
         onClick={close}
         aria-hidden="true"
       />
-      <nav
+      <div
+        role="dialog"
+        aria-modal={mobileOpen || undefined}
+        tabIndex={-1}
         ref={menuPanel}
         id="mobile-menu"
         className={`mobile-menu${mobileOpen ? ' open' : ''}`}
@@ -294,20 +295,21 @@ export default function Header() {
             <Icon name="close" />
           </button>
         </div>
-        <div className="mobile-menu-body">
+        <nav className="mobile-menu-body" aria-label={t.a11y.mainNav}>
           {mainNav.map((item) =>
             item.mega ? (
               <div key={item.to} className="mobile-accordion">
                 <button
                   className="mobile-accordion-btn"
                   aria-expanded={mobileShopOpen}
+                  aria-controls={mobileShopOpen ? 'mobile-shop-links' : undefined}
                   onClick={() => setMobileShopOpen((v) => !v)}
                 >
                   <span>{navLabel(item)}</span>
                   <Icon name="chevron" className={mobileShopOpen ? 'rotated' : ''} />
                 </button>
                 {mobileShopOpen && (
-                  <div className="mobile-accordion-panel">
+                  <div id="mobile-shop-links" className="mobile-accordion-panel">
                     {megaMenu.featured.map((l) => (
                       <NavLink key={l.to} to={l.to} onClick={close} className="mobile-sublink">
                         {t.nav[l.key]}
@@ -330,13 +332,12 @@ export default function Header() {
             ),
           )}
           <NavLink to="/favorites" onClick={close} className="mobile-link">
-            {pick({
-              en: `Favorites (${wishlist.ids.length})`,
-              ar: `المفضلة (${wishlist.ids.length})`,
-            })}
+            {pick({ en: 'Favorites', ar: 'المفضلة' })}
+            {wishlist.ids.length > 0 && <bdi className="menu-count">{wishlist.ids.length}</bdi>}
           </NavLink>
           <NavLink to="/compare" onClick={close} className="mobile-link">
-            {pick({ en: `Compare (${compare.count})`, ar: `المقارنة (${compare.count})` })}
+            {pick({ en: 'Compare', ar: 'المقارنة' })}
+            {compare.count > 0 && <bdi className="menu-count">{compare.count}</bdi>}
           </NavLink>
           <div className="mobile-menu-divider" aria-hidden="true" />
           {auth.user ? (
@@ -370,7 +371,7 @@ export default function Header() {
               </Link>
             </div>
           )}
-        </div>
+        </nav>
         <div className="mobile-quick-actions">
           <NavLink to="/account" onClick={close}>
             <Icon name="user" />
@@ -401,10 +402,10 @@ export default function Header() {
             {lang === 'en' ? 'العربية' : 'English'}
           </button>
         </div>
-      </nav>
+      </div>
       {searchOpen && (
         <Suspense fallback={null}>
-          <SearchOverlay open onClose={() => setSearchOpen(false)} triggerRef={searchButton} />
+          <SearchOverlay open onClose={() => navigate(-1)} triggerRef={searchButton} />
         </Suspense>
       )}
     </>

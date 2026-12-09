@@ -1,3 +1,4 @@
+import { categories } from '../data/categories';
 import { products } from '../data/products';
 import { enabledPrograms } from '../data/programs';
 import { onlineTraining } from '../data/onlineTraining';
@@ -57,10 +58,10 @@ export const SEARCH_PAGES = [
 
 export const POPULAR_SEARCHES = [
   { id: 'programs', query: { en: 'Programs', ar: 'البرامج' }, to: '/programs' },
-  { id: 'new-arrivals', query: { en: 'New Arrivals', ar: 'وصل حديثاً' }, to: '/shop' },
-  { id: 't-shirts', query: { en: 'T-Shirts', ar: 'قمصان' }, to: '/shop/t-shirts' },
-  { id: 'hoodies', query: { en: 'Hoodies', ar: 'هوديز' }, to: '/shop/hoodies' },
-  { id: 'shorts', query: { en: 'Shorts', ar: 'شورتات' }, to: '/shop/shorts' },
+  { id: 'new-arrivals', query: { en: 'New Arrivals', ar: 'وصل حديثاً' }, to: '/shop?new=1' },
+  { id: 't-shirts', query: { en: 'T-Shirts', ar: 'تيشيرتات' }, to: '/shop/clothing/t-shirts' },
+  { id: 'hoodies', query: { en: 'Hoodies', ar: 'هوديز' }, to: '/shop/clothing/hoodies' },
+  { id: 'shorts', query: { en: 'Shorts', ar: 'شورتات' }, to: '/shop/clothing/shorts' },
   { id: 'events', query: { en: 'Events', ar: 'الفعاليات' }, to: '/events' },
   { id: 'coaches', query: { en: 'Coaches', ar: 'المدربون' }, to: '/coaches' },
   {
@@ -104,6 +105,7 @@ function suggestionCandidates() {
       to: `/products/${item.slug}`,
       searchable: flattenText(
         ...localizedValues(item.name),
+        ...localizedValues(item.description),
         item.productType,
         item.category,
         item.subcategory,
@@ -114,19 +116,16 @@ function suggestionCandidates() {
       ),
       item,
     });
-    [item.category, item.subcategory, ...(item.tags || []), ...(item.keywords || [])]
-      .filter(Boolean)
-      .forEach((term) => {
-        const label = typeof term === 'object' ? term : { en: String(term), ar: String(term) };
-        out.push({
-          id: `term:${normalizeSearchText(localizedValues(label).join('-'))}`,
-          type: 'category',
-          label,
-          to: '/shop',
-          searchable: flattenText(...localizedValues(label)),
-        });
-      });
   });
+  for (const category of categories) {
+    for (const entry of [category, ...category.subcategories]) {
+      const path = entry === category ? category.slug : `${category.slug}/${entry.slug}`;
+      out.push({
+        id: `category:${path}`, type: 'category', label: entry.name, to: `/shop/${path}`,
+        searchable: flattenText(...localizedValues(entry.name), entry.slug),
+      });
+    }
+  }
   enabledPrograms().forEach((item) =>
     out.push({
       id: `program:${item.slug}`,
@@ -309,6 +308,10 @@ export function searchSite(query = '', limit = 999, filters = {}) {
       pages.length,
   };
 }
+
+export const searchColorLabels = Object.fromEntries(
+  products.flatMap((product) => product.colors.map(({ name }) => [name.en, name])),
+);
 
 export const searchFacets = {
   types: ['products', 'programs', 'events', 'training', 'coaches', 'pages'],

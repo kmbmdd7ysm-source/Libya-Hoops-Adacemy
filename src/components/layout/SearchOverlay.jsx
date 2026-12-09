@@ -7,8 +7,7 @@ import SmartImage from '../common/SmartImage';
 import Price from '../common/Price';
 import Icon from '../icons/Icon';
 
-const FOCUSABLE =
-  'a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 function Highlight({ text, query }) {
   const value = String(text || '');
@@ -33,88 +32,23 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
   const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef(null);
   const dialogRef = useRef(null);
-  const historyManaged = useRef(false);
-  const closingFromPop = useRef(false);
-  const previousOverflow = useRef('');
   const listId = useId();
   const results = useMemo(() => searchSite(query, 6), [query]);
   const suggestions = useMemo(() => getSearchSuggestions(query, 7), [query]);
 
-  const closeWithoutHistory = () => {
-    closingFromPop.current = true;
-    onClose();
-  };
-  const close = (source = 'cancel') => {
+  const replace = Boolean(location.state?.lhaSearchOverlay);
+  function close(source) {
     trackEvent('search_cancel', { source });
-    if (historyManaged.current && window.history.state?.lhaSearchOverlay) {
-      closingFromPop.current = true;
-      onClose();
-      window.history.back();
-    } else {
-      onClose();
-    }
-  };
-
+    onClose();
+  }
+  useDialogFocus(open, dialogRef, () => close('escape'), { initial: 'input', trigger: triggerRef });
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) return;
     setQuery('');
     setActiveIndex(-1);
-    previousOverflow.current = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     document.documentElement.classList.add('search-modal-open');
-    if (!window.history.state?.lhaSearchOverlay) {
-      window.history.pushState(
-        { ...(window.history.state || {}), lhaSearchOverlay: true },
-        '',
-        location.pathname + location.search + location.hash,
-      );
-      historyManaged.current = true;
-    }
-    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 20);
-    const onPopState = () => {
-      if (open) closeWithoutHistory();
-    };
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close('escape');
-        return;
-      }
-      if (event.key === 'Tab') {
-        const nodes = [...(dialogRef.current?.querySelectorAll(FOCUSABLE) || [])].filter(
-          (node) => !node.hidden && node.getAttribute('aria-hidden') !== 'true',
-        );
-        if (!nodes.length) return;
-        const first = nodes[0];
-        const last = nodes.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener('popstate', onPopState);
-    document.addEventListener('keydown', onKeyDown);
     trackEvent('search_open');
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener('popstate', onPopState);
-      document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = previousOverflow.current;
-      document.documentElement.classList.remove('search-modal-open');
-      historyManaged.current = false;
-      if (!closingFromPop.current && window.history.state?.lhaSearchOverlay)
-        window.history.replaceState(
-          { ...window.history.state, lhaSearchOverlay: undefined },
-          '',
-          location.pathname + location.search + location.hash,
-        );
-      closingFromPop.current = false;
-      triggerRef?.current?.focus?.();
-    };
+    return () => document.documentElement.classList.remove('search-modal-open');
   }, [open]);
 
   useEffect(() => setActiveIndex(-1), [query]);
@@ -122,24 +56,21 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
 
   const activate = (item) => {
     trackEvent('search_suggestion_click', { type: item.type });
-    navigate(item.to);
-    closeWithoutHistory();
+    navigate(item.to, { replace });
   };
   const submit = (event) => {
     event?.preventDefault?.();
-    if (activeIndex >= 0 && suggestions[activeIndex]) {
-      activate(suggestions[activeIndex]);
-      return;
-    }
     const value = query.trim();
     if (!value) return;
     trackEvent('search_query', { language: lang });
-    navigate(`/search?q=${encodeURIComponent(value)}`);
-    closeWithoutHistory();
+    navigate(`/search?q=${encodeURIComponent(value)}`, { replace });
   };
   const onInputKeyDown = (event) => {
     if (!suggestions.length) return;
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'Enter' && activeIndex >= 0) {
+      event.preventDefault();
+      activate(suggestions[activeIndex]);
+    } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       setActiveIndex((index) => (index + 1) % suggestions.length);
     } else if (event.key === 'ArrowUp') {
@@ -172,12 +103,12 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onInputKeyDown}
-              placeholder={t.search.placeholder}
+              placeholder={pick({ en: 'Search the academy', ar: 'ابحث في الأكاديمية' })}
               aria-label={t.search.placeholder}
               role="combobox"
               aria-autocomplete="list"
               aria-expanded={Boolean(query.trim() && suggestions.length)}
-              aria-controls={listId}
+              aria-controls={query.trim() && suggestions.length ? listId : undefined}
               aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
             />
             {query && (
@@ -204,22 +135,18 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
         <div className="search-screen-content">
           {!query.trim() ? (
             <section aria-labelledby={`${listId}-popular`}>
-              <h2 id={`${listId}-popular`}>
-                {pick({ en: 'Popular Search Terms', ar: 'مصطلحات البحث الشائعة' })}
-              </h2>
+              <h2 id={`${listId}-popular`}>{pick({ en: 'Explore', ar: 'اكتشف' })}</h2>
               <div className="search-chip-grid">
                 {POPULAR_SEARCHES.map((item) => (
-                  <button
+                  <Link
                     key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setQuery(pick(item.query));
-                      inputRef.current?.focus();
-                      trackEvent('search_suggestion_click', { type: 'popular' });
-                    }}
+                    to={item.to}
+                    replace={replace}
+                    onClick={() => trackEvent('search_suggestion_click', { type: 'popular' })}
                   >
                     {pick(item.query)}
-                  </button>
+                    <Icon name="arrow" size={16} />
+                  </Link>
                 ))}
               </div>
             </section>
@@ -297,9 +224,9 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
                       <Link
                         key={product.id}
                         to={`/products/${product.slug}`}
+                        replace={replace}
                         onClick={() => {
                           trackEvent('search_result_click', { type: 'product' });
-                          closeWithoutHistory();
                         }}
                       >
                         <SmartImage

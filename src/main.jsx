@@ -23,6 +23,7 @@ import './styles/customer-stage8.css';
 import './styles/final-editorial-system.css';
 import './styles/interface-foundation.css';
 import './styles/selected-storefront.css';
+import './styles/shared-tools.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
