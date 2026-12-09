@@ -99,7 +99,7 @@ export const SHIPPING_MESSAGES = Object.freeze({
   }),
   progress: Object.freeze({
     en: 'away from free delivery in Libya',
-    ar: 'تفصلك عن التوصيل المجاني داخل ليبيا',
+    ar: 'للوصول إلى توصيل مجاني داخل ليبيا',
   }),
   unlocked: Object.freeze({
     en: 'You have unlocked free delivery in Libya!',

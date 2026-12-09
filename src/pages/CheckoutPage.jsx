@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +20,7 @@ import { trackEvent } from '../utils/analytics';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
 import SmartImage from '../components/common/SmartImage';
+import CartVariant from '../components/cart/CartVariant';
 import EmptyState from '../components/common/EmptyState';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { sendFormspree } from '../services/formspree';
@@ -35,7 +36,8 @@ export default function CheckoutPage() {
   const { currency, countryCode, setCountryCode, format, convert, usdToLydRate, rateReady } =
     useCommerce();
   const auth = useAuth();
-  const _navigate = useNavigate();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [form, setForm] = useState({
     email: '',
@@ -54,7 +56,7 @@ export default function CheckoutPage() {
     canSubmitCodCart(items, countryCode) ? 'cash' : 'online',
   );
   const [eligibilityNotice, setEligibilityNotice] = useState('');
-  const [orderConfirmed, setOrderConfirmed] = useState('');
+  const [orderConfirmed, setOrderConfirmed] = useState(null);
   const [errors, setErrors] = useState({});
   const [wallets, setWallets] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -177,7 +179,15 @@ export default function CheckoutPage() {
   const shippingQuoteRequired = shipping.status === 'quote_required';
   const total = subtotal + shippingEstimate;
 
-  if (items.length === 0) {
+  const lastReceipt = location.state?.receipt;
+  if (!orderConfirmed && lastReceipt?.number) {
+    return (
+      <Navigate replace to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`}
+        state={{ verifiedEmail: lastReceipt.email }} />
+    );
+  }
+
+  if (orderConfirmed || items.length === 0) {
     return (
       <>
         <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
@@ -191,7 +201,7 @@ export default function CheckoutPage() {
                 </span>
                 <h2>{lang === 'ar' ? 'تم استلام طلبك' : 'Order received'}</h2>
                 <p>
-                  {lang === 'ar' ? 'رقم الطلب' : 'Order number'}: <strong>{orderConfirmed}</strong>
+                  {lang === 'ar' ? 'رقم الطلب' : 'Order number'}: <strong><bdi>{orderConfirmed.number}</bdi></strong>
                 </p>
                 <p>
                   {lang === 'ar'
@@ -199,10 +209,9 @@ export default function CheckoutPage() {
                     : 'Cash on delivery selected. We will contact you to confirm the order.'}
                 </p>
                 <div className="button-row">
-                  <Link to="/order-tracking" className="btn-primary">
-                    {auth.user
-                      ? pick({ en: 'My Orders', ar: 'طلباتي' })
-                      : pick({ en: 'Track Order', ar: 'تتبع الطلب' })}
+                  <Link to={`/order-tracking/${encodeURIComponent(orderConfirmed.number)}`}
+                    state={{ verifiedEmail: orderConfirmed.email }} className="btn-primary">
+                    {pick({ en: 'Track order', ar: 'تتبّع الطلب' })}
                   </Link>
                   <Link to="/shop" className="btn-secondary">
                     {t.cart.continue}
@@ -216,6 +225,7 @@ export default function CheckoutPage() {
           <section className="section">
             <div className="container">
               <EmptyState
+                icon="bag"
                 message={t.checkout.emptyCart}
                 action={{ label: t.cart.startShopping, to: '/shop' }}
               />
@@ -478,7 +488,10 @@ export default function CheckoutPage() {
           );
           return;
         }
-        setOrderConfirmed(canonicalNumber);
+        const receipt = { number: canonicalNumber, email: payload.customer.email };
+        setOrderConfirmed(receipt);
+        // A refreshed receipt opens the verified tracker for the same order.
+        navigate('/checkout', { replace: true, state: { receipt } });
         clearCart();
         sessionStorage.removeItem('lha-checkout-idempotency');
         return;
@@ -510,30 +523,6 @@ export default function CheckoutPage() {
       <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
       <PageHero label={t.nav.cart} title={t.checkout.title} />
 
-      {orderConfirmed && (
-        <section className="section">
-          <div className="container">
-            <div className="order-confirmed">
-              <span>
-                <Icon name="check" size={18} />
-              </span>
-              <h2>{lang === 'ar' ? 'تم استلام طلبك' : 'Order received'}</h2>
-              <p>
-                {lang === 'ar' ? 'رقم الطلب' : 'Order number'}: <strong>{orderConfirmed}</strong>
-              </p>
-              <p>
-                {lang === 'ar'
-                  ? 'الدفع نقداً عند الاستلام. سنتواصل معك لتأكيد الطلب.'
-                  : 'Cash on delivery selected. We will contact you to confirm the order.'}
-              </p>
-              <Link to="/shop" className="btn-primary">
-                {t.cart.continue}
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
-      {!orderConfirmed && (
         <section className="section">
           <div className="container checkout-grid">
             <div className="checkout-main">
@@ -927,9 +916,9 @@ export default function CheckoutPage() {
                     </div>
                     <div className="summary-item-name">
                       <span>{pick(i.name)}</span>
-                      {i.type === 'product' && i.size && i.size !== 'OS' && <small>{i.size}</small>}
+                      <CartVariant item={i} />
                     </div>
-                    <span className="summary-item-price">{format(i.price * i.quantity, lang)}</span>
+                    <bdi className="summary-item-price">{format(i.price * i.quantity, lang)}</bdi>
                   </li>
                 ))}
               </ul>
@@ -958,7 +947,6 @@ export default function CheckoutPage() {
             </aside>
           </div>
         </section>
-      )}
     </>
   );
 }
