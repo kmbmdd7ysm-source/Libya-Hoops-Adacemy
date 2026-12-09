@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { SITE } from '../config';
 import Seo from '../components/common/Seo';
@@ -25,6 +25,7 @@ const TYPE_KEYS = [
 export default function ContactPage() {
   const { t, pick, lang } = useLanguage();
   const [params] = useSearchParams();
+  const location = useLocation();
 
   const [form, setForm] = useState({
     inquiryType: TYPE_KEYS.includes(params.get('type')) ? params.get('type') : 'general',
@@ -37,7 +38,7 @@ export default function ContactPage() {
     message: '',
     program: params.get('program') || '',
     event: params.get('event') || '',
-    orderNumber: '',
+    orderNumber: params.get('type') === 'order' ? location.state?.orderNumber || '' : '',
   });
   const formRef = useRef(null);
   const [consent, setConsent] = useState(false);
@@ -56,10 +57,10 @@ export default function ContactPage() {
 
   const validate = () => {
     const e = {};
-    if (!form.fullName.trim()) e.fullName = t.contact.required;
-    if (!EMAIL_RE.test(form.email.trim())) e.email = t.contact.invalidEmail;
-    if (!form.message.trim()) e.message = t.contact.required;
-    if (!consent) e.consent = t.contact.required;
+    if (!form.fullName.trim()) e.fullName = true;
+    if (!EMAIL_RE.test(form.email.trim())) e.email = true;
+    if (!form.message.trim()) e.message = true;
+    if (!consent) e.consent = true;
     setErrors(e);
     if (Object.keys(e).length)
       requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
@@ -93,7 +94,7 @@ export default function ContactPage() {
   return (
     <>
       <Seo title={t.contact.title} description={t.contact.sub} path="/contact" />
-      <PageHero title={t.contact.title} compactMedia image="/images/training/basketball-iq.webp" position="58% 45%"
+      <PageHero title={t.contact.title} image="/images/training/basketball-iq.webp" position="center 45%"
         description={pick({ en: 'Ask us about an order, a training program or the academy.', ar: 'راسلنا بخصوص طلبك، برنامج تدريب، أو الأكاديمية.' })} />
       <div className="container">
         <Breadcrumbs items={[{ label: t.contact.title }]} />
@@ -146,7 +147,7 @@ export default function ContactPage() {
                     />
                     {errors.fullName && (
                       <span id="contact-fullName-error" className="form-error">
-                        {errors.fullName}
+                        {pick({ en: 'Enter your name.', ar: 'اكتب اسمك.' })}
                       </span>
                     )}
                   </label>
@@ -164,7 +165,7 @@ export default function ContactPage() {
                     />
                     {errors.email && (
                       <span id="contact-email-error" className="form-error">
-                        {errors.email}
+                        {t.contact.invalidEmail}
                       </span>
                     )}
                   </label>
@@ -237,7 +238,7 @@ export default function ContactPage() {
                 {form.inquiryType === 'order' && (
                   <label className="field">
                     <span>{t.contact.orderNumber}</span>
-                    <input value={form.orderNumber} onChange={set('orderNumber')} />
+                    <input name="orderNumber" dir="ltr" value={form.orderNumber} onChange={set('orderNumber')} />
                   </label>
                 )}
 
@@ -258,7 +259,7 @@ export default function ContactPage() {
                   />
                   {errors.message && (
                     <span id="contact-message-error" className="form-error">
-                      {errors.message}
+                      {pick({ en: 'Write your message.', ar: 'اكتب رسالتك.' })}
                     </span>
                   )}
                 </label>
@@ -288,7 +289,7 @@ export default function ContactPage() {
                 </label>
                 {errors.consent && (
                   <span id="contact-consent-error" className="form-error">
-                    {errors.consent}
+                    {pick({ en: 'Confirm consent to send your message.', ar: 'أكّد موافقتك باش تبعث الرسالة.' })}
                   </span>
                 )}
 

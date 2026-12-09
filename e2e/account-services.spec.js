@@ -270,3 +270,44 @@ test('offline navigation can retry the original public URL after reconnecting', 
   await page.locator('nav a').first().click();
   await expect(page.locator('.faq-jump-nav')).toBeVisible();
 });
+
+for (const lang of ['en', 'ar']) {
+  test('tracking corrections and order enquiry preserve context ' + lang, async ({ page, baseURL }) => {
+    await setup(page, baseURL, lang, 320);
+    await page.goto('/order-tracking');
+    const form = page.locator('.track-form');
+    await form.locator('[type=submit]').click();
+    const number = form.locator('[name=orderNumber]');
+    await expect(number).toBeFocused();
+    await expect(number).toHaveAccessibleDescription(lang === 'ar' ? 'اكتب رقم طلبك.' : 'Enter your order number.');
+    await number.fill('LHA-EXAMPLE');
+    await expect(page.locator('#track-number-error')).toHaveCount(0);
+    await expect(page.locator('#track-email-error')).toBeVisible();
+    await page.locator('main a[href="/contact?type=order"]').last().click();
+    await expect(page.locator('.contact-form [name=orderNumber]')).toHaveValue('LHA-EXAMPLE');
+    await expect(page).not.toHaveURL(/LHA-EXAMPLE/);
+    const hero = page.locator('main .page-hero--media');
+    await expect(hero.locator('h1')).toBeVisible();
+    expect((await hero.locator('img').boundingBox()).width).toBeGreaterThanOrEqual(319);
+    await fitted(page);
+  });
+
+  test('comparison clear, cancel and single removal preserve focus ' + lang, async ({ page, baseURL }) => {
+    await setup(page, baseURL, lang, 390);
+    await page.addInitScript(() => localStorage.setItem('lha-compare:guest', '["p014","p015","p016"]'));
+    await page.goto('/compare');
+    const remove = page.locator('.compare-remove');
+    await expect(remove).toHaveCount(3);
+    const trigger = page.locator('.compare-head button');
+    await trigger.click();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await expect(remove).toHaveCount(3);
+    await remove.nth(1).click();
+    await expect(remove.nth(1)).toBeFocused();
+    await trigger.click();
+    await page.getByRole('dialog').locator('.clear-list-actions .btn-primary').click();
+    await expect(remove).toHaveCount(0);
+    await expect(page.locator('main h1')).toBeFocused();
+  });
+}

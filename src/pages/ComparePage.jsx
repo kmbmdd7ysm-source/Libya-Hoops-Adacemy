@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCatalogInventory, stockOf } from '../hooks/useCatalogInventory';
 import { savedChoice, productLink, isUpcoming } from '../utils/catalog';
@@ -8,6 +8,7 @@ import { useCompare } from '../context/CompareContext';
 import { products } from '../data/products';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
+import ClearListDialog from '../components/common/ClearListDialog';
 import Seo from '../components/common/Seo';
 import Price from '../components/common/Price';
 import { getCompareAction } from '../utils/productOptions';
@@ -23,6 +24,18 @@ export default function ComparePage() {
   const userId = useAuth()?.user?.id;
   const [differences, setDifferences] = useState(false);
   const list = c.ids.map((id) => products.find((p) => p.id === id)).filter(Boolean);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const clearTrigger = useRef(null);
+  const heading = useRef(null);
+  const title = pick({ en: 'Compare products', ar: 'مقارنة المنتجات' });
+
+  function removeProduct(event, id) {
+    const buttons = [...event.currentTarget.closest('tr').querySelectorAll('.compare-remove')];
+    const index = buttons.indexOf(event.currentTarget);
+    const next = buttons[index + 1] || buttons[index - 1] || heading.current;
+    c.remove(id);
+    requestAnimationFrame(() => next?.focus());
+  }
   const rows = [
     [pick({ en: 'Category', ar: 'الفئة' }), (p) => pick(getCategory(p.category)?.name)],
     [pick({ en: 'Collection', ar: 'المجموعة' }), (p) => p.collection],
@@ -43,15 +56,15 @@ export default function ComparePage() {
   ];
   return (
     <>
-      <Seo title="Compare products" path="/compare" />
+      <Seo title={title} path="/compare" />
       <section className="section">
         <div className="container">
           <div className="compare-head">
             <div>
-              <h1>{pick({ en: 'Compare products', ar: 'مقارنة المنتجات' })}</h1>
+              <h1 ref={heading} tabIndex={-1}>{title}</h1>
             </div>
             {list.length > 0 && (
-              <button className="btn-secondary" onClick={c.clear}>
+              <button className="btn-secondary" type="button" ref={clearTrigger} aria-haspopup="dialog" onClick={() => setConfirmClear(true)}>
                 {pick({ en: 'Clear all', ar: 'مسح الكل' })}
               </button>
             )}
@@ -95,7 +108,7 @@ export default function ComparePage() {
                         <th key={p.id}>
                           <button
                             className="compare-remove"
-                            onClick={() => c.remove(p.id)}
+                            onClick={(event) => removeProduct(event, p.id)}
                             aria-label={pick({
                               en: `Remove ${pick(p.name)} from comparison`,
                               ar: `إزالة ${pick(p.name)} من المقارنة`,
@@ -188,6 +201,16 @@ export default function ComparePage() {
           )}
         </div>
       </section>
+      <ClearListDialog open={confirmClear} triggerRef={clearTrigger} onClose={() => setConfirmClear(false)}
+        title={pick({ en: 'Clear comparison?', ar: 'تمسح قائمة المقارنة؟' })}
+        description={pick({ en: 'This removes all products from your comparison.', ar: 'كل القطع اللي اخترتها للمقارنة بتنحذف من القائمة.' })}
+        action={pick({ en: 'Clear comparison', ar: 'امسح المقارنة' })}
+        onConfirm={() => {
+          c.clear();
+          setDifferences(false);
+          setConfirmClear(false);
+          requestAnimationFrame(() => heading.current?.focus());
+        }} />
     </>
   );
 }

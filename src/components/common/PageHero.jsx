@@ -3,7 +3,6 @@ export default function PageHero({
   description,
   image,
   position,
-  compactMedia = false,
   children,
 }) {
   if (!image) {
@@ -17,8 +16,8 @@ export default function PageHero({
   }
 
   return (
-    <header className={compactMedia ? 'contact-mast' : 'page-hero page-hero--media'}>
-      <div className={compactMedia ? 'contact-mast-photo' : 'page-hero-media'} aria-hidden="true">
+    <header className="page-hero page-hero--media">
+      <div className="page-hero-media" aria-hidden="true">
         <img
           src={image}
           alt=""
@@ -30,8 +29,8 @@ export default function PageHero({
           style={{ objectPosition: position }}
         />
       </div>
-      {!compactMedia && <div className="court-lines" aria-hidden="true" />}
-      <div className={compactMedia ? 'container contact-mast-copy' : 'container page-hero-inner'}>
+      <div className="court-lines" aria-hidden="true" />
+      <div className="container page-hero-inner">
         <h1 className="display-title">{title}</h1>
         {description && <p className="page-description">{description}</p>}
         {children}
