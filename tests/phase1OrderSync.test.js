@@ -84,8 +84,9 @@ describe('phase 1 order synchronization invariants', () => {
     const proxy = read('api/center-vision-inventory.js');
     const page = read('src/pages/ProductPage.jsx');
     expect(proxy).toContain('/v1/public/store/inventory?siteKey=LHA');
-    expect(page).toContain("data.authority !== 'center-vision'");
-    expect(page).toContain('authoritativeStock[variant.sku] ?? 0');
+    const inventory = read('src/hooks/useCatalogInventory.js');
+    expect(inventory).toContain("data.authority !== 'center-vision'");
+    expect(inventory).toContain('authoritativeStock[variant.sku] ?? 0');
     expect(page).toContain('maxStock: effectiveStock(matchedVariant)');
   });
 

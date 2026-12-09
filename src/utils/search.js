@@ -80,6 +80,14 @@ export const normalizeSearchText = (value = '') =>
     .replace(/\s+/g, ' ')
     .trim();
 
+export function searchColor(product, query, facets = []) {
+  const choices = facets.length ? product.colors.filter((c) => facets.includes(c.name.en)) : product.colors;
+  const words = ` ${normalizeSearchText(query)} `;
+  return choices.find((c) => [c.key, c.name.en, c.name.ar].some(
+    (name) => words.includes(` ${normalizeSearchText(name)} `),
+  )) || (facets.length ? choices[0] : undefined);
+}
+
 const flattenText = (...values) =>
   normalizeSearchText(values.flat(Infinity).filter(Boolean).join(' '));
 const localizedValues = (value) => [value?.en, value?.ar].filter(Boolean);
@@ -92,7 +100,8 @@ const scoreText = (query, candidate) => {
   const words = c.split(' ');
   if (words.some((word) => word.startsWith(q))) return 240;
   const index = c.indexOf(q);
-  return index >= 0 ? 160 - Math.min(index, 80) : -1;
+  if (index >= 0) return 160 - Math.min(index, 80);
+  return q.split(' ').every((term) => c.includes(term)) ? 80 : -1;
 };
 
 function suggestionCandidates() {
@@ -211,8 +220,10 @@ export function getSearchSuggestions(query, limit = 8) {
     .slice(0, limit);
 }
 
-const hit = (query, ...values) =>
-  !normalizeSearchText(query) || flattenText(...values).includes(normalizeSearchText(query));
+const hit = (query, ...values) => {
+  const text = flattenText(...values);
+  return normalizeSearchText(query).split(' ').every((term) => text.includes(term));
+};
 export function searchSite(query = '', limit = 999, filters = {}) {
   const types = filters.types || [];
   const allow = (type) => !types.length || types.includes(type);

@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { getSearchSuggestions, POPULAR_SEARCHES, searchSite } from '../../utils/search';
+import { getSearchSuggestions, POPULAR_SEARCHES, searchColor, searchSite } from '../../utils/search';
 import { trackEvent } from '../../utils/analytics';
 import SmartImage from '../common/SmartImage';
+import { isUpcoming, productLink } from '../../utils/catalog';
 import Price from '../common/Price';
 import Icon from '../icons/Icon';
 
@@ -56,7 +57,7 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
 
   const activate = (item) => {
     trackEvent('search_suggestion_click', { type: item.type });
-    navigate(item.to, { replace });
+    navigate(item.type === 'product' ? productLink(item.item, searchColor(item.item, query)?.key) : item.to, { replace });
   };
   const submit = (event) => {
     event?.preventDefault?.();
@@ -223,14 +224,14 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
                     {results.products.slice(0, 4).map((product) => (
                       <Link
                         key={product.id}
-                        to={`/products/${product.slug}`}
+                        to={productLink(product, searchColor(product, query)?.key)}
                         replace={replace}
                         onClick={() => {
                           trackEvent('search_result_click', { type: 'product' });
                         }}
                       >
                         <SmartImage
-                          src={product.image}
+                          src={searchColor(product, query)?.image || product.image}
                           alt={pick(product.name)}
                           width="320"
                           height="320"
@@ -238,7 +239,7 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
                         <strong>
                           <Highlight text={pick(product.name)} query={query} />
                         </strong>
-                        <Price amount={product.price} compareAt={product.compareAt} size="sm" />
+                        {isUpcoming(product) ? <span>{pick({ en: 'Coming soon', ar: 'قريباً' })}</span> : <Price amount={product.price} compareAt={product.compareAt} size="sm" />}
                       </Link>
                     ))}
                   </div>
