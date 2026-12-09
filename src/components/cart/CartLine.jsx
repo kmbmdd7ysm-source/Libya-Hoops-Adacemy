@@ -4,11 +4,12 @@ import { useCommerce } from '../../context/CommerceContext';
 import { useLanguage } from '../../context/LanguageContext';
 import QuantitySelector from '../common/QuantitySelector';
 import SmartImage from '../common/SmartImage';
+import { formatMoney } from '../../services/money';
 import CartVariant from './CartVariant';
 
 export default function CartLine({ item, onNavigate }) {
   const { t, lang, pick } = useLanguage();
-  const { format } = useCommerce();
+  const { convert, currency } = useCommerce();
   const { updateQuantity, removeItem } = useCart();
   const name = pick(item.name);
   const href =
@@ -47,7 +48,7 @@ export default function CartLine({ item, onNavigate }) {
         {item.type === 'training' && <span className="cart-line-type">{t.cart.digital}</span>}
         {item.type === 'event' && <span className="cart-line-type">{t.cart.event}</span>}
       </div>
-      <bdi className="cart-line-price">{format(item.price * item.quantity, lang)}</bdi>
+      <bdi className="cart-line-price">{formatMoney(convert(item.price) * item.quantity, currency, lang)}</bdi>
       <div className="cart-line-controls">
         {item.type === 'product' ? (
           <QuantitySelector

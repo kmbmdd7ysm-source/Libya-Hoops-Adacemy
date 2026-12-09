@@ -970,7 +970,10 @@ export default function AccountPage() {
                 </div>
               )}
               {section === 'addresses' && (
+                <>
+                {returnTo === '/checkout' && <Link className="inline-link" to="/checkout">{pick({en:'Return to checkout',ar:'العودة إلى الدفع'})}</Link>}
                 <AddressesSection userId={auth.user.id} pick={pick} language={lang} />
+                </>
               )}{' '}
               {section === 'preferences' && (
                 <form onSubmit={save} className="account-form">

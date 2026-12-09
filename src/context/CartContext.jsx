@@ -11,8 +11,9 @@ import {
 import { STORAGE_KEYS } from '../config';
 import { trackEvent } from '../utils/analytics';
 import { useAuth } from './AuthContext';
-import { readScoped, writeScoped, createChannel } from '../services/sync/storage';
+import { writeScoped, createChannel } from '../services/sync/storage';
 import { cartRequiresPhysicalShipping } from '../utils/fulfillment';
+import { readCheckoutCart } from '../services/checkoutSession';
 const CartContext = createContext(null);
 function reducer(state, action) {
   switch (action.type) {
@@ -78,14 +79,14 @@ export function CartProvider({ children }) {
     scope = auth.user?.id || null;
   const [items, dispatch] = useReducer(reducer, []),
     [drawerOpen, setDrawerOpen] = useState(false);
-  const priorScope = useRef(Symbol('initial')),
+  const skipPersist = useRef(false),
     channel = useRef(null),
     ready = useRef(false);
   useEffect(() => {
     if (auth.loading) return;
     ready.current = false;
-    dispatch({ type: 'REPLACE', items: readScoped(STORAGE_KEYS.cart, scope, []) });
-    priorScope.current = scope;
+    dispatch({ type: 'REPLACE', items: readCheckoutCart(scope) });
+    skipPersist.current = true;
     ready.current = true;
   }, [scope, auth.loading]);
   useEffect(() => {
@@ -98,6 +99,7 @@ export function CartProvider({ children }) {
   }, [scope]);
   useEffect(() => {
     if (!ready.current) return;
+    if (skipPersist.current) { skipPersist.current = false; return; }
     writeScoped(STORAGE_KEYS.cart, scope, items);
     channel.current?.post('cart', items, { scope: scope || 'guest', version: Date.now() });
   }, [items, scope]);

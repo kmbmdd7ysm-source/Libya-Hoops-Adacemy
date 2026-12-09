@@ -60,8 +60,21 @@ export function mergeCart(local = [], cloud = [], catalogById) {
   }
   return { items: [...map.values()], notices };
 }
+// An account refresh replays snapshots of the same bag. A selected quantity or
+// training tier must only appear once when the local and remote copies overlap.
+export function mergeCartSnapshots(local = [], cloud = []) {
+  const lines = new Map();
+  for (const item of [...cloud, ...local]) {
+    if (!item?.key || !item?.id) continue;
+    const key = item.type === 'training' ? 'training:' + item.id : item.key;
+    lines.set(key, item);
+  }
+  return [...lines.values()];
+}
 export function reconcileState(local, cloud, options = {}) {
-  const cart = mergeCart(local.cart || [], cloud.cart || [], options.catalogById);
+  const cart = options.cartSnapshots
+    ? mergeCart(mergeCartSnapshots(local.cart, cloud.cart), [], options.catalogById)
+    : mergeCart(local.cart || [], cloud.cart || [], options.catalogById);
   return {
     state: {
       cart: cart.items,

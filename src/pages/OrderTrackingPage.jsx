@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { getMyOrders, lookupGuestOrder } from '../services/orders';
 import Seo from '../components/common/Seo';
-import PageHero from '../components/common/PageHero';
-import Breadcrumbs from '../components/common/Breadcrumbs';
 import OrderCard from '../components/account/OrderCard';
 
 export default function OrderTrackingPage() {
   const { t, pick } = useLanguage();
   const auth = useAuth();
   const navigate = useNavigate();
-  const [orderNumber, setOrderNumber] = useState('');
+  const location = useLocation();
+  const [orderNumber, setOrderNumber] = useState(location.state?.orderNumber || '');
   const [email, setEmail] = useState('');
   const [lookup, setLookup] = useState({ state: 'idle', order: null, error: null });
   const [ordersState, setOrdersState] = useState({ state: 'idle', orders: [], error: null });
@@ -32,7 +31,8 @@ export default function OrderTrackingPage() {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!orderNumber.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!orderNumber.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      event.currentTarget.elements.namedItem(!orderNumber.trim() ? 'orderNumber' : 'email')?.focus();
       setLookup({ state: 'invalid', order: null, error: null });
       return;
     }
@@ -58,15 +58,8 @@ export default function OrderTrackingPage() {
         path="/order-tracking"
         noindex
       />
-      <PageHero
-        label={t.orderTracking.label}
-        title={t.orderTracking.title}
-        description={t.orderTracking.sub}
-      />
-      <div className="container">
-        <Breadcrumbs items={[{ label: t.orderTracking.title }]} />
-      </div>
-      <section className="section">
+      <header className="container checkout-heading"><h1>{t.orderTracking.title}</h1></header>
+      <section className="tracking-section">
         <div className="container narrow order-destination">
           {auth.user && (
             <section aria-labelledby="my-orders-title">
@@ -122,7 +115,7 @@ export default function OrderTrackingPage() {
           )}
           <section aria-labelledby="guest-lookup-title">
             <h2 id="guest-lookup-title">
-              {pick({ en: 'Guest Order Lookup', ar: 'البحث عن طلب ضيف' })}
+              {pick({ en: 'Find your order', ar: 'ابحث عن طلبك' })}
             </h2>
             <p>
               {pick({
@@ -134,7 +127,7 @@ export default function OrderTrackingPage() {
               <label className="field">
                 <span>{t.orderTracking.orderNumber}</span>
                 <input
-                  value={orderNumber}
+                  name="orderNumber" dir="ltr" aria-invalid={lookup.state === 'invalid' && !orderNumber.trim()} value={orderNumber}
                   onChange={(event) => setOrderNumber(event.target.value)}
                   autoComplete="off"
                   required
@@ -144,7 +137,7 @@ export default function OrderTrackingPage() {
                 <span>{t.orderTracking.email}</span>
                 <input
                   type="email"
-                  value={email}
+                  name="email" dir="ltr" aria-invalid={lookup.state === 'invalid' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())} value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   autoComplete="email"
                   required
