@@ -21,7 +21,6 @@ export default function FavoritesPage() {
       <Seo title={pick({ en: 'Favorites', ar: 'المفضلة' })} path="/favorites" />
       <section className="section favorites-page">
         <div className="container">
-          <p className="section-label">LHA SHOP</p>
           <div className="page-title-row">
             <h1>{pick({ en: 'Favorites', ar: 'المفضلة' })}</h1>
             <span aria-live="polite">{savedCount}</span>
@@ -64,7 +63,7 @@ export default function FavoritesPage() {
               {savedProducts.length > 0 && (
                 <div className="product-grid">
                   {savedProducts.map((product) => (
-                    <ProductCard key={product.id} product={product} />
+                    <ProductCard savedList="favorites" key={product.id} product={product} />
                   ))}
                 </div>
               )}

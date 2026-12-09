@@ -3,7 +3,7 @@ import { categories } from '../../data/categories';
 import { allSizes, allColors } from '../../data/products';
 
 // Presentational filters. State + URL sync handled by ShopPage.
-export default function Filters({ filters, onChange, onClear }) {
+export default function Filters({ currency, filters, onChange, onClear }) {
   const { t, pick } = useLanguage();
   const activeCat = categories.find((c) => c.slug === filters.category);
   const subs = activeCat ? activeCat.subcategories : [];
@@ -113,13 +113,13 @@ export default function Filters({ filters, onChange, onClear }) {
       </fieldset>
 
       <fieldset className="filter-group">
-        <legend>{t.shop.priceRange}</legend>
+        <legend>{t.shop.priceRange} <bdi>({currency})</bdi></legend>
         <div className="price-range">
           <label>
             <span className="sr-only">{t.shop.min}</span>
             <input
               type="number"
-              inputMode="numeric"
+              inputMode="decimal" step="any"
               min="0"
               placeholder={t.shop.min}
               value={filters.priceMin}
@@ -131,7 +131,7 @@ export default function Filters({ filters, onChange, onClear }) {
             <span className="sr-only">{t.shop.max}</span>
             <input
               type="number"
-              inputMode="numeric"
+              inputMode="decimal" step="any"
               min="0"
               placeholder={t.shop.max}
               value={filters.priceMax}

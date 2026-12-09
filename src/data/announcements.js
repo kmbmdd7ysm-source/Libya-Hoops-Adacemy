@@ -15,7 +15,7 @@ export const announcementBar = {
     {
       en: 'New academy collection available.',
       ar: 'مجموعة الأكاديمية الجديدة متوفرة.',
-      link: '/shop?filter=new',
+      link: '/shop?new=1',
     },
     {
       en: 'Upcoming camp registration is live.',

@@ -1,3 +1,8 @@
+import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useCatalogInventory, stockOf } from '../hooks/useCatalogInventory';
+import { savedChoice, productLink, isUpcoming } from '../utils/catalog';
+import { getCategory } from '../data/categories';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useCompare } from '../context/CompareContext';
 import { products } from '../data/products';
@@ -14,15 +19,26 @@ export default function ComparePage() {
     { addItem } = useCart(),
     navigate = useNavigate(),
     location = useLocation();
+  const stock = useCatalogInventory();
+  const userId = useAuth()?.user?.id;
+  const [differences, setDifferences] = useState(false);
   const list = c.ids.map((id) => products.find((p) => p.id === id)).filter(Boolean);
   const rows = [
-    [pick({ en: 'Category', ar: 'الفئة' }), (p) => p.category],
+    [pick({ en: 'Category', ar: 'الفئة' }), (p) => pick(getCategory(p.category)?.name)],
     [pick({ en: 'Collection', ar: 'المجموعة' }), (p) => p.collection],
     [pick({ en: 'Colors', ar: 'الألوان' }), (p) => p.colors?.map((x) => pick(x.name)).join(', ')],
     [pick({ en: 'Sizes', ar: 'المقاسات' }), (p) => p.sizes?.join(', ')],
     [pick({ en: 'Material', ar: 'الخامة' }), (p) => pick(p.material)],
     [pick({ en: 'Fit', ar: 'القَصّة' }), (p) => pick(p.fit)],
-    [pick({ en: 'Availability', ar: 'التوفر' }), (p) => p.availability],
+    [
+      pick({ en: 'Availability', ar: 'التوفر' }),
+      (p) =>
+        isUpcoming(p)
+          ? pick({ en: 'Coming soon', ar: 'قريباً' })
+          : getCompareAction(p, stock).type === 'unavailable'
+            ? pick({ en: 'Sold out', ar: 'نفدت الكمية' })
+            : pick({ en: 'In stock', ar: 'متوفر' }),
+    ],
     [pick({ en: 'Features', ar: 'المزايا' }), (p) => (pick(p.features) || []).join(' · ')],
   ];
   return (
@@ -32,7 +48,6 @@ export default function ComparePage() {
         <div className="container">
           <div className="compare-head">
             <div>
-              <p className="section-label">LHA SHOP</p>
               <h1>{pick({ en: 'Compare products', ar: 'مقارنة المنتجات' })}</h1>
             </div>
             {list.length > 0 && (
@@ -41,6 +56,16 @@ export default function ComparePage() {
               </button>
             )}
           </div>
+          {list.length > 1 && (
+            <label className="compare-differences">
+              <input
+                type="checkbox"
+                checked={differences}
+                onChange={(e) => setDifferences(e.target.checked)}
+              />
+              {pick({ en: 'Show differences only', ar: 'عرض الاختلافات فقط' })}
+            </label>
+          )}
           {!list.length ? (
             <div className="empty-state">
               <h2>{pick({ en: 'No products selected', ar: 'لم تختر منتجات' })}</h2>
@@ -61,72 +86,85 @@ export default function ComparePage() {
                 <thead>
                   <tr>
                     <th>{pick({ en: 'Product', ar: 'المنتج' })}</th>
-                    {list.map((p) => (
-                      <th key={p.id}>
-                        <button
-                          className="compare-remove"
-                          onClick={() => c.remove(p.id)}
-                          aria-label={pick({
-                            en: `Remove ${pick(p.name)} from comparison`,
-                            ar: `إزالة ${pick(p.name)} من المقارنة`,
-                          })}
-                        >
-                          <Icon name="close" size={20} />
-                        </button>
-                        <SmartImage
-                          src={p.image}
-                          alt={pick(p.name)}
-                          width={1000}
-                          height={1250}
-                          sizes="(min-width: 900px) 260px, 62vw"
-                        />
-                        <Link to={`/products/${p.slug}`}>{pick(p.name)}</Link>
-                        <Price amount={p.price} compareAt={p.compareAt} />
-                        {(() => {
-                          const action = getCompareAction(p);
-                          const label =
-                            action.type === 'choose-options'
-                              ? pick({ en: 'Choose options', ar: 'اختر الخيارات' })
-                              : action.type === 'unavailable'
-                                ? pick({ en: 'Unavailable', ar: 'غير متوفر' })
-                                : pick({ en: 'Add to cart', ar: 'أضف إلى السلة' });
-                          return (
-                            <button
-                              className="btn-primary"
-                              disabled={action.type === 'unavailable'}
-                              aria-label={`${label}: ${pick(p.name)}`}
-                              onClick={() => {
-                                if (action.type === 'choose-options') {
-                                  navigate(`/products/${p.slug}`, {
-                                    state: { from: location.pathname, compareIds: c.ids },
+                    {list.map((p) => {
+                      const choice = savedChoice('compare', p.id, userId);
+                      const color = p.colors.find((v) => v.key === choice.color);
+                      const image = color?.image || p.image;
+                      const to = productLink(p, color?.key, choice.size);
+                      return (
+                        <th key={p.id}>
+                          <button
+                            className="compare-remove"
+                            onClick={() => c.remove(p.id)}
+                            aria-label={pick({
+                              en: `Remove ${pick(p.name)} from comparison`,
+                              ar: `إزالة ${pick(p.name)} من المقارنة`,
+                            })}
+                          >
+                            <Icon name="close" size={20} />
+                          </button>
+                          <SmartImage
+                            src={image}
+                            alt={pick(p.name)}
+                            width={1000}
+                            height={1250}
+                            sizes="(min-width: 900px) 260px, 62vw"
+                          />
+                          <Link to={to}>{pick(p.name)}</Link>
+                          {color && <span className="catalog-color-name">{pick(color.name)}</span>}
+                          {isUpcoming(p) ? (
+                            <span>{pick({ en: 'Coming soon', ar: 'قريباً' })}</span>
+                          ) : (
+                            <Price amount={p.price} compareAt={p.compareAt} />
+                          )}
+                          {(() => {
+                            const action = getCompareAction(p, stock);
+                            const label =
+                              action.type === 'choose-options'
+                                ? pick({ en: 'Choose options', ar: 'اختر الخيارات' })
+                                : action.type === 'unavailable'
+                                  ? pick({ en: 'Unavailable', ar: 'غير متوفر' })
+                                  : pick({ en: 'Add to bag', ar: 'أضف للحقيبة' });
+                            return (
+                              <button
+                                className="btn-primary"
+                                disabled={action.type === 'unavailable'}
+                                aria-label={`${label}: ${pick(p.name)}`}
+                                onClick={() => {
+                                  if (action.type === 'choose-options') {
+                                    navigate(to, {
+                                      state: { from: location.pathname, compareIds: c.ids },
+                                    });
+                                    return;
+                                  }
+                                  const v = action.variant;
+                                  if (!v) return;
+                                  addItem({
+                                    key: cartKey('product', p.id, `${v.color}-${v.size}`),
+                                    type: 'product',
+                                    id: p.id,
+                                    slug: p.slug,
+                                    name: p.name,
+                                    image,
+                                    colorName: p.colors.find((vColor) => vColor.key === v.color)
+                                      ?.name,
+                                    price: p.price,
+                                    size: v.size,
+                                    color: v.color,
+                                    sku: v.sku,
+                                    maxStock: stockOf(v, stock),
+                                    href: productLink(p, v.color, v.size),
+                                    quantity: 1,
                                   });
-                                  return;
-                                }
-                                const v = action.variant;
-                                if (!v) return;
-                                addItem({
-                                  key: cartKey('product', p.id, `${v.color}-${v.size}`),
-                                  type: 'product',
-                                  id: p.id,
-                                  slug: p.slug,
-                                  name: p.name,
-                                  image: p.image,
-                                  price: p.price,
-                                  size: v.size,
-                                  color: v.color,
-                                  sku: v.sku,
-                                  maxStock: v.stock,
-                                  href: `/products/${p.slug}`,
-                                  quantity: 1,
-                                });
-                              }}
-                            >
-                              {label}
-                            </button>
-                          );
-                        })()}
-                      </th>
-                    ))}
+                                }}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })()}
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody>
@@ -134,6 +172,7 @@ export default function ComparePage() {
                     const vals = list.map(get);
                     if (vals.every((v) => !v)) return null;
                     const diff = new Set(vals.map((v) => JSON.stringify(v))).size > 1;
+                    if (list.length > 1 && differences && !diff) return null;
                     return (
                       <tr className={diff ? 'is-different' : ''} key={label}>
                         <th>{label}</th>

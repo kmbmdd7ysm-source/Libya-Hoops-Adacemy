@@ -1,5 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCatalogParams } from '../hooks/useCatalogParams';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
@@ -9,28 +9,33 @@ import EventCard from '../components/events/EventCard';
 import TrainingCard from '../components/training/TrainingCard';
 import CoachCard from '../components/coaches/CoachCard';
 import EmptyState from '../components/common/EmptyState';
-import { searchSite, searchFacets, searchColorLabels } from '../utils/search';
+import { searchSite, searchFacets, searchColorLabels, searchColor } from '../utils/search';
 export default function SearchPage() {
-  const { t, pick, lang } = useLanguage(),
-    [params, setParams] = useSearchParams(),
-    [query, setQuery] = useState(params.get('q') || ''),
-    [types, setTypes] = useState([]),
-    [colors, setColors] = useState([]),
-    [ages, setAges] = useState([]);
-  useEffect(() => setQuery(params.get('q') || ''), [params]);
-  const R = useMemo(
-      () => searchSite(query, 999, { types, colors, ages }),
-      [query, types, colors, ages],
-    ),
-    toggle = (v, set) => set((a) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v])),
-    L = {
-      products: lang === 'ar' ? 'الملابس والمنتجات' : 'Products',
-      programs: t.search.programs,
-      events: t.search.events,
-      training: t.search.training,
-      coaches: t.search.coaches,
-      pages: t.search.pages,
-    };
+  const { t, pick, lang } = useLanguage();
+  const [params, setParams] = useCatalogParams();
+  const query = params.get('q') || '';
+  const types = params.getAll('type');
+  const colors = params.getAll('color');
+  const ages = params.getAll('age');
+  const R = searchSite(query, 999, { types, colors, ages });
+  function update(mutate) {
+    const next = new URLSearchParams(params);
+    mutate(next);
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
+  const toggle = (key, value) =>
+    update((next) => {
+      if (next.getAll(key).includes(value)) next.delete(key, value);
+      else next.append(key, value);
+    });
+  const L = {
+    products: lang === 'ar' ? 'الملابس والمنتجات' : 'Products',
+    programs: t.search.programs,
+    events: t.search.events,
+    training: t.search.training,
+    coaches: t.search.coaches,
+    pages: t.search.pages,
+  };
   return (
     <>
       <Seo title={t.search.title} description={t.search.title} path="/search" noindex />
@@ -39,13 +44,15 @@ export default function SearchPage() {
           className="search-page-form"
           onSubmit={(e) => {
             e.preventDefault();
-            setParams(query.trim() ? { q: query.trim() } : {});
+            update((next) => (query.trim() ? next.set('q', query.trim()) : next.delete('q')));
           }}
         >
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) =>
+              update((next) => (e.target.value ? next.set('q', e.target.value) : next.delete('q')))
+            }
             placeholder={t.search.placeholder}
             aria-label={t.search.placeholder}
           />
@@ -61,9 +68,7 @@ export default function SearchPage() {
                 type="button"
                 disabled={!types.length && !colors.length && !ages.length}
                 onClick={() => {
-                  setTypes([]);
-                  setColors([]);
-                  setAges([]);
+                  update((next) => ['type', 'color', 'age'].forEach((key) => next.delete(key)));
                 }}
               >
                 {t.common.clearAll}
@@ -73,7 +78,7 @@ export default function SearchPage() {
               title={lang === 'ar' ? 'القسم' : 'Category'}
               vals={searchFacets.types}
               active={types}
-              toggle={(v) => toggle(v, setTypes)}
+              toggle={(v) => toggle('type', v)}
               labels={L}
             />
             <Facet
@@ -81,14 +86,16 @@ export default function SearchPage() {
               vals={searchFacets.ages}
               labels={{ 'All ages': pick({ en: 'All ages', ar: 'كل الأعمار' }) }}
               active={ages}
-              toggle={(v) => toggle(v, setAges)}
+              toggle={(v) => toggle('age', v)}
             />
             <Facet
               title={lang === 'ar' ? 'اللون' : 'Color'}
               vals={searchFacets.colors}
-              labels={Object.fromEntries(searchFacets.colors.map((color) => [color, pick(searchColorLabels[color])]))}
+              labels={Object.fromEntries(
+                searchFacets.colors.map((color) => [color, pick(searchColorLabels[color])]),
+              )}
               active={colors}
-              toggle={(v) => toggle(v, setColors)}
+              toggle={(v) => toggle('color', v)}
             />
           </aside>
           <div className="search-result-column">
@@ -105,7 +112,16 @@ export default function SearchPage() {
                   <G title={t.search.products}>
                     <div className="product-grid">
                       {R.products.map((x) => (
-                        <ProductCard key={x.id} product={x} />
+                        <ProductCard
+                          key={x.id}
+                          product={x}
+                          displayColor={searchColor(x, query, colors)?.key}
+                          choices={
+                            colors.length
+                              ? x.colors.filter((c) => colors.includes(c.name.en))
+                              : x.colors
+                          }
+                        />
                       ))}
                     </div>
                   </G>

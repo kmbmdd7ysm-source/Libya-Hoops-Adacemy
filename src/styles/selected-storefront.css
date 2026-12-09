@@ -122,8 +122,6 @@ html[lang='ar'] .product-info .product-title { line-height: 1.4; letter-spacing:
 .product-card .product-card-name,.training-card .training-card-title { font-size:clamp(1.0625rem,1.3vw,1.375rem); line-height:1.35; overflow-wrap:anywhere; }
 .product-card .product-card-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
 .tile-colors { display:flex; flex-wrap:wrap; }
-.tile-colors a { display:grid; place-items:center; min-width:44px; min-height:44px; }
-.tile-colors a span { width:14px; height:14px; border-radius:50%; box-shadow:0 0 0 1px #888; }
 .product-tile-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 6px; border-block-start:1px solid #ddd; margin-top:8px; }
 .product-card .product-tile-actions .compare-btn,.product-card .tile-choose { position:static; display:inline-flex; align-items:center; justify-content:center; background:transparent; border:0; box-shadow:none; color:inherit; min-height:44px; padding:0; }
 .product-tile-actions .tile-choose { order:-1; text-align:start; font:inherit; font-weight:600; font-size:.9375rem; text-decoration:underline; text-underline-offset:.25em; }
@@ -136,3 +134,33 @@ html[lang='ar'] .product-info .product-title { line-height: 1.4; letter-spacing:
 
 [dir=rtl] :is(.home-v2-path-action,.home-v2-gear-tile-link) svg { transform:scaleX(-1); }
 .shop-main .product-card { border:0 !important; box-shadow:none; }
+
+/* Catalog photography, variant controls and applied selections. */
+.catalog-tile .product-card-media { aspect-ratio: 4/5; background: #eeede9; }
+.catalog-tile .product-card-media > a { display: block; width: 100%; height: 100%; }
+.catalog-tile .product-card-media img { object-fit: contain; mix-blend-mode: multiply; }
+.catalog-tile .product-card-body { display: flex; flex: 1; flex-direction: column; align-items: stretch; }
+.catalog-tile .product-card-name { text-wrap: pretty; }
+.catalog-tile .product-card-meta { margin-block: 4px 0; }
+.catalog-color-name { display: block; color: #565650; font-size: .875rem; line-height: 1.55; }
+.tile-colors button { display: grid; place-items: center; min-width: 44px; min-height: 44px; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.tile-colors button span { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1px #888; }
+.tile-colors button[aria-pressed=true] span { outline: 1.5px solid currentColor; outline-offset: 3px; }
+.catalog-tile .product-tile-actions { margin-block-start: auto; }
+.catalog-tile .product-tile-actions button:disabled { opacity: .48; cursor: default; }
+.catalog-applied { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block-end: 14px; }
+.catalog-applied button, .compare-differences { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: #292924; font: inherit; font-size: .9375rem; }
+.catalog-applied button { background: none; cursor: pointer; border: 0; padding: 0 6px; }
+.catalog-applied bdi { text-decoration: underline; text-underline-offset: .25em; }
+.compare-differences { margin-block-end: 16px; cursor: pointer; }
+.size-guide-note { margin-block: 0 14px; }
+.size-table tr[aria-current=true] { background: #e6e6df; font-weight: 700; }
+@media (max-width: 999px) {
+  .shop-main .mobile-filter-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; margin-block: 12px 4px; border-block: 1px solid #ccc; }
+  .shop-main .mobile-filter-pills button { justify-content: center; min-height: 48px; background: transparent; border: 0; border-radius: 0; }
+  .shop-main .mobile-filter-pills button + button { border-inline-start: 1px solid #ccc; }
+}
+
+.guide-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 16px; }
+.guide-picker select { min-height: 44px; padding-inline: 12px; color: inherit; background: white; border: 1px solid #aaa; font: inherit; }
+.catalog-tile .price-now, .catalog-tile .price-was { white-space: nowrap; }

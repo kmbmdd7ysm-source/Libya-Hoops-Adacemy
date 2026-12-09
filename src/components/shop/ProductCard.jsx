@@ -1,19 +1,28 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { useCatalogInventory, stockOf } from '../../hooks/useCatalogInventory';
+import { productLink, savedChoice, rememberChoice, isUpcoming } from '../../utils/catalog';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCart, cartKey } from '../../context/CartContext';
 import { useWishlist } from '../../hooks/useWishlist';
-import { isLowStock } from '../../data/products';
 import SmartImage from '../common/SmartImage';
 import Price from '../common/Price';
 import Badge from '../common/Badge';
 import { useCompare } from '../../context/CompareContext';
 import Icon from '../icons/Icon';
 
+// A history entry keeps its swatch previews when the customer returns to that grid.
+const previews = new Map();
+
 export default function ProductCard({
   product,
   eager = false,
   displayColor = null,
   editorial = false,
+  choices = product.colors,
+  preferredSize = '',
+  savedList,
 }) {
   const { t, pick } = useLanguage();
   const navigate = useNavigate();
@@ -21,10 +30,34 @@ export default function ProductCard({
   const { addItem } = useCart();
   const { has, toggle } = useWishlist();
   const compare = useCompare();
-  const comingSoon = product.available === false || product.comingSoon === true;
-  const soldOut = product.availability === 'sold-out';
+  const userId = useAuth()?.user?.id;
+  const inventory = useCatalogInventory(!editorial);
+  const remembered = savedList ? savedChoice(savedList, product.id, userId) : {};
+  const initialColor = displayColor || remembered.color;
+  const entryKey = useLocation().key;
+  const cardId = `${product.id}-${displayColor || 'default'}`;
+  const previewKey = `${userId || 'guest'}:${entryKey}:${cardId}`;
+  const [localChoice, setLocalChoice] = useState(null);
+  const selection = localChoice?.key === previewKey ? localChoice : previews.get(previewKey);
+  function selectColor(nextColor) {
+    const choice = { key: previewKey, initial: initialColor, color: nextColor };
+    previews.set(previewKey, choice);
+    if (previews.size > 200) previews.delete(previews.keys().next().value);
+    setLocalChoice(choice);
+  }
+  const requestedColor = selection?.initial === initialColor ? selection?.color : initialColor;
+  const cardColor = choices.find((c) => c.key === requestedColor) || choices[0];
+  const color = cardColor?.key;
+  const requestedSize = preferredSize || (color === remembered.color ? remembered.size : '');
+  const variants = product.variants.filter((v) => v.color === color);
+  const size = variants.find((v) => v.size === requestedSize && stockOf(v, inventory) > 0)?.size;
+  const comingSoon = isUpcoming(product);
+  const soldOut = !variants.some((v) => stockOf(v, inventory) > 0);
+  const compareFull = !compare.has(product.id) && compare.count >= compare.max;
+
   const onSale = product.compareAt && product.compareAt > product.price;
-  const low = isLowStock(product);
+  const units = variants.reduce((sum, v) => sum + stockOf(v, inventory), 0);
+  const low = units > 0 && units <= (product.lowStockThreshold || 3);
   const badges = [
     [comingSoon, 'limited', pick({ en: 'Coming soon', ar: 'قريباً' })],
     [soldOut, 'sold', t.badge.soldOut],
@@ -34,8 +67,7 @@ export default function ProductCard({
     [product.bestSeller, 'best', t.badge.best],
   ];
   const badge = badges.find(([visible]) => visible);
-  const to = `/products/${product.slug}${displayColor ? `?color=${displayColor}` : ''}`;
-  const cardColor = product.colors.find((c) => c.key === displayColor);
+  const to = productLink(product, color, size);
   const cardImage = cardColor?.image || product.image;
 
   const quickAdd = () => {
@@ -44,7 +76,7 @@ export default function ProductCard({
       navigate(to);
       return;
     }
-    const variant = product.variants.find((v) => v.stock > 0);
+    const variant = variants.find((v) => stockOf(v, inventory) > 0);
     if (!variant) return;
     addItem({
       key: cartKey('product', product.id, `${variant.color}-${variant.size}`),
@@ -57,16 +89,25 @@ export default function ProductCard({
       size: variant.size,
       color: variant.color,
       sku: variant.sku,
-      maxStock: variant.stock,
-      href: to,
+      maxStock: stockOf(variant, inventory),
+      colorName: cardColor?.name,
+      href: productLink(product, variant.color, variant.size),
       quantity: 1,
     });
   };
 
   return (
-    <article className="product-card">
+    <article
+      className={editorial ? 'product-card' : 'product-card catalog-tile'}
+      data-color={color}
+      data-catalog-entry={cardId}
+    >
       <div className="product-card-media">
-        <Link to={to} aria-label={pick(product.name)}>
+        <Link
+          to={to}
+          data-catalog-link="photo"
+          aria-label={[pick(product.name), pick(cardColor?.name)].filter(Boolean).join(' · ')}
+        >
           <SmartImage
             src={cardImage}
             alt={pick(product.alt)}
@@ -76,7 +117,7 @@ export default function ProductCard({
             className="product-card-img product-card-img--main"
             eager={eager}
           />
-          {product.hoverImage && (
+          {product.colors.length === 1 && product.hoverImage && (
             <SmartImage
               src={product.hoverImage}
               alt=""
@@ -95,7 +136,10 @@ export default function ProductCard({
         <button
           type="button"
           className={`wishlist-btn${has(product.id) ? ' active' : ''}`}
-          onClick={() => toggle(product.id)}
+          onClick={() => {
+            if (!has(product.id)) rememberChoice('favorites', product.id, userId, color, size);
+            toggle(product.id);
+          }}
           aria-pressed={has(product.id)}
           aria-label={has(product.id) ? t.a11y.removeWishlist : t.a11y.addWishlist}
         >
@@ -103,39 +147,59 @@ export default function ProductCard({
         </button>
       </div>
       <div className="product-card-body">
-        <Link to={to} className="product-card-name">
+        <Link to={to} className="product-card-name" data-catalog-link="name">
           {pick(product.name)}
         </Link>
         <div className="product-card-meta">
           {!comingSoon && <Price amount={product.price} compareAt={product.compareAt} size="sm" />}
-          {product.colors.length > 1 && (
-            <div className="tile-colors">
-              {product.colors.map((color) => (
-                <Link
-                  key={color.key}
-                  to={`/products/${product.slug}?color=${encodeURIComponent(color.key)}`}
-                  aria-label={`${pick(product.name)} · ${pick(color.name)}`}
-                  title={pick(color.name)}
-                >
-                  <span style={{ background: color.hex }} />
-                </Link>
-              ))}
-            </div>
-          )}
         </div>
+        {!editorial && cardColor && (
+          <span className="catalog-color-name">{pick(cardColor.name)}</span>
+        )}
+        {choices.length > 1 && (
+          <div className="tile-colors" role="group" aria-label={t.common.color}>
+            {choices.map((choice) => (
+              <button
+                key={choice.key}
+                type="button"
+                onClick={() => selectColor(choice.key)}
+                aria-pressed={color === choice.key}
+                aria-label={pick(choice.name)}
+                title={pick(choice.name)}
+              >
+                <span style={{ background: choice.hex }} />
+              </button>
+            ))}
+          </div>
+        )}
         {!editorial && (
           <div className="product-tile-actions">
             <button
               type="button"
               className={`compare-btn${compare.has(product.id) ? ' active' : ''}`}
-              onClick={() => compare.toggle(product.id)}
+              disabled={compareFull}
+              title={
+                compareFull
+                  ? pick({ en: 'Comparison is full', ar: 'قائمة المقارنة ممتلئة' })
+                  : undefined
+              }
+              onClick={() => {
+                if (!compare.has(product.id))
+                  rememberChoice('compare', product.id, userId, color, size);
+                compare.toggle(product.id);
+              }}
               aria-pressed={compare.has(product.id)}
               aria-label={pick({ en: 'Compare product', ar: 'قارن المنتج' })}
             >
               <Icon name="compare" />
             </button>
             {!comingSoon && !soldOut && (
-              <button type="button" className="tile-choose" onClick={quickAdd}>
+              <button
+                type="button"
+                className="tile-choose"
+                data-catalog-link="choose"
+                onClick={quickAdd}
+              >
                 {needsSelection
                   ? pick({ en: 'Choose options', ar: 'اختار الخيارات' })
                   : t.common.quickAdd}

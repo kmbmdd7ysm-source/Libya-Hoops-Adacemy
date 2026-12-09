@@ -5,7 +5,7 @@ import { useRecentlyViewed } from '../../hooks/useRecentlyViewed';
 import { useWishlist } from '../../hooks/useWishlist';
 import { useCart } from '../../context/CartContext';
 import { useLanguage } from '../../context/LanguageContext';
-export default function Recommendations({ current }) {
+export default function Recommendations({ current, excludedIds = [] }) {
   const { ids } = useRecentlyViewed(),
     w = useWishlist(),
     { items } = useCart(),
@@ -15,7 +15,7 @@ export default function Recommendations({ current }) {
     recent: ids,
     wishlist: w.ids || [],
     cart: items,
-  }).slice(0, 4);
+  }).filter((item) => !excludedIds.includes(item.id)).slice(0, 4);
   if (!list.length) return null;
   return (
     <section className="section section--muted">

@@ -19,8 +19,8 @@ export const desktopNav = mainNav.filter((item) => item.key !== 'home');
 export const megaMenu = {
   featured: [
     { to: '/shop', key: 'shopAll' },
-    { to: '/shop?filter=new', key: 'newArrivals' },
-    { to: '/shop?filter=best', key: 'bestSellers' },
+    { to: '/shop?new=1', key: 'newArrivals' },
+    { to: '/shop?best=1', key: 'bestSellers' },
     { to: '/shop?filter=essentials', key: 'essentials' },
     { to: '/shop?filter=training', key: 'trainingGear' },
     { to: '/size-guide', key: 'sizeGuide' },

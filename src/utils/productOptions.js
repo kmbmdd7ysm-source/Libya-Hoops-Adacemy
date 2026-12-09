@@ -1,13 +1,18 @@
-export function getPurchasableVariants(product) {
-  return (product?.variants || []).filter((variant) => Number(variant.stock) > 0);
+import { isUpcoming } from './catalog';
+import { stockOf } from '../hooks/useCatalogInventory';
+
+export function getPurchasableVariants(product, inventory) {
+  if (!product || isUpcoming(product) || (!inventory && product.availability === 'sold-out'))
+    return [];
+  return (product?.variants || []).filter((variant) => stockOf(variant, inventory) > 0);
 }
 
-export function getCompareAction(product) {
-  const available = getPurchasableVariants(product);
+export function getCompareAction(product, inventory) {
+  const available = getPurchasableVariants(product, inventory);
   if (!available.length) return { type: 'unavailable', variant: null };
 
-  const sizes = new Set(available.map((variant) => variant.size).filter(Boolean));
-  const colors = new Set(available.map((variant) => variant.color).filter(Boolean));
+  const sizes = new Set((product.variants || []).map((variant) => variant.size).filter(Boolean));
+  const colors = new Set((product.variants || []).map((variant) => variant.color).filter(Boolean));
   const requiresChoice = sizes.size > 1 || colors.size > 1;
 
   return requiresChoice

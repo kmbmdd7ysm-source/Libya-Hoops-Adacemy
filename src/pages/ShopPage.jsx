@@ -1,6 +1,7 @@
-import { useMemo, useState, useCallback, useEffect, useRef } from 'react';
+import { useCatalogParams } from '../hooks/useCatalogParams';
+import { useMemo, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { SITE } from '../config';
 import Seo from '../components/common/Seo';
@@ -16,17 +17,46 @@ import { allSizes, allColors } from '../data/products';
 import { SORT_OPTIONS } from '../components/shop/SortSelect';
 import Icon from '../components/icons/Icon';
 
-const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
+import { useCommerce } from '../context/CommerceContext';
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import { useCatalogInventory } from '../hooks/useCatalogInventory';
+import { convertPrice, formatMoney } from '../services/money';
+import { catalogCards } from '../utils/catalog';
+
+const validBound = (raw) => (raw && Number.isFinite(Number(raw)) && Number(raw) >= 0 ? raw : '');
 
 export default function ShopPage() {
   const { category, subcategory } = useParams();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useCatalogParams();
   const navigate = useNavigate();
-  const { t, pick } = useLanguage();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { t, pick, lang } = useLanguage();
+  const { currency, usdToLydRate } = useCommerce();
+  const hasRange = params.has('min') || params.has('max');
+  const priceCurrency = hasRange
+    ? params.get('priceCurrency') === 'LYD'
+      ? 'LYD'
+      : 'USD'
+    : currency;
+  const formatBound = (value) => formatMoney(Number(value), priceCurrency, lang);
+  const preset = (value) =>
+    priceCurrency === 'LYD' && usdToLydRate
+      ? convertPrice(value, 'USD', 'LYD', usdToLydRate)
+      : value;
+  const filterPrice = useCallback(
+    (value) =>
+      priceCurrency === 'USD'
+        ? value
+        : usdToLydRate
+          ? convertPrice(value, 'USD', 'LYD', usdToLydRate)
+          : null,
+    [priceCurrency, usdToLydRate],
+  );
+  const stock = useCatalogInventory();
+  const location = useLocation();
+  const mobileOpen = location.state?.catalogSheet === 'filter';
   const [mobileGroup, setMobileGroup] = useState('');
   const [mobileDraft, setMobileDraft] = useState(null);
-  const [sortOpen, setSortOpen] = useState(false);
+  const sortOpen = location.state?.catalogSheet === 'sort';
   const filterTriggerRef = useRef(null);
   const sortTriggerRef = useRef(null);
   const filterPanelRef = useRef(null);
@@ -42,99 +72,36 @@ export default function ShopPage() {
       subcategory: subcategory || '',
       sizes: params.getAll('size'),
       colors: params.getAll('color'),
-      priceMin: params.get('min') || '',
-      priceMax: params.get('max') || '',
+      priceMin: validBound(params.get('min')),
+      priceMax: validBound(params.get('max')),
       inStock: params.get('instock') === '1',
-      newOnly: params.get('new') === '1',
-      bestOnly: params.get('best') === '1',
+      newOnly: params.get('new') === '1' || params.get('filter') === 'new',
+      bestOnly: params.get('best') === '1' || params.get('filter') === 'best',
+      collection: params.get('filter') || '',
       q: params.get('q') || '',
     }),
     [category, subcategory, params],
   );
 
-  const sort = params.get('sort') || 'featured';
+  const sort = SORT_OPTIONS.includes(params.get('sort')) ? params.get('sort') : 'featured';
 
-  const closeSheets = useCallback(
-    (restoreFocus = true) => {
-      const wasFilterOpen = mobileOpen;
-      const wasSortOpen = sortOpen;
-      setMobileOpen(false);
-      setSortOpen(false);
-      if (restoreFocus) {
-        requestAnimationFrame(() => {
-          if (wasFilterOpen) filterTriggerRef.current?.focus();
-          if (wasSortOpen) sortTriggerRef.current?.focus();
-        });
-      }
-    },
-    [mobileOpen, sortOpen],
-  );
-
-  const openSheet = useCallback(
-    (kind, group = '') => {
-      if (kind === 'filter') {
-        setMobileDraft({
-          sizes: [...filters.sizes],
-          colors: [...filters.colors],
-          priceMin: filters.priceMin,
-          priceMax: filters.priceMax,
-          inStock: filters.inStock,
-          newOnly: filters.newOnly,
-          bestOnly: filters.bestOnly,
-        });
-        setMobileGroup(group);
-        setMobileOpen(true);
-        setSortOpen(false);
-      } else {
-        setSortOpen(true);
-        setMobileOpen(false);
-      }
-    },
-    [filters],
-  );
-
-  useEffect(() => {
-    const open = mobileOpen || sortOpen;
-    if (!open) return undefined;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const panel = mobileOpen ? filterPanelRef.current : sortPanelRef.current;
-    const focusable = () => [
-      ...(panel?.querySelectorAll(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]',
-      ) || []),
-    ];
-    requestAnimationFrame(() => focusable()[0]?.focus());
-    const onKey = (event) => {
-      if (event.key === 'Escape') {
-        closeSheets();
-        return;
-      }
-      if (event.key === 'Tab') {
-        const items = focusable();
-        if (!items.length) return;
-        const first = items[0];
-        const last = items.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [mobileOpen, sortOpen, closeSheets]);
+  const closeSheets = () => navigate(-1);
+  useDialogFocus(mobileOpen, filterPanelRef, closeSheets, { trigger: filterTriggerRef });
+  useDialogFocus(sortOpen, sortPanelRef, closeSheets, { trigger: sortTriggerRef });
+  function openSheet(kind, group = '') {
+    setMobileDraft({});
+    setMobileGroup(group);
+    navigate(location.pathname + location.search, {
+      state: { ...location.state, catalogSheet: kind },
+      preventScrollReset: true,
+    });
+  }
 
   const updateParams = useCallback(
     (mutate) => {
       const next = new URLSearchParams(params);
       mutate(next);
+      if (!next.has('min') && !next.has('max')) next.delete('priceCurrency');
       setParams(next, { replace: true, preventScrollReset: true });
     },
     [params, setParams],
@@ -161,94 +128,69 @@ export default function ShopPage() {
       }
       updateParams((p) => {
         Object.entries(patch).forEach(([k, v]) => {
-          if (k === 'sizes' || k === 'colors') {
+          if (k === 'reset') {
+            p.delete('filter');
+            p.delete('q');
+          } else if (k === 'sizes' || k === 'colors') {
             const key = k === 'sizes' ? 'size' : 'color';
             p.delete(key);
             v.forEach((val) => p.append(key, val));
           } else if (k === 'priceMin') {
-            v ? p.set('min', v) : p.delete('min');
+            validBound(v) ? p.set('min', v) : p.delete('min');
+            if (v && priceCurrency === 'LYD') p.set('priceCurrency', 'LYD');
           } else if (k === 'priceMax') {
-            v ? p.set('max', v) : p.delete('max');
+            validBound(v) ? p.set('max', v) : p.delete('max');
+            if (v && priceCurrency === 'LYD') p.set('priceCurrency', 'LYD');
           } else if (k === 'inStock') {
             v ? p.set('instock', '1') : p.delete('instock');
           } else if (k === 'newOnly') {
+            if (p.get('filter') === 'new') p.delete('filter');
             v ? p.set('new', '1') : p.delete('new');
           } else if (k === 'bestOnly') {
+            if (p.get('filter') === 'best') p.delete('filter');
             v ? p.set('best', '1') : p.delete('best');
           }
         });
       });
     },
-    [filters, params, navigate, updateParams],
+    [filters, params, navigate, updateParams, priceCurrency],
   );
 
-  const onClear = useCallback(() => navigate('/shop'), [navigate]);
-
-  const filterProducts = useCallback(
-    (activeFilters) => {
-      const min = num(activeFilters.priceMin);
-      const max = num(activeFilters.priceMax);
-      const q = activeFilters.q.trim().toLowerCase();
-      return products.filter((p) => {
-        if (activeFilters.category) {
-          const sharedSocks = p.subcategory === 'socks' &&
-            (activeFilters.category === 'clothing' || activeFilters.category === 'accessories');
-          if (!sharedSocks && p.category !== activeFilters.category) return false;
-        }
-        if (activeFilters.subcategory && p.subcategory !== activeFilters.subcategory) return false;
-        if (activeFilters.sizes.length && !p.sizes.some((s) => activeFilters.sizes.includes(s)))
-          return false;
-        if (
-          activeFilters.colors.length &&
-          !p.colors.some((c) => activeFilters.colors.includes(c.key))
-        )
-          return false;
-        if (min != null && p.price < min) return false;
-        if (max != null && p.price > max) return false;
-        if (activeFilters.inStock && p.availability !== 'in-stock') return false;
-        if (activeFilters.newOnly && !p.newArrival) return false;
-        if (activeFilters.bestOnly && !p.bestSeller) return false;
-        if (q) {
-          const hay = `${pick(p.name)} ${pick(p.description)}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-    },
-    [pick],
+  const filterKeys = ['size', 'color', 'min', 'max', 'new', 'best', 'instock', 'q', 'filter'];
+  const onClear = () => updateParams((next) => filterKeys.forEach((key) => next.delete(key)));
+  const filtered = useMemo(
+    () => catalogCards(products, filters, sort, pick, stock, filterPrice),
+    [filters, sort, pick, stock, filterPrice],
   );
-
-  const filtered = useMemo(() => {
-    let list = filterProducts(filters);
-    const byName = (a, b) => pick(a.name).localeCompare(pick(b.name));
-    switch (sort) {
-      case 'price-asc':
-        list = [...list].sort((a, b) => a.price - b.price);
-        break;
-      case 'price-desc':
-        list = [...list].sort((a, b) => b.price - a.price);
-        break;
-      case 'name-asc':
-        list = [...list].sort(byName);
-        break;
-      case 'name-desc':
-        list = [...list].sort((a, b) => byName(b, a));
-        break;
-      case 'newest':
-        list = [...list].sort((a, b) => Number(b.newArrival) - Number(a.newArrival));
-        break;
-      default:
-        list = [...list].sort((a, b) => Number(b.featured) - Number(a.featured));
-    }
-    return list;
-  }, [filters, sort, pick, filterProducts]);
-
-  const mobilePreviewFilters = mobileDraft ? { ...filters, ...mobileDraft } : filters;
-  const mobilePreviewCount = useMemo(
-    () => filterProducts(mobilePreviewFilters).length,
-    [filterProducts, mobilePreviewFilters],
-  );
-
+  const mobilePreviewFilters = { ...filters, ...mobileDraft };
+  const mobilePreviewCount = mobileOpen
+    ? catalogCards(products, mobilePreviewFilters, sort, pick, stock, filterPrice).length
+    : 0;
+  const chips = [...params]
+    .filter(([key]) => filterKeys.includes(key))
+    .map(([key, value]) => {
+      const labels = {
+        size: value,
+        color: pick(allColors.find((c) => c.key === value)?.name) || value,
+        min: t.shop.min,
+        max: t.shop.max,
+        filter:
+          {
+            new: t.shop.newOnly,
+            best: t.shop.bestOnly,
+            essentials: t.nav.essentials,
+            training: t.nav.trainingGear,
+          }[value] || value,
+        new: t.shop.newOnly,
+        best: t.shop.bestOnly,
+        instock: t.shop.inStock,
+        q: value,
+      };
+      const label = ['min', 'max'].includes(key)
+        ? `${labels[key]} ${formatBound(value)}`
+        : labels[key];
+      return { key, value, label };
+    });
   const heading = sub ? pick(sub.name) : cat ? pick(cat.name) : t.shop.allTitle;
   const path = sub ? `/shop/${category}/${subcategory}` : cat ? `/shop/${category}` : '/shop';
 
@@ -297,7 +239,12 @@ export default function ShopPage() {
       <section className="section shop-layout">
         <div className="container shop-grid">
           <aside className="shop-sidebar">
-            <Filters filters={filters} onChange={onChange} onClear={onClear} />
+            <Filters
+              currency={priceCurrency}
+              filters={filters}
+              onChange={onChange}
+              onClear={onClear}
+            />
           </aside>
 
           <div className="shop-main">
@@ -309,7 +256,7 @@ export default function ShopPage() {
                 type="button"
                 className={!filters.category ? 'active' : ''}
                 aria-current={!filters.category ? 'page' : undefined}
-                onClick={() => navigate('/shop')}
+                onClick={() => onChange({ category: '' })}
               >
                 {t.common.all}
               </button>
@@ -319,7 +266,7 @@ export default function ShopPage() {
                   type="button"
                   className={filters.category === item.slug ? 'active' : ''}
                   aria-current={filters.category === item.slug ? 'page' : undefined}
-                  onClick={() => navigate(`/shop/${item.slug}`)}
+                  onClick={() => onChange({ category: item.slug })}
                 >
                   {pick(item.name)}
                 </button>
@@ -337,7 +284,7 @@ export default function ShopPage() {
                   type="button"
                   className={!filters.subcategory ? 'active' : ''}
                   aria-current={!filters.subcategory ? 'page' : undefined}
-                  onClick={() => navigate(`/shop/${cat.slug}`)}
+                  onClick={() => onChange({ subcategory: '' })}
                 >
                   {pick({ en: `All ${pick(cat.name)}`, ar: `كل ${pick(cat.name)}` })}
                 </button>
@@ -347,7 +294,7 @@ export default function ShopPage() {
                     type="button"
                     className={filters.subcategory === item.slug ? 'active' : ''}
                     aria-current={filters.subcategory === item.slug ? 'page' : undefined}
-                    onClick={() => navigate(`/shop/${cat.slug}/${item.slug}`)}
+                    onClick={() => onChange({ subcategory: item.slug })}
                   >
                     {pick(item.name)}
                   </button>
@@ -363,58 +310,7 @@ export default function ShopPage() {
                 }}
               >
                 <Icon name="filter" /> {t.common.filters}
-                {filters.sizes.length +
-                  filters.colors.length +
-                  Number(filters.inStock) +
-                  Number(filters.newOnly) +
-                  Number(filters.bestOnly) >
-                  0 && (
-                  <b>
-                    {filters.sizes.length +
-                      filters.colors.length +
-                      Number(filters.inStock) +
-                      Number(filters.newOnly) +
-                      Number(filters.bestOnly)}
-                  </b>
-                )}
-              </button>
-              {filters.category !== 'accessories' && (
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    filterTriggerRef.current = event.currentTarget;
-                    openSheet('filter', 'size');
-                  }}
-                >
-                  {t.shop.sizeFilter}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={(event) => {
-                  filterTriggerRef.current = event.currentTarget;
-                  openSheet('filter', 'color');
-                }}
-              >
-                {t.shop.colorFilter}
-              </button>
-              <button
-                type="button"
-                onClick={(event) => {
-                  filterTriggerRef.current = event.currentTarget;
-                  openSheet('filter', 'price');
-                }}
-              >
-                {t.shop.priceRange}
-              </button>
-              <button
-                type="button"
-                onClick={(event) => {
-                  filterTriggerRef.current = event.currentTarget;
-                  openSheet('filter', 'availability');
-                }}
-              >
-                {t.shop.availability}
+                {chips.length > 0 && <b>{chips.length}</b>}
               </button>
               <button
                 type="button"
@@ -437,7 +333,7 @@ export default function ShopPage() {
               >
                 <Icon name="filter" size={18} /> {t.shop.openFilters}
               </button>
-              <p className="shop-count">
+              <p className="shop-count" role="status">
                 {filtered.length} {filtered.length === 1 ? t.common.result : t.common.results}
               </p>
               <SortSelect
@@ -448,46 +344,44 @@ export default function ShopPage() {
               />
             </div>
 
+            {chips.length > 0 && (
+              <div className="catalog-applied">
+                {chips.map(({ key, value, label }) => (
+                  <button
+                    type="button"
+                    key={`${key}-${value}`}
+                    aria-label={pick({ en: `Remove ${label}`, ar: `إزالة ${label}` })}
+                    onClick={() => updateParams((next) => next.delete(key, value))}
+                  >
+                    <bdi>{label}</bdi>
+                    <Icon name="close" size={15} />
+                  </button>
+                ))}
+              </div>
+            )}
             {filtered.length > 0 ? (
               <div className="product-grid">
-                {(() => {
-                  const cards = filtered.flatMap((p) =>
-                    p.colors.length > 1
-                      ? p.colors.map((c) => ({ product: p, color: c.key }))
-                      : [{ product: p, color: p.colors[0]?.key }],
-                  );
-                  // Stable catalogue mix: products and colour cards are deliberately interleaved,
-                  // while explicit user-selected sorting still remains exact.
-                  const mixed = sort === 'featured'
-                    ? [...cards].sort((a, b) => {
-                        const score = (item) => {
-                          const key = `${item.product.id}:${item.color || 'default'}`;
-                          let hash = 2166136261;
-                          for (let i = 0; i < key.length; i += 1) {
-                            hash ^= key.charCodeAt(i);
-                            hash = Math.imul(hash, 16777619);
-                          }
-                          return hash >>> 0;
-                        };
-                        return score(a) - score(b);
-                      })
-                    : cards;
-                  return mixed.map(({ product: p, color }, i) => (
-                    <ProductCard
-                      key={`${p.id}-${color || 'default'}`}
-                      product={p}
-                      displayColor={color}
-                      eager={i < 4}
-                    />
-                  ));
-                })()}
+                {filtered.map(({ product, color, choices }, i) => (
+                  <ProductCard
+                    key={`${product.id}-${color}`}
+                    product={product}
+                    displayColor={color}
+                    choices={choices}
+                    preferredSize={filters.sizes.length === 1 ? filters.sizes[0] : ''}
+                    eager={i < 4}
+                  />
+                ))}
               </div>
             ) : (
               <EmptyState
                 icon="filter"
                 message={t.shop.empty}
                 hint={t.shop.emptyHint}
-                action={{ label: t.common.clearAll, onClick: onClear }}
+                action={
+                  chips.length
+                    ? { label: t.common.clearAll, onClick: onClear }
+                    : { label: t.nav.shop, onClick: () => navigate('/shop') }
+                }
               />
             )}
           </div>
@@ -504,12 +398,7 @@ export default function ShopPage() {
             aria-label={t.common.filters}
             hidden={!mobileOpen}
           >
-            <div
-              className="filters-drawer-backdrop"
-              onClick={() =>
-                window.history.state?.lhaSheet ? window.history.back() : closeSheets()
-              }
-            />
+            <div className="filters-drawer-backdrop" onClick={() => closeSheets()} />
             <div ref={filterPanelRef} className="filters-drawer-panel mobile-filter-sheet">
               <div className="filters-drawer-head">
                 {mobileGroup && (
@@ -536,7 +425,7 @@ export default function ShopPage() {
                   type="button"
                   className="icon-btn"
                   onClick={() => {
-                    window.history.state?.lhaSheet ? window.history.back() : closeSheets();
+                    closeSheets();
                   }}
                   aria-label={t.common.close}
                 >
@@ -546,13 +435,13 @@ export default function ShopPage() {
               {!mobileGroup && (
                 <div className="filter-group-list">
                   {[
-                    ...(filters.category === 'accessories'
+                    ...(mobilePreviewFilters.category === 'accessories'
                       ? []
-                      : [['size', t.shop.sizeFilter, filters.sizes.join(', ')]]),
+                      : [['size', t.shop.sizeFilter, mobilePreviewFilters.sizes.join(', ')]]),
                     [
                       'color',
                       t.shop.colorFilter,
-                      filters.colors
+                      mobilePreviewFilters.colors
                         .map((key) => pick(allColors.find((c) => c.key === key)?.name))
                         .filter(Boolean)
                         .join(', '),
@@ -560,17 +449,17 @@ export default function ShopPage() {
                     [
                       'price',
                       t.shop.priceRange,
-                      filters.priceMin || filters.priceMax
-                        ? `${filters.priceMin || '0'}–${filters.priceMax || '∞'}`
+                      mobilePreviewFilters.priceMin || mobilePreviewFilters.priceMax
+                        ? `${formatBound(mobilePreviewFilters.priceMin)} – ${mobilePreviewFilters.priceMax ? formatBound(mobilePreviewFilters.priceMax) : '∞'}`
                         : '',
                     ],
                     [
                       'availability',
                       t.shop.availability,
                       [
-                        filters.inStock && t.shop.inStock,
-                        filters.newOnly && t.shop.newOnly,
-                        filters.bestOnly && t.shop.bestOnly,
+                        mobilePreviewFilters.inStock && t.shop.inStock,
+                        mobilePreviewFilters.newOnly && t.shop.newOnly,
+                        mobilePreviewFilters.bestOnly && t.shop.bestOnly,
                       ]
                         .filter(Boolean)
                         .join(', '),
@@ -629,10 +518,20 @@ export default function ShopPage() {
                 <div className="sheet-radio-list">
                   {[
                     ['', '', pick({ en: 'All prices', ar: 'كل الأسعار' })],
-                    ['0', '25', '$0–$25'],
-                    ['25', '50', '$25–$50'],
-                    ['50', '100', '$50–$100'],
-                    ['100', '', '$100+'],
+                    ...[
+                      [0, 25],
+                      [25, 50],
+                      [50, 100],
+                      [100, null],
+                    ].map(([from, to]) => {
+                      const min = String(preset(from));
+                      const max = to === null ? '' : String(preset(to));
+                      return [
+                        min,
+                        max,
+                        max ? `${formatBound(min)} – ${formatBound(max)}` : `${formatBound(min)}+`,
+                      ];
+                    }),
                   ].map(([min, max, label]) => (
                     <button
                       key={`${min}-${max}`}
@@ -642,6 +541,10 @@ export default function ShopPage() {
                         mobilePreviewFilters.priceMax === max
                           ? 'selected'
                           : ''
+                      }
+                      aria-pressed={
+                        mobilePreviewFilters.priceMin === min &&
+                        mobilePreviewFilters.priceMax === max
                       }
                       onClick={() =>
                         setMobileDraft((draft) => ({ ...draft, priceMin: min, priceMax: max }))
@@ -678,6 +581,9 @@ export default function ShopPage() {
                   className="filters-clear"
                   onClick={() =>
                     setMobileDraft({
+                      reset: true,
+                      collection: '',
+                      q: '',
                       sizes: [],
                       colors: [],
                       priceMin: '',
@@ -694,8 +600,8 @@ export default function ShopPage() {
                   type="button"
                   className="btn-primary block"
                   onClick={() => {
-                    if (mobileDraft) onChange(mobileDraft);
-                    window.history.state?.lhaSheet ? window.history.back() : closeSheets();
+                    if (Object.keys(mobileDraft || {}).length) onChange(mobileDraft);
+                    else closeSheets();
                   }}
                 >
                   {mobilePreviewCount}{' '}
@@ -715,12 +621,7 @@ export default function ShopPage() {
             aria-label={t.shop.sortBy}
             hidden={!sortOpen}
           >
-            <div
-              className="filters-drawer-backdrop"
-              onClick={() =>
-                window.history.state?.lhaSheet ? window.history.back() : closeSheets()
-              }
-            />
+            <div className="filters-drawer-backdrop" onClick={() => closeSheets()} />
             <div ref={sortPanelRef} className="filters-drawer-panel mobile-filter-sheet">
               <div className="filters-drawer-head">
                 <h2>{t.shop.sortBy}</h2>
@@ -728,7 +629,7 @@ export default function ShopPage() {
                   type="button"
                   className="icon-btn"
                   onClick={() => {
-                    window.history.state?.lhaSheet ? window.history.back() : closeSheets();
+                    closeSheets();
                   }}
                   aria-label={t.common.close}
                 >
@@ -756,7 +657,6 @@ export default function ShopPage() {
                         updateParams((p) =>
                           value === 'featured' ? p.delete('sort') : p.set('sort', value),
                         );
-                        window.history.state?.lhaSheet ? window.history.back() : closeSheets();
                       }}
                     >
                       {labels[value]}
