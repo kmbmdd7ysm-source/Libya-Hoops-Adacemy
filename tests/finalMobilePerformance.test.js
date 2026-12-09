@@ -21,10 +21,12 @@ describe('final mobile performance hardening', () => {
     expect(app).toContain('<DeferredFooter />');
   });
 
-  it('uses a lightweight mobile hero and never downloads the hero video on phones', () => {
+  it('uses a lightweight poster and respects reduced motion and data savings without a playback button', () => {
     const hero = read('src/components/experience/CinematicHero.jsx');
     expect(hero).toContain('lha-hero-poster-mobile.webp');
-    expect(hero).toContain('(min-width: 900px) and (hover: hover) and (pointer: fine)');
+    expect(hero).toContain('prefers-reduced-motion: reduce');
+    expect(hero).toContain('connection?.saveData');
+    expect(hero).not.toContain('<button');
     expect(hero).toContain('preload="none"');
     expect(statSync('public/media/hero/lha-hero-poster-mobile.webp').size).toBeLessThan(30000);
   });

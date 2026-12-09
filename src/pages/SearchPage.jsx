@@ -86,7 +86,7 @@ export default function SearchPage() {
               toggle={(v) => toggle(v, setColors)}
             />
           </aside>
-          <main>
+          <div>
             {!query.trim() && !types.length && !colors.length && !ages.length ? (
               <EmptyState message={t.search.typeToSearch} />
             ) : R.total === 0 ? (
@@ -154,7 +154,7 @@ export default function SearchPage() {
                 )}
               </div>
             )}
-          </main>
+          </div>
         </div>
       </section>
     </>

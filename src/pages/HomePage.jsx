@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { SITE } from '../config';
+import Icon from '../components/icons/Icon';
 import Seo, { organizationSchema } from '../components/common/Seo';
 import CinematicHero from '../components/experience/CinematicHero';
 
@@ -110,7 +111,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="home-v2-path-grid">
-            {pathways.map((path, index) => (
+            {pathways.map((path) => (
               <Link to={path.href} className="home-v2-path" key={path.id} data-path={path.id}>
                 <img
                   src={path.image}
@@ -122,12 +123,11 @@ export default function HomePage() {
                 />
                 <span className="home-v2-path-shade" aria-hidden="true" />
                 <span className="home-v2-path-content">
-                  <span className="home-v2-path-index">{String(index + 1).padStart(2, '0')}</span>
                   <strong>{pick(path.title)}</strong>
                   <span className="home-v2-path-description">{pick(path.description)}</span>
                   <span className="home-v2-path-action">
                     {pick(path.action)}
-                    <span aria-hidden="true">↗</span>
+                    <Icon name="arrow" size={18} />
                   </span>
                 </span>
               </Link>
@@ -180,7 +180,7 @@ export default function HomePage() {
                   })}
                 </span>
                 <span className="home-v2-gear-tile-link">
-                  {pick({ en: 'Shop clothing', ar: 'تسوّق الملابس' })} ↗
+                  {pick({ en: 'Shop clothing', ar: 'تسوّق الملابس' })} <Icon name="arrow" size={18} />
                 </span>
               </span>
             </Link>
@@ -212,7 +212,7 @@ export default function HomePage() {
                   })}
                 </span>
                 <span className="home-v2-gear-tile-link">
-                  {pick({ en: 'View accessories', ar: 'شوف الإكسسوارات' })} ↗
+                  {pick({ en: 'View accessories', ar: 'شوف الإكسسوارات' })} <Icon name="arrow" size={18} />
                 </span>
               </span>
             </Link>
