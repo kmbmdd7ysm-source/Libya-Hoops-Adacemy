@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
@@ -24,6 +24,7 @@ import Recommendations from '../components/recommendations/Recommendations';
 import { useWishlist } from '../hooks/useWishlist';
 import Icon from '../components/icons/Icon';
 import PurchaseActions from '../components/shop/PurchaseActions';
+import '../styles/product-size-jump.css';
 
 const MediaLightbox = lazy(() => import('../components/media/MediaLightbox'));
 
@@ -47,6 +48,7 @@ export default function ProductPage() {
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
   const [stockSnapshot, setStockSnapshot] = useState(null);
+  const productSizes = useRef(null);
 
   useEffect(() => {
     if (
@@ -144,6 +146,19 @@ export default function ProductPage() {
   const onSale = product.compareAt && product.compareAt > product.price;
   const maxStock = matchedVariant ? Math.min(effectiveStock(matchedVariant), 99) : 0;
   const purchaseQty = Math.min(qty, maxStock || 1);
+  const hasSizeChoices = needsSize && product.sizes.some((option) => stockForSize(option) > 0);
+  const sizeJumpLabel = size && stockForSize(size) > 0
+    ? pick({ en: 'Change size', ar: 'غيّر المقاس' })
+    : pick({ en: 'Choose size', ar: 'اختار المقاس' });
+  const jumpToSizes = () => {
+    const group = productSizes.current;
+    const target =
+      group?.querySelector('button[role="radio"][aria-checked="true"]:enabled') ||
+      group?.querySelector('button[role="radio"]:enabled');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center', inline: 'nearest' });
+  };
 
   const cat = getCategory(product.category);
   const sub = getSubcategory(product.category, product.subcategory);
@@ -281,9 +296,17 @@ export default function ProductPage() {
               ) : (
                 <Price amount={product.price} compareAt={product.compareAt} size="lg" />
               )}
-              <span className="product-sku">
-                {t.product.sku}: {product.sku}
-              </span>
+              {!comingSoon && !soldOut && hasSizeChoices && (
+                <button
+                  type="button"
+                  className="product-size-jump"
+                  aria-controls="gear-product-sizes"
+                  onClick={jumpToSizes}
+                >
+                  {sizeJumpLabel}
+                  <Icon name="arrow" size={16} />
+                </button>
+              )}
             </div>
           </header>
           {/* Gallery */}
@@ -332,6 +355,9 @@ export default function ProductPage() {
           {/* Info */}
           <div className="product-info">
             <p className="product-desc">{pick(product.description)}</p>
+            <span className="product-sku">
+              {t.product.sku}: {product.sku}
+            </span>
 
             {!comingSoon && !soldOut && (
               <>
@@ -351,7 +377,7 @@ export default function ProductPage() {
                   }}
                 />
                 {needsSize && (
-                  <div className="size-block">
+                  <div className="size-block" id="gear-product-sizes" ref={productSizes}>
                     <div className="size-head">
                       <span className="variant-label">{t.common.size}</span>
                       {guide && (

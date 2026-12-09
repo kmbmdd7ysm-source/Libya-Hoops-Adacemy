@@ -1,0 +1,32 @@
+.product-size-jump {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .product-size-jump {
+    display: inline-flex;
+    margin-inline-start: auto;
+    align-items: center;
+    gap: 8px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    padding: 7px 10px;
+    background: #111;
+    border: 1px solid #111;
+    color: #fff;
+    font: inherit;
+    font-size: 0.84rem;
+    font-weight: 780;
+    cursor: pointer;
+  }
+
+  .product-size-jump svg {
+    flex: none;
+    transform: rotate(90deg);
+  }
+
+  .product-size-jump:focus-visible {
+    outline: 2px solid #111;
+    outline-offset: 3px;
+  }
+}
