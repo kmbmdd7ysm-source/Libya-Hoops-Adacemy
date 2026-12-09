@@ -27,9 +27,21 @@ export default function CartDrawer() {
   useEffect(() => {
     if (!drawerOpen) return undefined;
     const prev = document.activeElement;
-    ref.current?.focus();
-    const onKey = (e) => {
-      if (e.key === 'Escape') closeDrawer();
+    ref.current?.querySelector('.cart-drawer-head button')?.focus();
+    const onKey = (event) => {
+      if (event.key === 'Escape') closeDrawer();
+      if (event.key !== 'Tab') return;
+      const controls = Array.from(ref.current.querySelectorAll('a[href], button:not(:disabled)'))
+        .filter((element) => element.getClientRects().length > 0);
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     const previousOverflow = document.body.style.overflow;

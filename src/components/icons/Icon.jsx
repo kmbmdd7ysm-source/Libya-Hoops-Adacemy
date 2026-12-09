@@ -1,28 +1,31 @@
 const paths = {
+  expand: <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />,
   search: (
     <>
-      <circle cx="10.5" cy="10.5" r="6.5" />
-      <path d="m16 16 4.2 4.2" />
+      <circle cx="10.1" cy="10.1" r="6.5" />
+      <path d="m15 15 5.2 5.2" />
     </>
   ),
   bag: (
     <>
-      <path d="M5.5 8.5h13l-1 11h-11l-1-11Z" />
-      <path d="M9 8.5V6a3 3 0 0 1 6 0v2.5" />
+      <path d="M5.4 8.4h13.2l1.1 11.1a1.2 1.2 0 0 1-1.2 1.3h-13a1.2 1.2 0 0 1-1.2-1.3z" />
+      <path d="M8.7 9.2V6.7a3.3 3.3 0 0 1 6.6 0v2.5" />
     </>
   ),
   heart: (
-    <path d="M20.5 5.2a5 5 0 0 0-7.1 0L12 6.6l-1.4-1.4a5 5 0 0 0-7.1 7.1L12 20l8.5-7.7a5 5 0 0 0 0-7.1Z" />
+    <path d="M12 20.4 4.6 13C.1 8.3 5.5 1.6 10.6 6.1L12 7.5l1.4-1.4C18.5 1.6 23.9 8.3 19.4 13Z" />
   ),
   compare: (
     <>
-      <path d="M4 7h15" />
-      <path d="m16 4 3 3-3 3" />
-      <path d="M20 17H5" />
-      <path d="m8 14-3 3 3 3" />
+      <rect x="3" y="6" width="7" height="13" rx="1.4" />
+      <rect x="14" y="4" width="7" height="13" rx="1.4" />
     </>
   ),
-  menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
+  menu: (
+    <>
+      <path d="M3.5 8h17M3.5 15.7h12" />
+    </>
+  ),
   help: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -38,8 +41,8 @@ const paths = {
   ),
   user: (
     <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+      <circle cx="12" cy="7.4" r="3.7" />
+      <path d="M4.9 20.3c.4-4.1 3.2-6.5 7.1-6.5s6.7 2.4 7.1 6.5" />
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
@@ -50,16 +53,14 @@ const paths = {
   minus: <path d="M5 12h14" />,
   filter: (
     <>
-      <path d="M4 7h16M7 12h10M10 17h4" />
-      <circle cx="8" cy="7" r="1.5" />
-      <circle cx="15" cy="12" r="1.5" />
-      <circle cx="12" cy="17" r="1.5" />
+      <path d="M3 7.5h4m5 0h9M3 16.5h10m5 0h3" />
+      <circle cx="9.5" cy="7.5" r="2.5" />
+      <circle cx="15.5" cy="16.5" r="2.5" />
     </>
   ),
   sort: (
     <>
-      <path d="M8 5v14M5 8l3-3 3 3" />
-      <path d="M16 19V5m-3 11 3 3 3-3" />
+      <path d="M5.5 4.5v15m-3-3 3 3 3-3M12 6h9m-9 5.5h6.5M12 17h4" />
     </>
   ),
   arrow: <path d="M5 12h14M14 7l5 5-5 5" />,
@@ -88,10 +89,11 @@ const paths = {
   ),
 };
 
-export default function Icon({ name, size = 24, strokeWidth = 1.9, className = '' }) {
+export default function Icon({ name, size = 24, strokeWidth = 1.7, className = '' }) {
   return (
     <svg
       className={className}
+      data-icon={name}
       viewBox="0 0 24 24"
       width={size}
       height={size}

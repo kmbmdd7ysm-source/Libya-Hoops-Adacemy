@@ -1,0 +1,50 @@
+/* Shared controls retain their hit area while the visible glyph stays small. */
+:root {
+  --lha-control: 44px;
+  --lha-label: .9375rem;
+  --lha-reading: clamp(1rem, .96rem + .25vw, 1.125rem);
+}
+.header-actions .icon-btn,
+.product-card :is(.wishlist-btn,.compare-btn),
+.modal-close,
+.search-input-wrap .search-clear,
+.cart-drawer-head .icon-btn {
+  min-width: var(--lha-control);
+  min-height: var(--lha-control);
+}
+.header-actions .icon-btn,
+.product-card :is(.wishlist-btn,.compare-btn) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.header-actions .icon-btn svg { width: 22px; height: 22px; }
+.product-card :is(.wishlist-btn,.compare-btn) svg {
+  width: 21px; height: 21px;
+  filter: drop-shadow(0 0 2px white);
+}
+:is(.wishlist-btn,.favorite-product)[aria-pressed=true] [data-icon=heart] { fill: currentColor; }
+.product-card .compare-btn[aria-pressed=true] { color: #fff; background: #161616; border-radius: 50% !important; }
+.product-card .compare-btn[aria-pressed=true] svg { filter:none; }
+[dir=rtl] [data-icon=arrow] { transform: scaleX(-1); }
+:is(.header-actions,.purchase-actions,.cart-drawer,.modal,.search-overlay,.product-card,.mobile-menu,.share-buttons,.site-footer) :is(a,button,input,select):focus-visible {
+  outline: 2px solid currentColor; outline-offset: 2px;
+}
+.product-card .product-card-name,.training-card .training-card-title {
+  font-size: clamp(1.0625rem,1.3vw,1.375rem); line-height:1.35; overflow-wrap:anywhere;
+}
+:lang(ar):is(.product-card-name,.training-card-title,.modal-title,.accordion-header,.section-label,.btn-primary,.btn-secondary) {
+  letter-spacing: normal; line-height: 1.55;
+}
+:is(.modal-body,.accordion-content,.legal-section) p { font-size:var(--lha-reading); line-height:1.65; max-inline-size:72ch; }
+:is(.search-input-wrap,.checkout-form,.account-access-form) input:not([type=checkbox],[type=radio],[type=file]) { font-size:1rem; }
+:is(.purchase-actions,.size-block,.share-buttons) button,.search-overlay .search-cancel {
+  min-height: var(--lha-control); font-size:var(--lha-label); text-transform:none; letter-spacing:normal;
+}
+.qty-selector button,.cart-line-controls .cart-line-remove { min-height:var(--lha-control); min-width:var(--lha-control); }
+.price,.qty-selector,.cart-line-price { font-variant-numeric: tabular-nums; unicode-bidi:isolate; }
+.share-buttons .share-control:has([aria-live]) { min-inline-size:8em; }
+.purchase-actions button[aria-busy=true] { cursor:progress; }
+@media (prefers-reduced-motion:reduce) {
+  :is(.icon-btn,.wishlist-btn,.compare-btn,.purchase-primary,.share-control) { transition:none !important; }
+}
