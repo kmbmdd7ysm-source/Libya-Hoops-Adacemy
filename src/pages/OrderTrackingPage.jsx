@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { getMyOrders, lookupGuestOrder } from '../services/orders';
+import { useOrderHistory } from '../hooks/useOrderHistory';
+import { lookupGuestOrder } from '../services/orders';
 import Seo from '../components/common/Seo';
 import OrderCard from '../components/account/OrderCard';
 
@@ -20,23 +21,7 @@ function Tracking({ auth }) {
   const [orderNumber, setOrderNumber] = useState(location.state?.orderNumber || '');
   const [email, setEmail] = useState('');
   const [lookup, setLookup] = useState({ state: 'idle', order: null, error: null });
-  const [ordersState, setOrdersState] = useState({ state: 'idle', orders: [], error: null });
-
-  const load = useCallback(async () => {
-    if (!auth.user) return;
-    setOrdersState((current) => ({
-      ...current,
-      state: current.orders.length ? 'retrying' : 'loading',
-    }));
-    try {
-      setOrdersState(await getMyOrders(auth.user.id));
-    } catch {
-      setOrdersState((current) => ({ ...current, state: current.orders.length ? 'partial' : 'error' }));
-    }
-  }, [auth.user?.id]);
-  useEffect(() => {
-    load();
-  }, [load]);
+  const [ordersState, load] = useOrderHistory(auth.user?.id);
 
   const request = useRef(0);
   useEffect(() => () => { request.current += 1; }, []);
@@ -91,7 +76,7 @@ function Tracking({ auth }) {
             <section aria-labelledby="my-orders-title">
               <div className="section-heading-row">
                 <h2 id="my-orders-title">{pick({ en: 'My Orders', ar: 'طلباتي' })}</h2>
-                {['error', 'partial'].includes(ordersState.state) && (
+                {['error', 'partial', 'retrying'].includes(ordersState.state) && (
                   <button
                     className="btn-secondary"
                     onClick={load}

@@ -12,7 +12,7 @@ import CurrencySelector from '../components/common/CurrencySelector';
 import Avatar from '../components/common/Avatar';
 import { errorText, mapError } from '../utils/errors';
 import { createProfileImageDataUrl, validateProfileImage } from '../utils/profileImage';
-import { getMyOrders } from '../services/orders';
+import { useOrderHistory } from '../hooks/useOrderHistory';
 import { safeInternalReturnPath } from '../utils/safeReturnPath';
 import ClearListDialog from '../components/common/ClearListDialog';
 import Icon from '../components/icons/Icon';
@@ -56,6 +56,7 @@ function AccountView() {
     ? requestedMode
     : 'signin';
   const mode = initialMode;
+  const [savingSection, setSavingSection] = useState('');
   const [fieldError, setFieldError] = useState(null);
   const [section, setSection] = useState(initialSection),
     [email, setEmail] = useState(''),
@@ -68,7 +69,7 @@ function AccountView() {
     [show, setShow] = useState(false),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState(''),
-    [ordersState, setOrdersState] = useState({ state: 'idle', orders: [], error: null }),
+    [visibleOrders, setVisibleOrders] = useState(5),
     [profile, setProfile] = useState(() => ({
       firstName:
         data?.profile?.first_name ||
@@ -186,17 +187,7 @@ function AccountView() {
     },
     [photoPreview],
   );
-  const loadOrders = async () => {
-    if (!auth.user?.id) return;
-    setOrdersState((current) => ({
-      ...current,
-      state: current.orders.length ? 'retrying' : 'loading',
-    }));
-    setOrdersState(await getMyOrders(auth.user.id));
-  };
-  useEffect(() => {
-    loadOrders();
-  }, [auth.user?.id]);
+  const [ordersState, loadOrders] = useOrderHistory(auth.user?.id);
   const clearPhotoPreview = () => {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
     setPhotoPreview('');
@@ -642,6 +633,9 @@ function AccountView() {
     );
   const save = async (e) => {
     e.preventDefault();
+    if (busy) return;
+    setSavingSection(section);
+    setMsg('');
     setBusy(true);
     try {
       if (section === 'preferences') {
@@ -702,6 +696,7 @@ function AccountView() {
       setMsg(errorText(x, lang));
       focusField(x.fieldRef);
     } finally {
+      setSavingSection('');
       setBusy(false);
     }
   };
@@ -865,7 +860,7 @@ function AccountView() {
                       '/account?section=orders',
                       'orders',
                       t.orders,
-                      ordersState.state === 'loading' ? '…' : ordersState.orders.length,
+                      ordersState.state === 'success' || ordersState.orders.length ? ordersState.orders.length : null,
                     ],
                   ].map(([href, icon, label, count]) => (
                     <Link key={href} to={href}>
@@ -883,7 +878,7 @@ function AccountView() {
                     <h2 id="account-orders-title">
                       {pick({ en: 'Recent Orders', ar: 'الطلبات الأخيرة' })}
                     </h2>
-                    {['error', 'partial'].includes(ordersState.state) && (
+                    {['error', 'partial', 'retrying'].includes(ordersState.state) && (
                       <button
                         className="btn-secondary"
                         onClick={loadOrders}
@@ -903,8 +898,8 @@ function AccountView() {
                   {ordersState.state === 'partial' && (
                     <div className="notice notice--info" role="status">
                       {pick({
-                        en: 'Cloud synchronization is temporarily unavailable. Local orders are shown.',
-                        ar: 'المزامنة السحابية غير متاحة مؤقتاً. يتم عرض الطلبات المحلية.',
+                        en: 'Some orders may be missing. Retry to refresh the list.',
+                        ar: 'قد تكون القائمة ناقصة. أعد المحاولة لتحديثها.',
                       })}
                     </div>
                   )}
@@ -916,9 +911,14 @@ function AccountView() {
                   {['success', 'partial', 'retrying'].includes(ordersState.state) &&
                     (ordersState.orders.length ? (
                       <div className="orders-list">
-                        {ordersState.orders.slice(0, 5).map((order) => (
+                        {ordersState.orders.slice(0, visibleOrders).map((order) => (
                           <OrderCard key={order.id} order={order} compact />
                         ))}
+                        {ordersState.orders.length > visibleOrders && (
+                          <button className="btn-secondary" type="button" onClick={() => setVisibleOrders(count => count + 5)}>
+                            {pick({ en: 'Show more orders', ar: 'عرض طلبات أكثر' })}
+                          </button>
+                        )}
                       </div>
                     ) : ordersState.state === 'success' && (
                       <div className="account-order-empty">
@@ -1073,8 +1073,8 @@ function AccountView() {
                       {pick({ en: 'Remove profile photo', ar: 'إزالة الصورة الشخصية' })}
                     </button>
                   )}
-                  <button className="btn-primary" disabled={busy}>
-                    {pick({ en: 'Save profile', ar: 'حفظ الملف الشخصي' })}
+                  <button className="btn-primary" disabled={busy} aria-busy={savingSection === 'profile'}>
+                    {savingSection === 'profile' ? pick({ en: 'Saving…', ar: 'جارٍ الحفظ…' }) : pick({ en: 'Save profile', ar: 'حفظ الملف الشخصي' })}
                   </button>
                 </form>
               )}
@@ -1158,8 +1158,8 @@ function AccountView() {
                       ar: 'استلام تحديثات الأكاديمية والمنتجات',
                     })}
                   </label>
-                  <button className="btn-primary" disabled={busy}>
-                    {pick({ en: 'Save preferences', ar: 'حفظ التفضيلات' })}
+                  <button className="btn-primary" disabled={busy} aria-busy={savingSection === 'preferences'}>
+                    {savingSection === 'preferences' ? pick({ en: 'Saving…', ar: 'جارٍ الحفظ…' }) : pick({ en: 'Save preferences', ar: 'حفظ التفضيلات' })}
                   </button>
                   <button
                     type="button"

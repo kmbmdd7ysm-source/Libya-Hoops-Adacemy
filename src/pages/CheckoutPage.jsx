@@ -383,6 +383,9 @@ function CheckoutFlow() {
           sku: i.sku,
           ...(i.type === 'training' ? { purchaseOption: i.purchaseOption ?? null } : {}),
           name: pick(i.name),
+          ...(i.type === 'product' && (i.color || i.size) ? {
+            variant: { color: i.color, colorName: i.colorName, size: i.size },
+          } : {}),
           quantity: i.quantity,
           unitPrice: i.price,
           lineTotal: i.price * i.quantity,

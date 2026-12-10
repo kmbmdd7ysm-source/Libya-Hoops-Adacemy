@@ -299,3 +299,13 @@
 .order-detail-items li > strong { grid-column: 2; grid-row: 1; }
 .order-detail-items li small { display: block; }
 .checkout-return .return-reference bdi { display: inline-block; font-weight: 650; overflow-wrap: anywhere; max-width: 100%; }
+
+.receipt-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+}
+.receipt-recovery button, .receipt-page > .link-btn {
+  min-height: 44px;
+}

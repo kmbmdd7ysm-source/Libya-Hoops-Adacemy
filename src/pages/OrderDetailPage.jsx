@@ -4,7 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { getOrderDetails } from '../services/orders';
 import { presentOrderStatus } from '../services/orderStatus';
-import CartVariant from '../components/cart/CartVariant';
+import OrderItemVariant from '../components/account/OrderItemVariant';
 import Seo from '../components/common/Seo';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 
@@ -16,10 +16,13 @@ export default function OrderDetailPage() {
 
 function OrderDetail({ orderNumber, auth }) {
   const location = useLocation();
-  const { pick, lang } = useLanguage();
+  const { pick, lang, t } = useLanguage();
   const [initialEmail] = useState(() => location.state?.verifiedEmail ||
     sessionStorage.getItem(`lha-order-verification:${orderNumber}`) || auth.user?.email || '');
   const [email, setEmail] = useState(initialEmail);
+  const [invalidEmail, setInvalidEmail] = useState(false);
+  const editEmail = useRef(false);
+  const emailInput = useRef(null);
   const [verifiedEmail, setVerifiedEmail] = useState('');
   const [state, setState] = useState({ state: 'loading', order: null, error: null });
   const request = useRef(0);
@@ -66,12 +69,19 @@ function OrderDetail({ orderNumber, auth }) {
       clearInterval(interval);
     };
   }, [auth.user?.id, orderNumber, verifiedEmail]);
+  useEffect(() => {
+    if (state.state === 'verification-required' && editEmail.current) {
+      emailInput.current?.focus();
+      emailInput.current?.select();
+      editEmail.current = false;
+    }
+  }, [state.state]);
   const order = state.order;
   const digitalOnly = Boolean(order?.items.length) && order.items.every(item =>
     item.type === 'training' || item.fulfillmentType === 'digital_training' || item.type === 'digital_training'
   );
   const verifiedTraining = (state.source === 'cloud' || state.source === 'center-vision') &&
-    order?.items.some(item => item.type === 'training' || item.fulfillmentType === 'digital_training');
+    order?.items.some(item => item.type === 'training' || item.type === 'digital_training' || item.fulfillmentType === 'digital_training');
   const payment = order ? presentOrderStatus('payment', order.paymentStatus, lang) : null;
   const status = order ? presentOrderStatus('order', order.orderStatus, lang) : null;
   const fulfillment = order
@@ -101,9 +111,14 @@ function OrderDetail({ orderNumber, auth }) {
           )}
           {state.state === 'verification-required' && (
             <form
-              className="track-form"
+              className="track-form" noValidate
               onSubmit={(event) => {
                 event.preventDefault();
+                if (!emailInput.current?.validity.valid) {
+                  setInvalidEmail(true);
+                  emailInput.current?.focus();
+                  return;
+                }
                 load(email.trim().toLowerCase());
               }}
             >
@@ -117,10 +132,12 @@ function OrderDetail({ orderNumber, auth }) {
                 <span>{pick({ en: 'Order email', ar: 'بريد الطلب' })}</span>
                 <input
                   type="email" dir="ltr" autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  ref={emailInput} value={email}
+                  aria-invalid={invalidEmail} aria-describedby={invalidEmail ? 'receipt-email-error' : undefined}
+                  onChange={(event) => { setEmail(event.target.value); setInvalidEmail(false); }}
                   required
                 />
+                {invalidEmail && <span id="receipt-email-error" className="form-error" role="alert">{t.contact.invalidEmail}</span>}
               </label>
               <button className="btn-primary" type="submit">
                 {pick({ en: 'Verify Order', ar: 'التحقق من الطلب' })}
@@ -140,10 +157,18 @@ function OrderDetail({ orderNumber, auth }) {
                       ar: 'تفاصيل الطلب غير متاحة مؤقتاً.',
                     })}
               </p>
-              {!auth.user && <button className="btn-secondary" onClick={() => setState({state:'verification-required',order:null,error:null})}>{pick({en:'Change email', ar:'تغيير البريد'})}</button>}
-              <button className="btn-secondary" onClick={() => load(email.trim().toLowerCase())}>
-                {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
-              </button>
+              <div className="receipt-recovery">
+                {state.state === 'error' && (
+                  <button className="btn-secondary" onClick={() => load(email.trim().toLowerCase())}>
+                    {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
+                  </button>
+                )}
+                {!auth.user && (
+                  <button className="link-btn" onClick={() => { editEmail.current = true; setState({ state: 'verification-required', order: null }); }}>
+                    {pick({ en: 'Change email', ar: 'تغيير البريد' })}
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {order && (
@@ -218,11 +243,7 @@ function OrderDetail({ orderNumber, auth }) {
                   <li key={`${item.id || item.sku}-${index}`}>
                     <div>
                       <strong><bdi>{item.name}</bdi></strong>
-                      {typeof item.variant === 'string' ? (
-                        <small><bdi>{item.variant}</bdi></small>
-                      ) : item.variant && (
-                        <CartVariant item={{ ...item.variant, id: item.id, type: 'product' }} />
-                      )}
+                      <OrderItemVariant item={item} />
                     </div>
                     <span>
                       <bdi>{item.quantity} × {(item.displayUnitPrice ?? item.unitPrice).toFixed(2)}{' '}
@@ -258,7 +279,7 @@ function OrderDetail({ orderNumber, auth }) {
               <Link className="inline-link receipt-enquiry" to="/contact?type=order" state={{ orderNumber: order.orderNumber }}>{pick({en:'Ask about this order',ar:'استفسر عن هذا الطلب'})}</Link>
             </article>
           )}
-          <Link className="link-btn" to="/order-tracking">
+          <Link className="link-btn" to="/order-tracking" state={{ orderNumber }}>
             {pick({ en: 'Back to Order Tracking', ar: 'العودة إلى تتبع الطلب' })}
           </Link>
         </div>

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
+import OrderItemVariant from './OrderItemVariant';
 import { presentOrderStatus } from '../../services/orderStatus';
 
 export default function OrderCard({ order, compact = false }) {
@@ -53,6 +54,7 @@ export default function OrderCard({ order, compact = false }) {
           {order.items.map((item, index) => (
             <li key={`${item.id || item.sku}-${index}`}>
               <bdi>{item.quantity} ×</bdi> <bdi>{item.name}</bdi>
+              <OrderItemVariant item={item} />
             </li>
           ))}
         </ul>

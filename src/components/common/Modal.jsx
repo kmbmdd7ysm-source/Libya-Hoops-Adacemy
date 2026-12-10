@@ -5,7 +5,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
 
 // Accessible modal with focus handling + Escape to close + backdrop click.
-export default function Modal({ open, onClose, title, children, labelledBy, triggerRef }) {
+export default function Modal({ open, onClose, title, children, labelledBy, describedBy, triggerRef }) {
   const { t, dir } = useLanguage();
   const ref = useRef(null);
   const titleId = useId();
@@ -24,6 +24,7 @@ export default function Modal({ open, onClose, title, children, labelledBy, trig
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy || titleId}
+        aria-describedby={describedBy}
         ref={ref}
         tabIndex={-1}
       >
