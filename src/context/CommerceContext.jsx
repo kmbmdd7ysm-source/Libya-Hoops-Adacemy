@@ -62,7 +62,7 @@ export function CommerceProvider({ children }) {
     // USD visitors already have every amount they need. Avoid booting the
     // cloud client on the anonymous home page; fetch the authoritative rate
     // only when LYD is actually selected or an authenticated profile needs it.
-    if (currency !== 'LYD' && !userId) {
+    if (currency !== 'LYD' && !userId && countryCode !== 'LY' && !/^\/checkout(?:\/|$)/.test(globalThis.location?.pathname || '')) {
       setUsdToLydRate(SAFE_USD_TO_LYD_FALLBACK);
       setRateStatus('fallback');
       return undefined;
@@ -84,7 +84,7 @@ export function CommerceProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [currency, userId]);
+  }, [currency, userId, countryCode]);
 
   useEffect(() => {
     channel.current = createChannel('lha-commerce', (message) => {

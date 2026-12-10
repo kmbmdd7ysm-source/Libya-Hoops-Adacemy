@@ -91,6 +91,7 @@ async function syncCenterVision(syncPayload, input) {
           idempotencyKey,
           sourceOrderNumber: clean(input.orderNumber) || undefined,
           shippingTotal: clean(input.canonicalShippingTotal || '0'),
+          ...(input.canonicalSubtotal != null ? { expectedSubtotal: clean(input.canonicalSubtotal) } : {}),
           shippingAddress,
           lines,
         }),

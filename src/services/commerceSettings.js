@@ -1,5 +1,3 @@
-import { getSupabase } from './supabase';
-
 export function validateUsdToLydRate(value) {
   const rate = Number(value);
   if (!Number.isFinite(rate) || rate <= 0) throw new Error('invalid_exchange_rate');
@@ -7,9 +5,14 @@ export function validateUsdToLydRate(value) {
 }
 
 export async function fetchUsdToLydRate() {
-  const supabase = await getSupabase();
-  if (!supabase) throw new Error('commerce_settings_unavailable');
-  const { data, error } = await supabase.rpc('get_public_commerce_settings');
-  if (error) throw error;
-  return validateUsdToLydRate(data?.usd_to_lyd_rate);
+  const response = await fetch('/api/commerce-settings', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error('commerce_settings_unavailable');
+  const data = await response.json();
+  if (data?.ok !== true) throw new Error('commerce_settings_unavailable');
+  return validateUsdToLydRate(data.usdToLydRate);
 }
