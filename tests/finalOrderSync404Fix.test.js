@@ -10,17 +10,9 @@ describe('final cross-device order, total, and refresh fixes', () => {
     expect(card).not.toContain('{order.total.toFixed(2)} {order.displayCurrency}');
   });
 
-  it('reads legacy history without importing local orders into the old cloud', () => {
-    const orders = read('src/services/orders.js');
-    const cloudState = read('src/services/sync/cloudState.js');
-    expect(orders).toContain("const CLOUD_ORDER_HISTORY_KEY = 'orderHistory'");
-    expect(orders).not.toContain('saveCloudHistoryOrder');
-    expect(orders).not.toContain('writeCloudOrderHistory');
-    expect(orders).toContain(".from('user_state')");
-    expect(cloudState).toContain('existingPreferences');
-    expect(cloudState).toContain(
-      'preferences: { ...existingPreferences, ...(state.preferences || {}) }',
-    );
+  it('reads order history from the central customer session',()=>{
+    const orders=read('src/services/orders.js');
+    expect(orders).toContain("customerRequest('orders',{userId})");expect(orders).not.toContain('getSupabase');
   });
 
   it('keeps API routes excluded while routing SPA refreshes to the application root', () => {

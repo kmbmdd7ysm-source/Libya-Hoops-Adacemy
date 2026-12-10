@@ -1,71 +1,37 @@
-// ============================================================================
-// PAYMENT PROVIDER ABSTRACTION
-// ----------------------------------------------------------------------------
-// This module NEVER contains secret keys and NEVER simulates a successful
-// payment. It only prepares the front end to talk to a real, server-side
-// checkout endpoint (see README → "How to configure payment provider").
-//
-// Flow when configured:
-//   1. Front end POSTs the cart to `${VITE_CHECKOUT_API_BASE}/create-session`.
-//   2. Your serverless function re-validates prices/totals SERVER-SIDE using a
-//      secret key, then returns a hosted-checkout URL (e.g. Stripe Checkout).
-//   3. Front end redirects the browser to that secure hosted URL.
-//   4. Provider redirects back to /checkout/success or /checkout/cancelled.
-// ============================================================================
+import { useEffect, useState } from 'react';
 
-const PROVIDER = import.meta.env.VITE_PAYMENTS_PROVIDER?.trim() || '';
-const PUBLISHABLE = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY?.trim() || '';
-const API_BASE = import.meta.env.VITE_CHECKOUT_API_BASE?.trim() || '';
+const electronic = new Set(['libyan_card', 'international_card', 'digital_wallet']);
 
-// True only when a provider, publishable key and checkout API are all present.
-export function isPaymentsConfigured() {
-  return Boolean(PROVIDER && PUBLISHABLE && API_BASE);
+export function isPaymentsConfigured(methods = []) {
+  return methods.some(method => electronic.has(method));
 }
 
-export function paymentProviderName() {
-  return PROVIDER;
+export function usePaymentMethods() {
+  const [methods, setMethods] = useState([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/commerce-settings?view=payment-methods', {
+      credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!controller.signal.aborted && Array.isArray(data.methods)) setMethods(data.methods);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  return methods;
 }
 
-// Best-effort detection of express wallets actually available in this browser.
-// Returns an array like ['apple_pay'] — empty when none are available.
-export async function detectWallets() {
-  if (!isPaymentsConfigured()) return [];
-  const wallets = [];
-  try {
-    // Apple Pay — only on supported Apple browsers with an active card.
-    if (window.ApplePaySession && typeof window.ApplePaySession.canMakePayments === 'function') {
-      if (window.ApplePaySession.canMakePayments()) wallets.push('apple_pay');
-    }
-  } catch {
-    /* ignore */
+export async function createCheckoutSession(payload, methods = []) {
+  if (!isPaymentsConfigured(methods)) {
+    throw Object.assign(new Error('Online payments unavailable'), { code: 'not_configured' });
   }
-  try {
-    // Google Pay / Samsung Pay availability is confirmed by the provider's SDK
-    // during hosted checkout. We surface Google Pay as available on Chromium
-    // secure contexts; the hosted checkout makes the final decision.
-    if (window.PaymentRequest) wallets.push('google_pay');
-  } catch {
-    /* ignore */
-  }
-  return wallets;
-}
-
-// Ask the server to create a secure checkout session. Throws when not configured.
-export async function createCheckoutSession(payload) {
-  if (!isPaymentsConfigured()) {
-    const err = new Error('PAYMENTS_NOT_CONFIGURED');
-    err.code = 'not_configured';
-    throw err;
-  }
-  const res = await fetch(`${API_BASE.replace(/\/$/, '')}/create-session`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+  const response = await fetch('/api/storefront?action=payment', {
+    method: 'POST', credentials: 'same-origin', redirect: 'error',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
   });
-  if (!res.ok) {
-    const err = new Error('CHECKOUT_SESSION_FAILED');
-    err.code = 'session_failed';
-    throw err;
-  }
-  return res.json(); // expected: { url: 'https://checkout...' }
+  const data = response.ok ? await response.json() : null;
+  if (data?.ok !== true || !data.url) throw Object.assign(new Error('Checkout unavailable'), { code: 'session_failed' });
+  return { url: data.url };
 }

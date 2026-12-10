@@ -19,100 +19,32 @@ afterEach(() => {
   delete window.PaymentRequest;
 });
 
-describe('analytics consent lifecycle', () => {
-  beforeEach(() => vi.resetModules());
-
-  it('loads analytics and heatmap only after consent, deduplicates, then revokes', async () => {
-    vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TEST');
-    vi.stubEnv('VITE_CLARITY_PROJECT_ID', 'clarity-test');
-    vi.stubEnv('VITE_ANALYTICS_DEBUG', 'true');
-    vi.stubEnv('DEV', true);
-    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
-    const mod = await import('../src/utils/analytics.js');
-
-    mod.initAnalytics(true);
-    mod.initAnalytics(true);
-    mod.initHeatmap(true);
-    mod.initHeatmap(true);
-    expect(document.querySelectorAll('[data-lha-analytics]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-lha-heatmap]')).toHaveLength(1);
-    expect(typeof window.gtag).toBe('function');
-    expect(typeof window.clarity).toBe('function');
-
-    const gtag = vi.fn();
-    const clarity = vi.fn();
-    window.gtag = gtag;
-    window.clarity = clarity;
-    vi.spyOn(Date, 'now').mockReturnValue(1000);
-    mod.trackEvent('search', { query: 'safe' });
-    mod.trackEvent('search', { query: 'safe' });
-    expect(gtag).toHaveBeenCalledTimes(1);
-    expect(clarity).toHaveBeenCalledTimes(1);
-    expect(debug).toHaveBeenCalled();
-
-    mod.disableAnalytics();
-    expect(window['ga-disable-G-TEST']).toBe(true);
-    mod.revokeAnalyticsConsent();
-    expect(document.querySelectorAll('[data-lha-analytics],[data-lha-heatmap]')).toHaveLength(0);
-  });
-
-  it('does nothing without consent or IDs and isolates provider failures', async () => {
-    const mod = await import('../src/utils/analytics.js');
-    mod.initAnalytics(false);
-    mod.initHeatmap(false);
-    expect(document.querySelectorAll('script')).toHaveLength(0);
-    mod.initAnalytics(true);
-    window.gtag = () => {
-      throw new Error('provider');
-    };
-    mod.trackEvent('route', { path: '/' });
-    expect(() => mod.trackPage('/')).not.toThrow();
+describe('analytics consent lifecycle',()=>{
+  beforeEach(()=>{vi.resetModules();});
+  it('counts an allowed action once without sending customer fields or a page URL',async()=>{
+    const fetcher=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(null,{status:204}));
+    const mod=await import('../src/utils/analytics');
+    mod.trackPage('/account?token=private');expect(fetcher).not.toHaveBeenCalled();
+    mod.initAnalytics(true);mod.trackEvent('search_query',{query:'private'});mod.trackEvent('search_query');
+    mod.trackEvent('unknown');expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][1]).toMatchObject({credentials:'omit',referrerPolicy:'no-referrer',body:'{"event":"search_query"}'});
+    mod.revokeAnalyticsConsent();mod.trackPage();expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('payment browser abstraction', () => {
-  it('detects wallets and creates a hosted session only when configured', async () => {
-    vi.stubEnv('VITE_PAYMENTS_PROVIDER', 'hosted');
-    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test');
-    vi.stubEnv('VITE_CHECKOUT_API_BASE', 'https://checkout.example.test/');
-    window.ApplePaySession = { canMakePayments: vi.fn(() => true) };
-    window.PaymentRequest = function PaymentRequest() {};
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue({ ok: true, json: async () => ({ url: 'https://hosted.example' }) });
-    const mod = await import('../src/utils/payments.js');
-    expect(mod.isPaymentsConfigured()).toBe(true);
-    expect(mod.paymentProviderName()).toBe('hosted');
-    expect(await mod.detectWallets()).toEqual(['apple_pay', 'google_pay']);
-    await expect(mod.createCheckoutSession({ cart: [1] })).resolves.toEqual({
-      url: 'https://hosted.example',
-    });
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://checkout.example.test/create-session',
-      expect.objectContaining({ method: 'POST' }),
-    );
+describe('central payment routing', () => {
+  it('sends enabled online methods through the storefront gateway only', async () => {
+    const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ok: true, url: 'https://checkout.example.test' }));
+    const { createCheckoutSession } = await import('../src/utils/payments');
+    await expect(createCheckoutSession({ cart: [] }, ['libyan_card'])).resolves.toEqual({ url: 'https://checkout.example.test' });
+    expect(transport).toHaveBeenCalledWith('/api/storefront?action=payment', expect.objectContaining({ method: 'POST' }));
   });
-
-  it('handles wallet detection exceptions and failed hosted sessions', async () => {
-    vi.stubEnv('VITE_PAYMENTS_PROVIDER', 'hosted');
-    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test');
-    vi.stubEnv('VITE_CHECKOUT_API_BASE', 'https://checkout.example.test');
-    Object.defineProperty(window, 'ApplePaySession', {
-      configurable: true,
-      get() {
-        throw new Error('blocked');
-      },
-    });
-    Object.defineProperty(window, 'PaymentRequest', {
-      configurable: true,
-      get() {
-        throw new Error('blocked');
-      },
-    });
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false });
-    const mod = await import('../src/utils/payments.js');
-    expect(await mod.detectWallets()).toEqual([]);
-    await expect(mod.createCheckoutSession({})).rejects.toMatchObject({ code: 'session_failed' });
+  it('keeps checkout closed when the merchant is unavailable', async () => {
+    const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
+    const { createCheckoutSession } = await import('../src/utils/payments');
+    await expect(createCheckoutSession({}, ['cash_on_delivery'])).rejects.toMatchObject({ code:'not_configured' });
+    expect(transport).not.toHaveBeenCalled();
+    await expect(createCheckoutSession({}, ['libyan_card'])).rejects.toMatchObject({ code:'session_failed' });
   });
 });
 

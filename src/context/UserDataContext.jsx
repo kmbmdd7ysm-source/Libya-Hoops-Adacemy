@@ -25,7 +25,7 @@ import {
   reconcileState,
   mutationId,
 } from '../services/sync/protocol';
-import { enqueueMutation, replayQueue } from '../services/sync/offlineQueue';
+import { enqueueMutation, queueClear } from '../services/sync/offlineQueue';
 import { readCheckoutCart } from '../services/checkoutSession';
 const C = createContext(null),
   BASES = [
@@ -99,6 +99,8 @@ export function UserDataProvider({ children }) {
   useEffect(() => {
     if (auth.loading) return;
     hydrated.current = false;
+    version.current = 0;
+    setProfile({});
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
@@ -133,15 +135,16 @@ export function UserDataProvider({ children }) {
         const profileResultValue =
           profileResult.status === 'fulfilled' ? profileResult.value || {} : {};
         const { state, notices: nextNotices } = reconcileState(local, cloud, { cartSnapshots: true });
+        await upsertCloudState(uid, state);
+        if (controller.signal.aborted) return;
         apply({ ...state, profile: profileResultValue });
         setNotices(nextNotices);
-        await upsertCloudState(uid, { ...state, version: state.version });
         version.current = state.version;
         hydrated.current = true;
         setStatus('synced');
       } catch {
         if (controller.signal.aborted) return;
-        hydrated.current = true;
+        hydrated.current = false;
         setStatus(navigator.onLine ? 'error' : 'offline');
       }
     })();
@@ -163,7 +166,8 @@ export function UserDataProvider({ children }) {
   }, [recent]);
   const persist = useCallback(
     async (state = snapshot()) => {
-      if (!uid) return;
+      if (!uid || !hydrated.current) return;
+      const currentScope = abort.current;
       const next = {
         ...state,
         version: Math.max(version.current, Number(state.version || 0)) + 1,
@@ -176,6 +180,7 @@ export function UserDataProvider({ children }) {
       }
       setStatus('syncing');
       const saved = await upsertCloudState(uid, next);
+      if (currentScope?.signal.aborted) return;
       version.current = Number(saved?.version || next.version);
       setStatus('synced');
     },
@@ -194,51 +199,37 @@ export function UserDataProvider({ children }) {
     );
     return () => clearTimeout(timer.current);
   }, [uid, cart.items, wishlist, compare.ids, recent, profile, persist, snapshot]);
+  const retrySync = useCallback(async () => {
+    if (!uid) return;
+    const currentScope = abort.current;
+    setStatus('syncing');
+    try {
+      const [cloud, remoteProfile] = await Promise.all([fetchCloudState(uid), fetchProfile(uid)]);
+      if (currentScope?.signal.aborted) return;
+      const { state, notices: nextNotices } = reconcileState(snapshot(), cloud || {}, { cartSnapshots: true });
+      state.version = Number(cloud?.version || 0) + 1;
+      await upsertCloudState(uid, state);
+      if (currentScope?.signal.aborted) return;
+      queueClear(uid);
+      apply({ ...state, profile: remoteProfile });
+      setNotices(nextNotices);
+      hydrated.current = true;
+      setStatus('synced');
+    } catch (error) {
+      if (!currentScope?.signal.aborted) setStatus(navigator.onLine ? 'error' : 'offline');
+      throw error;
+    }
+  }, [uid, snapshot, apply]);
   useEffect(() => {
-    const online = async () => {
-        if (!uid) return;
-        setStatus('syncing');
-        try {
-          await replayQueue(uid, async (m) => {
-            if (m.type === 'state') await upsertCloudState(uid, m.payload);
-          });
-          const cloud = await fetchCloudState(uid);
-          const { state, notices: nextNotices } = reconcileState(snapshot(), cloud || {}, { cartSnapshots: true });
-          apply(state);
-          setNotices(nextNotices);
-          await persist(state);
-        } catch {
-          setStatus('error');
-        }
-      },
-      offline = () => uid && setStatus('offline');
+    const online = () => { retrySync().catch(() => {}); };
+    const offline = () => uid && setStatus('offline');
     addEventListener('online', online);
     addEventListener('offline', offline);
     return () => {
       removeEventListener('online', online);
       removeEventListener('offline', offline);
     };
-  }, [uid, persist, snapshot, apply]);
-  const retrySync = useCallback(async () => {
-    if (!uid) {
-      setStatus('local');
-      return;
-    }
-    setStatus('syncing');
-    try {
-      await replayQueue(uid, async (m) => {
-        if (m.type === 'state') await upsertCloudState(uid, m.payload);
-      });
-      const cloud = await fetchCloudState(uid);
-      const { state, notices: nextNotices } = reconcileState(snapshot(), cloud || {}, { cartSnapshots: true });
-      apply(state);
-      setNotices(nextNotices);
-      await persist(state);
-    } catch (error) {
-      setStatus(navigator.onLine ? 'error' : 'offline');
-      throw error;
-    }
-  }, [uid, snapshot, apply, persist]);
+  }, [uid, retrySync]);
 
   const toggleWishlist = useCallback(
       (id) =>

@@ -60,13 +60,16 @@ export default function EventDetailPage() {
   const register = async (submitEvent) => {
     submitEvent.preventDefault();
     if (!open || registrationState.status === 'submitting') return;
-    const idempotencyKey = globalThis.crypto?.randomUUID?.() || `${event.id}-${Date.now()}`;
     try {
       validateRegistrationInput(registration);
       setRegistrationErrors({});
       setRegistrationState({ status: 'submitting', message: '' });
-      const result = await createEventRegistration(event.id, registration, idempotencyKey);
-      if (isFree) {
+      const result = await createEventRegistration(event.centerVisionPublicId || event.id, registration);
+      if (result.status === 'WAITLISTED') {
+        setRegistrationState({ status:'waitlisted', message:lang === 'ar' ? 'تسجلت في قائمة الانتظار.' : 'You are on the waiting list.' });
+        return;
+      }
+      if (result.status === 'CONFIRMED') {
         setRegistrationState({
           status: 'confirmed',
           message:
@@ -76,6 +79,7 @@ export default function EventDetailPage() {
         });
         return;
       }
+      if (result.status !== 'PENDING' || result.currency !== 'USD' || !(Number(result.trusted_price)>0)) throw new Error('registration_price_unavailable');
       addItem({
         key: cartKey('event', event.id, result.registration_id),
         type: 'event',
@@ -112,31 +116,6 @@ export default function EventDetailPage() {
           email: lang === 'ar' ? 'يرجى إدخال بريد إلكتروني صحيح.' : 'Enter a valid email address.',
         });
         setRegistrationState({ status: 'idle', message: '' });
-        return;
-      }
-      if (!isFree) {
-        addItem({
-          key: cartKey('event', event.id, idempotencyKey),
-          type: 'event',
-          fulfillmentType: FULFILLMENT_TYPES.EVENT_REGISTRATION,
-          id: event.id,
-          slug: event.slug,
-          name: event.title,
-          image: event.coverImage,
-          price: Number(event.price),
-          href: `/events/${event.slug}`,
-          quantity: 1,
-          registrationId: null,
-          registrationDraft: validateRegistrationInput(registration),
-          participantName: registration.participantName || registration.customerName,
-        });
-        setRegistrationState({
-          status: 'pending_payment',
-          message:
-            lang === 'ar'
-              ? 'تمت إضافة التسجيل إلى السلة. أكمل الدفع من السلة.'
-              : 'Registration added to cart. Complete payment from your cart.',
-        });
         return;
       }
       setRegistrationState({

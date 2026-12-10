@@ -12,7 +12,7 @@ describe('final profile photo and quality corrections', () => {
     expect(account).toContain('URL.createObjectURL(file)');
     expect(account).toContain('data.saveProfile(nextProfile)');
     expect(account).toContain("auth.updateMetadata({ avatar_url: avatarUrl })");
-    expect(cloud).toContain('avatar_url: profile.avatarUrl ?? profile.avatar_url ?? null');
+    expect(cloud).toContain("Object.hasOwn(profile,'avatarUrl')");
   });
 
   it('removes the avatar from both profile storage and auth metadata', () => {

@@ -51,8 +51,11 @@ for (const file of frontendFiles) {
     errors.push(`Service role reference in frontend: ${file}`);
 }
 const env = fs.readFileSync('.env.example', 'utf8');
-for (const name of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'])
-  if (!env.includes(name)) errors.push(`Undocumented frontend env: ${name}`);
+if (!env.includes('CENTER_VISION_API_BASE_URL')) errors.push('Missing central API configuration');
+for (const file of frontendFiles) {
+  const source = fs.readFileSync(file, 'utf8');
+  if (/from ['"]@supabase|import\(['"]@supabase|VITE_CHECKOUT_API_BASE/.test(source)) errors.push('Direct external integration in ' + file);
+}
 if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);

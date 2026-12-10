@@ -21,6 +21,11 @@ export default async function handler(req, res) {
         typeof settings.usdToLydRate !== 'number' || !Number.isFinite(settings.usdToLydRate) ||
         settings.usdToLydRate <= 0 || settings.shippingLyd !== 20 ||
         settings.freeShippingThresholdUsd !== 70) throw new Error('settings_invalid');
+    if (req.query?.view === 'payment-methods') {
+      const methods = Array.isArray(settings.paymentMethods) ? settings.paymentMethods : [];
+      return res.status(200).json({ methods: methods.filter(code =>
+        ['cash_on_delivery', 'libyan_card', 'international_card', 'digital_wallet'].includes(code)) });
+    }
     return res.status(200).json({ ok: true, usdToLydRate: settings.usdToLydRate });
   } catch {
     return res.status(503).json({ ok: false, error: 'commerce_settings_unavailable' });

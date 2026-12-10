@@ -1,16 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { maybeSingle, single, upsert, getSupabase } = vi.hoisted(() => {
-  const maybeSingle = vi.fn();
-  const single = vi.fn();
-  const select = vi.fn(() => ({ eq: () => ({ maybeSingle }), single }));
-  const upsert = vi.fn(() => ({ select }));
-  const from = vi.fn(() => ({ select, upsert }));
-  const getSupabase = vi.fn(async () => ({ from }));
-  return { maybeSingle, single, select, upsert, from, getSupabase };
-});
-vi.mock('../src/services/supabase', () => ({ getSupabase }));
-
+const { customerRequest } = vi.hoisted(() => ({customerRequest:vi.fn()}));
+vi.mock('../src/services/customer', () => ({customerRequest}));
 import * as cloud from '../src/services/sync/cloudState';
 import {
   clearPendingCommercePreference,
@@ -29,8 +20,6 @@ describe('critical defensive edge branches', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    maybeSingle.mockResolvedValue({ data: null, error: null });
-    single.mockResolvedValue({ data: { ok: true }, error: null });
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -98,44 +87,9 @@ describe('critical defensive edge branches', () => {
     expect(writePendingCommercePreference('u', {})).toBe(true);
   });
 
-  it('covers cloud defaults, null clients, and every error-return branch', async () => {
-    await cloud.upsertCloudState('u', {});
-    expect(upsert.mock.calls.at(-1)[0]).toMatchObject({
-      cart: [],
-      wishlist: [],
-      compare: [],
-      recently_viewed: [],
-      preferences: {},
-      version: 1,
-    });
-
-    await cloud.upsertProfile('u', {});
-    expect(upsert.mock.calls.at(-1)[0]).toMatchObject({
-      first_name: null,
-      last_name: null,
-      display_name: null,
-      preferred_language: 'en',
-      preferred_currency: 'USD',
-      preferred_country: 'LY',
-      preferred_size: null,
-      preferred_colors: [],
-      preferred_categories: [],
-      marketing_consent: false,
-    });
-
-    expect(await cloud.upsertCloudState(null, {})).toBeNull();
-    expect(await cloud.upsertProfile(null, {})).toBeNull();
-    expect(await cloud.fetchCommercePreferences(null)).toBeNull();
-    getSupabase.mockResolvedValueOnce(null);
-    expect(await cloud.updateCommercePreferences('u', {})).toBeNull();
-
-    maybeSingle.mockResolvedValueOnce({ data: null, error: new Error('profile read') });
-    await expect(cloud.fetchProfile('u')).rejects.toThrow('profile read');
-    maybeSingle.mockResolvedValueOnce({ data: null, error: new Error('prefs read') });
-    await expect(cloud.fetchCommercePreferences('u')).rejects.toThrow('prefs read');
-    single.mockResolvedValueOnce({ data: null, error: new Error('profile write') });
-    await expect(cloud.upsertProfile('u', {})).rejects.toThrow('profile write');
-    single.mockResolvedValueOnce({ data: null, error: new Error('prefs write') });
-    await expect(cloud.updateCommercePreferences('u', {})).rejects.toThrow('prefs write');
+  it('propagates central read and write failures while leaving guest state local',async()=>{
+    await expect(cloud.fetchCommercePreferences(null)).resolves.toBeNull();
+    customerRequest.mockRejectedValue(new Error('denied'));
+    for (const request of [()=>cloud.fetchCloudState('u'),()=>cloud.fetchProfile('u'),()=>cloud.upsertProfile('u',{}),()=>cloud.updateCommercePreferences('u',{})]) await expect(request()).rejects.toThrow('denied');
   });
 });

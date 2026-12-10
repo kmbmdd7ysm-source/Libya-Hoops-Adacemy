@@ -1,89 +1,31 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const maybeSingle = vi.fn();
-const single = vi.fn();
-const select = vi.fn(() => ({ eq: () => ({ maybeSingle }), single }));
-const upsert = vi.fn(() => ({ select }));
-const from = vi.fn(() => ({ select, upsert }));
-const getSupabase = vi.fn(async () => ({ from }));
-vi.mock('../src/services/supabase', () => ({ getSupabase }));
-
-const service = await import('../src/services/sync/cloudState');
-
-describe('cloud state services', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    maybeSingle.mockResolvedValue({ data: null, error: null });
-    single.mockResolvedValue({ data: { ok: true }, error: null });
+import {beforeEach,describe,it,expect,vi} from 'vitest';
+const { customerRequest } = vi.hoisted(() => ({customerRequest:vi.fn()}));
+vi.mock('../src/services/customer', () => ({customerRequest}));
+import * as service from '../src/services/sync/cloudState';
+beforeEach(()=>{ customerRequest.mockReset(); });
+describe('central customer data',()=>{
+  it('reads only under the expected customer session',async()=>{
+    await service.fetchCloudState('u');expect(customerRequest.mock.lastCall).toEqual(['state',{userId:'u',body:undefined}]);
+    await service.fetchProfile('u');expect(customerRequest.mock.lastCall[0]).toBe('profile');
+    await service.fetchCommercePreferences('u');expect(customerRequest.mock.lastCall[0]).toBe('profile');
   });
-
-  it('fetches user state scoped to the authenticated user', async () => {
-    await service.fetchCloudState('user-a');
-    expect(from).toHaveBeenCalledWith('user_state');
+  it('saves versioned shopping state separately from profile fields',async()=>{
+    await service.upsertCloudState('u',{version:7,wishlist:['p'],preferences:{orderHistory:['private']}});
+    expect(customerRequest.mock.lastCall[1].body).toEqual({version:7,wishlist:['p'],cart:[],compare:[],recentlyViewed:[]});
   });
-
-  it('writes canonical state with an explicit version', async () => {
-    await service.upsertCloudState('user-a', { cart: [], version: 7 });
-    const payload = upsert.mock.calls[0][0];
-    expect(payload.user_id).toBe('user-a');
-    expect(payload.version).toBe(7);
+  it('keeps unrelated fields out of partial profile writes',async()=>{
+    await service.upsertProfile('u',{firstName:'A',preferredColors:['blue'],role:'manager',marketingConsent:false});
+    expect(customerRequest.mock.lastCall[1].body).toEqual({first_name:'A',preferred_colors:['blue'],marketing_consent:false});
+    await service.upsertProfile('u',{avatarUrl:'',avatar_url:null});
+    expect(customerRequest.mock.lastCall[1].body).toEqual({avatar_url:null});
+    await service.updateCommercePreferences('u',{preferredCurrency:'LYD'});
+    expect(customerRequest.mock.lastCall[1].body).toEqual({preferred_currency:'LYD'});
   });
-
-  it('writes only allowlisted profile preference fields', async () => {
-    await service.updateCommercePreferences('user-a', {
-      preferredCurrency: 'LYD',
-      preferredCountry: 'US',
-      admin: true,
-    });
-    const payload = upsert.mock.calls[0][0];
-    expect(payload).toMatchObject({
-      id: 'user-a',
-      preferred_currency: 'LYD',
-      preferred_country: 'US',
-    });
-    expect(payload).not.toHaveProperty('admin');
-  });
-
-  it('does not make requests without a user id', async () => {
-    expect(await service.fetchCloudState(null)).toBeNull();
-    expect(await service.updateCommercePreferences(null, {})).toBeNull();
-    expect(from).not.toHaveBeenCalled();
-  });
-  it('covers profile and commerce preference read/write paths', async () => {
-    maybeSingle.mockResolvedValue({ data: { id: 'user-a' }, error: null });
-    expect(await service.fetchProfile('user-a')).toEqual({ id: 'user-a' });
-    expect(await service.fetchCommercePreferences('user-a')).toEqual({ id: 'user-a' });
-
-    await service.upsertProfile('user-a', {
-      firstName: 'A',
-      last_name: 'B',
-      preferredLanguage: 'ar',
-      preferredCurrency: 'LYD',
-      preferredCountry: 'LY',
-      preferredColors: ['black'],
-      marketingConsent: 1,
-    });
-    expect(upsert.mock.calls.at(-1)[0]).toMatchObject({
-      id: 'user-a',
-      first_name: 'A',
-      last_name: 'B',
-      preferred_language: 'ar',
-      preferred_currency: 'LYD',
-      preferred_country: 'LY',
-      preferred_colors: ['black'],
-      marketing_consent: true,
-    });
-  });
-
-  it('propagates cloud read and write errors', async () => {
-    maybeSingle.mockResolvedValueOnce({ data: null, error: new Error('read failed') });
-    await expect(service.fetchCloudState('user-a')).rejects.toThrow('read failed');
-    single.mockResolvedValueOnce({ data: null, error: new Error('write failed') });
-    await expect(service.upsertCloudState('user-a', {})).rejects.toThrow('write failed');
-  });
-
-  it('returns null when the cloud client is unavailable', async () => {
-    getSupabase.mockResolvedValueOnce(null);
-    expect(await service.fetchProfile('user-a')).toBeNull();
+  it('returns guest defaults and propagates central failures',async()=>{
+    await expect(service.fetchCloudState(null)).resolves.toBeNull();
+    await expect(service.upsertProfile(null,{})).resolves.toBeNull();
+    customerRequest.mockRejectedValue(new Error('offline'));
+    await expect(service.fetchProfile('u')).rejects.toThrow('offline');
+    await expect(service.upsertCloudState('u',{})).rejects.toThrow('offline');
   });
 });

@@ -7,17 +7,14 @@ import {
   sumMoney,
 } from '../src/services/money';
 import {
-  sanitizePayload,
   trackEvent,
   trackPage,
   revokeAnalyticsConsent,
 } from '../src/utils/analytics';
 import { mapError, errorText } from '../src/utils/errors';
 import {
-  detectWallets,
   isPaymentsConfigured,
   createCheckoutSession,
-  paymentProviderName,
 } from '../src/utils/payments';
 import { onPwaEvent, promptInstall, applyPwaUpdate, isStandalone } from '../src/utils/registerPwa';
 import {
@@ -129,26 +126,6 @@ describe('offline queue control flow', () => {
 });
 
 describe('privacy utilities and safe errors', () => {
-  it('sanitizes sensitive values, arrays, long strings and unsupported objects', () => {
-    const clean = sanitizePayload({
-      password: 'secret',
-      addressLine: 'hidden',
-      query: 'mail x@y.com phone +1 212 555 1212',
-      count: 2,
-      enabled: true,
-      values: ['a@b.com', 'ok'],
-      object: { secret: true },
-      nil: null,
-      long: 'x'.repeat(150),
-    });
-    expect(clean.password).toBeUndefined();
-    expect(clean.query).toContain('[email]');
-    expect(clean.query).toContain('[phone]');
-    expect(clean.long).toHaveLength(100);
-    expect(clean.object).toBeUndefined();
-    expect(clean.values[0]).toBe('[email]');
-  });
-
   it('maps authentication/session/offline/generic errors without enumeration', () => {
     expect(mapError(new Error('Invalid credentials')).code).toBe('auth_invalid');
     expect(errorText(new Error('Email not confirmed'), 'ar')).toContain('تأكيد');
@@ -160,22 +137,16 @@ describe('privacy utilities and safe errors', () => {
     expect(errorText(new Error('unknown'), 'xx')).toBe('Something went wrong. Please try again.');
   });
 
-  it('suppresses analytics without consent and safely revokes providers', () => {
-    window.gtag = vi.fn();
-    window.clarity = vi.fn();
-    trackEvent('search', { query: 'a@b.com' });
-    trackPage('/account');
-    expect(window.gtag).not.toHaveBeenCalled();
-    revokeAnalyticsConsent();
-    expect(window.clarity).toHaveBeenCalledWith('consent', false);
+  it('suppresses all analytics after consent is revoked',()=>{
+    const fetcher=vi.spyOn(globalThis,'fetch');
+    revokeAnalyticsConsent();trackEvent('search_query');trackPage();
+    expect(fetcher).not.toHaveBeenCalled();fetcher.mockRestore();
   });
 });
 
 describe('payment and PWA safe defaults', () => {
   it('keeps real payments disabled without configuration', async () => {
     expect(isPaymentsConfigured()).toBe(false);
-    expect(paymentProviderName()).toBe('');
-    expect(await detectWallets()).toEqual([]);
     await expect(createCheckoutSession({ cart: [] })).rejects.toMatchObject({
       code: 'not_configured',
     });

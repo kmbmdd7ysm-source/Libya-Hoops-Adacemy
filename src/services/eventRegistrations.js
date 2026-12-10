@@ -1,4 +1,3 @@
-import { getSupabase } from './supabase';
 
 const clean = (value) => String(value || '').trim();
 export function validateRegistrationInput(input = {}) {
@@ -10,18 +9,13 @@ export function validateRegistrationInput(input = {}) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('invalid_registration_email');
   return { customerName: name, email, phone, participantName };
 }
-export async function createEventRegistration(eventId, input, idempotencyKey) {
+export async function createEventRegistration(eventId, input) {
   const registration = validateRegistrationInput(input);
-  const supabase = await getSupabase();
-  if (!supabase) throw new Error('registration_service_unavailable');
-  const { data, error } = await supabase.rpc('create_event_registration', {
-    p_event_id: eventId,
-    p_customer_name: registration.customerName,
-    p_customer_email: registration.email,
-    p_customer_phone: registration.phone || null,
-    p_participant_name: registration.participantName,
-    p_idempotency_key: idempotencyKey,
-  });
-  if (error) throw error;
-  return data;
+  const response = await fetch('/api/storefront?action=event',{ method:'POST',credentials:'same-origin',redirect:'error',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({id:/^ev[0-9]{2,6}$/i.test(eventId) ? 'LHA-EVENT-'+eventId.toUpperCase() : eventId,email:registration.email,fullName:registration.customerName,
+      phone:registration.phone || undefined,notes:registration.participantName !== registration.customerName ? registration.participantName : undefined}) });
+  if (!response.ok) throw new Error('registration_service_unavailable');
+  const result = await response.json();
+  if (!result.ok || !result.registrationPublicId) throw new Error('registration_service_unavailable');
+  return { registration_id:result.registrationPublicId, status:result.status, trusted_price:result.price, currency:result.currencyCode };
 }

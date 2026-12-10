@@ -3,7 +3,6 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { cacheConfirmedOrder } from '../services/orders';
 import { SITE } from '../config';
 import { SHIPPING_MESSAGES } from '../config/shipping';
 import { useCommerce } from '../context/CommerceContext';
@@ -14,7 +13,7 @@ import {
   isSupportedCountryCode,
   normalizeCountryCode,
 } from '../data/countries';
-import { isPaymentsConfigured, createCheckoutSession } from '../utils/payments';
+import { isPaymentsConfigured, createCheckoutSession, usePaymentMethods } from '../utils/payments';
 import { trackEvent } from '../utils/analytics';
 import Seo from '../components/common/Seo';
 import CheckoutSummary from '../components/checkout/CheckoutSummary';
@@ -34,7 +33,7 @@ import { listAddresses } from '../services/account/addressService';
 import { canSubmitCodCart, requiresNonCodCheckout } from '../utils/commerceGuard';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const configured = isPaymentsConfigured();
+
 
 function CheckoutHeading() {
   const { t } = useLanguage();
@@ -55,6 +54,8 @@ export default function CheckoutPage() {
 }
 
 function CheckoutFlow() {
+  const paymentMethods = usePaymentMethods();
+  const configured = isPaymentsConfigured(paymentMethods);
   const { t, pick, lang } = useLanguage();
   const { items, subtotal, digitalOnly, hasPhysical, removePurchased } = useCart();
   const { currency, countryCode, setCountryCode, convert, rateReady } = useCommerce();
@@ -427,37 +428,6 @@ function CheckoutFlow() {
           displayUnitPrice: convert(item.unitPrice) ?? item.unitPrice,
           displayLineTotal: quote.lineAmount(items[index]),
         }));
-        const orderSummary = {
-          ...payload,
-          items: displayItems,
-          email: form.email.trim(),
-          userId: auth.user?.id || null,
-          total,
-          displaySubtotal,
-          displayShippingTotal,
-          displayTotal,
-          canonicalCurrency: SITE.currency,
-          displayCurrency: currency,
-          paymentMethod: 'cash_on_delivery',
-          paymentStatus: 'pending',
-          orderStatus: 'pending',
-          fulfillmentStatus: 'unfulfilled',
-          orderNumber,
-          createdAt: new Date().toISOString(),
-          idempotencyKey: idempotencyRef.current,
-          subtotal,
-          shippingTotal: shippingEstimate,
-          shippingRate: {
-            countryCode: shipping.countryCode,
-            amount: shipping.amount,
-            currency: shipping.currency,
-            originalAmount: shipping.originalRate?.amount ?? shipping.amount,
-            originalCurrency: shipping.originalRate?.currency ?? shipping.currency,
-            discountReason: shipping.discountReason || null,
-          },
-          taxTotal: 0,
-          discountTotal: 0,
-        };
         const confirmedNumber = orderNumber;
         let canonicalNumber;
         const orderMessage = [
@@ -536,7 +506,6 @@ function CheckoutFlow() {
             `New LHA order ${confirmedNumber}`,
           );
           canonicalNumber = notification.orderNumber;
-          cacheConfirmedOrder(orderSummary, canonicalNumber);
         } catch (notificationError) {
           console.error('Center Vision order confirmation failed', notificationError);
           setFailed(
@@ -555,7 +524,7 @@ function CheckoutFlow() {
         clearCheckoutAttempt(auth.user?.id);
         return;
       }
-      const session = await createCheckoutSession({ ...payload, idempotencyKey: attempt.id });
+      const session = await createCheckoutSession({ ...payload, idempotencyKey: attempt.id }, paymentMethods);
       if (session?.url) {
         window.location.href = session.url;
         return;

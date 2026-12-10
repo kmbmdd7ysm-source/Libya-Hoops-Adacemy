@@ -1,10 +1,9 @@
-import { getSupabase } from './supabase';
+import { customerRequest } from './customer';
 
 const STORAGE_KEY = 'lha-orders-v3';
 const LEGACY_KEYS = ['lha-orders-v2'];
 const MAX_ORDERS = 50;
 const SCHEMA_VERSION = 3;
-const CLOUD_ORDER_HISTORY_KEY = 'orderHistory';
 const clean = (value = '') => String(value).trim();
 const emailKey = (value = '') => clean(value).toLowerCase();
 const safeNumber = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
@@ -189,152 +188,11 @@ export function writeLocalOrders(orders) {
   }
 }
 
-// Retain only the signed-in customer's display receipt. The server owns the order.
-export function cacheConfirmedOrder(summary, canonicalNumber) {
-  if (!summary.userId || !/^LH-ORD-\d{7,}$/i.test(canonicalNumber)) return;
-  const existing = readLocalOrders();
-  if (existing.error) return;
-  const receipt = normalizeOrder({
-    ...summary, customer: {}, shipping: null, email: '', orderNumber: canonicalNumber,
-    source: 'center-vision', syncState: 'synced',
-  });
-  writeLocalOrders([receipt, ...existing.orders.filter(order =>
-    order.orderNumber !== canonicalNumber && order.idempotencyKey !== receipt.idempotencyKey)]);
-}
-
-async function invokeOrderFunction(name, body) {
-  const supabase = await getSupabase();
-  if (!supabase) return { data: null, error: new Error('cloud_unconfigured') };
-  const { data, error } = await supabase.functions.invoke(name, { body });
-  return { data, error: error || null };
-}
-
-function orderIdentity(order) {
-  return clean(
-    order?.idempotencyKey || order?.idempotency_key || order?.orderNumber || order?.order_number,
-  );
-}
-
-function mergeOrderLists(...groups) {
-  const merged = new Map();
-  groups
-    .flat()
-    .filter(Boolean)
-    .forEach((raw) => {
-      const order = normalizeOrder(raw);
-      const key = orderIdentity(order) || order.id;
-      const current = merged.get(key);
-      const orderTime = Number(new Date(order.updatedAt || order.createdAt));
-      const currentTime = current
-        ? Number(new Date(current.updatedAt || current.createdAt))
-        : Number.NEGATIVE_INFINITY;
-      const orderIsSynced = order.syncState === 'synced' || order.source === 'cloud';
-      const currentIsSynced = current?.syncState === 'synced' || current?.source === 'cloud';
-      if (
-        !current ||
-        orderTime > currentTime ||
-        (orderTime === currentTime && orderIsSynced && !currentIsSynced)
-      ) {
-        merged.set(key, order);
-      }
-    });
-  return [...merged.values()]
-    .sort((a, b) => Number(new Date(b.createdAt)) - Number(new Date(a.createdAt)))
-    .slice(0, MAX_ORDERS);
-}
-
-async function readCloudOrderHistory(userId) {
-  const supabase = await getSupabase();
-  if (!supabase || !userId) throw new Error('cloud_unconfigured');
-  const { data, error } = await supabase
-    .from('user_state')
-    .select('preferences')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error) throw error;
-  const preferences =
-    data?.preferences && typeof data.preferences === 'object' ? data.preferences : {};
-  const orders = Array.isArray(preferences[CLOUD_ORDER_HISTORY_KEY])
-    ? preferences[CLOUD_ORDER_HISTORY_KEY]
-    : [];
-  return orders.map((order) =>
-    normalizeOrder({ ...order, userId, source: 'cloud', syncState: 'synced' }),
-  );
-}
-
-function mapCloudOrder(row) {
-  return normalizeOrder({
-    ...row,
-    orderNumber: row.order_number,
-    idempotencyKey: row.idempotency_key,
-    userId: row.user_id,
-    email: row.customer_email,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    displayCurrency: row.display_currency || row.displayCurrency || row.currency,
-    displaySubtotal: row.display_subtotal ?? row.displaySubtotal,
-    displayShippingTotal: row.display_shipping_total ?? row.displayShippingTotal,
-    displayTotal: row.display_total ?? row.displayTotal,
-    shippingTotal: row.shipping_total,
-    taxTotal: row.tax_total,
-    discountTotal: row.discount_total,
-    paymentMethod: row.payment_method,
-    paymentStatus: row.payment_status,
-    orderStatus: row.order_status,
-    fulfillmentStatus: row.fulfillment_status,
-    customer: row.customer_summary || row.customer || {},
-    shipping: row.shipping_summary,
-    items: row.order_items || row.items_snapshot || [],
-    source: 'cloud',
-    syncState: 'synced',
-  });
-}
-
 export async function getMyOrders(userId) {
-  if (!userId) return { state: 'success', orders: [], source: 'none', error: null };
-  const local = readLocalOrders();
-  const localOrders = local.orders.filter((order) => order.userId === userId);
-  const supabase = await getSupabase();
-  if (!supabase)
-    return {
-      state: local.error ? 'error' : localOrders.length ? 'partial' : 'success',
-      orders: localOrders,
-      source: 'local',
-      error: local.error || (localOrders.length ? new Error('cloud_unconfigured') : null),
-    };
-
-  let tableOrders = [];
-  let historyOrders = [];
-  let tableError = null;
-  let historyError = null;
-  try {
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    tableOrders = (data || []).map(mapCloudOrder);
-  } catch (error) {
-    tableError = error;
-  }
-  try {
-    historyOrders = await readCloudOrderHistory(userId);
-  } catch (error) {
-    historyError = error;
-  }
-
-  const cloudOrders = mergeOrderLists(tableOrders, historyOrders);
-  const merged = mergeOrderLists(cloudOrders, localOrders);
-  const cloudAvailable = !historyError || !tableError;
-  const cloudHasData = cloudOrders.length > 0;
-  const error = local.error || (cloudAvailable ? null : historyError || tableError);
-  return {
-    state: error ? (merged.length ? 'partial' : 'error') : 'success',
-    orders: merged,
-    source: cloudHasData ? (localOrders.length ? 'mixed' : 'cloud') : 'local',
-    error,
-  };
+  if (!userId) return { state:'success',orders:[],source:'none',error:null };
+  const rows = await customerRequest('orders',{userId});
+  if (!Array.isArray(rows)) throw new Error('order_history_unavailable');
+  return { state:'success',orders:rows.map(row=>normalizeCentralOrder(row)),source:'center-vision',error:null };
 }
 
 async function lookupCenterVisionOrder(orderNumber, email) {
@@ -351,6 +209,10 @@ async function lookupCenterVisionOrder(orderNumber, email) {
   const payload = text ? JSON.parse(text) : null;
   const row = payload?.order;
   if (!row?.publicId) throw new Error('center_vision_lookup_invalid');
+  return normalizeCentralOrder(row,email);
+}
+
+function normalizeCentralOrder(row,email = undefined) {
   return normalizeOrder({
     orderNumber: row.publicId,
     email,
@@ -398,40 +260,7 @@ export async function lookupGuestOrder(orderNumber, email) {
     }
   }
 
-  // Historical Supabase numbers retain read-only lookup until their records are migrated.
-  const cloud = await invokeOrderFunction('lookup-guest-order', {
-    orderNumber: number,
-    email: normalizedEmail,
-  });
-  if (!cloud.error && cloud.data?.order)
-    return {
-      state: 'success',
-      order: normalizeOrder({ ...cloud.data.order, source: 'cloud', syncState: 'synced' }),
-      source: 'cloud',
-      error: null,
-    };
-
-  const local = readLocalOrders();
-  const order =
-    local.orders.find(
-      (item) =>
-        clean(item.orderNumber).toUpperCase() === number &&
-        emailKey(item.email) === normalizedEmail,
-    ) || null;
-  if (order) {
-    const error = cloud.error || local.error;
-    return {
-      state: error ? 'partial' : 'success',
-      order,
-      source: 'local',
-      error,
-    };
-  }
-
-  const error = cloud.error || local.error || null;
-  if (cloud.error || local.error)
-    return { state: 'error', order: null, source: 'none', error };
-  return { state: 'not-found', order: null, source: 'none', error };
+  return { state:'not-found', order:null, source:'none', error:null };
 }
 
 export async function getOrderDetails({ orderNumber, userId, email }) {
