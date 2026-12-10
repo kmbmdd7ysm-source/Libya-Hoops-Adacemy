@@ -1,5 +1,10 @@
 import { useAuth } from '../context/AuthContext';
-import { useCatalogInventory, stockOf } from '../hooks/useCatalogInventory';
+import {
+  useCatalogInventory,
+  useConfirmedCatalogInventory,
+  stockOf,
+} from '../hooks/useCatalogInventory';
+import { confirmedQuantity, summarizeConfirmedInventory } from '../utils/confirmedInventory';
 import { rememberChoice, isUpcoming } from '../utils/catalog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
@@ -52,7 +57,9 @@ export default function ProductPage() {
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
   const userId = useAuth()?.user?.id;
-  const stock = useCatalogInventory(Boolean(product && !isUpcoming(product)));
+  const inventoryEnabled = Boolean(product && !isUpcoming(product));
+  const stock = useCatalogInventory(inventoryEnabled);
+  const confirmedInventory = useConfirmedCatalogInventory(inventoryEnabled);
   const effectiveStock = (variant) => stockOf(variant, stock);
 
   useEffect(() => {
@@ -121,11 +128,26 @@ export default function ProductPage() {
   const comingSoon = isUpcoming(product);
   const photoColor = product.colors.find((c) => c.image === gallery[activeImg]);
   const soldOut = !product.variants.some((v) => effectiveStock(v) > 0);
-  const colorStock = product.variants
-    .filter((v) => v.color === color)
-    .reduce((sum, v) => sum + effectiveStock(v), 0);
-  const shownStock = matchedVariant ? effectiveStock(matchedVariant) : colorStock;
-  const low = shownStock > 0 && shownStock <= (product.lowStockThreshold || 3);
+  const colorVariants = product.variants.filter((v) => v.color === color);
+  const colorStock = colorVariants.reduce((sum, v) => sum + effectiveStock(v), 0);
+  const confirmedProduct = summarizeConfirmedInventory(product.variants, confirmedInventory);
+  const confirmedColor = summarizeConfirmedInventory(colorVariants, confirmedInventory);
+  const verifiedQuantity = confirmedQuantity(selectedVariant, confirmedInventory);
+  const shownStock = selectedVariant ? verifiedQuantity : confirmedColor.total;
+  const low =
+    shownStock != null && shownStock > 0 && shownStock <= (product.lowStockThreshold || 3);
+  const shownAvailability = selectedVariant
+    ? verifiedQuantity == null
+      ? null
+      : verifiedQuantity > 0
+        ? 'InStock'
+        : 'OutOfStock'
+    : confirmedColor.availability;
+  const notConfirmed = pick({ en: 'Stock not confirmed', ar: 'المخزون مش مؤكّد' });
+  const chooseAnotherSize = pick({
+    en: 'This size is out of stock. Choose another size.',
+    ar: 'هالمقاس نفد. اختار مقاس ثاني.',
+  });
   const onSale = product.compareAt && product.compareAt > product.price;
   const maxStock = matchedVariant ? effectiveStock(matchedVariant) : product.stock;
 
@@ -157,7 +179,7 @@ export default function ProductPage() {
       return;
     }
     if (!matchedVariant || effectiveStock(matchedVariant) <= 0) {
-      setError(t.common.outOfStock);
+      setError(verifiedQuantity === 0 ? t.common.outOfStock : notConfirmed);
       return;
     }
     setError('');
@@ -236,13 +258,18 @@ export default function ProductPage() {
       sku: product.sku,
       image: `${SITE.domain}${gallery[0]}`,
       brand: { '@type': 'Brand', name: SITE.name },
-      ...(!comingSoon && { offers: {
-        '@type': 'Offer',
-        priceCurrency: product.currency || SITE.currency,
-        price: product.price,
-        availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
-        url: `${SITE.domain}/products/${product.slug}`,
-      } }),
+      ...(!comingSoon && {
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: product.currency || SITE.currency,
+          price: product.price,
+          ...(confirmedProduct.availability &&
+            (!selectedVariant || verifiedQuantity != null) && {
+              availability: `https://schema.org/${confirmedProduct.availability}`,
+            }),
+          url: `${SITE.domain}/products/${product.slug}`,
+        },
+      }),
     },
     {
       '@context': 'https://schema.org',
@@ -334,7 +361,9 @@ export default function ProductPage() {
                 {comingSoon && (
                   <Badge tone="limited">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</Badge>
                 )}
-                {!comingSoon && soldOut && <Badge tone="sold">{t.badge.soldOut}</Badge>}
+                {!comingSoon && confirmedProduct.availability === 'OutOfStock' && (
+                  <Badge tone="sold">{t.badge.soldOut}</Badge>
+                )}
                 {!comingSoon && !soldOut && onSale && <Badge tone="sale">{t.badge.sale}</Badge>}
                 {!comingSoon && !soldOut && !onSale && product.newArrival && (
                   <Badge tone="new">{t.badge.new}</Badge>
@@ -418,9 +447,21 @@ export default function ProductPage() {
                   </div>
                 )}
 
-                {matchedVariant && low && effectiveStock(matchedVariant) > 0 && (
-                  <p className="stock-note">{t.product.lowStock}</p>
+                {shownAvailability == null && (
+                  <p className="stock-note stock-confirmation" role="status">
+                    {notConfirmed}.{' '}
+                    {pick({
+                      en: 'Adding to your bag does not reserve it.',
+                      ar: 'الإضافة للسلة ما تحجزش المنتج.',
+                    })}
+                  </p>
                 )}
+                {selectedVariant &&
+                  verifiedQuantity === 0 &&
+                  confirmedColor.availability === 'InStock' && (
+                    <p className="stock-note">{chooseAnotherSize}</p>
+                  )}
+                {matchedVariant && low && <p className="stock-note">{t.product.lowStock}</p>}
 
                 <PurchaseActions
                   quantity={qty}
@@ -429,7 +470,9 @@ export default function ProductPage() {
                   onAdd={addToCart}
                   actionLabel={
                     !colorStock
-                      ? t.badge.soldOut
+                      ? confirmedColor.availability === 'OutOfStock'
+                        ? t.badge.soldOut
+                        : notConfirmed
                       : needsSize && !size
                         ? pick({ en: 'Select a size', ar: 'اختار المقاس' })
                         : undefined
@@ -472,11 +515,19 @@ export default function ProductPage() {
 
             {!comingSoon && soldOut && (
               <div className="soldout-block">
-                <p className="stock-note">{t.product.soldOut}</p>
+                <p
+                  className={`stock-note${confirmedProduct.availability === 'OutOfStock' ? '' : ' stock-confirmation'}`}
+                >
+                  {confirmedProduct.availability === 'OutOfStock'
+                    ? t.product.soldOut
+                    : notConfirmed}
+                </p>
                 <PurchaseActions
                   quantity={1}
                   showQuantity={false}
-                  actionLabel={t.badge.soldOut}
+                  actionLabel={
+                    confirmedProduct.availability === 'OutOfStock' ? t.badge.soldOut : notConfirmed
+                  }
                   onAdd={() => {}}
                   addDisabled
                   favorite={wishlist.has(product.id)}
@@ -489,38 +540,37 @@ export default function ProductPage() {
             )}
 
             <div className="piece-tools">
-            <button
-              type="button"
-              className={`compare-product${compare.has(product.id) ? ' active' : ''}`}
-              disabled={compareFull}
-              aria-pressed={compare.has(product.id)}
-              onClick={() => {
-                if (!compare.has(product.id))
-                  rememberChoice('compare', product.id, userId, color, size);
-                compare.toggle(product.id);
-              }}
-            >
-              <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
-              {pick({
-                en: compareFull
-                  ? 'Comparison is full'
-                  : compare.has(product.id)
-                    ? 'Remove from compare'
-                    : 'Compare product',
-                ar: compareFull
-                  ? 'قائمة المقارنة ممتلئة'
-                  : compare.has(product.id)
-                    ? 'إزالة من المقارنة'
-                    : 'قارن المنتج',
-              })}
-            </button>
+              <button
+                type="button"
+                className={`compare-product${compare.has(product.id) ? ' active' : ''}`}
+                disabled={compareFull}
+                aria-pressed={compare.has(product.id)}
+                onClick={() => {
+                  if (!compare.has(product.id))
+                    rememberChoice('compare', product.id, userId, color, size);
+                  compare.toggle(product.id);
+                }}
+              >
+                <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
+                {pick({
+                  en: compareFull
+                    ? 'Comparison is full'
+                    : compare.has(product.id)
+                      ? 'Remove from compare'
+                      : 'Compare product',
+                  ar: compareFull
+                    ? 'قائمة المقارنة ممتلئة'
+                    : compare.has(product.id)
+                      ? 'إزالة من المقارنة'
+                      : 'قارن المنتج',
+                })}
+              </button>
 
-            <ShareButtons
-              label={t.product.share}
-              title={pick(product.name)}
-              text={pick(product.description)}
-            />
-
+              <ShareButtons
+                label={t.product.share}
+                title={pick(product.name)}
+                text={pick(product.description)}
+              />
             </div>
 
             <div className="product-accordion">
