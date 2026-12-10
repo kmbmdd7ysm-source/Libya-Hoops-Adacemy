@@ -6,12 +6,13 @@ import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import TrainingCard from '../components/training/TrainingCard';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
-import { isPaymentsConfigured } from '../utils/payments';
+import { isPaymentsConfigured, usePaymentMethods } from '../utils/payments';
 import EmptyState from '../components/common/EmptyState';
 import { onlineTraining, suppliedTrainingPrograms } from '../data/onlineTraining';
 import { durationFilters, matchesTraining, trainingGoals } from '../data/trainingDiscovery';
 
 export default function OnlineTrainingPage() {
+  const paymentMethods = usePaymentMethods();
   const { t, pick } = useLanguage();
   const [params, setParams] = useCatalogParams();
   const requestedGoal = params.get('goal');
@@ -115,7 +116,7 @@ export default function OnlineTrainingPage() {
             </div>
           </div>
 
-          {readyPrograms.length > 0 && !isPaymentsConfigured() && <TrainingPaymentNotice />}
+          {readyPrograms.length > 0 && !isPaymentsConfigured(paymentMethods) && <TrainingPaymentNotice />}
           {filteredPrograms.length > 0 ? (
             <div className="card-grid card-grid--3 training-discovery-grid">
               {filteredPrograms.map((program, index) => (

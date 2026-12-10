@@ -13,10 +13,8 @@ import {
 } from '../src/utils/analytics';
 import { mapError, errorText } from '../src/utils/errors';
 import {
-  detectWallets,
   isPaymentsConfigured,
   createCheckoutSession,
-  paymentProviderName,
 } from '../src/utils/payments';
 import { onPwaEvent, promptInstall, applyPwaUpdate, isStandalone } from '../src/utils/registerPwa';
 import {
@@ -149,8 +147,6 @@ describe('privacy utilities and safe errors', () => {
 describe('payment and PWA safe defaults', () => {
   it('keeps real payments disabled without configuration', async () => {
     expect(isPaymentsConfigured()).toBe(false);
-    expect(paymentProviderName()).toBe('');
-    expect(await detectWallets()).toEqual([]);
     await expect(createCheckoutSession({ cart: [] })).rejects.toMatchObject({
       code: 'not_configured',
     });

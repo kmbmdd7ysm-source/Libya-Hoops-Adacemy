@@ -20,10 +20,11 @@ import { trainingDetailPath, trainingOption, trainingSelection } from '../data/t
 import NotFoundPage from './NotFoundPage';
 import PurchaseActions from '../components/shop/PurchaseActions';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
-import { isPaymentsConfigured } from '../utils/payments';
+import { isPaymentsConfigured, usePaymentMethods } from '../utils/payments';
 import { useWishlist } from '../hooks/useWishlist';
 
 export default function TrainingDetailPage() {
+  const paymentMethods = usePaymentMethods();
   const { slug } = useParams();
   const { t, pick, lang } = useLanguage();
   const { convert, currency } = useCommerce();
@@ -42,7 +43,7 @@ export default function TrainingDetailPage() {
   if (!program) return <NotFoundPage />;
 
   const comingSoon = program.available === false;
-  const paymentsConfigured = isPaymentsConfigured();
+  const paymentsConfigured = isPaymentsConfigured(paymentMethods);
   const selectedOption = trainingOption(program, selectedOptionId);
   const {
     price: activePrice,

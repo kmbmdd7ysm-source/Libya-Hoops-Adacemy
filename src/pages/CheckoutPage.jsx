@@ -13,7 +13,7 @@ import {
   isSupportedCountryCode,
   normalizeCountryCode,
 } from '../data/countries';
-import { isPaymentsConfigured, createCheckoutSession } from '../utils/payments';
+import { isPaymentsConfigured, createCheckoutSession, usePaymentMethods } from '../utils/payments';
 import { trackEvent } from '../utils/analytics';
 import Seo from '../components/common/Seo';
 import CheckoutSummary from '../components/checkout/CheckoutSummary';
@@ -33,7 +33,7 @@ import { listAddresses } from '../services/account/addressService';
 import { canSubmitCodCart, requiresNonCodCheckout } from '../utils/commerceGuard';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const configured = isPaymentsConfigured();
+
 
 function CheckoutHeading() {
   const { t } = useLanguage();
@@ -54,6 +54,8 @@ export default function CheckoutPage() {
 }
 
 function CheckoutFlow() {
+  const paymentMethods = usePaymentMethods();
+  const configured = isPaymentsConfigured(paymentMethods);
   const { t, pick, lang } = useLanguage();
   const { items, subtotal, digitalOnly, hasPhysical, removePurchased } = useCart();
   const { currency, countryCode, setCountryCode, convert, rateReady } = useCommerce();
@@ -522,7 +524,7 @@ function CheckoutFlow() {
         clearCheckoutAttempt(auth.user?.id);
         return;
       }
-      const session = await createCheckoutSession({ ...payload, idempotencyKey: attempt.id });
+      const session = await createCheckoutSession({ ...payload, idempotencyKey: attempt.id }, paymentMethods);
       if (session?.url) {
         window.location.href = session.url;
         return;

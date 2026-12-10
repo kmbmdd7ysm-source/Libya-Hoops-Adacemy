@@ -38,20 +38,7 @@ npm run preview    # preview the production build locally
 
 ## 3. Environment variables
 
-Copy `.env.example` to `.env` and fill in only what you need. **Everything is optional** — the site runs fully without any of them, and hides/disables the related feature instead of faking it.
-
-| Variable                      | Purpose                                         | If left blank                                                               |
-| ----------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
-| `VITE_GA_MEASUREMENT_ID`      | Google Analytics 4 Measurement ID               | Analytics never loads at all                                                |
-| `VITE_FORM_ENDPOINT`          | Contact form endpoint (Formspree or compatible) | Form validates and acknowledges, but does not claim it was sent to a server |
-| `VITE_NEWSLETTER_ENDPOINT`    | Newsletter signup endpoint                      | Same as above                                                               |
-| `VITE_PAYMENTS_PROVIDER`      | e.g. `stripe`                                   | Checkout shows a clear "contact us to order" notice                         |
-| `VITE_STRIPE_PUBLISHABLE_KEY` | **Publishable** key only (safe in the browser)  | As above                                                                    |
-| `VITE_CHECKOUT_API_BASE`      | Base URL of your server-side checkout API       | As above                                                                    |
-
-> **Never put a secret key in this project.** Anything starting with `VITE_` is bundled into the browser and is publicly visible. Secret keys belong only on your server.
-
----
+The storefront API uses the server-only `CENTER_VISION_API_BASE_URL` for customer operations. See `.env.example`. Customer credentials, email transport and merchant configuration belong in Center Vision.
 
 ## 4. Project structure
 
@@ -215,88 +202,15 @@ pick(product.features); // → localized array
 
 ---
 
-## 7. Connecting forms, newsletter and analytics
+## 7. Forms and analytics
 
-### Contact form + newsletter
+The storefront API routes inquiries and explicit newsletter signups into the academy's classified Center Vision inbox. With analytics consent, the website sends event names to Center Vision for daily aggregate counts.
 
-Set `VITE_FORM_ENDPOINT` / `VITE_NEWSLETTER_ENDPOINT` to any endpoint that accepts a JSON `POST` (Formspree, Basin, your own API). The form posts JSON and reports the real result. Without an endpoint it validates and acknowledges without pretending a message was delivered.
+## 8. Checkout
 
-If you use a provider other than Formspree, update `connect-src` and `form-action` in `vercel.json`'s Content-Security-Policy.
+Center Vision calculates cash-on-delivery orders for eligible physical goods in Libya. A completed order has a central order number. A guest can track progress using the order number and checkout email. Signed-in customers see their own orders in their account.
 
-### Google Analytics 4
-
-Set `VITE_GA_MEASUREMENT_ID`. **Analytics only loads after the visitor accepts analytics cookies** in the banner — no tracking scripts run before consent, and rejecting/withdrawing consent disables it. Leave blank to remove analytics entirely.
-
----
-
-## 8. Payments — how to switch checkout on
-
-For the digital training rollout and merchant setup prerequisites, see [Training payment handoff](docs/TRAINING-PAYMENT-HANDOFF.md).
-
-**This project never fakes a payment.** With no provider configured, customers can browse training but cannot add a plan or enter contact details to pay. Existing training bags are not cleared; customers with a mixed bag can remove training to order eligible gear separately. Physical cash-on-delivery eligibility is unchanged. There is no simulated success screen.
-
-The frontend never sees a secret key. This repository does not implement the hosted payment session endpoint or payment-confirmation webhook below. Choose a provider supported by the merchant account’s country, deploy the payment backend separately, and verify provider-confirmed payment and digital fulfillment in test mode before taking payments. A browser return URL alone does not prove payment. Flow:
-
-1. Browser `POST`s the cart to `${VITE_CHECKOUT_API_BASE}/create-session`
-2. **Your server** re-validates prices and totals using your secret key, then creates a hosted checkout session
-3. Server returns `{ url: 'https://checkout.stripe.com/...' }`
-4. Browser redirects to that secure hosted page
-5. Provider redirects back to `/checkout/success` or `/checkout/cancelled`
-
-### Step 1 — environment
-
-```bash
-VITE_PAYMENTS_PROVIDER=stripe
-VITE_STRIPE_PUBLISHABLE_KEY=pk_live_xxx      # publishable = safe in browser
-VITE_CHECKOUT_API_BASE=https://your-site.vercel.app/api
-```
-
-### Step 2 — server endpoint (example: `api/create-session.js` on Vercel)
-
-```js
-// Runs on the SERVER. STRIPE_SECRET_KEY is a Vercel env var — never VITE_ prefixed.
-import Stripe from 'stripe';
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).end();
-  const { items, customer, locale } = req.body;
-
-  // ⚠️ Re-price every line item from YOUR OWN source of truth.
-  // Never trust prices sent by the browser.
-  const line_items = items.map((i) => ({
-    price_data: {
-      currency: 'usd',
-      product_data: { name: i.name },
-      unit_amount: lookupPriceInCents(i.id, i.sku), // your server-side lookup
-    },
-    quantity: i.quantity,
-  }));
-
-  const session = await stripe.checkout.sessions.create({
-    mode: 'payment',
-    line_items,
-    customer_email: customer?.email,
-    locale,
-    success_url: `${process.env.SITE_URL}/checkout/success?ref={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${process.env.SITE_URL}/checkout/cancelled`,
-  });
-
-  res.status(200).json({ url: session.url });
-}
-```
-
-Set `STRIPE_SECRET_KEY` and `SITE_URL` in your hosting dashboard (Vercel → Settings → Environment Variables). **Never** prefix a secret with `VITE_`.
-
-### Express wallets (Apple Pay / Google Pay)
-
-The checkout detects wallets available in the visitor's browser and shows them only when payments are configured **and** the wallet is genuinely available. They need a **real merchant account** with your provider plus domain verification (Apple Pay requires hosting a verification file). Until that's done, no wallet buttons appear — nothing is faked.
-
-### Order tracking
-
-`/order-tracking` is honest by design: it states clearly that live carrier tracking isn't connected and points to the contact form. Wire it to your fulfilment provider when you have one.
-
----
+The central commerce settings list the active payment methods. Electronic checkout requires a Center Vision merchant adapter, a verified settlement callback and a server-side redirect allowlist. The production settings currently expose cash on delivery.
 
 ## 9. Deploying to Vercel
 

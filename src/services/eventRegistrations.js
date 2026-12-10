@@ -12,7 +12,7 @@ export function validateRegistrationInput(input = {}) {
 export async function createEventRegistration(eventId, input) {
   const registration = validateRegistrationInput(input);
   const response = await fetch('/api/storefront?action=event',{ method:'POST',credentials:'same-origin',redirect:'error',
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({id:eventId,email:registration.email,fullName:registration.customerName,
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({id:/^ev[0-9]{2,6}$/i.test(eventId) ? 'LHA-EVENT-'+eventId.toUpperCase() : eventId,email:registration.email,fullName:registration.customerName,
       phone:registration.phone || undefined,notes:registration.participantName !== registration.customerName ? registration.participantName : undefined}) });
   if (!response.ok) throw new Error('registration_service_unavailable');
   const result = await response.json();
