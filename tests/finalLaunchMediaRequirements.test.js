@@ -1,4 +1,4 @@
-import { sendFormspree, FORMSPREE_ENDPOINT } from '../src/services/formspree';
+import { sendFormspree } from '../src/services/formspree';
 import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,16 +38,15 @@ describe('final launch media requirements', () => {
     }
   });
 
-  it('retries contact through the site then falls back to an acknowledged direct delivery', async () => {
-    vi.useFakeTimers();
-    const transport = vi.fn(async url => url === FORMSPREE_ENDPOINT ? Response.json({ok:true}) : new Response('',{status:503}));
+  it('does not bypass Center Vision when contact delivery is unavailable', async () => {
+    const transport = vi.fn(async () => new Response('', { status: 503 }));
     vi.stubGlobal('fetch', transport);
     try {
-      const result = sendFormspree({formType:'contact',email:'fixture@lha.example'});
-      await vi.runAllTimersAsync();
-      await expect(result).resolves.toMatchObject({ok:true,provider:'formspree-direct'});
-      expect(transport.mock.calls.map(([url])=>url)).toEqual(['/api/formspree','/api/formspree','/api/formspree',FORMSPREE_ENDPOINT]);
-      expect(new URLSearchParams(transport.mock.calls[3][1].body).get('_replyto')).toBe('fixture@lha.example');
-    } finally {vi.unstubAllGlobals();vi.useRealTimers();}
+      await expect(sendFormspree({ formType: 'contact', email: 'fixture@lha.example' })).rejects.toThrow();
+      expect(transport).toHaveBeenCalledTimes(1);
+      expect(transport.mock.calls[0][0]).toBe('/api/formspree');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
