@@ -527,7 +527,51 @@ a.edition-plan-meta {
 }
 
 .practice-details { border-top: 1px solid #c4c4bd; }
-.practice-details summary { padding-block: .9rem; font-size: 1.12rem; font-weight: 650; cursor: pointer; }
+.practice-details summary,
+.event-registration details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: 52px;
+  padding-block: 0.9rem;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.5;
+  cursor: pointer;
+  list-style: none;
+}
+.practice-details summary::-webkit-details-marker,
+.event-registration details > summary::-webkit-details-marker {
+  display: none;
+}
+.practice-details summary svg,
+.event-registration details > summary svg {
+  flex: none;
+}
+.practice-details[open] > summary svg,
+.event-registration details[open] > summary svg {
+  transform: rotate(180deg);
+}
+.event-registration details > summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.academy-profile-detail .detail-intro {
+  min-inline-size: 0;
+}
+.academy-profile-detail .detail-title {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+[dir='rtl'] .academy-profile-detail .detail-title {
+  letter-spacing: normal;
+  line-height: 1.35;
+}
+.academy-profile-detail .fact dd {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .practice-details summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .practice-details .tick-list { padding-block-end: 1.3rem; }
 .training-contact-link, .faq-answer-link { display: inline-flex; align-items: center; min-height: 44px; }
