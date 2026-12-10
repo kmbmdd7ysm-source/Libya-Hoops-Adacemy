@@ -22,11 +22,12 @@ import {
   MAX_COMPARE,
   MAX_RECENT,
   normalizeIds,
-  reconcileState,
+  mergeCartSnapshots,
   mutationId,
 } from '../services/sync/protocol';
-import { enqueueMutation, queueClear } from '../services/sync/offlineQueue';
-import { readCheckoutCart } from '../services/checkoutSession';
+import { enqueueMutation, queueRead, removeMutation } from '../services/sync/offlineQueue';
+import { reconcileCustomerEdits } from '../services/sync/customerSnapshot';
+import { readCheckoutCart, pendingGuestCart, finishGuestCart } from '../services/checkoutSession';
 const C = createContext(null),
   BASES = [
     STORAGE_KEYS.cart,
@@ -47,6 +48,7 @@ export function UserDataProvider({ children }) {
     [notices, setNotices] = useState([]);
   const received = useRef({});
   const lastRender = useRef({ wishlist, recent });
+  const confirmed = useRef(null);
   const hydrated = useRef(false),
     timer = useRef(),
     abort = useRef(),
@@ -54,20 +56,15 @@ export function UserDataProvider({ children }) {
     version = useRef(0);
   const snapshot = useCallback(
     () => {
-      // The avatar is stored in public.profiles and auth metadata. Keeping the base64
-      // image out of user_state prevents large repeat sync payloads on every cart or
-      // wishlist change while preserving all normal preferences.
-      const { avatarUrl: _avatarUrl, avatar_url: _avatar_url, ...syncPreferences } = profile;
       return {
         cart: cart.items,
         wishlist,
         compare: normalizeIds(compare.ids),
         recentlyViewed: recent,
-        preferences: syncPreferences,
         version: version.current,
       };
     },
-    [cart.items, wishlist, compare.ids, recent, profile],
+    [cart.items, wishlist, compare.ids, recent],
   );
   const apply = useCallback(
     (s) => {
@@ -100,6 +97,7 @@ export function UserDataProvider({ children }) {
     if (auth.loading) return;
     hydrated.current = false;
     version.current = 0;
+    confirmed.current = null;
     setProfile({});
     abort.current?.abort();
     const controller = new AbortController();
@@ -134,11 +132,24 @@ export function UserDataProvider({ children }) {
         const cloud = cloudResult.value || {};
         const profileResultValue =
           profileResult.status === 'fulfilled' ? profileResult.value || {} : {};
-        const { state, notices: nextNotices } = reconcileState(local, cloud, { cartSnapshots: true });
-        await upsertCloudState(uid, state);
+        const queued = queueRead(uid).filter(change => change.type === 'state');
+        const last = queued.at(-1);
+        const firstSync = !cloud.version;
+        let state = firstSync ? { ...local } : { ...cloud };
+        if (last?.base) state = reconcileCustomerEdits(last.base, last.payload, state);
+        else if (last && firstSync) state = { ...state, ...last.payload };
+        const guestCart = pendingGuestCart(uid);
+        if (guestCart.length) state.cart = mergeCartSnapshots(guestCart, state.cart);
+        if (firstSync || last?.base || guestCart.length) {
+          state.version = Number(cloud.version || 0) + 1;
+          await upsertCloudState(uid, state);
+        }
         if (controller.signal.aborted) return;
+        for (const item of queued) removeMutation(uid,item.id);
+        finishGuestCart(uid);
+        confirmed.current = state;
         apply({ ...state, profile: profileResultValue });
-        setNotices(nextNotices);
+        setNotices([]);
         version.current = state.version;
         hydrated.current = true;
         setStatus('synced');
@@ -174,13 +185,16 @@ export function UserDataProvider({ children }) {
         mutationId: mutationId(),
       };
       if (!navigator.onLine) {
-        enqueueMutation(uid, { id: next.mutationId, type: 'state', payload: next });
+        enqueueMutation(uid, { id: next.mutationId, type: 'state', base: confirmed.current, payload: next });
         setStatus('offline');
         return;
       }
       setStatus('syncing');
+      const queuedIds = queueRead(uid).map(item => item.id);
       const saved = await upsertCloudState(uid, next);
       if (currentScope?.signal.aborted) return;
+      confirmed.current = next;
+      queuedIds.forEach(id => removeMutation(uid,id));
       version.current = Number(saved?.version || next.version);
       setStatus('synced');
     },
@@ -192,7 +206,7 @@ export function UserDataProvider({ children }) {
     timer.current = setTimeout(
       () =>
         persist().catch(() => {
-          enqueueMutation(uid, { id: mutationId(), type: 'state', payload: snapshot() });
+          enqueueMutation(uid, { id: mutationId(), type: 'state', base: confirmed.current, payload: snapshot() });
           setStatus(navigator.onLine ? 'error' : 'offline');
         }),
       750,
@@ -206,13 +220,19 @@ export function UserDataProvider({ children }) {
     try {
       const [cloud, remoteProfile] = await Promise.all([fetchCloudState(uid), fetchProfile(uid)]);
       if (currentScope?.signal.aborted) return;
-      const { state, notices: nextNotices } = reconcileState(snapshot(), cloud || {}, { cartSnapshots: true });
+      const queued = queueRead(uid).filter(change => change.type === 'state');
+      const before = confirmed.current || queued.at(-1)?.base;
+      const state = before ? reconcileCustomerEdits(before, snapshot(), cloud || {}) : { ...cloud };
+      const guestCart = pendingGuestCart(uid);
+      if (guestCart.length) state.cart = mergeCartSnapshots(guestCart, state.cart);
       state.version = Number(cloud?.version || 0) + 1;
       await upsertCloudState(uid, state);
       if (currentScope?.signal.aborted) return;
-      queueClear(uid);
+      queued.forEach(item => removeMutation(uid,item.id));
+      finishGuestCart(uid);
+      confirmed.current = state;
       apply({ ...state, profile: remoteProfile });
-      setNotices(nextNotices);
+      setNotices([]);
       hydrated.current = true;
       setStatus('synced');
     } catch (error) {

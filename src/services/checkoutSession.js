@@ -35,12 +35,19 @@ const handoff = 'lha-checkout-sign-in';
 export function prepareCheckoutSignIn() {
   write(handoff, Date.now() + duration);
 }
+export function pendingGuestCart(userId) {
+  const entry = read('lha-cart-handoff:' + userId);
+  return entry?.expires > Date.now() && Array.isArray(entry.cart) ? entry.cart : [];
+}
+export function finishGuestCart(userId) { write('lha-cart-handoff:' + userId, null); }
+
 export function readCheckoutCart(userId) {
   const existing = readScoped(STORAGE_KEYS.cart, userId, []);
   if (!userId || !(read(handoff) > Date.now())) return existing;
   const guest = readScoped(STORAGE_KEYS.cart, null, []);
   const merged = mergeCartSnapshots(guest, existing);
   if (writeScoped(STORAGE_KEYS.cart, userId, merged)) {
+    write('lha-cart-handoff:' + userId, { cart: guest, expires: Date.now() + duration });
     write(handoff, null);
     writeScoped(STORAGE_KEYS.cart, null, []);
     clearCheckoutDraft(null);
