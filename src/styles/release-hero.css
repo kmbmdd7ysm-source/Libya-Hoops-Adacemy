@@ -92,6 +92,12 @@
   font-size: 1rem;
   line-height: 1.4;
 }
+.release-actions svg {
+  flex: none;
+}
+[dir='rtl'] .release-actions [data-icon='arrow'] {
+  transform: scaleX(-1);
+}
 .release-primary {
   padding: 0.7rem min(1.25rem, 5vw);
   border-radius: 100vmax;

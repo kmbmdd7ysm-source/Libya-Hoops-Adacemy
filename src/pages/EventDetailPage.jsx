@@ -9,6 +9,7 @@ import Seo from '../components/common/Seo';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import SmartImage from '../components/common/SmartImage';
 import ShareButtons from '../components/common/ShareButtons';
+import Icon from '../components/icons/Icon';
 import EventCard from '../components/events/EventCard';
 import { getEvent, canRegister, isEventEnded, relatedEvents } from '../data/events';
 import NotFoundPage from './NotFoundPage';
@@ -223,10 +224,12 @@ export default function EventDetailPage() {
                   <dd>{f.value}</dd>
                 </div>
               ))}
-              <div className="fact">
-                <dt>{t.events.price}</dt>
-                <dd>{comingSoon ? pick({ en: 'Coming Soon', ar: 'قريباً' }) : isFree ? t.events.free : format(event.price, lang)}</dd>
-              </div>
+              {!comingSoon && (
+                <div className="fact">
+                  <dt>{t.events.price}</dt>
+                  <dd>{isFree ? t.events.free : format(event.price, lang)}</dd>
+                </div>
+              )}
             </dl>
 
             <div className="detail-cta">
@@ -242,7 +245,10 @@ export default function EventDetailPage() {
                     {event.remaining} {t.events.spacesLeft}
                   </p>
                   <details ref={registrationDetailsRef}>
-                    <summary>{lang === 'ar' ? 'بيانات التسجيل' : 'Registration details'}</summary>
+                    <summary>
+                      <span>{lang === 'ar' ? 'بيانات التسجيل' : 'Registration details'}</span>
+                      <Icon name="chevron" size={20} />
+                    </summary>
                     <div className="event-registration-fields">
                       <label className="field">
                         <span>{lang === 'ar' ? 'الاسم' : 'Name'}</span>

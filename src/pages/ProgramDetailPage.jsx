@@ -5,6 +5,7 @@ import Seo from '../components/common/Seo';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import SmartImage from '../components/common/SmartImage';
 import ShareButtons from '../components/common/ShareButtons';
+import Icon from '../components/icons/Icon';
 import ProgramCard from '../components/programs/ProgramCard';
 import { getProgram, relatedPrograms } from '../data/programs';
 import NotFoundPage from './NotFoundPage';
@@ -25,7 +26,10 @@ export default function ProgramDetailPage() {
     if (!Array.isArray(arr) || arr.length === 0) return null;
     return (
       <details className="practice-details" open={expanded}>
-        <summary>{title}</summary>
+        <summary>
+          <span>{title}</span>
+          <Icon name="chevron" size={20} />
+        </summary>
         <ul className="tick-list">
           {arr.map((x, i) => (
             <li key={i}>{x}</li>
