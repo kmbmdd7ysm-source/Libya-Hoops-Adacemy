@@ -38,7 +38,7 @@ const expected = {
   },
   email: {
     label: 'Email Libya Hoops Academy',
-    href: 'mailto:Libyahoopsacademy@gmail.com',
+    href: '/contact#contact-form',
   },
 };
 
