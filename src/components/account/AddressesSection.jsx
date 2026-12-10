@@ -7,6 +7,7 @@ import {
   validateAddress,
 } from '../../services/account/addressService';
 import { useLanguage } from '../../context/LanguageContext';
+import ClearListDialog from '../common/ClearListDialog';
 import Icon from '../icons/Icon';
 import { errorText } from '../../utils/errors';
 import CountrySelect from '../common/CountrySelect';
@@ -40,6 +41,8 @@ const fromDb = (a) => ({
   isDefault: Boolean(a.is_default),
 });
 export default function AddressesSection({ userId, pick, language }) {
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const deleteTrigger = useRef(null);
   const [formOpen, setFormOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const formRef = useRef(null),
@@ -122,13 +125,15 @@ export default function AddressesSection({ userId, pick, language }) {
     }
   };
   const remove = async (a) => {
-    if (!confirm(pick({ en: 'Delete this address?', ar: 'حذف هذا العنوان؟' }))) return;
+    if (busy || !a) return;
+    setPendingDelete(null);
     setBusy(true);
     try {
       await deleteAddress(userId, a.id);
       if (editing === a.id) closeForm();
       await load();
       setMessage(pick({ en: 'Address deleted.', ar: 'تم حذف العنوان.' }));
+      requestAnimationFrame(() => openerRef.current?.focus());
     } catch (e) {
       setMessage(errorText(e, language));
     } finally {
@@ -150,6 +155,12 @@ export default function AddressesSection({ userId, pick, language }) {
           {pick({ en: 'Add address', ar: 'إضافة عنوان' })}
         </button>
       </div>
+      <ClearListDialog open={Boolean(pendingDelete)} triggerRef={deleteTrigger}
+        onClose={() => setPendingDelete(null)} onConfirm={() => remove(pendingDelete)}
+        title={pick({ en: 'Delete this address?', ar: 'حذف هذا العنوان؟' })}
+        description={<bdi>{[pendingDelete?.label, pendingDelete?.address_line_1, pendingDelete?.city].filter(Boolean).join(' · ')}</bdi>}
+        action={pick({ en: 'Delete address', ar: 'حذف العنوان' })}
+      />
       {loading ? (
         <p role="status">{pick({ en: 'Loading addresses…', ar: 'جارٍ تحميل العناوين…' })}</p>
       ) : loadError ? (
@@ -160,7 +171,7 @@ export default function AddressesSection({ userId, pick, language }) {
           </button>
         </div>
       ) : list.length === 0 ? (
-        <div className="account-empty">
+        !formOpen && <div className="account-empty">
           <h3>{pick({ en: 'No saved addresses', ar: 'لا توجد عناوين محفوظة' })}</h3>
         </div>
       ) : (
@@ -183,7 +194,7 @@ export default function AddressesSection({ userId, pick, language }) {
                     </>
                   ) : null}
                   <br />
-                  {a.city}, {a.region} {a.postal_code}
+                  {[a.city, a.region, a.postal_code].filter(Boolean).join(language === 'ar' ? '، ' : ', ')}
                   <br />
                   {getCountryName(a.country, language)}
                 </p>
@@ -216,7 +227,7 @@ export default function AddressesSection({ userId, pick, language }) {
                     {pick({ en: 'Set default', ar: 'تعيين افتراضي' })}
                   </button>
                 )}
-                <button type="button" disabled={busy} onClick={() => remove(a)}>
+                <button type="button" disabled={busy} aria-haspopup="dialog" onClick={(event) => { deleteTrigger.current = event.currentTarget; setPendingDelete(a); }}>
                   {pick({ en: 'Delete', ar: 'حذف' })}
                 </button>
               </div>

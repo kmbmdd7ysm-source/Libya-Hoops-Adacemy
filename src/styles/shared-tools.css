@@ -455,3 +455,18 @@
   .shop-main .mobile-filter-pills button { gap: .5rem; padding-inline: 0; width: auto; flex: 0 1 auto; }
   .shop-main .mobile-filter-pills button + button { border-inline-start: 0; }
 }
+
+.mobile-menu .menu-collection { border-block-start: 1px solid var(--border); }
+.menu-collection summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  gap: .75rem;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 650;
+}
+.menu-collection summary::-webkit-details-marker { display: none; }
+.menu-collection[open] summary svg { transform: rotate(180deg); }
+.menu-collection > div { padding-inline-start: 1rem; }

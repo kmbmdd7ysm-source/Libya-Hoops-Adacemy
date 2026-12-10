@@ -432,3 +432,58 @@
 }
 .academy-card-title-link svg { align-self: center; flex: none; }
 [dir='rtl'] .academy-card-title-link svg { transform: scaleX(-1); }
+
+/* Dialogs and panels shown after an action. */
+.modal-backdrop .modal { overscroll-behavior: contain; }
+.modal .modal-head { z-index: 1; padding: .65rem clamp(1rem, 4vw, 1.6rem); }
+.modal .modal-body { padding: 1rem clamp(1rem, 4vw, 1.6rem) 1.5rem; }
+.modal .modal-close { flex: 0 0 44px; height: 44px; width: 44px; }
+@media (max-width: 639px) {
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal-backdrop .modal {
+    max-height: min(90dvh, 52rem);
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+.clear-list-actions .btn-secondary { background: transparent; }
+.search-overlay input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; }
+.search-empty { padding-block: 1rem; border-block-start: 1px solid var(--border); }
+.search-empty p { margin: 0 0 .35rem; }
+.search-empty p:first-child { font-weight: 650; }
+.cookie-banner[role='dialog'] .cookie-banner-inner {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  max-inline-size: 40rem;
+  margin-inline: auto;
+}
+.cookie-options .cookie-option {
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  padding: .65rem 0;
+  min-height: 44px;
+}
+.cookie-options .cookie-option span { display: grid; gap: .15rem; }
+.cookie-options .cookie-option small { font-size: .875rem; line-height: 1.5; }
+.cookie-options .cookie-option input { flex: none; }
+.address-section .account-empty, .account-order-empty {
+  border: 0; border-block-start: 1px solid var(--border);
+  padding: 1rem 0; margin: .75rem 0;
+}
+.address-section .address-card { border: 0; border-block-start: 1px solid var(--border); padding: 1.2rem 0; }
+.address-toolbar .btn-secondary, .security-stack > :is(.btn-secondary,.danger-button) {
+  width: fit-content;
+  min-height: 44px;
+  border: 0;
+  border-radius: 0;
+  padding: .4rem 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.security-stack form { padding-block-end: 1.25rem; border-block-end: 1px solid var(--border); }
+.security-stack .password-field input { width: 100%; min-width: 0; }
+.security-stack .danger-button { font-weight: 500; }

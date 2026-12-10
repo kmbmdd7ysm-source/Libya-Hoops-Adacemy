@@ -153,7 +153,7 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
             </section>
           ) : (
             <>
-              <section className="search-suggestions" aria-labelledby={`${listId}-suggestions`}>
+              {suggestions.length > 0 && <section className="search-suggestions" aria-labelledby={`${listId}-suggestions`}>
                 <h2 id={`${listId}-suggestions`}>
                   {pick({ en: 'Top Suggestions', ar: 'أفضل الاقتراحات' })}
                 </h2>
@@ -201,7 +201,7 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
                                 category: 'فئة',
                                 program: 'برنامج',
                                 event: 'فعالية',
-                                training: 'تدريب عبر الإنترنت',
+                                training: 'التدريب أونلاين',
                                 coach: 'مدرب',
                                 page: 'صفحة',
                               }[item.type] || 'نتيجة',
@@ -211,14 +211,12 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
                     ))}
                   </ul>
                 )}
-              </section>
+              </section>}
               {results.products.length > 0 && (
                 <section className="search-products" aria-labelledby={`${listId}-products`}>
                   <div className="search-section-title">
                     <h2 id={`${listId}-products`}>{t.search.products}</h2>
-                    <button type="button" onClick={submit}>
-                      {t.search.viewAllResults}
-                    </button>
+
                   </div>
                   <div className="search-product-grid">
                     {results.products.slice(0, 4).map((product) => (
@@ -232,7 +230,7 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
                       >
                         <SmartImage
                           src={searchColor(product, query)?.image || product.image}
-                          alt={pick(product.name)}
+                          alt=""
                           width="320"
                           height="320"
                         />
@@ -246,7 +244,7 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
                 </section>
               )}
               {results.total === 0 && (
-                <div className="notice notice--muted">
+                <div className="search-empty">
                   <p>{t.search.noResults}</p>
                   <p>{t.search.noResultsHint}</p>
                 </div>
