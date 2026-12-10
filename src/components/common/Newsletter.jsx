@@ -1,18 +1,44 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { trackEvent } from '../../utils/analytics';
-import { sendFormspree } from '../../services/formspree';
+async function newsletterRequest(action, payload) {
+  const response = await fetch('/api/storefront?action=' + action, { method:'POST', credentials:'same-origin',
+    redirect:'error', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:AbortSignal.timeout(18000) });
+  if (!response.ok) throw Error('Newsletter service unavailable');
+  const result = await response.json();
+  if (result.ok !== true) throw Error('Newsletter request incomplete');
+  return result;
+}
+let pendingAction;
+
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Newsletter({ compact = false }) {
-  const { t, pick } = useLanguage();
+  const { t, pick, lang } = useLanguage();
   const uid = useId();
   const [invalid, setInvalid] = useState('');
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const value = new URLSearchParams(location.hash.slice(1)).get('newsletter_action');
+    if (!value) return;
+    const [id, action, token] = value.split('.');
+    if (!pendingAction || pendingAction.value !== value) {
+      pendingAction = { value, promise: newsletterRequest('newsletter-action', { id, action, token }) };
+    }
+    let active = true;
+    pendingAction.promise.then(result => {
+      if (active) {
+        setStatus(result.state === 'ACTIVE' ? 'confirmed' : 'withdrawn');
+        history.replaceState(history.state, '', location.pathname + location.search);
+      }
+    }).catch(() => { if (active) { setStatus('error'); setError('error'); } });
+    return () => { active = false; };
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -33,19 +59,7 @@ export default function Newsletter({ compact = false }) {
     }
     setStatus('sending');
     try {
-      const result = await sendFormspree(
-        {
-          email: email.trim(),
-          source: 'newsletter',
-          consent: true,
-          submittedAt: new Date().toISOString(),
-        },
-        'LHA newsletter subscription',
-      );
-      if (result.queued) {
-        setStatus('queued');
-        return;
-      }
+      await newsletterRequest('newsletter', { email: email.trim(), consent: true, locale: lang });
       setStatus('success');
       trackEvent('newsletter_success', { source: compact ? 'footer' : 'section' });
     } catch {
@@ -54,17 +68,11 @@ export default function Newsletter({ compact = false }) {
     }
   };
 
-  if (status === 'success' || status === 'queued')
-    return (
-      <p className="newsletter-success" role="status">
-        {status === 'queued'
-          ? pick({
-              en: 'Your subscription request is saved on this device for another delivery attempt.',
-              ar: 'حُفظ طلب الاشتراك على هذا الجهاز لإعادة محاولة إرساله.',
-            })
-          : t.newsletter.success}
-      </p>
-    );
+  if (['success', 'confirmed', 'withdrawn'].includes(status)) {
+    const feedback = status === 'success' ? pick({ en:'Check your inbox to confirm your subscription.', ar:'راجع بريدك لتأكيد الاشتراك.' })
+      : status === 'withdrawn' ? pick({ en:'You are unsubscribed.', ar:'تم إلغاء اشتراكك.' }) : t.newsletter.success;
+    return <p className="newsletter-success" role="status">{feedback}</p>;
+  }
 
   return (
     <form
