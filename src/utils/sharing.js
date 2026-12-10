@@ -1,5 +1,14 @@
 import { trackEvent } from './analytics';
 
+// Share the public route and validated catalog choices only.
+export function publicShareUrl(origin, location, { color, size } = {}) {
+  const url = new URL(origin);
+  url.pathname = location.pathname;
+  if (color) url.searchParams.set('color', color);
+  if (size) url.searchParams.set('size', size);
+  return url.href;
+}
+
 export async function share({ title, text, url, method }) {
   trackEvent('share', { method, title });
   if (method === 'native' && navigator.share) {

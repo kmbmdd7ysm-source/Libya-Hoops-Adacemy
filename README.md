@@ -103,7 +103,7 @@ Official email and social destinations live in `src/config.js`. Optional phone, 
 
 ```js
 email: 'Libyahoopsacademy@gmail.com',
-emailLink: 'mailto:Libyahoopsacademy@gmail.com',
+emailLink: '/contact#contact-form',
 phone: '',
 whatsapp: '',
 address: { en: '', ar: '' },

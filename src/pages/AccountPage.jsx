@@ -637,7 +637,7 @@ function AccountView() {
           preferredCurrency: commerce.currency,
           preferredCountry: commerce.countryCode,
           preferredSize: profile.preferredSize.trim(),
-          marketingConsent: profile.marketingConsent,
+          ...(dirty.current.has('marketingConsent') ? { marketingConsent: profile.marketingConsent } : {}),
         };
         await data.saveProfile(preferences);
         if (!auth.cloudConfigured) {
@@ -652,8 +652,9 @@ function AccountView() {
         setMsg(pick({ en: 'Preferences saved.', ar: 'تم حفظ التفضيلات.' }));
         return;
       }
+      const { marketingConsent: _marketingConsent, ...identity } = profile;
       await data.saveProfile({
-        ...profile,
+        ...identity,
         preferredCurrency: commerce.currency,
         preferredCountry: commerce.countryCode,
         firstName: clean(profile.firstName),

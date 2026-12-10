@@ -103,7 +103,7 @@ export default function ContactPage() {
 
       <section className="section contact-section">
         <div className={`container contact-grid${hasInfo ? '' : ' contact-grid--single'}`}>
-          <div className="contact-form-wrap">
+          <div id="contact-form" className="contact-form-wrap">
             {['success', 'queued'].includes(status) ? (
               <div className="notice notice--ok" role="status">
                 <h2>

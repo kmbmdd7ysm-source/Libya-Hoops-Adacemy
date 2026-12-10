@@ -29,7 +29,7 @@ export default async function handler(req,res) {
     payload={fullName:body.fullName,email:body.email,phone:body.phone,notes:body.notes};
   } else return res.status(400).json({ok:false});
   try {
-    const upstream=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(action==='payment' && readCookie(req,SESSION) ? {authorization:'Bearer '+readCookie(req,SESSION)} : {})},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(12000)});
+    const upstream=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...((action==='payment' || action==='event') && readCookie(req,SESSION) ? {authorization:'Bearer '+readCookie(req,SESSION)} : {})},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(12000)});
     if(!upstream.ok)return res.status(upstream.status>=500 ? 503 : upstream.status).json({ok:false});
     const result=await upstream.json();
     if(action==='activity' && result.recorded===true)return res.status(204).end();

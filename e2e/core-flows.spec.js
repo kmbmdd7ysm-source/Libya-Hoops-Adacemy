@@ -249,7 +249,7 @@ test('footer contact icons stay visible and accessible at 320px', async ({ page 
   ).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(footer.getByRole('link', { name: 'Email Libya Hoops Academy' })).toHaveAttribute(
     'href',
-    'mailto:Libyahoopsacademy@gmail.com',
+    '/contact#contact-form',
   );
   expect(
     await page.evaluate(

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { share } from '../../utils/sharing';
+import { publicShareUrl, share } from '../../utils/sharing';
 import Icon from '../icons/Icon';
 import Modal from './Modal';
 
-export default function ShareButtons({ title, text, label }) {
+export default function ShareButtons({ title, text, label, color, size }) {
   const { t, pick } = useLanguage();
   const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -16,8 +16,7 @@ export default function ShareButtons({ title, text, label }) {
   }, [feedback]);
   const request = useRef(0);
   const location = useLocation();
-  const url = new URL(location.pathname + location.search + location.hash, window.location.origin)
-    .href;
+  const url = publicShareUrl(window.location.origin, location, { color, size });
   const caption = label || t.common.share;
 
   function close() {
