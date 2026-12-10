@@ -10,12 +10,12 @@ describe('final cross-device order, total, and refresh fixes', () => {
     expect(card).not.toContain('{order.total.toFixed(2)} {order.displayCurrency}');
   });
 
-  it('stores authenticated order history in the existing RLS-protected user state', () => {
+  it('reads legacy history without importing local orders into the old cloud', () => {
     const orders = read('src/services/orders.js');
     const cloudState = read('src/services/sync/cloudState.js');
     expect(orders).toContain("const CLOUD_ORDER_HISTORY_KEY = 'orderHistory'");
-    expect(orders).toContain('saveCloudHistoryOrder(candidate)');
-    expect(orders).toContain('writeCloudOrderHistory(userId');
+    expect(orders).not.toContain('saveCloudHistoryOrder');
+    expect(orders).not.toContain('writeCloudOrderHistory');
     expect(orders).toContain(".from('user_state')");
     expect(cloudState).toContain('existingPreferences');
     expect(cloudState).toContain(

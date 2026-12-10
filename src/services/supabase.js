@@ -50,27 +50,6 @@ async function readRuntimeConfig() {
 }
 
 async function resolveConfig() {
-  const env = /** @type {Record<string, string | undefined>} */ (import.meta.env || {});
-  const buildUrl = first(
-    env.VITE_SUPABASE_URL,
-    env.NEXT_PUBLIC_SUPABASE_URL,
-    env.PUBLIC_SUPABASE_URL,
-  );
-  const buildKey = first(
-    env.VITE_SUPABASE_ANON_KEY,
-    env.VITE_SUPABASE_PUBLISHABLE_KEY,
-    env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY,
-    env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-    env.PUBLIC_SUPABASE_ANON_KEY,
-    env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  );
-
-  if (validConfig(buildUrl, buildKey)) {
-    configStatus = { checked: true, configured: true, source: 'build' };
-    return { url: buildUrl, key: buildKey };
-  }
-
   if (!configPromise) {
     configPromise = readRuntimeConfig()
       .then((config) => {
