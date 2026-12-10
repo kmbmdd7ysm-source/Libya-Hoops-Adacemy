@@ -97,7 +97,7 @@ test('guest COD keeps a cart until a real order receipt, even if notification is
 
   authoritative = true;
   await submit.click();
-  await expect(page.getByText('Order received')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Order received' })).toBeFocused();
   await expect(page.locator('.order-confirmed')).toContainText(receipt.orderNumber);
   await expect.poll(() => submitted.length).toBe(4);
   expect(new Set(submitted.map((body) => body.idempotencyKey)).size).toBe(1);
@@ -114,4 +114,46 @@ test('guest COD keeps a cart until a real order receipt, even if notification is
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
+});
+
+test('a confirmed cash order leaves additional units added from another tab in the bag', async ({ page, context }) => {
+  const item = {
+    key: 'product:p014:white-XL', type: 'product', id: 'p014', sku: 'LHA-TEE-WIN-WH-XL',
+    name: { en: 'LHA Win Tee', ar: 'LHA Win Tee' }, price: 20, quantity: 1, maxStock: 2,
+  };
+  await page.addInitScript(line => {
+    localStorage.setItem('lha-cookie-consent', '{}');
+    localStorage.setItem('lha-checkout-country:guest', JSON.stringify('LY'));
+    localStorage.setItem('lha-cart:guest', JSON.stringify([line]));
+  }, item);
+  let accept;
+  const pending = new Promise(resolve => { accept = resolve; });
+  await page.route('**/api/order-notification', async route => {
+    await pending;
+    return route.fulfill({ json: {
+      ok: true, provider: 'center-vision', centerVision: 'synced',
+      orderNumber: 'LH-ORD-0000001', centerVisionOrderPublicId: 'LH-ORD-0000001',
+      notification: 'pending',
+    } });
+  });
+  await page.goto('/checkout');
+  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  const form = page.locator('.checkout-form');
+  for (const [name, value] of Object.entries({
+    email: 'fixture@example.invalid', 'given-name': 'Test', 'family-name': 'Player',
+    'address-line1': 'Fixture street', 'address-level2': 'Tripoli',
+  })) await form.locator('[autocomplete="' + name + '"]').fill(value);
+  await form.locator('input[type=checkbox]').check();
+  const requested = page.waitForRequest('**/api/order-notification');
+  await form.locator('[type=submit]').click();
+  await requested;
+  const other = await context.newPage();
+  await other.goto('/cart');
+  await other.locator('.cart-list .qty-selector button').last().click();
+  await expect(page.locator('.checkout-summary .summary-item-name small')).toContainText('2');
+  accept();
+  await expect(page.locator('.order-confirmed')).toContainText('LH-ORD-0000001');
+  await expect(other.locator('.cart-list .qty-selector span')).toHaveText('1');
+  await page.locator('.order-confirmed a[href="/cart"]').click();
+  await expect(page.locator('.cart-list .qty-selector span')).toHaveText('1');
 });

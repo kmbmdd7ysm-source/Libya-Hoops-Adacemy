@@ -119,3 +119,59 @@ for (const lang of ['ar', 'en']) {
     });
   }
 }
+
+for (const [lang, width] of [['ar', 390], ['en', 1440]]) {
+  test(`checkout return follows the current bag across tabs · ${lang}`, async ({ page, context, baseURL }) => {
+    await setup(page, baseURL, lang);
+    await context.addInitScript(() => {
+      const post = BroadcastChannel.prototype.postMessage;
+      window.cartPosts = [];
+      BroadcastChannel.prototype.postMessage = function (message) {
+        if (this.name === 'lha-cart') window.cartPosts.push(message.type);
+        return post.call(this, message);
+      };
+    });
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/checkout/cancelled');
+    await expect(page.locator('.checkout-return .btn-primary')).toHaveAttribute('href', '/cart');
+    const bag = await context.newPage();
+    await bag.goto('/cart');
+    const line = bag.locator('.cart-list .cart-line');
+    await expect(line).toHaveCount(1);
+    await page.evaluate(() => { window.cartPosts = []; });
+    await line.locator('.qty-selector button').last().click();
+    await expect(line.locator('.qty-selector span')).toHaveText('2');
+    await line.locator('.cart-line-remove').first().click();
+    await expect(page.locator('.checkout-return .btn-primary')).toHaveAttribute('href', '/shop');
+    await expect(page.locator('.checkout-return a')).toHaveCount(1);
+    await expect(page.locator('.checkout-return')).toContainText(lang === 'ar' ? 'فارغة' : 'empty');
+    expect(await page.evaluate(() => window.cartPosts)).toEqual([]);
+    await page.goto('/checkout/success?ref=LH-ORD-0000123');
+    await page.locator('.checkout-return .btn-primary').click();
+    await expect(page.locator('[name="orderNumber"]')).toHaveValue('LH-ORD-0000123');
+  });
+}
+
+test('two open product pages share favorites and comparisons without repeated broadcasts', async ({ page, context, baseURL }) => {
+  await setup(page, baseURL, 'en');
+  await context.addInitScript(() => {
+    const post = BroadcastChannel.prototype.postMessage;
+    window.listPosts = [];
+    BroadcastChannel.prototype.postMessage = function (message) {
+      if (['wishlist', 'compare', 'recent'].includes(message.type)) window.listPosts.push(message.type);
+      return post.call(this, message);
+    };
+  });
+  await page.goto('/products/all-i-know-is-win-tee');
+  const other = await context.newPage();
+  await other.goto('/products/all-i-know-is-win-tee');
+  await expect(other.locator('.favorite-product')).toBeVisible();
+  await other.evaluate(() => { window.listPosts = []; });
+  for (const selector of ['.favorite-product', '.compare-product']) {
+    await page.locator(selector).click();
+    await expect(other.locator(selector)).toHaveAttribute('aria-pressed', 'true');
+    await page.locator(selector).click();
+    await expect(other.locator(selector)).toHaveAttribute('aria-pressed', 'false');
+  }
+  expect(await other.evaluate(() => window.listPosts.filter(type => type !== 'recent'))).toEqual([]);
+});

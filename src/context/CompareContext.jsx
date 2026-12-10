@@ -17,24 +17,32 @@ export function CompareProvider({ children }) {
   const auth = useAuth(),
     scope = auth.user?.id || null,
     [ids, setIds] = useState([]),
+    received = useRef(null),
     ready = useRef(false),
     channel = useRef(null);
   useEffect(() => {
     if (auth.loading) return;
+    received.current = readScoped(STORAGE_KEYS.compare, scope, []).slice(0, MAX);
+    setIds(received.current);
     ready.current = false;
-    setIds(readScoped(STORAGE_KEYS.compare, scope, []).slice(0, MAX));
-    ready.current = true;
   }, [scope, auth.loading]);
   useEffect(() => {
     channel.current?.close();
     channel.current = createChannel('lha-compare', (m) => {
-      if (m.type === 'compare' && m.scope === (scope || 'guest'))
-        setIds((m.payload || []).slice(0, MAX));
+      if (m.type !== 'compare' || m.scope !== (scope || 'guest')) return;
+      const stored = readScoped(STORAGE_KEYS.compare, scope, m.payload);
+      if (!Array.isArray(stored)) return;
+      received.current = stored.slice(0, MAX);
+      setIds(received.current);
     });
     return () => channel.current?.close();
   }, [scope]);
   useEffect(() => {
-    if (!ready.current) return;
+    if (received.current === ids) {
+      ready.current = true;
+      return;
+    }
+    if (auth.loading || !ready.current) return;
     writeScoped(STORAGE_KEYS.compare, scope, ids);
     channel.current?.post('compare', ids, { scope: scope || 'guest', version: Date.now() });
   }, [ids, scope]);

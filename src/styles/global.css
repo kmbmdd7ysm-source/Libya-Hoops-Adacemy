@@ -4399,17 +4399,23 @@ html[dir='rtl'] * {
   color: #666;
 }
 .order-confirmed {
-  border: 2px solid #050505;
-  padding: clamp(24px, 5vw, 48px);
+  max-inline-size: 40rem;
+  margin-inline: auto;
+  padding-block: clamp(2rem, 6vw, 5rem);
   text-align: center;
   display: grid;
-  gap: 14px;
+  justify-items: center;
+  gap: 1rem;
 }
-.order-confirmed > span {
-  font-size: 3rem;
+.order-confirmed h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  line-height: 1.2;
 }
-.order-confirmed .btn-primary {
-  justify-self: center;
+.order-confirmed p { margin: 0; }
+.order-confirmed .button-row { margin-block-start: .5rem; }
+@media (max-width: 540px) {
+  .order-confirmed .button-row { inline-size: 100%; }
 }
 @media (max-width: 720px) {
   .brand-logo {

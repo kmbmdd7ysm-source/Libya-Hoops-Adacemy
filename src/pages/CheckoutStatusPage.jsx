@@ -1,10 +1,13 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { useCart } from '../context/CartContext';
 import Seo from '../components/common/Seo';
 import Icon from '../components/icons/Icon';
 
 export default function CheckoutStatusPage({ status }) {
-  const { t } = useLanguage();
+  const { t, pick } = useLanguage();
+  const { items } = useCart();
+  const hasBag = items.length > 0;
   const [params] = useSearchParams();
   const copy = t.checkoutStatus;
   const ref = params.get('ref')?.trim() || '';
@@ -17,7 +20,10 @@ export default function CheckoutStatusPage({ status }) {
       ? copy.pendingTitle
       : copy.unverifiedTitle;
   const description = cancelled
-    ? copy.cancelledText
+    ? hasBag ? copy.cancelledText : pick({
+        en: 'Your bag is empty on this device.',
+        ar: 'الحقيبة فارغة على هذا الجهاز.',
+      })
     : hasReference
       ? copy.pendingText
       : copy.unverifiedText;
@@ -38,12 +44,14 @@ export default function CheckoutStatusPage({ status }) {
           <p>{description}</p>
           {orderNumber && !cancelled && <p className="return-reference">{t.orderTracking.orderNumber} <bdi>{orderNumber}</bdi></p>}
           <div className="hero-actions">
-            <Link to={cancelled ? '/cart' : '/order-tracking'} state={orderNumber && !cancelled ? { orderNumber } : undefined} className="btn-primary">
-              {cancelled ? copy.viewBag : t.orderTracking.title}
+            <Link to={cancelled ? (hasBag ? '/cart' : '/shop') : '/order-tracking'} state={orderNumber && !cancelled ? { orderNumber } : undefined} className="btn-primary">
+              {cancelled ? (hasBag ? copy.viewBag : copy.backShop) : t.orderTracking.title}
             </Link>
-            <Link to={cancelled ? '/shop' : '/cart'} className="btn-secondary">
-              {cancelled ? copy.backShop : copy.viewBag}
-            </Link>
+            {(!cancelled || hasBag) && (
+              <Link to={cancelled || !hasBag ? '/shop' : '/cart'} className="btn-secondary">
+                {cancelled || !hasBag ? copy.backShop : copy.viewBag}
+              </Link>
+            )}
           </div>
         </div>
       </section>

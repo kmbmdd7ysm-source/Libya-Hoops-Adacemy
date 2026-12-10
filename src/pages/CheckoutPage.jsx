@@ -56,7 +56,7 @@ export default function CheckoutPage() {
 
 function CheckoutFlow() {
   const { t, pick, lang } = useLanguage();
-  const { items, subtotal, digitalOnly, hasPhysical, clearCart } = useCart();
+  const { items, subtotal, digitalOnly, hasPhysical, removePurchased } = useCart();
   const { currency, countryCode, setCountryCode, convert, rateReady } = useCommerce();
   const auth = useAuth();
   const navigate = useNavigate();
@@ -90,6 +90,10 @@ function CheckoutFlow() {
   const attemptRef = useRef(null);
   const submitting = useRef(false);
   const formRef = useRef(null);
+  const receiptTitle = useRef(null);
+  useEffect(() => {
+    if (orderConfirmed) receiptTitle.current?.focus();
+  }, [orderConfirmed]);
   const addressEdited = useRef(Boolean(restored?.address));
   useEffect(() => {
     if (checkoutMode && items.length && !orderConfirmed) saveCheckoutDraft(auth.user?.id, form);
@@ -224,15 +228,13 @@ function CheckoutFlow() {
     return (
       <>
         <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
-        <CheckoutHeading />
+        {!orderConfirmed && <CheckoutHeading />}
         {orderConfirmed && (
           <section className="section">
             <div className="container">
               <div className="order-confirmed">
-                <span>
-                  <Icon name="check" size={18} />
-                </span>
-                <h2>{lang === 'ar' ? 'تم استلام طلبك' : 'Order received'}</h2>
+                <Icon name="check" size={32} />
+                <h1 ref={receiptTitle} tabIndex={-1}>{lang === 'ar' ? 'تم استلام طلبك' : 'Order received'}</h1>
                 <p>
                   {lang === 'ar' ? 'رقم الطلب' : 'Order number'}:{' '}
                   <strong>
@@ -252,8 +254,8 @@ function CheckoutFlow() {
                   >
                     {pick({ en: 'Track order', ar: 'تتبّع الطلب' })}
                   </Link>
-                  <Link to="/shop" className="btn-secondary">
-                    {t.cart.continue}
+                  <Link to={items.length ? '/cart' : '/shop'} className="btn-secondary">
+                    {items.length ? t.checkoutStatus.viewBag : t.cart.continue}
                   </Link>
                 </div>
               </div>
@@ -344,7 +346,7 @@ function CheckoutFlow() {
     return Object.keys(e).length === 0;
   };
 
-  const trainingPaymentFailed = pick({
+  const onlinePaymentFailed = pick({
     en: 'We could not open secure payment. Your order was not confirmed. Please try again.',
     ar: 'ما قدرناش نفتح صفحة الدفع الآمن. طلبك ما تأكدش. جرّب مرة ثانية.',
   });
@@ -543,8 +545,8 @@ function CheckoutFlow() {
           console.error('Order email notification failed', notificationError);
           setFailed(
             lang === 'ar'
-              ? 'تعذر تأكيد ومزامنة الطلب مع نظام المتجر. لم نعتبر الطلب مكتملاً بعد. اضغط تنفيذ الطلب مرة أخرى بنفس السلة.'
-              : 'The order could not be fully confirmed and synchronized with store operations yet. Please press Place Order again with the same cart.',
+              ? 'ما وصلناش تأكيد الطلب. حقيبتك محفوظة وتقدر تعاود تأكيد الطلب نقداً.'
+              : 'Your order could not be fully confirmed. Your bag is saved. Try placing the cash order again.',
           );
           return;
         }
@@ -552,7 +554,7 @@ function CheckoutFlow() {
         setOrderConfirmed(receipt);
         // A refreshed receipt opens the verified tracker for the same order.
         navigate('/checkout', { replace: true, state: { receipt } });
-        clearCart();
+        removePurchased(items);
         clearCheckoutDraft(auth.user?.id);
         clearCheckoutAttempt(auth.user?.id);
         return;
@@ -562,7 +564,7 @@ function CheckoutFlow() {
         window.location.href = session.url;
         return;
       }
-      setFailed(hasTrainingItems ? trainingPaymentFailed : t.checkout.notConfigured);
+      setFailed(onlinePaymentFailed);
     } catch {
       // Never fake success — surface a clear message instead.
       setFailed(
@@ -570,9 +572,7 @@ function CheckoutFlow() {
           ? lang === 'ar'
             ? 'تعذر حفظ طلب الدفع عند الاستلام. تحقق من البيانات وحاول مرة أخرى.'
             : 'We could not save your cash-on-delivery order. Check your details and try again.'
-          : hasTrainingItems
-            ? trainingPaymentFailed
-            : t.checkout.notConfigured,
+          : onlinePaymentFailed,
       );
     } finally {
       submitting.current = false;
@@ -1022,6 +1022,7 @@ function CheckoutFlow() {
 
                   <button
                     type="submit"
+                    aria-busy={busy}
                     className="btn-primary block"
                     disabled={
                       busy ||

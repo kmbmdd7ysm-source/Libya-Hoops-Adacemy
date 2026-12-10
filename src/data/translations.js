@@ -307,9 +307,9 @@ export const translations = {
     },
     checkoutStatus: {
       pendingTitle: 'Payment confirmation pending',
-      pendingText: 'We haven’t received a payment confirmation. Your bag is saved. If you have an order number, you can check its status before trying again.',
+      pendingText: 'Check your order status before attempting another payment.',
       unverifiedTitle: 'No order confirmation',
-      unverifiedText: 'This link has no checkout reference. Your bag is saved. If you already have an order number, use it to track your order.',
+      unverifiedText: 'This link has no checkout reference. Use your order number to check its status.',
       cancelledTitle: 'Checkout cancelled',
       cancelledText: 'Your bag is saved. You can review your items or continue shopping.',
       backShop: 'Back to Shop',
@@ -858,9 +858,9 @@ export const translations = {
     },
     checkoutStatus: {
       pendingTitle: 'بانتظار تأكيد الدفع',
-      pendingText: 'لم يصلنا تأكيد الدفع بعد. حقيبتك محفوظة. إذا عندك رقم طلب، تقدر تتبّعه قبل إعادة المحاولة.',
+      pendingText: 'تتبّع حالة طلبك قبل ما تعاود الدفع.',
       unverifiedTitle: 'لا يوجد تأكيد للطلب',
-      unverifiedText: 'هذا الرابط لا يحتوي على مرجع لعملية الدفع. حقيبتك محفوظة. إذا عندك رقم طلب، تقدر تتبّعه.',
+      unverifiedText: 'الرابط ما فيهش مرجع لعملية الدفع. لو عندك رقم الطلب، تقدر تتبّع حالته.',
       cancelledTitle: 'أُلغيت عملية الدفع',
       cancelledText: 'حقيبتك محفوظة. تقدر تراجع القطع أو تواصل التسوق.',
       backShop: 'العودة للمتجر',
