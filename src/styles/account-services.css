@@ -487,3 +487,7 @@
 .security-stack form { padding-block-end: 1.25rem; border-block-end: 1px solid var(--border); }
 .security-stack .password-field input { width: 100%; min-width: 0; }
 .security-stack .danger-button { font-weight: 500; }
+
+.help-search input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}

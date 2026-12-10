@@ -239,11 +239,11 @@ export default function HelpPage() {
             <Link to="/account?section=orders" className="help-featured-link">
               <Icon name="user" size={22} />
               <span>
-                <strong>{pick({ en: 'My account', ar: 'حسابي' })}</strong>
+                <strong>{pick({ en: 'My orders', ar: 'طلباتي' })}</strong>
                 <small>
                   {pick({
-                    en: 'Orders, details and saved addresses',
-                    ar: 'الطلبات والبيانات والعناوين المحفوظة',
+                    en: 'View orders saved to your account',
+                    ar: 'راجع الطلبات المحفوظة في حسابك',
                   })}
                 </small>
               </span>
@@ -266,9 +266,14 @@ export default function HelpPage() {
           <h2 className="help-topics-heading">
             {pick({ en: 'Help topics', ar: 'مواضيع المساعدة' })}
           </h2>
-          <p className="help-result-count" role="status" aria-live="polite">
-            {pick({ en: `${filtered.length} topics`, ar: `${filtered.length} مواضيع` })}
-          </p>
+          {normalizedQuery && filtered.length > 0 && (
+            <p className="help-result-count" role="status">
+              {pick({
+                en: filtered.length === 1 ? '1 topic' : `${filtered.length} topics`,
+                ar: filtered.length === 1 ? 'موضوع واحد' : filtered.length === 2 ? 'موضوعان' : `${filtered.length} مواضيع`,
+              })}
+            </p>
+          )}
           <div className="help-accordions" id="help-topics">
             {filtered.map((topic) => {
               const panelId = `help-${topic.id}`;

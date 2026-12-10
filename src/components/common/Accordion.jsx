@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import Icon from '../icons/Icon';
 
 // Accessible accordion. items: [{ title, content }]. `single` collapses others.
 export default function Accordion({ items, single = false, defaultOpen = [] }) {
@@ -28,7 +29,7 @@ export default function Accordion({ items, single = false, defaultOpen = [] }) {
                 onClick={() => toggle(i)}
               >
                 <span>{item.title}</span>
-                <span className="accordion-icon" aria-hidden="true" />
+                <Icon name={isOpen ? 'minus' : 'plus'} size={20} className="accordion-icon" />
               </button>
             </h3>
             <div
