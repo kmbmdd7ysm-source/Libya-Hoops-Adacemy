@@ -72,12 +72,12 @@ export default function HomeDeferredContent() {
                     <SmartImage src={program.coverImage} alt="" width={960} height={660} />
                   </Link>
                   <div className="edition-plan-copy">
-                    <p>{pick(program.outcomes)?.[0]}</p>
                     <h3>
                       <Link to={to} data-catalog-link="name">
                         <bdi>{pick(program.title)}</bdi>
                       </Link>
                     </h3>
+                    <p>{pick(program.outcomes)?.[0]}</p>
                     {program.purchaseOptions?.length ? (
                       <div
                         className="edition-plan-lengths"

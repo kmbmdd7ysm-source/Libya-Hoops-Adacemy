@@ -36,6 +36,7 @@ export default function CheckoutStatusPage({ status }) {
           </span>
           <h1 className="display-title">{title}</h1>
           <p>{description}</p>
+          {orderNumber && !cancelled && <p className="return-reference">{t.orderTracking.orderNumber} <bdi>{orderNumber}</bdi></p>}
           <div className="hero-actions">
             <Link to={cancelled ? '/cart' : '/order-tracking'} state={orderNumber && !cancelled ? { orderNumber } : undefined} className="btn-primary">
               {cancelled ? copy.viewBag : t.orderTracking.title}

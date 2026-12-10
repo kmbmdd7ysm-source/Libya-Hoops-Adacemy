@@ -55,7 +55,9 @@ export default function SmartImage({
           LHA
         </span>
         <span className="smart-img-fallback-copy">
-          {pick({ en: 'Media coming soon', ar: 'الصورة قريبًا' })}
+          {failed
+            ? pick({ en: 'Image unavailable', ar: 'تعذّر عرض الصورة' })
+            : pick({ en: 'Media coming soon', ar: 'الصورة قريبًا' })}
         </span>
       </span>
     );

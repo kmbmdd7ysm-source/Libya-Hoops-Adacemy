@@ -48,50 +48,47 @@ export function normalizeOrder(order = {}) {
       : safeNumber(displayValue);
   const rawItems = order.items ?? order.order_items ?? order.items_snapshot;
   const items = Array.isArray(rawItems)
-    ? rawItems.map((item) => ({
-        id: item.id || item.productId || item.product_id || null,
-        type: item.type || item.fulfillmentType || item.fulfillment_type || null,
-        fulfillmentType: item.fulfillmentType || item.fulfillment_type || null,
-        registrationId: item.registrationId || item.registration_id || null,
-        sku: item.sku || null,
-        name:
-          typeof item.name === 'object'
-            ? item.name.en || item.name.ar || ''
-            : clean(item.name || item.product_name),
-        variant: item.variant || item.variant_snapshot || null,
-        quantity: Math.max(1, Math.trunc(safeNumber(item.quantity) || 1)),
-        unitPrice: Math.max(0, safeNumber(item.unitPrice ?? item.unit_price ?? item.price)),
-        displayUnitPrice: Math.max(
+    ? rawItems.map((item) => {
+        const quantity = Math.max(1, Math.trunc(safeNumber(item.quantity) || 1));
+        const unitPrice = Math.max(0, safeNumber(item.unitPrice ?? item.unit_price ?? item.price));
+        const displayUnitPrice = Math.max(
           0,
           repairedDisplayValue(
-            item.displayUnitPrice ??
-              item.display_unit_price ??
-              safeNumber(item.unitPrice ?? item.unit_price ?? item.price) * inferredDisplayRate,
-            item.unitPrice ?? item.unit_price ?? item.price,
+            item.displayUnitPrice ?? item.display_unit_price ?? unitPrice * inferredDisplayRate,
+            unitPrice,
           ),
-        ),
-        displayLineTotal: Math.max(
+        );
+        const hasLineTotal = item.lineTotal != null || item.line_total != null;
+        const lineTotal = Math.max(
           0,
-          repairedDisplayValue(
-            item.displayLineTotal ??
-              item.display_line_total ??
-              safeNumber(item.lineTotal ?? item.line_total) * inferredDisplayRate,
-            item.lineTotal ??
-              item.line_total ??
-              safeNumber(item.unitPrice ?? item.unit_price ?? item.price) *
-                Math.max(1, Math.trunc(safeNumber(item.quantity) || 1)),
+          safeNumber(item.lineTotal ?? item.line_total ?? unitPrice * quantity),
+        );
+        return {
+          id: item.id || item.productId || item.product_id || null,
+          type: item.type || item.fulfillmentType || item.fulfillment_type || null,
+          fulfillmentType: item.fulfillmentType || item.fulfillment_type || null,
+          registrationId: item.registrationId || item.registration_id || null,
+          sku: item.sku || null,
+          name:
+            item.name && typeof item.name === 'object'
+              ? item.name.en || item.name.ar || ''
+              : clean(item.name || item.product_name),
+          variant: item.variant || item.variant_snapshot || null,
+          quantity,
+          unitPrice,
+          displayUnitPrice,
+          lineTotal,
+          displayLineTotal: Math.max(
+            0,
+            repairedDisplayValue(
+              item.displayLineTotal ??
+                item.display_line_total ??
+                (hasLineTotal ? lineTotal * inferredDisplayRate : displayUnitPrice * quantity),
+              lineTotal,
+            ),
           ),
-        ),
-        lineTotal: Math.max(
-          0,
-          safeNumber(
-            item.lineTotal ??
-              item.line_total ??
-              safeNumber(item.unitPrice ?? item.unit_price ?? item.price) *
-                Math.max(1, Math.trunc(safeNumber(item.quantity) || 1)),
-          ),
-        ),
-      }))
+        };
+      })
     : [];
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -631,7 +628,8 @@ export async function lookupGuestOrder(orderNumber, email) {
   }
 
   const error = centerVisionError || cloud.error || local.error || null;
-  if (centerVisionError || local.error) return { state: 'error', order: null, source: 'none', error };
+  if (centerVisionError || local.error)
+    return { state: 'error', order: null, source: 'none', error };
   return { state: 'not-found', order: null, source: 'none', error };
 }
 

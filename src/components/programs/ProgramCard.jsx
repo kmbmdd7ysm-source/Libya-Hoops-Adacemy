@@ -4,7 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import SmartImage from '../common/SmartImage';
 
 export default function ProgramCard({ program, eager = false }) {
-  const { t, pick } = useLanguage();
+  const { pick } = useLanguage();
   const to = `/programs/${program.slug}`;
   return (
     <article className="program-card court-program-card" data-catalog-entry={program.id}>
@@ -21,16 +21,13 @@ export default function ProgramCard({ program, eager = false }) {
       </Link>
       <div className="program-card-body">
         <h3 className="program-card-title">
-          <Link to={to} data-catalog-link="name">{pick(program.name)}</Link>
+          <Link to={to} className="program-card-link academy-card-title-link" data-catalog-link="name">{pick(program.name)}<Icon name="arrow" size={19} /></Link>
         </h3>
         <p className="program-card-sub">{pick(program.summary)}</p>
         <ul className="program-card-tags">
           <li>{pick(program.ages)}</li>
           <li>{pick(program.level)}</li>
         </ul>
-        <Link to={to} className="program-card-link" data-catalog-link="details">
-          {t.common.viewProgram} <Icon name="arrow" size={18} />
-        </Link>
       </div>
     </article>
   );

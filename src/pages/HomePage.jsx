@@ -109,10 +109,7 @@ export default function HomePage() {
             <Link to="/shop/clothing" className="home-v2-gear-tile home-v2-gear-tile--clothing">
               <img
                 src="/images/categories/clothing-hero-player.webp"
-                alt={pick({
-                  en: 'Academy basketball apparel collection',
-                  ar: 'مجموعة ملابس ليبيا هوبس أكاديمي',
-                })}
+                alt=""
                 width="1312"
                 height="820"
                 loading="lazy"
@@ -121,9 +118,7 @@ export default function HomePage() {
               <span className="home-v2-gear-tile-shade" aria-hidden="true" />
               <span className="home-v2-gear-tile-content">
                 <strong>{pick({ en: 'Academy apparel', ar: 'ملابس الأكاديمية' })}</strong>
-                <span className="home-v2-gear-tile-link">
-                  {pick({ en: 'Shop clothing', ar: 'تسوّق الملابس' })} <Icon name="arrow" size={18} />
-                </span>
+                <Icon name="arrow" size={24} />
               </span>
             </Link>
             <Link
@@ -132,10 +127,7 @@ export default function HomePage() {
             >
               <img
                 src="/images/categories/accessories-hero-player.webp"
-                alt={pick({
-                  en: 'Academy accessories collection preview',
-                  ar: 'معاينة مجموعة إكسسوارات الأكاديمية',
-                })}
+                alt=""
                 width="1312"
                 height="820"
                 loading="lazy"
@@ -144,9 +136,7 @@ export default function HomePage() {
               <span className="home-v2-gear-tile-shade" aria-hidden="true" />
               <span className="home-v2-gear-tile-content">
                 <strong>{pick({ en: 'Accessories', ar: 'الإكسسوارات' })}</strong>
-                <span className="home-v2-gear-tile-link">
-                  {pick({ en: 'View accessories', ar: 'شوف الإكسسوارات' })} <Icon name="arrow" size={18} />
-                </span>
+                <Icon name="arrow" size={24} />
               </span>
             </Link>
           </div>

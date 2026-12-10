@@ -82,6 +82,7 @@ export default function ComparePage() {
           {!list.length ? (
             <div className="empty-state">
               <h2>{pick({ en: 'No products selected', ar: 'لم تختر منتجات' })}</h2>
+              <p>{pick({ en: 'Choose Compare on two products to see their differences.', ar: 'اختار «قارن» على قطعتين باش تشوف الفرق بينهم.' })}</p>
               <Link className="btn-primary" to="/shop">
                 {pick({ en: 'Browse shop', ar: 'تصفح المتجر' })}
               </Link>

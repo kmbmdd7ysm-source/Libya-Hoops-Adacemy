@@ -45,7 +45,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 body {
@@ -1798,13 +1798,8 @@ strong {
   transform: rotate(90deg);
   opacity: 0;
 }
-.accordion-panel {
-  overflow: hidden;
-  max-height: 0;
-  transition: max-height 0.25s var(--ease);
-}
-.accordion-item.open .accordion-panel {
-  max-height: 800px;
+.accordion-panel[hidden] {
+  display: none;
 }
 .accordion-content {
   padding-bottom: 1.1em;

@@ -1,3 +1,4 @@
+import Icon from '../components/icons/Icon';
 import { useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -174,6 +175,7 @@ export default function ContactPage() {
                 <details className="contact-extra">
                   <summary>
                     {pick({ en: 'Additional details (optional)', ar: 'تفاصيل إضافية (اختياري)' })}
+                    <Icon name="chevron" size={18} />
                   </summary>
                   <div className="field-row">
                     <label className="field">

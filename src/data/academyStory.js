@@ -13,8 +13,8 @@ export const academyStory = {
     ar: 'صانع اللعب يرفع عينه قبل ما يستلم. والرمّاي يضبط وقفته قبل ما تطلع الكرة من يده. تفاصيل صغيرة تغيّر الهجمة كلها.',
   },
   body: {
-    en: 'At Libya Hoops Academy, we take those moments back to practice. Our online programs let you pick one part of your game and work on it wherever you train.',
-    ar: 'في ليبيا هوبس أكاديمي نرجعوا للمواقف هادي في التمرين. برامجنا أونلاين تعطيك فرصة تختار جانب من لعبك وتخدم عليه وين ما تتمرّن.',
+    en: 'That’s where our sessions start. Pick one part of your game and take an online program to your own court.',
+    ar: 'من المواقف هادي يبدأ تمريننا. اختار مهارة تبي تقوّيها، وخُذ برنامجك أونلاين للملعب اللي تتمرّن فيه.',
   },
   links: { en: 'Explore the academy', ar: 'اكتشف الأكاديمية' },
 };

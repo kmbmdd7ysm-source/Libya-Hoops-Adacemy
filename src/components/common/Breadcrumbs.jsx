@@ -1,3 +1,4 @@
+import Icon from '../icons/Icon';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -10,7 +11,7 @@ export default function Breadcrumbs({ items }) {
       {items.map((item) => (
         <span key={item.label} className="crumb">
           <span aria-hidden="true" className="crumb-sep">
-            /
+            <Icon name="next" size={13} />
           </span>
           {item.to ? (
             <Link to={item.to}>{item.label}</Link>

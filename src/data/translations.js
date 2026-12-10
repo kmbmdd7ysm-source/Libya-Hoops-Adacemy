@@ -495,7 +495,7 @@ export const translations = {
       orderNumber: 'Order number',
       email: 'Email',
       track: 'Track Order',
-      note: 'Live carrier tracking is not connected yet. Enter your details and we will follow up with your order status, or contact us directly for the fastest response.',
+      note: 'Need help with this order?',
       contact: 'Contact Support',
     },
     newsletter: {
@@ -1045,7 +1045,7 @@ export const translations = {
       orderNumber: 'رقم الطلب',
       email: 'البريد الإلكتروني',
       track: 'تتبّع الطلب',
-      note: 'تتبّع شركة الشحن المباشر غير متصل بعد. أدخل بياناتك وسنتابع حالة طلبك، أو تواصل معنا مباشرة للرد الأسرع.',
+      note: 'تحتاج مساعدة في طلبك؟',
       contact: 'تواصل مع الدعم',
     },
     newsletter: {

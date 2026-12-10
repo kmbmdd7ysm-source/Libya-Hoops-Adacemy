@@ -67,6 +67,9 @@ function OrderDetail({ orderNumber, auth }) {
     };
   }, [auth.user?.id, orderNumber, verifiedEmail]);
   const order = state.order;
+  const digitalOnly = Boolean(order?.items.length) && order.items.every(item =>
+    item.type === 'training' || item.fulfillmentType === 'digital_training' || item.type === 'digital_training'
+  );
   const verifiedTraining = (state.source === 'cloud' || state.source === 'center-vision') &&
     order?.items.some(item => item.type === 'training' || item.fulfillmentType === 'digital_training');
   const payment = order ? presentOrderStatus('payment', order.paymentStatus, lang) : null;
@@ -85,7 +88,7 @@ function OrderDetail({ orderNumber, auth }) {
         noindex
       />
       <section className="section">
-        <div className="container narrow">
+        <div className="container narrow receipt-page">
           <Breadcrumbs
             items={[
               { label: pick({ en: 'Order Tracking', ar: 'تتبع الطلب' }), to: '/order-tracking' },
@@ -106,8 +109,8 @@ function OrderDetail({ orderNumber, auth }) {
             >
               <p>
                 {pick({
-                  en: 'Enter the checkout email to verify this guest order.',
-                  ar: 'أدخل البريد المستخدم عند الدفع للتحقق من طلب الضيف.',
+                  en: 'Enter the email you used for this order.',
+                  ar: 'أدخل البريد اللي استخدمته لهذا الطلب.',
                 })}
               </p>
               <label className="field">
@@ -129,8 +132,8 @@ function OrderDetail({ orderNumber, auth }) {
               <p>
                 {state.state === 'not-found'
                   ? pick({
-                      en: 'This order was not found or you do not have permission to view it.',
-                      ar: 'لم يتم العثور على هذا الطلب أو لا تملك صلاحية عرضه.',
+                      en: 'No order matched these details. Check the order number and email.',
+                      ar: 'ما لقيناش طلب بهذه البيانات. راجع رقم الطلب والبريد.',
                     })
                   : pick({
                       en: 'Order details are temporarily unavailable.',
@@ -158,16 +161,19 @@ function OrderDetail({ orderNumber, auth }) {
                 {order.syncState === 'local-only' && (
                   <div className="notice notice--muted">
                     {pick({
-                      en: 'This cash order is stored on this device and may not appear on another device until cloud synchronization is available.',
-                      ar: 'طلب الدفع النقدي هذا محفوظ على هذا الجهاز وقد لا يظهر على جهاز آخر حتى تتوفر المزامنة السحابية.',
+                      en: 'Saved on this device. Store confirmation is pending.',
+                      ar: 'طلبك محفوظ على هذا الجهاز وبانتظار تأكيد المتجر.',
                     })}
                   </div>
                 )}
               </div>
+              {state.source === 'local' && order.syncState !== 'local-only' && (
+                <p className="receipt-snapshot" role="status">{pick({en:'Showing the last order update saved on this device.',ar:'هذا آخر تحديث للطلب محفوظ على جهازك.'})}</p>
+              )}
               <dl className="order-detail-status">
                 <div>
                   <dt>{pick({ en: 'Order status', ar: 'حالة الطلب' })}</dt>
-                  <dd>{status.label}</dd>
+                  <dd className="receipt-current">{status.label}</dd>
                 </div>
                 <div>
                   <dt>{pick({ en: 'Payment status', ar: 'حالة الدفع' })}</dt>
@@ -204,10 +210,9 @@ function OrderDetail({ orderNumber, auth }) {
                   <p>{order.paymentStatus === 'paid' && !['cancelled','refunded'].includes(order.orderStatus)
                     ? pick({en:'Use your order email for training access details.',ar:'راجع بريد الطلب للاطلاع على تفاصيل الوصول إلى التدريب.'})
                     : pick({en:'Training access requires confirmed payment.',ar:'الوصول إلى التدريب يحتاج إلى دفع مؤكّد.'})}</p>
-                  <Link className="inline-link" to="/contact?type=order" state={{ orderNumber: order.orderNumber }}>{pick({en:'Ask about this order',ar:'استفسر عن هذا الطلب'})}</Link>
                 </section>
               )}
-              <h2>{pick({ en: 'Items', ar: 'العناصر' })}</h2>
+              <h2>{pick({ en: 'Order items', ar: 'محتويات الطلب' })}</h2>
               <ul className="order-detail-items">
                 {order.items.map((item, index) => (
                   <li key={`${item.id || item.sku}-${index}`}>
@@ -236,13 +241,13 @@ function OrderDetail({ orderNumber, auth }) {
                     <bdi>{(order.displaySubtotal ?? order.subtotal).toFixed(2)} {order.displayCurrency}</bdi>
                   </dd>
                 </div>
-                <div>
+                {(!digitalOnly || order.shippingTotal > 0) && <div>
                   <dt>{pick({ en: 'Shipping', ar: 'الشحن' })}</dt>
                   <dd>
                     <bdi>{(order.displayShippingTotal ?? order.shippingTotal).toFixed(2)}{' '}
                     {order.displayCurrency}</bdi>
                   </dd>
-                </div>
+                </div>}
                 <div>
                   <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
                   <dd>
@@ -250,6 +255,7 @@ function OrderDetail({ orderNumber, auth }) {
                   </dd>
                 </div>
               </dl>
+              <Link className="inline-link receipt-enquiry" to="/contact?type=order" state={{ orderNumber: order.orderNumber }}>{pick({en:'Ask about this order',ar:'استفسر عن هذا الطلب'})}</Link>
             </article>
           )}
           <Link className="link-btn" to="/order-tracking">

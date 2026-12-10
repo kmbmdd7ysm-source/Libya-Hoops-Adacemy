@@ -3,6 +3,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { formatDate } from '../../utils/format';
 import { isEventEnded, canRegister } from '../../data/events';
 import SmartImage from '../common/SmartImage';
+import Icon from '../icons/Icon';
 import Badge from '../common/Badge';
 import Price from '../common/Price';
 
@@ -33,8 +34,8 @@ export default function EventCard({ event, eager = false }) {
       </Link>
       <div className="event-card-body">
         <span className="event-card-date">{comingSoon ? pick({ en: 'Date to be announced', ar: 'سيتم إعلان الموعد قريباً' }) : formatDate(event.startDate, lang)}</span>
-        <Link to={to} className="event-card-title">
-          {pick(event.title)}
+        <Link to={to} className="event-card-title academy-card-title-link">
+          {pick(event.title)}<Icon name="arrow" size={19} />
         </Link>
         {!comingSoon && <ul className="event-card-meta">
           <li>
@@ -44,10 +45,8 @@ export default function EventCard({ event, eager = false }) {
           <li>{pick(event.venue)}</li>
           <li>{pick(event.ageGroup)}</li>
         </ul>}
-        <div className="event-card-foot">
-          {comingSoon ? (
-            <Link to={to}>{t.common.viewDetails}</Link>
-          ) : event.price > 0 ? (
+        {!comingSoon && <div className="event-card-foot">
+          {event.price > 0 ? (
             <Price amount={event.price} size="sm" />
           ) : (
             <span className="event-free">{t.events.free}</span>
@@ -57,7 +56,7 @@ export default function EventCard({ event, eager = false }) {
               {event.remaining} {t.events.spacesLeft}
             </span>
           )}
-        </div>
+        </div>}
       </div>
     </article>
   );

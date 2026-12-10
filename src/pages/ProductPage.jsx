@@ -318,7 +318,7 @@ export default function ProductPage() {
                   {photoColor && photoColor.key !== color && (
                     <span className="frame-color">{pick(photoColor.name)}</span>
                   )}
-                  <bdi aria-live="polite">
+                  <bdi dir="ltr" aria-live="polite" aria-atomic="true">
                     {activeImg + 1} / {gallery.length}
                   </bdi>
                   <button

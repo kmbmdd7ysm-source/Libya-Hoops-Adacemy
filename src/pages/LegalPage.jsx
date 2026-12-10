@@ -1,3 +1,4 @@
+import Icon from '../components/icons/Icon';
 import { useCookies } from '../context/CookieContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SITE } from '../config';
@@ -29,7 +30,7 @@ export default function LegalPage({ docKey }) {
             </button>
           )}
           <details className="policy-index">
-            <summary>{pick({ en: 'On this page', ar: 'في هالصفحة' })}</summary>
+            <summary>{pick({ en: 'On this page', ar: 'في هالصفحة' })}<Icon name="chevron" size={18} /></summary>
             <nav aria-label={pick({ en: 'Policy sections', ar: 'أقسام السياسة' })}>
               {doc.sections.map((s, i) => (
                 <a key={i} href={'#policy-' + (i + 1)}>
