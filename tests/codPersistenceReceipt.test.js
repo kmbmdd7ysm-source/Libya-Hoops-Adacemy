@@ -51,7 +51,7 @@ describe('authoritative Academy order receipt', () => {
     }
   });
 
-  it.each(['pending', 'sent'])(
+  it.each(['pending', 'sent', 'not_sent'])(
     'returns a stored order even when notification is %s',
     async (notification) => {
       const fetch = vi.fn(async () => Response.json({ ...accepted, notification }));
@@ -64,13 +64,11 @@ describe('authoritative Academy order receipt', () => {
     },
   );
 
-  it('does not tighten receipt requirements for non-order contact messages', async () => {
+  it('rejects generic success for non-order contact messages', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => Response.json({ ok: true })),
     );
-    await expect(sendFormspree({ formType: 'contact', email: order.email })).resolves.toEqual({
-      ok: true,
-    });
+    await expect(sendFormspree({ formType: 'contact', email: order.email })).rejects.toThrow('inquiry_persistence_not_confirmed');
   });
 });

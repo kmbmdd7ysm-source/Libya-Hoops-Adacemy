@@ -5,12 +5,14 @@ import fs from 'node:fs';
 const read = (file) => fs.readFileSync(file, 'utf8');
 
 describe('production deployment hotfixes', () => {
-  it('uses the approved Formspree endpoint for contact, newsletter and orders', () => {
+  it('routes contact, newsletter and orders through Center Vision only', () => {
     const service = read('src/services/formspree.js');
     const contact = read('src/pages/ContactPage.jsx');
     const newsletter = read('src/components/common/Newsletter.jsx');
     const checkout = read('src/pages/CheckoutPage.jsx');
-    expect(service).toContain('https://formspree.io/f/mqerbqvd');
+    expect(service).not.toContain('https://formspree.io');
+    expect(read('api/formspree.js')).toContain('/v1/public/inquiries');
+    expect(read('api/order-notification.js')).not.toContain('https://formspree.io');
     expect(contact).toContain('sendFormspree');
     expect(newsletter).toContain('sendFormspree');
     expect(checkout).toContain('New LHA order');

@@ -1,70 +1,81 @@
-const ENDPOINT = 'https://formspree.io/f/mqerbqvd';
-const CENTER_VISION_API = (process.env.CENTER_VISION_API_BASE_URL || 'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api').replace(/\/$/, '');
+// Legacy route name retained for existing clients. Center Vision is the only destination.
+const CENTER_VISION_API = (
+  process.env.CENTER_VISION_API_BASE_URL ||
+  'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
+).replace(/\/$/, '');
 
-async function syncCenterVision(payload) {
-  const inquiry = {
+const TYPES = new Set(['general', 'program', 'event', 'order', 'coaching', 'partnership', 'sponsorship', 'media']);
+const clean = (value, max) => typeof value === 'string' ? value.replace(/\0/g, '').trim().slice(0, max) : '';
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function buildInquiry(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const email = clean(payload.email, 240).toLowerCase();
+  if (!emailPattern.test(email)) return null;
+  const newsletter = payload.source === 'newsletter';
+  if (newsletter && payload.consent !== true && payload.consent !== 'true') return null;
+  const inquiryType = newsletter ? 'newsletter_subscription' : clean(payload.inquiryType || payload.request_type || 'general', 80).toLowerCase();
+  if (!newsletter && !TYPES.has(inquiryType)) return null;
+  const fullName = newsletter ? 'Newsletter subscriber' : clean(payload.fullName || payload.name, 160);
+  const message = newsletter ? 'Newsletter subscription with explicit consent.' : clean(payload.message || payload.details, 5000);
+  if (!fullName || !message) return null;
+  return {
     siteKey: 'LHA',
-    inquiryType: String(payload.inquiryType || payload.request_type || 'general').slice(0, 80),
-    fullName: String(payload.fullName || payload.name || 'Website visitor').slice(0, 160),
-    email: String(payload.email || '').trim().toLowerCase() || undefined,
-    phone: String(payload.phone || '').trim() || undefined,
-    organizationName: String(payload.organization || '').trim().slice(0, 180) || undefined,
-    message: String(payload.message || payload.details || payload.subject || 'Website inquiry').slice(0, 5000),
-    locale: String(payload.language || payload.locale || 'en').slice(0, 20),
+    inquiryType,
+    fullName,
+    email,
+    phone: clean(payload.phone, 80) || undefined,
+    organizationName: clean(payload.organization, 180) || undefined,
+    message,
+    locale: (payload.language || payload.locale) === 'ar' ? 'ar' : 'en',
     metadata: {
       source: 'libyahoopsacademy.com',
-      subject: payload.subject || null,
-      country: payload.country || null,
-      city: payload.city || null,
-      program: payload.program || null,
-      event: payload.event || null,
-      orderNumber: payload.orderNumber || null,
-      submittedAt: payload.submittedAt || null,
+      category: newsletter ? 'newsletter' : 'contact',
+      ...(newsletter ? { consent: true, consentRecordedAt: new Date().toISOString() } : {}),
+      subject: clean(payload.subject || payload._subject, 180) || null,
+      country: clean(payload.country, 80) || null,
+      city: clean(payload.city, 120) || null,
+      program: clean(payload.program, 120) || null,
+      event: clean(payload.event, 120) || null,
+      orderNumber: clean(payload.orderNumber, 80) || null,
     },
   };
-  const result = await fetch(`${CENTER_VISION_API}/v1/public/inquiries`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(inquiry),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!result.ok) throw new Error(`center_vision_${result.status}`);
-  return result.json().catch(() => ({}));
 }
 
-const sanitize = (value) => {
-  if (value == null) return '';
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return JSON.stringify(value, null, 2);
-};
-
-export default async function handler(request, response) {
-  if (request.method !== 'POST') {
-    response.setHeader('Allow', 'POST');
-    return response.status(405).json({ ok: false, error: 'method_not_allowed' });
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ ok: false, error: 'method_not_allowed' });
   }
-  const payload = request.body && typeof request.body === 'object' ? request.body : {};
-  const clean = Object.fromEntries(Object.entries(payload).map(([key, value]) => [key, sanitize(value)]));
-  const body = new URLSearchParams(clean).toString();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const payload = req.body;
+  if (Number(req.headers?.['content-length'] || 0) > 32000 ||
+      (payload && Buffer.byteLength(JSON.stringify(payload)) > 32000)) {
+    return res.status(413).json({ ok: false, error: 'request_too_large' });
+  }
+  const inquiry = buildInquiry(payload);
+  if (!inquiry) return res.status(400).json({ ok: false, error: 'invalid_inquiry' });
   try {
-    const upstream = await fetch(ENDPOINT, {
+    const upstream = await fetch(`${CENTER_VISION_API}/v1/public/inquiries`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-        Accept: 'application/json',
-        'User-Agent': 'Libya-Hoops-Academy-Order-Service/3.0',
-      },
-      body,
-      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(inquiry),
+      signal: AbortSignal.timeout(15000),
+      redirect: 'error',
     });
-    const text = await upstream.text();
-    if (!upstream.ok) return response.status(502).json({ ok: false, error: 'formspree_rejected', status: upstream.status, detail: text.slice(0, 500) });
-    let centerVision = 'synced';
-    try { await syncCenterVision(payload); } catch { centerVision = 'pending'; }
-    return response.status(200).json({ ok: true, provider: 'formspree', centerVision });
-  } catch (error) {
-    return response.status(502).json({ ok: false, error: 'formspree_delivery_failed', detail: String(error?.message || error).slice(0, 500) });
-  } finally { clearTimeout(timeout); }
+    if (!upstream.ok) return res.status(upstream.status === 429 ? 429 : 502).json({ ok: false, error: 'inquiry_delivery_failed' });
+    const receipt = await upstream.json();
+    if (!receipt || typeof receipt.publicId !== 'string' || !receipt.publicId.trim()) {
+      return res.status(502).json({ ok: false, error: 'inquiry_persistence_unconfirmed' });
+    }
+    return res.status(200).json({
+      ok: true,
+      provider: 'center-vision',
+      centerVision: 'synced',
+      inquiryPublicId: receipt.publicId,
+      inbox: receipt.inboxThreadPublicId ? 'routed' : 'pending',
+    });
+  } catch {
+    return res.status(502).json({ ok: false, error: 'inquiry_delivery_failed' });
+  }
 }

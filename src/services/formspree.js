@@ -1,6 +1,3 @@
-export const FORMSPREE_ENDPOINT =
-  import.meta.env.VITE_FORM_ENDPOINT?.trim() || 'https://formspree.io/f/mqerbqvd';
-
 const stringifyValue = (value) => {
   if (value == null) return '';
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
@@ -45,7 +42,7 @@ async function postJson(path, body) {
     cache: 'no-store',
   });
   const text = await response.text().catch(() => '');
-  if (!response.ok) throw new Error(`${path}:${response.status}:${text.slice(0, 300)}`);
+  if (!response.ok) throw new Error(`${path}:${response.status}`);
   let result = {};
   try { result = text ? JSON.parse(text) : {}; } catch { result = {}; }
   if ((path === '/api/order-notification' ? result?.ok === false : result?.ok !== true)) throw new Error(`${path}:provider_rejected`);
@@ -66,29 +63,17 @@ function requirePersistedOrderReceipt(result) {
   return { ...result, orderNumber };
 }
 
-async function postDirect(body) {
-  const form = new URLSearchParams();
-  Object.entries(body).forEach(([key, value]) => form.set(key, value));
-  const response = await fetch(FORMSPREE_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-    },
-    body: form.toString(),
-    cache: 'no-store',
-  });
-  const detail = await response.text().catch(() => '');
-  if (!response.ok) throw new Error(`formspree:${response.status}:${detail.slice(0, 300)}`);
-  const receipt=JSON.parse(detail);
-  if(receipt?.ok!==true && receipt?.success!==true) throw new Error('formspree:unconfirmed');
-  return { ok: true, provider: 'formspree-direct' };
-}
-
 const QUEUE_KEY = 'lha-formspree-retry-v3';
 const readQueue = () => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; } };
-const writeQueue = (items) => localStorage.setItem(QUEUE_KEY, JSON.stringify(items.slice(-25)));
-const queuePayload = (body) => writeQueue([...readQueue(), { id: crypto.randomUUID?.() || String(Date.now()), body }]);
+const writeQueue = (items) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(items.slice(-25))); } catch { /* Retain existing data when storage is unavailable. */ } };
+
+function requireInquiryReceipt(result) {
+  if (result?.provider !== 'center-vision' || result.centerVision !== 'synced' ||
+      typeof result.inquiryPublicId !== 'string' || !result.inquiryPublicId.trim()) {
+    throw new Error('inquiry_persistence_not_confirmed');
+  }
+  return result;
+}
 
 let pendingReplay;
 export function retryPendingFormspree() {
@@ -97,7 +82,7 @@ export function retryPendingFormspree() {
     let sent=0;
     for(const item of readQueue()){
       try {
-        await retry(()=>postJson('/api/formspree',item.body),2);
+        requireInquiryReceipt(await postJson('/api/formspree', item.body));
         writeQueue(readQueue().filter(queued=>queued.id!==item.id));sent++;
       } catch { /* Keep this message for the next connection. */ }
     }
@@ -119,11 +104,6 @@ export async function sendFormspree(payload, subject = 'Libya Hoops Academy webs
       return requirePersistedOrderReceipt(result);
     }, 3);
   }
-  try { return await retry(() => postJson('/api/formspree', body), 3); }
-  catch { /* Try the alternate delivery route. */ }
-  try { return await retry(() => postDirect(body), 2); }
-  catch { /* Retain this request for the existing offline replay. */ }
-
-  queuePayload(body);
-  return {ok:false,queued:true};
+  // Do not resend an ambiguous non-idempotent submission or store fresh personal data in the browser.
+  return requireInquiryReceipt(await postJson('/api/formspree', body));
 }
