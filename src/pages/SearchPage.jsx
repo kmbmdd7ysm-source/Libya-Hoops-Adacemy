@@ -22,12 +22,16 @@ export default function SearchPage() {
   const filterCount = types.length + colors.length + ages.length;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterButton = useRef(null);
+  const searchInput = useRef(null);
   const R = searchSite(query, 999, { types, colors, ages });
   function update(mutate) {
     const next = new URLSearchParams(params);
     mutate(next);
     setParams(next, { replace: true, preventScrollReset: true });
   }
+  const clearFilters = () => update((next) => {
+    for (const key of ['type', 'color', 'age']) next.delete(key);
+  });
   const toggle = (key, value) =>
     update((next) => {
       if (next.getAll(key).includes(value)) next.delete(key, value);
@@ -53,6 +57,7 @@ export default function SearchPage() {
           }}
         >
           <input
+            ref={searchInput}
             type="search"
             value={query}
             onChange={(e) =>
@@ -80,9 +85,7 @@ export default function SearchPage() {
               <button
                 type="button"
                 disabled={!types.length && !colors.length && !ages.length}
-                onClick={() => {
-                  update((next) => ['type', 'color', 'age'].forEach((key) => next.delete(key)));
-                }}
+                onClick={clearFilters}
               >
                 {t.common.clearAll}
               </button>
@@ -120,7 +123,16 @@ export default function SearchPage() {
             {!query.trim() && !types.length && !colors.length && !ages.length ? (
               <EmptyState icon="search" message={t.search.typeToSearch} />
             ) : R.total === 0 ? (
-              <EmptyState icon="search" message={t.search.noResults} />
+              <EmptyState icon="search" message={t.search.noResults} action={{
+                label: filterCount
+                  ? pick({ en: 'Clear filters', ar: 'مسح الفلاتر' })
+                  : pick({ en: 'Try another search', ar: 'جرّب بحث ثاني' }),
+                onClick: () => {
+                  if (filterCount) clearFilters();
+                  searchInput.current?.focus();
+                  if (!filterCount) searchInput.current?.select();
+                },
+              }} />
             ) : (
               <div className="search-results">
                 <p className="shop-count">

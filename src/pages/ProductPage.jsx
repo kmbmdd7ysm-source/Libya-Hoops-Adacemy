@@ -127,7 +127,7 @@ export default function ProductPage() {
   const shownStock = matchedVariant ? effectiveStock(matchedVariant) : colorStock;
   const low = shownStock > 0 && shownStock <= (product.lowStockThreshold || 3);
   const onSale = product.compareAt && product.compareAt > product.price;
-  const maxStock = matchedVariant ? effectiveStock(matchedVariant) : product.stock;
+  const maxStock = matchedVariant ? effectiveStock(matchedVariant) : 1;
 
   const toggleFavorite = () => {
     if (!wishlist.has(product.id)) rememberChoice('favorites', product.id, userId, color, size);
@@ -373,6 +373,7 @@ export default function ProductPage() {
               colors={product.colors}
               value={color}
               onChange={(c) => {
+                if (c === color) return;
                 setQty(1);
                 const keepSize = product.variants.some(
                   (v) => v.color === c && v.size === size && effectiveStock(v) > 0,
@@ -395,13 +396,14 @@ export default function ProductPage() {
                 {needsSize && (
                   <div className="size-block" ref={sizesRef}>
                     <div className="size-head">
-                      <span className="variant-label">{t.common.size}</span>
+                      <span className="variant-label">{t.common.size}{size && <> · <bdi>{size}</bdi></>}</span>
                       {sizeGuideButton}
                     </div>
                     <SizeSelector
                       sizes={product.sizes}
                       value={size}
                       onChange={(s) => {
+                        if (s === size) return;
                         setSearchParams(
                           (params) => {
                             params.set('size', s);

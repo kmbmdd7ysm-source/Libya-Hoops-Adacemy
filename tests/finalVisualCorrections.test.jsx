@@ -75,9 +75,10 @@ describe('final focused visual corrections', () => {
     const button = screen.getByRole('button', { name: /A long question/i });
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(button.querySelectorAll('.accordion-icon')).toHaveLength(1);
-    expect(button.querySelector('.accordion-icon')).toBeEmptyDOMElement();
+    expect(button.querySelector('.accordion-icon')).toHaveAttribute('data-icon', 'plus');
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button.querySelector('.accordion-icon')).toHaveAttribute('data-icon', 'minus');
     expect(button.querySelectorAll('.accordion-icon')).toHaveLength(1);
   });
 

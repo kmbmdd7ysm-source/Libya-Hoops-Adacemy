@@ -1768,36 +1768,6 @@ strong {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.accordion-icon {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  position: relative;
-  transition: transform 0.2s;
-}
-.accordion-icon::before,
-.accordion-icon::after {
-  content: '';
-  position: absolute;
-  background: var(--text);
-}
-.accordion-icon::before {
-  top: 8px;
-  left: 0;
-  width: 18px;
-  height: 2px;
-}
-.accordion-icon::after {
-  left: 8px;
-  top: 0;
-  width: 2px;
-  height: 18px;
-  transition: transform 0.2s;
-}
-.accordion-item.open .accordion-icon::after {
-  transform: rotate(90deg);
-  opacity: 0;
-}
 .accordion-panel[hidden] {
   display: none;
 }
