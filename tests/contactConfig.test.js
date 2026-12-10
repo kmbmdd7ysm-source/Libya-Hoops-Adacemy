@@ -5,7 +5,7 @@ import { footerContacts } from '../src/data/footerSocial';
 describe('official contact configuration', () => {
   it('contains the exact official destinations', () => {
     expect(SITE.email).toBe('Libyahoopsacademy@gmail.com');
-    expect(SITE.emailLink).toBe('mailto:Libyahoopsacademy@gmail.com');
+    expect(SITE.emailLink).toBe('/contact#contact-form');
     expect(SITE.social).toMatchObject({
       instagram: 'https://www.instagram.com/libyahoopsacademy',
       facebook: 'https://www.facebook.com/share/19EM6Pz1n3/?mibextid=wwXIfr',

@@ -21,7 +21,7 @@ export const SITE = {
 
   // ── Official contact details (empty optional values stay hidden) ──
   email: 'Libyahoopsacademy@gmail.com',
-  emailLink: 'mailto:Libyahoopsacademy@gmail.com',
+  emailLink: '/contact#contact-form',
   phone: '', // e.g. '+218 00 000 0000'
   whatsapp: '', // full international number, digits only, e.g. '2180000000'
   address: { en: '', ar: '' },
