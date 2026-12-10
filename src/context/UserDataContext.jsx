@@ -45,6 +45,8 @@ export function UserDataProvider({ children }) {
     [profile, setProfile] = useState({}),
     [status, setStatus] = useState('local'),
     [notices, setNotices] = useState([]);
+  const received = useRef({});
+  const lastRender = useRef({ wishlist, recent });
   const hydrated = useRef(false),
     timer = useRef(),
     abort = useRef(),
@@ -82,8 +84,14 @@ export function UserDataProvider({ children }) {
     channel.current?.close();
     channel.current = createChannel('lha-user-data', (m) => {
       if (m.scope !== (uid || 'guest')) return;
-      if (m.type === 'wishlist') setWishlist(normalizeIds(m.payload));
-      if (m.type === 'recent') setRecent(normalizeIds(m.payload).slice(0, MAX_RECENT));
+      if (m.type === 'wishlist') {
+        received.current.wishlist = normalizeIds(readScoped(STORAGE_KEYS.wishlist, uid, m.payload));
+        setWishlist(received.current.wishlist);
+      }
+      if (m.type === 'recent') {
+        received.current.recent = normalizeIds(readScoped(STORAGE_KEYS.recentlyViewed, uid, m.payload)).slice(0, MAX_RECENT);
+        setRecent(received.current.recent);
+      }
       if (m.type === 'auth-signout' && uid) auth.signOut();
     });
     return () => channel.current?.close();
@@ -98,12 +106,14 @@ export function UserDataProvider({ children }) {
       wishlist: readScoped(STORAGE_KEYS.wishlist, uid, []),
       recentlyViewed: readScoped(STORAGE_KEYS.recentlyViewed, uid, []),
       cart: readCheckoutCart(uid),
-      compare: compare.ids,
+      compare: readScoped(STORAGE_KEYS.compare, uid, []),
       preferences: {},
       version: 0,
     };
-    setWishlist(normalizeIds(local.wishlist));
-    setRecent(normalizeIds(local.recentlyViewed));
+    received.current.wishlist = normalizeIds(local.wishlist);
+    received.current.recent = normalizeIds(local.recentlyViewed);
+    setWishlist(received.current.wishlist);
+    setRecent(received.current.recent);
     if (!uid) {
       setProfile({});
       setStatus('local');
@@ -138,15 +148,19 @@ export function UserDataProvider({ children }) {
     return () => controller.abort();
   }, [uid, auth.loading]);
   useEffect(() => {
-    if (!hydrated.current) return;
+    if (lastRender.current.wishlist === wishlist) return;
+    lastRender.current.wishlist = wishlist;
+    if (!hydrated.current || received.current.wishlist === wishlist) return;
     writeScoped(STORAGE_KEYS.wishlist, uid, wishlist);
+    channel.current?.post('wishlist', wishlist, { scope: uid || 'guest', version: version.current });
+  }, [wishlist]);
+  useEffect(() => {
+    if (lastRender.current.recent === recent) return;
+    lastRender.current.recent = recent;
+    if (!hydrated.current || received.current.recent === recent) return;
     writeScoped(STORAGE_KEYS.recentlyViewed, uid, recent);
-    channel.current?.post('wishlist', wishlist, {
-      scope: uid || 'guest',
-      version: version.current,
-    });
     channel.current?.post('recent', recent, { scope: uid || 'guest', version: version.current });
-  }, [wishlist, recent, uid]);
+  }, [recent]);
   const persist = useCallback(
     async (state = snapshot()) => {
       if (!uid) return;

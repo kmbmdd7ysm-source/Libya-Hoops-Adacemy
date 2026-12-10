@@ -13,7 +13,7 @@ describe('phase 1 order synchronization invariants', () => {
     expect(notification).toContain("error: 'order_sync_failed'");
     expect(notification).toContain("stage = 'center_vision'");
     expect(checkout).toContain(
-      'The order could not be fully confirmed and synchronized with store operations yet.',
+      'Your order could not be fully confirmed.',
     );
   });
 

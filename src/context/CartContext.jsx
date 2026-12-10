@@ -11,7 +11,7 @@ import {
 import { STORAGE_KEYS } from '../config';
 import { trackEvent } from '../utils/analytics';
 import { useAuth } from './AuthContext';
-import { writeScoped, createChannel } from '../services/sync/storage';
+import { readScoped, writeScoped, createChannel } from '../services/sync/storage';
 import { cartRequiresPhysicalShipping } from '../utils/fulfillment';
 import { readCheckoutCart } from '../services/checkoutSession';
 const CartContext = createContext(null);
@@ -68,6 +68,14 @@ function reducer(state, action) {
       return state.filter((i) => i.key !== action.key);
     case 'CLEAR':
       return [];
+    case 'REMOVE_PURCHASED': {
+      const purchased = new Map(action.lines.map(line => [line.key, line.quantity]));
+      return state.flatMap(line => {
+        if (!purchased.has(line.key)) return [line];
+        const remaining = line.quantity - purchased.get(line.key);
+        return remaining > 0 ? [{ ...line, quantity: remaining }] : [];
+      });
+    }
     case 'REPLACE':
       return Array.isArray(action.items) ? action.items : state;
     default:
@@ -79,27 +87,35 @@ export function CartProvider({ children }) {
     scope = auth.user?.id || null;
   const [items, dispatch] = useReducer(reducer, []),
     [drawerOpen, setDrawerOpen] = useState(false);
+  const activeScope = useRef(scope);
+  const received = useRef(null);
   const skipPersist = useRef(false),
     channel = useRef(null),
     ready = useRef(false);
   useEffect(() => {
+    activeScope.current = scope;
     if (auth.loading) return;
     ready.current = false;
-    dispatch({ type: 'REPLACE', items: readCheckoutCart(scope) });
+    received.current = readCheckoutCart(scope);
+    dispatch({ type: 'REPLACE', items: received.current });
     skipPersist.current = true;
     ready.current = true;
   }, [scope, auth.loading]);
   useEffect(() => {
     channel.current?.close();
     channel.current = createChannel('lha-cart', (msg) => {
-      if (msg.type === 'cart' && msg.scope === (scope || 'guest'))
-        dispatch({ type: 'REPLACE', items: msg.payload });
+      if (msg.type !== 'cart' || msg.scope !== (scope || 'guest')) return;
+      const next = readScoped(STORAGE_KEYS.cart, scope, msg.payload);
+      if (!Array.isArray(next)) return;
+      received.current = next;
+      dispatch({ type: 'REPLACE', items: next });
     });
     return () => channel.current?.close();
   }, [scope]);
   useEffect(() => {
     if (!ready.current) return;
     if (skipPersist.current) { skipPersist.current = false; return; }
+    if (received.current === items) return;
     writeScoped(STORAGE_KEYS.cart, scope, items);
     channel.current?.post('cart', items, { scope: scope || 'guest', version: Date.now() });
   }, [items, scope]);
@@ -115,6 +131,9 @@ export function CartProvider({ children }) {
     ),
     removeItem = useCallback((key) => dispatch({ type: 'REMOVE', key }), []),
     clearCart = useCallback(() => dispatch({ type: 'CLEAR' }), []),
+    removePurchased = useCallback(lines => {
+      if (activeScope.current === scope) dispatch({ type: 'REMOVE_PURCHASED', lines });
+    }, [scope]),
     replaceItems = useCallback((next) => dispatch({ type: 'REPLACE', items: next }), []);
   const subtotal = useMemo(
       () => items.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0),
@@ -132,6 +151,7 @@ export function CartProvider({ children }) {
           updateQuantity,
           removeItem,
           clearCart,
+          removePurchased,
           replaceItems,
           subtotal,
           count,
@@ -147,6 +167,7 @@ export function CartProvider({ children }) {
           updateQuantity,
           removeItem,
           clearCart,
+          removePurchased,
           replaceItems,
           subtotal,
           count,
