@@ -155,8 +155,8 @@ export const faqCategories = [
       {
         q: { en: 'How do I choose the right size?', ar: 'كيف أختار المقاس المناسب؟' },
         a: {
-          en: 'Choose the type of garment and compare your measurements with the size table. The measurements are in centimetres.',
-          ar: 'اختار نوع القطعة وقارن قياساتك بجدولها. القياسات بالسنتيمتر.',
+          en: 'Choose the type of garment and compare your measurements with the size table. You can switch between centimetres and inches.',
+          ar: 'اختار نوع القطعة وقارن قياساتك بجدولها. تقدر تبدّل بين السنتيمتر والبوصة.',
         },
       },
     ],

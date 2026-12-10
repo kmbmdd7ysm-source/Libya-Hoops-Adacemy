@@ -805,9 +805,10 @@ function CheckoutFlow() {
                           )}
                         </label>
                       </div>
-                      <label className="field">
-                        <span>{t.checkout.country}</span>
+                      <div className="field">
+                        <label htmlFor="checkout-country">{t.checkout.country}</label>
                         <CountrySelect
+                          id="checkout-country"
                           value={country}
                           onChange={changeCountry}
                           required
@@ -818,7 +819,7 @@ function CheckoutFlow() {
                             {errors.country}
                           </span>
                         )}
-                      </label>
+                      </div>
                       <label className="field">
                         <span>{t.checkout.address}</span>
                         <input

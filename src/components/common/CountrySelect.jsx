@@ -23,7 +23,7 @@ export default function CountrySelect({
   disabled = false,
   'aria-describedby': describedBy,
 }) {
-  const { lang, pick } = useLanguage();
+  const { lang, pick, t } = useLanguage();
   const generatedId = useId();
   const controlId = id || `country-${generatedId}`;
   const searchId = `${controlId}-search`;
@@ -63,9 +63,9 @@ export default function CountrySelect({
   useEffect(() => {
     if (!open) return;
     const selectedIndex = filtered.findIndex((country) => country.code === selectedCode);
-    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    setActiveIndex(!query && selectedIndex >= 0 ? selectedIndex : 0);
     inputRef.current?.focus();
-  }, [open, selectedCode, filtered]);
+  }, [open, selectedCode, filtered, query]);
 
   const close = (restoreFocus = true) => {
     setOpen(false);
@@ -93,8 +93,14 @@ export default function CountrySelect({
   }, [open]);
 
   useEffect(() => {
-    optionRefs.current[activeIndex]?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeIndex]);
+    const option = optionRefs.current[activeIndex];
+    if (!open || !option) return;
+    const list = option.parentElement;
+    const bounds = list.getBoundingClientRect();
+    const row = option.getBoundingClientRect();
+    if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
+    else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+  }, [activeIndex, open, query]);
 
   const choose = (country) => {
     onChange(country.code);
@@ -102,7 +108,11 @@ export default function CountrySelect({
   };
 
   const onSearchKeyDown = (event) => {
-    if (!filtered.length) return;
+    if (event.isComposing || event.nativeEvent.isComposing) return;
+    if (!filtered.length) {
+      if (event.key === 'Enter') event.preventDefault();
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setActiveIndex((index) => (index + 1) % filtered.length);
@@ -117,15 +127,18 @@ export default function CountrySelect({
       setActiveIndex(filtered.length - 1);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const exactCode = filtered.find(
-        (country) => country.code.toLowerCase() === normalizeSearch(query),
-      );
-      choose(exactCode || filtered[activeIndex] || filtered[0]);
+      choose(filtered[activeIndex] || filtered[0]);
     }
   };
 
   return (
-    <div className="country-combobox" ref={rootRef}>
+    <div
+      className="country-combobox"
+      ref={rootRef}
+      onBlur={(event) => {
+        if (open && !event.currentTarget.contains(event.relatedTarget)) close(false);
+      }}
+    >
       <input type="hidden" name={name} value={selectedCode} required={required} />
       <button
         ref={triggerRef}
@@ -133,11 +146,11 @@ export default function CountrySelect({
         type="button"
         className="country-combobox__trigger"
         disabled={disabled}
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={listboxId}
+        aria-controls={open ? controlId + '-dialog' : undefined}
         aria-describedby={describedBy}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         <span>{selected?.name || selectedCode}</span>
         <span className="country-combobox__code" aria-hidden="true">
@@ -148,37 +161,50 @@ export default function CountrySelect({
 
       {open && (
         <div
+          id={controlId + '-dialog'}
           className="country-combobox__popover"
           role="dialog"
           aria-label={pick({ en: 'Select country', ar: 'اختر الدولة' })}
         >
-          <label className="country-combobox__search" htmlFor={searchId}>
-            <span className="sr-only">{pick({ en: 'Search countries', ar: 'ابحث عن دولة' })}</span>
-            <input
-              ref={inputRef}
-              id={searchId}
-              role="combobox"
-              aria-autocomplete="list"
-              aria-expanded="true"
-              aria-controls={listboxId}
-              aria-activedescendant={
-                filtered[activeIndex]
-                  ? `${controlId}-option-${filtered[activeIndex].code}`
-                  : undefined
-              }
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setActiveIndex(0);
-              }}
-              onKeyDown={onSearchKeyDown}
-              placeholder={pick({
-                en: 'Search by country or code',
-                ar: 'ابحث باسم الدولة أو الرمز',
-              })}
-              autoComplete="off"
-            />
-          </label>
+          <div className="country-search-row">
+            <label className="country-combobox__search" htmlFor={searchId}>
+              <span className="sr-only">
+                {pick({ en: 'Search countries', ar: 'ابحث عن دولة' })}
+              </span>
+              <input
+                ref={inputRef}
+                id={searchId}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="true"
+                aria-controls={listboxId}
+                aria-activedescendant={
+                  filtered[activeIndex]
+                    ? `${controlId}-option-${filtered[activeIndex].code}`
+                    : undefined
+                }
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActiveIndex(0);
+                }}
+                onKeyDown={onSearchKeyDown}
+                placeholder={pick({
+                  en: 'Search by country or code',
+                  ar: 'ابحث باسم الدولة أو الرمز',
+                })}
+                autoComplete="off"
+              />
+            </label>
+            <button
+              className="country-close"
+              type="button"
+              aria-label={t.common.close}
+              onClick={() => close()}
+            >
+              <Icon name="close" size={20} />
+            </button>
+          </div>
           <p className="sr-only" aria-live="polite">
             {filtered.length
               ? pick({
@@ -207,13 +233,26 @@ export default function CountrySelect({
                 }}
               >
                 <span>{country.name}</span>
-                <span dir="ltr">{country.code}</span>
+                <span className="country-option-end">
+                  {country.code === selectedCode && <Icon name="check" size={16} />}
+                  <bdi dir="ltr">{country.code}</bdi>
+                </span>
               </li>
             ))}
           </ul>
           {!filtered.length && (
             <div className="country-combobox__empty">
               {pick({ en: 'No matching countries', ar: 'لا توجد دول مطابقة' })}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  setQuery('');
+                  inputRef.current?.focus();
+                }}
+              >
+                {pick({ en: 'Clear search', ar: 'مسح البحث' })}
+              </button>
             </div>
           )}
         </div>

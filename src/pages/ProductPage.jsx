@@ -27,6 +27,7 @@ import { useCompare } from '../context/CompareContext';
 import Recommendations from '../components/recommendations/Recommendations';
 import { useWishlist } from '../hooks/useWishlist';
 import Icon from '../components/icons/Icon';
+import SizeGuideUnits, { useSizeGuideUnit } from '../components/shop/SizeGuideUnits';
 import SizeGuideTable from '../components/shop/SizeGuideTable';
 import PurchaseActions from '../components/shop/PurchaseActions';
 
@@ -47,6 +48,7 @@ export default function ProductPage() {
   const sizeGuideTrigger = useRef(null);
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
+  const [unit, chooseUnit] = useSizeGuideUnit();
   const [guideOpen, setGuideOpen] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [error, setError] = useState('');
@@ -549,8 +551,9 @@ export default function ProductPage() {
           onClose={() => setGuideOpen(false)}
           title={pick(guide.title)}
         >
-          <p className="size-guide-note">{pick(sizeUnitNote)}</p>
-          <SizeGuideTable guide={guide} size={size} />
+          <SizeGuideUnits unit={unit} onChange={chooseUnit} />
+          <p className="size-guide-note">{pick(guide.note || sizeUnitNote)}</p>
+          <SizeGuideTable guide={guide} size={size} sizes={product.sizes} unit={unit} />
         </Modal>
       )}
 

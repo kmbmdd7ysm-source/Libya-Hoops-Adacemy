@@ -1142,93 +1142,6 @@ body {
   outline-offset: 2px;
 }
 
-/* Accessible searchable country combobox */
-.country-combobox {
-  position: relative;
-  width: 100%;
-}
-.country-combobox > input[role='combobox'] {
-  width: 100%;
-  min-height: 48px;
-  padding: 0 44px 0 12px;
-  border: 1px solid #b7b7b7;
-  background: #fff;
-  color: #111;
-  font: inherit;
-}
-[dir='rtl'] .country-combobox > input[role='combobox'] {
-  padding: 0 12px 0 44px;
-}
-.country-combobox > input[role='combobox']:focus-visible,
-.country-combobox__toggle:focus-visible,
-.country-combobox__option:focus-visible {
-  outline: 3px solid #111;
-  outline-offset: 2px;
-}
-.country-combobox__toggle {
-  position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 4px;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: #111;
-  cursor: pointer;
-}
-.country-combobox__list {
-  position: absolute;
-  z-index: 100;
-  inset-inline: 0;
-  inset-block-start: calc(100% + 6px);
-  max-height: min(360px, 50dvh);
-  overflow-y: auto;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  border: 1px solid #c8c8c8;
-  background: #fff;
-  color: #111;
-  box-shadow: 0 18px 50px rgb(0 0 0 / 18%);
-}
-.country-combobox__option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
-  padding: 9px 12px;
-  cursor: pointer;
-}
-.country-combobox__option small {
-  color: #666;
-  direction: ltr;
-}
-.country-combobox__option.is-active,
-.country-combobox__option[aria-selected='true'] {
-  background: #111;
-  color: #fff;
-}
-.country-combobox__option.is-active small,
-.country-combobox__option[aria-selected='true'] small {
-  color: #ddd;
-}
-.country-combobox__empty {
-  padding: 16px 12px;
-  color: #555;
-}
-@media (max-width: 640px) {
-  .country-combobox__list {
-    position: fixed;
-    z-index: 1000;
-    inset: auto 12px max(12px, env(safe-area-inset-bottom));
-    max-height: min(62dvh, 520px);
-    border-radius: 0;
-  }
-}
-
 /* Searchable country selector */
 .country-combobox {
   position: relative;
@@ -1270,6 +1183,10 @@ body {
   padding: 10px;
   max-height: min(420px, 70vh);
 }
+.country-search-row { display: flex; align-items: center; gap: .5rem; }
+.country-search-row label { flex: 1; min-width: 0; margin: 0; }
+.country-close { width: 44px; height: 44px; display: grid; place-items: center; background: transparent; border: 0; color: inherit; }
+.country-option-end { display: inline-flex; gap: .5rem; align-items: center; }
 .country-combobox__search input {
   width: 100%;
   min-height: 46px;
@@ -1292,26 +1209,20 @@ body {
   padding: 11px 12px;
   cursor: pointer;
 }
-.country-combobox__list li.is-active,
-.country-combobox__list li[aria-selected='true'] {
-  background: #111;
-  color: #fff;
-}
+.country-combobox__list li { min-height: 44px; align-items: center; }
+.country-combobox__list li.is-active { background: #f0f0f0; color: #171717; }
+.country-combobox__list li[aria-selected='true'] { font-weight: 700; }
 .country-combobox__empty {
   padding: 20px 12px;
   text-align: center;
   color: #666;
 }
-@media (max-width: 600px) {
-  .country-combobox__popover {
-    position: fixed;
-    inset: env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 12px);
-    max-height: none;
-    padding: 16px;
-  }
-  .country-combobox__list {
-    max-height: calc(100dvh - 150px);
-  }
+.country-combobox__empty { display: grid; justify-items: center; gap: .35rem; }
+.country-combobox__empty button { min-height: 44px; }
+.country-combobox__list:empty { display: none; }
+@media (max-width: 640px) {
+  .country-combobox__popover { position: static; margin-block-start: 4px; box-shadow: none; max-height: none; }
+  .country-combobox__list { max-height: min(38dvh, 300px); }
 }
 
 /* ---------- Premium interaction & media refinement ---------- */

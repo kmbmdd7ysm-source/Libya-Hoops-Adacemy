@@ -1,3 +1,4 @@
+import { useSectionAnchor } from '../hooks/useSectionAnchor';
 import Icon from '../components/icons/Icon';
 import { useCookies } from '../context/CookieContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -11,6 +12,7 @@ export default function LegalPage({ docKey }) {
   const { t, pick } = useLanguage();
   const { openPreferences } = useCookies();
   const doc = getLegal(docKey);
+  useSectionAnchor('policy-');
 
   if (!doc) return <NotFoundPage />;
 
@@ -33,7 +35,10 @@ export default function LegalPage({ docKey }) {
             <summary>{pick({ en: 'On this page', ar: 'في هالصفحة' })}<Icon name="chevron" size={18} /></summary>
             <nav aria-label={pick({ en: 'Policy sections', ar: 'أقسام السياسة' })}>
               {doc.sections.map((s, i) => (
-                <a key={i} href={'#policy-' + (i + 1)}>
+                <a key={i} href={'#policy-' + (i + 1)} onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.currentTarget.closest('details').open = false;
+                  }}>
                   {pick(s.h)}
                 </a>
               ))}

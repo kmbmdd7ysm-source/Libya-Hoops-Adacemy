@@ -202,3 +202,19 @@ html[lang='ar'] .product-info .product-title { line-height: 1.4; letter-spacing:
 }
 .product-card.catalog-tile .product-tile-actions { flex-wrap: nowrap; }
 .product-card.catalog-tile .tile-choose { flex: 0 1 auto; }
+
+.container.size-guide-layout { max-inline-size: 55rem; gap: 1rem; }
+.guide-tools { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
+.guide-tools .guide-picker { display: grid; gap: .35rem; margin: 0; }
+.guide-units { display: flex; gap: .25rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+.guide-units legend { margin-bottom: .35rem; padding: 0; }
+.guide-units label { position: relative; cursor: pointer; }
+.guide-units input { position: absolute; opacity: 0; }
+.guide-units span { display: grid; place-items: center; min-width: 48px; min-height: 44px; padding-inline: .85rem; border-radius: 2rem; box-shadow: inset 0 0 0 1px #aaa; }
+.guide-units input:checked + span { background: #171717; color: white; box-shadow: none; }
+.guide-units input:focus-visible + span { outline: 2px solid currentColor; outline-color: #171717; outline-offset: 2px; }
+.modal-body .guide-units { margin-block-end: 1rem; }
+.size-guide-layout .size-guide-note { margin: 0; }
+.size-table thead th { font-size: .875rem; text-transform: none; letter-spacing: normal; }
+.size-table td { font-variant-numeric: tabular-nums; }
+.size-table th small { font: inherit; white-space: nowrap; }
