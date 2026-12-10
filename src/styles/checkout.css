@@ -309,3 +309,16 @@
 .receipt-recovery button, .receipt-page > .link-btn {
   min-height: 44px;
 }
+
+.checkout-return .return-title {
+  margin: 0;
+  max-inline-size: 20ch;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.checkout-return .return-actions { justify-content: center; }
+@media (max-width: 540px) {
+  .checkout-return .return-actions { inline-size: 100%; }
+}
