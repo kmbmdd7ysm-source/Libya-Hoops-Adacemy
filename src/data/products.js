@@ -10,6 +10,8 @@
 //   • Availability ('in-stock' | 'sold-out') is derived from total stock.
 // ============================================================================
 
+import { canonicalVariantSku } from '../utils/variantSku.js';
+
 const DEFAULT_CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
 // Reusable colour swatches (add your own — hex drives the on-page dot).
@@ -38,7 +40,7 @@ function product(p) {
       variants.push({
         size,
         color: color.key,
-        sku: `${p.sku}-${color.key.slice(0, 2).toUpperCase()}-${size}`,
+        sku: canonicalVariantSku(`${p.sku}-${color.key.slice(0, 2).toUpperCase()}-${size}`),
         stock: isPhysicalActive ? (launchStock[size] ?? 0) : (color.stock ?? perVariant),
       });
     }

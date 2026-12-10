@@ -72,8 +72,8 @@ describe('COD boundaries', () => {
     bad.body.syncPayload = JSON.stringify(data);
     const res = response();
     await handler(bad, res);
-    expect(res.statusCode).toBe(502);
-    expect(res.body.ok).toBe(false);
+    expect(res.statusCode).toBe(400);
+    expect(res.body.retryable).toBe(false);
     expect(res.body).not.toHaveProperty('detail');
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -85,7 +85,7 @@ describe('COD boundaries', () => {
     req.body.syncPayload = JSON.stringify(data);
     const res = response();
     await handler(req, res);
-    expect(res.statusCode).toBe(502);
+    expect(res.statusCode).toBe(400);
     expect(fetch).not.toHaveBeenCalled();
   });
   it('requires idempotency and valid quantities', async () => {
@@ -104,7 +104,7 @@ describe('COD boundaries', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce({
         ok: true,
-        text: async () => JSON.stringify({ publicId: 'LH-ORD-TEST', duplicate: false }),
+        text: async () => JSON.stringify({ publicId: 'LH-ORD-0000123', duplicate: false }),
       });
     const res = response();
     await handler(request(), res);
@@ -112,7 +112,7 @@ describe('COD boundaries', () => {
     expect(res.body).toMatchObject({
       ok: true,
       provider: 'center-vision',
-      orderNumber: 'LH-ORD-TEST',
+      orderNumber: 'LH-ORD-0000123',
       centerVision: 'synced',
     });
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -174,4 +174,18 @@ describe('Center Vision inquiry boundaries', () => {
     expect(res.statusCode).toBe(413);
     expect(fetch).not.toHaveBeenCalled();
   });
+});
+
+it('sends legacy sock lines using their current central SKU and stops on a final rejection', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 409 }));
+  const req = request();
+  const data = JSON.parse(req.body.syncPayload);
+  data.items[0].sku = 'LHA-SOCK-PERF-BL-S/M';
+  req.body.syncPayload = JSON.stringify(data);
+  const res = response();
+  await handler(req, res);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(fetch.mock.calls[0][1].body).lines[0].sku).toBe('LHA-SOCK-PERF-BL-SM');
+  expect(res.statusCode).toBe(409);
+  expect(res.body.retryable).toBe(false);
 });

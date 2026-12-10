@@ -22,7 +22,6 @@ describe('phase 1 order synchronization invariants', () => {
     const checkout = read('src/pages/CheckoutPage.jsx');
     const orders = read('src/services/orders.js');
 
-    expect(notification).toContain('const sku = clean(item?.sku).toUpperCase()');
     expect(notification).toContain('idempotencyKey');
     expect(checkout).toContain('sku: item.sku || null');
     expect(checkout).toContain('canonicalNumber = notification.orderNumber');

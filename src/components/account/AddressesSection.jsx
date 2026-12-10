@@ -43,6 +43,7 @@ const fromDb = (a) => ({
 export default function AddressesSection({ userId, pick, language }) {
   const [pendingDelete, setPendingDelete] = useState(null);
   const deleteTrigger = useRef(null);
+  const focusAfterDelete = useRef(false);
   const [formOpen, setFormOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const formRef = useRef(null),
@@ -74,6 +75,12 @@ export default function AddressesSection({ userId, pick, language }) {
     [busy, setBusy] = useState(false),
     [errors, setErrors] = useState({}),
     [message, setMessage] = useState('');
+  useEffect(() => {
+    if (!busy && !loading && focusAfterDelete.current) {
+      focusAfterDelete.current = false;
+      openerRef.current?.focus();
+    }
+  }, [busy, loading]);
   const updateForm = (next) => {
     setForm(next);
     setErrors((current) =>
@@ -133,7 +140,7 @@ export default function AddressesSection({ userId, pick, language }) {
       if (editing === a.id) closeForm();
       await load();
       setMessage(pick({ en: 'Address deleted.', ar: 'تم حذف العنوان.' }));
-      requestAnimationFrame(() => openerRef.current?.focus());
+      focusAfterDelete.current = true;
     } catch (e) {
       setMessage(errorText(e, language));
     } finally {

@@ -35,9 +35,9 @@ export function buildInquiry(payload) {
       subject: clean(payload.subject || payload._subject, 180) || null,
       country: clean(payload.country, 80) || null,
       city: clean(payload.city, 120) || null,
-      program: clean(payload.program, 120) || null,
-      event: clean(payload.event, 120) || null,
-      orderNumber: clean(payload.orderNumber, 80) || null,
+      program: inquiryType === 'program' ? clean(payload.program, 120) || null : null,
+      event: inquiryType === 'event' ? clean(payload.event, 120) || null : null,
+      orderNumber: inquiryType === 'order' ? clean(payload.orderNumber, 80) || null : null,
     },
   };
 }

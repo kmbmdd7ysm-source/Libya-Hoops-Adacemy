@@ -208,7 +208,7 @@ async function lookupCenterVisionOrder(orderNumber, email) {
   if (!response.ok) throw new Error(`center_vision_lookup_${response.status}`);
   const payload = text ? JSON.parse(text) : null;
   const row = payload?.order;
-  if (!row?.publicId) throw new Error('center_vision_lookup_invalid');
+  if (row?.publicId !== orderNumber) throw new Error('center_vision_lookup_invalid');
   return normalizeCentralOrder(row,email);
 }
 

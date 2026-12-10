@@ -26,6 +26,7 @@ async function retry(operation, attempts = 3) {
   for (let index = 0; index < attempts; index += 1) {
     try { return await operation(); }
     catch (error) {
+      if (error.retryable === false) throw error;
       lastError = error;
       if (index < attempts - 1) await wait(350 * 2 ** index);
     }
@@ -42,7 +43,11 @@ async function postJson(path, body) {
     cache: 'no-store',
   });
   const text = await response.text().catch(() => '');
-  if (!response.ok) throw new Error(`${path}:${response.status}`);
+  if (!response.ok) {
+    throw Object.assign(new Error(`${path}:${response.status}`), {
+      retryable: response.status >= 500 || response.status === 408,
+    });
+  }
   let result = {};
   try { result = text ? JSON.parse(text) : {}; } catch { result = {}; }
   if ((path === '/api/order-notification' ? result?.ok === false : result?.ok !== true)) throw new Error(`${path}:provider_rejected`);
@@ -64,7 +69,12 @@ function requirePersistedOrderReceipt(result) {
 }
 
 const QUEUE_KEY = 'lha-formspree-retry-v3';
-const readQueue = () => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; } };
+const readQueue = () => {
+  try {
+    const items = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+    return Array.isArray(items) ? items.filter(item => item?.id && item.body && typeof item.body === 'object') : [];
+  } catch { return []; }
+};
 const writeQueue = (items) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(items.slice(-25))); } catch { /* Retain existing data when storage is unavailable. */ } };
 
 function requireInquiryReceipt(result) {

@@ -1,3 +1,5 @@
+import { configuredPayment } from './fixtures/centralPayment.js';
+import { centralAccount } from './fixtures/centralAccount.js';
 import { test, expect } from '@playwright/test';
 
 const gear = {
@@ -24,7 +26,6 @@ const plan = {
   quantity: 1,
   image: '/images/training/full-body-strength.webp',
 };
-const configured = process.env.LHA_E2E_PAYMENT_CONFIGURED === '1';
 
 async function prepare(
   page,
@@ -127,6 +128,7 @@ test('a sign-in from checkout carries the selected guest lines into the account 
   baseURL,
 }) => {
   await prepare(page, baseURL);
+  const session = await centralAccount(page,baseURL,{verified:false,email:'checkout-test@lha.example'});
   await page.goto('/checkout');
   await page.getByRole('link', { name: 'Create Account', exact: true }).click();
   const form = page.locator('.account-access-form');
@@ -135,6 +137,8 @@ test('a sign-in from checkout carries the selected guest lines into the account 
   await form.locator('input[type=password]').first().fill('Test-password-5872');
   await form.locator('input[type=password]').last().fill('Test-password-5872');
   await form.locator('button[type=submit]').click();
+  await expect(page.getByText(/check your email to verify/i).first()).toBeVisible();
+  await session.confirmFromEmail();
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.locator('.checkout-form input[type=email]')).toHaveValue(
     'checkout-test@lha.example',
@@ -151,10 +155,10 @@ test('mixed order sends the selected plan and physical address and reuses the at
   page,
   baseURL,
 }) => {
-  test.skip(!configured, 'Local payment fixture only');
   await prepare(page, baseURL, { items: [gear, plan] });
+  await configuredPayment(page);
   const requests = [];
-  await page.route('**/mock-checkout/create-session', (route) => {
+  await page.route('**/api/storefront?action=payment', (route) => {
     requests.push(route.request().postDataJSON());
     return route.fulfill({ status: 503, json: { error: 'fixture only' } });
   });

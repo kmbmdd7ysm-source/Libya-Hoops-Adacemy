@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { prepareCheckoutSignIn } from '../services/checkoutSession';
 import { customerRequest } from '../services/customer';
 
 const C = createContext(null);
@@ -15,7 +16,10 @@ async function bootstrap() {
       const url = new URL(window.location.href);
       url.hash = '';
       if (result.requiresPassword) url.searchParams.set('mode','reset-password');
-      else url.searchParams.set('verified','1');
+      else {
+        if (result.user && url.searchParams.get('returnTo') === '/checkout') prepareCheckoutSignIn();
+        url.searchParams.set('verified','1');
+      }
       window.location.replace(url.pathname + url.search);
       return result;
     }).finally(()=>{ callback = null; }) };
@@ -53,8 +57,8 @@ export function AuthProvider({ children }) {
     };
     return { user, session:user ? {user} : null, loading, configured:true, cloudConfigured:true, recovering,
       refresh, signIn:(email,password)=>perform('login',{email,password}),
-      signUp:(email,password,metadata)=>perform('register',{email,password,name:metadata?.display_name || metadata?.fullName}),
-      resendVerification:email=>perform('resend',{email}), reset:email=>perform('recover',{email}),
+      signUp:(email,password,metadata,returnTo)=>perform('register',{email,password,name:metadata?.display_name || metadata?.fullName,returnTo}),
+      resendVerification:(email,returnTo)=>perform('resend',{email,returnTo}), reset:email=>perform('recover',{email}),
       updatePassword:password=>perform(recovering?'redeem':'password',{password},user?.id),
       updateEmail:email=>perform('change-email',{email},user?.id),
       updateMetadata:async metadata=>{
@@ -62,7 +66,7 @@ export function AuthProvider({ children }) {
           const { fullName, full_name, ...fields }=metadata;
           if(!fields.display_name && (fullName||full_name)) fields.display_name=fullName||full_name;
           const profile=await customerRequest('profile',{body:fields,userId:user?.id});
-          setUser(current=>current ? {...current,user_metadata:profile} : null);
+          setUser(current=>current && current.id === user?.id ? {...current,user_metadata:profile} : current);
           return { data:{user},error:null };
         } catch(error) {return {data:null,error};}
       },

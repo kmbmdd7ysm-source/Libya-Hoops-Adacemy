@@ -1,6 +1,6 @@
+import { configuredPayment } from './fixtures/centralPayment.js';
 import { expect, test } from '@playwright/test';
 
-const configuredBuild = process.env.LHA_E2E_PAYMENT_CONFIGURED === '1';
 
 async function dismissCookie(page) {
   const cookie = page.locator('.cookie-banner .btn-secondary').first();
@@ -65,7 +65,7 @@ test('native radios support keyboard selection; unsupported option resets only t
 test('switching the training duration before a configured checkout replaces the current cart line', async ({
   page,
 }) => {
-  test.skip(!configuredBuild, 'Requires a configured build with localhost mock payment.');
+  await configuredPayment(page);
   await page.goto('/online-training/bodyweight-work?plan=three-months');
   await dismissCookie(page);
   await page.locator('.purchase-primary').click();
@@ -83,10 +83,10 @@ test('switching the training duration before a configured checkout replaces the 
   await page.getByRole('button', { name: 'Checkout as Guest' }).click();
   await page.locator('.checkout-form input[type="email"]').fill('test@lha.example');
   await page.locator('.checkout-form input[type="checkbox"]').check();
-  await page.route('**/mock-checkout/create-session', (route) =>
+  await page.route('**/api/storefront?action=payment', (route) =>
     route.fulfill({ status: 503, json: { error: 'fixture_only' } }),
   );
-  const request = page.waitForRequest('**/mock-checkout/create-session');
+  const request = page.waitForRequest('**/api/storefront?action=payment');
   await page.locator('.checkout-form button[type="submit"]').click();
   expect((await request).postDataJSON().items).toMatchObject([
     { id: 'ot12', purchaseOption: 'six-months', unitPrice: 65, quantity: 1 },

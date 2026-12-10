@@ -9,6 +9,7 @@ async function checkCenterVision() {
     const response = await fetch(`${base}/v1/health/ready`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(8000),
+      redirect: 'error',
     });
     return response.ok
       ? { status: 'ready' }
