@@ -521,6 +521,8 @@ export default function ProductPage() {
 
             <ShareButtons
               label={t.product.share}
+              color={searchParams.has('color') ? color : undefined}
+              size={searchParams.has('size') ? selectedVariant?.size : undefined}
               title={pick(product.name)}
               text={pick(product.description)}
             />
