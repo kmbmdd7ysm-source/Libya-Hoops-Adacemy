@@ -135,8 +135,8 @@ export default function SearchPage() {
               }} />
             ) : (
               <div className="search-results">
-                <p className="shop-count">
-                  {R.total} {t.common.results}
+                <p className="shop-count" role="status">
+                  {R.total} {R.total === 1 ? t.common.result : t.common.results}
                 </p>
                 {R.products.length > 0 && (
                   <G title={t.search.products}>

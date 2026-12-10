@@ -14,11 +14,19 @@ export default function OrderDetailPage() {
   return <OrderDetail key={JSON.stringify([auth.user?.id, orderNumber])} orderNumber={orderNumber} auth={auth} />;
 }
 
+function readVerifiedEmail(orderNumber) {
+  try {
+    return sessionStorage.getItem(`lha-order-verification:${orderNumber}`) || '';
+  } catch {
+    return '';
+  }
+}
+
 function OrderDetail({ orderNumber, auth }) {
   const location = useLocation();
   const { pick, lang, t } = useLanguage();
   const [initialEmail] = useState(() => location.state?.verifiedEmail ||
-    sessionStorage.getItem(`lha-order-verification:${orderNumber}`) || auth.user?.email || '');
+    readVerifiedEmail(orderNumber) || auth.user?.email || '');
   const [email, setEmail] = useState(initialEmail);
   const [invalidEmail, setInvalidEmail] = useState(false);
   const editEmail = useRef(false);
@@ -40,7 +48,11 @@ function OrderDetail({ orderNumber, auth }) {
     setState(result);
     if (result.order && address) {
       setVerifiedEmail(address);
-      sessionStorage.setItem(`lha-order-verification:${orderNumber}`, address);
+      try {
+        sessionStorage.setItem(`lha-order-verification:${orderNumber}`, address);
+      } catch {
+        // Storage can be unavailable; the verified order remains usable in memory.
+      }
     }
   }, [auth.user?.id, orderNumber]);
   useEffect(() => {
@@ -163,11 +175,9 @@ function OrderDetail({ orderNumber, auth }) {
                     {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
                   </button>
                 )}
-                {!auth.user && (
-                  <button className="link-btn" onClick={() => { editEmail.current = true; setState({ state: 'verification-required', order: null }); }}>
-                    {pick({ en: 'Change email', ar: 'تغيير البريد' })}
-                  </button>
-                )}
+                <button className="link-btn" onClick={() => { editEmail.current = true; setInvalidEmail(false); setState({ state: 'verification-required', order: null }); }}>
+                  {pick({ en: 'Change email', ar: 'تغيير البريد' })}
+                </button>
               </div>
             </div>
           )}

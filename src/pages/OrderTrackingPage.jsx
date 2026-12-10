@@ -51,10 +51,14 @@ function Tracking({ auth }) {
     if (attempt !== request.current) return;
     setLookup(result);
     if (result.order) {
-      sessionStorage.setItem(
-        `lha-order-verification:${result.order.orderNumber}`,
-        email.trim().toLowerCase(),
-      );
+      try {
+        sessionStorage.setItem(
+          `lha-order-verification:${result.order.orderNumber}`,
+          email.trim().toLowerCase(),
+        );
+      } catch {
+        // The navigation state still carries the verified address if storage is blocked.
+      }
       navigate(`/order-tracking/${encodeURIComponent(result.order.orderNumber)}`, {
         state: { verifiedEmail: email.trim().toLowerCase() },
       });
