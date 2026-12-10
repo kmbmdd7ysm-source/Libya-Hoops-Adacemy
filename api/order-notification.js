@@ -144,7 +144,7 @@ export default async function handler(req, res) {
       duplicate: Boolean(centerVision.duplicate),
       centerVision: 'synced',
       centerVisionOrderPublicId: canonicalOrderNumber,
-      notification: 'not_sent',
+      notification: ['sent','pending'].includes(centerVision.notification) ? centerVision.notification : 'not_sent',
     });
   } catch (error) {
     const detail = safe(error?.message || error, 500);
