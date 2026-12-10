@@ -40,3 +40,15 @@ jobs:
             echo "A server configuration value reached the browser bundle"
             exit 1
           fi
+      - name: Production dependency audit
+        run: npm run audit:production -- --audit-level=high
+      - name: Browser account confirmation in English and Arabic
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/lha-preview.log" 2>&1 &
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          npx playwright test e2e/central-customer.spec.js --project=desktop-chromium --project=mobile-chromium --workers=2
