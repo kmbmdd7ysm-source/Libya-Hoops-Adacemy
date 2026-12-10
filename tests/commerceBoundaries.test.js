@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canSubmitCodCart, requiresNonCodCheckout } from '../src/utils/commerceGuard';
 import handler from '../api/order-notification.js';
+import inquiryHandler from '../api/formspree.js';
 
 const clothing = {
   id: 'tee',
@@ -104,8 +105,7 @@ describe('COD boundaries', () => {
       .mockResolvedValueOnce({
         ok: true,
         text: async () => JSON.stringify({ publicId: 'LH-ORD-TEST', duplicate: false }),
-      })
-      .mockResolvedValueOnce({ ok: true, text: async () => '{}' });
+      });
     const res = response();
     await handler(request(), res);
     expect(res.statusCode).toBe(200);
@@ -115,6 +115,63 @@ describe('COD boundaries', () => {
       orderNumber: 'LH-ORD-TEST',
       centerVision: 'synced',
     });
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(res.body.notification).toBe('not_sent');
+  });
+});
+
+describe('Center Vision inquiry boundaries', () => {
+  const contact = {
+    inquiryType: 'order',
+    fullName: 'Test Customer',
+    email: 'Test@example.com',
+    message: 'Question about my order',
+    orderNumber: 'LH-ORD-0000001',
+    language: 'ar',
+  };
+  it('persists a classified inquiry only at Center Vision', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ publicId: 'INQ-0000001', inboxThreadPublicId: 'COMM-00000001' }),
+    });
+    const res = response();
+    await inquiryHandler({ method: 'POST', headers: {}, body: contact }, res);
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ ok: true, provider: 'center-vision', inquiryPublicId: 'INQ-0000001', inbox: 'routed' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toMatch(/\/v1\/public\/inquiries$/);
+    expect(JSON.parse(options.body)).toMatchObject({ siteKey: 'LHA', inquiryType: 'order', email: 'test@example.com', locale: 'ar', metadata: { orderNumber: 'LH-ORD-0000001' } });
+  });
+  it('requires explicit newsletter consent before forwarding', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    const res = response();
+    await inquiryHandler({ method: 'POST', headers: {}, body: { source: 'newsletter', email: 'test@example.com', consent: false } }, res);
+    expect(res.statusCode).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('classifies newsletter consent independently of general messages', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true, json: async () => ({ publicId: 'INQ-0000002' }),
+    });
+    const res = response();
+    await inquiryHandler({ method: 'POST', headers: {}, body: { source: 'newsletter', email: 'test@example.com', consent: 'true' } }, res);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ inquiryType: 'newsletter_subscription', metadata: { consent: true, category: 'newsletter' } });
+  });
+  it('never claims success or attempts an outside destination when central persistence fails', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    const res = response();
+    await inquiryHandler({ method: 'POST', headers: {}, body: contact }, res);
+    expect(res.statusCode).toBe(502);
+    expect(res.body.ok).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('rejects excessive bodies even without Content-Length', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    const res = response();
+    await inquiryHandler({ method: 'POST', headers: {}, body: { ...contact, message: 'x'.repeat(33000) } }, res);
+    expect(res.statusCode).toBe(413);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
