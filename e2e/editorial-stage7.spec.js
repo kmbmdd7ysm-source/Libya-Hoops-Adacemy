@@ -106,7 +106,7 @@ for (const lang of ['ar', 'en']) {
     await expect(page.locator('.size-guide-block')).toHaveCount(1);
     await picker.selectOption('shorts');
     await picker.selectOption('all');
-    expect(await page.locator('.size-guide-block').count()).toBeGreaterThan(1);
+    await expect(page.locator('.size-guide-block').nth(1)).toBeVisible();
     await page.goBack();
     await expect(picker).toHaveValue('shorts');
     await expect(page.locator('.size-guide-block')).toHaveCount(1);

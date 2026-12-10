@@ -42,71 +42,54 @@ test('home shows verified offers, no empty coaching or expired event placeholder
 }) => {
   await page.goto('/');
   await page.locator('.home-deferred-anchor').scrollIntoViewIfNeeded();
-  await expect(page.locator('.home-v2-deferred')).toBeVisible();
-  await expect(page.locator('.home-v2-deferred .program-card')).toHaveCount(0);
-  await expect(page.locator('.home-v2-deferred .training-card').first()).toBeVisible();
-  await expect(page.locator('.home-v2-deferred .product-card').first()).toBeVisible();
-  // A new collection can be featured in source data while not yet available to buy.
-  // Homepage merchandising must never surface that as the main shopping offer.
-  await expect(page.locator('.home-v2-deferred .product-card .quick-add')).toHaveCount(4);
-  await expect(page.locator('.home-v2-deferred .product-card .status-pill')).toHaveCount(0);
-  await expect(page.locator('.home-v2-deferred .coach-card')).toHaveCount(0);
-  await expect(page.locator('.home-v2-deferred .event-card')).toHaveCount(0);
-  await expect(page.getByText(/Coach profiles will appear here soon/i)).toHaveCount(0);
+  const edition = page.locator('.home-edition');
+  await expect(edition.locator('.edition-plan').first()).toBeVisible();
+  const products = edition.locator('.edition-gear .product-card');
+  await expect(products).toHaveCount(4);
+  for (const product of await products.all()) {
+    await expect(product.locator('.product-card-name')).toHaveAttribute('href', /^\/products\//);
+    await expect(product.locator('.price')).toBeVisible();
+  }
+  await expect(edition.locator('.coach-card, .event-card')).toHaveCount(0);
 });
 
-test('390px hero downloads its approved film only on request and can pause it', async ({
-  page,
-}) => {
+test('390px hero loads the muted inline film behind the primary links', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 860 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const filmRequest = page.waitForRequest('**/media/hero/lha-hero.mp4*');
+  await page.goto('/');
+  await filmRequest;
+  const video = page.locator('.home-v2-hero video');
+  await expect(video).toHaveJSProperty('muted', true);
+  await expect(video).toHaveJSProperty('playsInline', true);
+  await expect(video).toHaveJSProperty('controls', false);
+  await expect(page.locator('.home-v2-hero button')).toHaveCount(0);
+  await expect(page.locator('.home-v2-hero-actions a[href="/online-training"]')).toBeVisible();
+});
+
+test('reduced motion keeps the poster without downloading the film', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const requests = [];
-  page.on('request', (request) => {
+  page.on('request', request => {
     if (request.url().includes('/media/hero/lha-hero.mp4')) requests.push(request.url());
   });
   await page.goto('/');
-  const cookie = page.locator('.cookie-banner .btn-secondary').first();
-  if (await cookie.isVisible()) await cookie.click();
-  const control = page.getByRole('button', { name: 'Watch the film' });
-  const video = page.locator('.home-v2-hero video');
-  await expect(control).toBeVisible();
-  await expect(video).not.toHaveAttribute('src', /.*/);
-  expect(requests).toEqual([]);
-  await control.click();
-  await expect.poll(() => requests.length).toBeGreaterThan(0);
-  const pause = page.getByRole('button', { name: 'Pause film' });
-  await expect(pause).toBeVisible({ timeout: 15000 });
-  await expect(video).toHaveClass(/is-visible/);
-  await expect(video).toHaveJSProperty('paused', false);
-  await pause.click();
-  await expect(control).toBeVisible();
-  await expect(video).toHaveJSProperty('paused', true);
-});
-
-test('reduced motion keeps the poster and does not download film without consent', async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await expect(page.locator('.site-header')).toHaveAttribute('data-hydrated', 'true');
   await expect(page.locator('.home-v2-hero .hero-poster')).toBeVisible();
-  await expect(page.locator('.home-v2-hero video')).not.toHaveAttribute('src', /.*/);
-  await expect(page.getByRole('button', { name: 'Watch the film' })).toBeVisible();
+  await expect(page.locator('.home-v2-hero video')).not.toHaveAttribute('src', /.+/);
+  expect(requests).toEqual([]);
 });
 
-test('failed film keeps the poster and lets Arabic visitors retry while links remain visible', async ({
-  page,
-}) => {
+test('failed film keeps the Arabic poster and both destinations visible', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 860 });
   await page.addInitScript(() => localStorage.setItem('lha-language', 'ar'));
-  await page.route('**/media/hero/lha-hero.mp4', (route) => route.abort());
+  await page.route('**/media/hero/lha-hero.mp4*', route => route.abort());
+  const failure = page.waitForEvent('requestfailed', request => request.url().includes('/media/hero/lha-hero.mp4'));
   await page.goto('/');
-  const cookie = page.locator('.cookie-banner .btn-secondary').first();
-  if (await cookie.isVisible()) await cookie.click();
-  await page.getByRole('button', { name: 'شوف الفيديو' }).click();
-  await expect(page.getByRole('button', { name: 'جرّب تشغيل الفيديو من جديد' })).toBeVisible();
-  await expect(page.locator('.home-v2-hero .hero-film-error')).toContainText('الفيديو ما اشتغلش');
-  await expect(page.locator('.home-v2-hero .hero-poster')).toBeVisible();
-  await expect(
-    page.locator('.home-v2-hero .hero-actions a[href="/online-training"]'),
-  ).toBeVisible();
-  await expect(page.locator('.home-v2-hero .hero-actions a[href="/shop"]')).toBeVisible();
+  await failure;
+  const hero = page.locator('.home-v2-hero');
+  await expect(hero.locator('video')).not.toHaveClass(/is-visible/);
+  await expect(hero.locator('.hero-poster')).toBeVisible();
+  await expect(hero.locator('a[href="/online-training"]')).toBeVisible();
+  await expect(hero.locator('a[href="/shop"]')).toBeVisible();
 });
