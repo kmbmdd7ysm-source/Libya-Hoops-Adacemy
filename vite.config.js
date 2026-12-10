@@ -5,7 +5,6 @@ import react from '@vitejs/plugin-react';
 // Customer account credentials are resolved by the validated server route only.
 const publicNames = [
   'VITE_PAYMENTS_PROVIDER', 'VITE_STRIPE_PUBLISHABLE_KEY', 'VITE_CHECKOUT_API_BASE',
-  'VITE_GA_MEASUREMENT_ID', 'VITE_CLARITY_PROJECT_ID', 'VITE_ANALYTICS_DEBUG',
 ];
 
 export default defineConfig(({ mode }) => {

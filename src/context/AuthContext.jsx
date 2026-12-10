@@ -25,20 +25,18 @@ async function bootstrap() {
 export function AuthProvider({ children }) {
   const [user,setUser] = useState(null);
   const [loading,setLoading] = useState(true);
-  const [available,setAvailable] = useState(true);
   const [recovering,setRecovering] = useState(false);
   const refresh = useCallback(async () => {
     const data = await customerRequest('session');
     setUser(sessionUser(data.user));
     setRecovering(Boolean(data.requiresPassword));
-    setAvailable(true);
     return data;
   },[]);
   useEffect(() => {
     let active = true;
     bootstrap().then(data => {
       if (active) { setUser(sessionUser(data.user)); setRecovering(Boolean(data.requiresPassword)); }
-    }).catch(()=>{ if(active)setAvailable(false); }).finally(()=>{ if(active)setLoading(false); });
+    }).catch(()=>{ if(active)setUser(null); }).finally(()=>{ if(active)setLoading(false); });
     const sync = () => { if(document.visibilityState==='visible') refresh().catch(()=>{}); };
     document.addEventListener('visibilitychange',sync);
     return () => { active=false; document.removeEventListener('visibilitychange',sync); };
@@ -49,12 +47,11 @@ export function AuthProvider({ children }) {
         const result = await customerRequest(action,{body,userId:expectedUser});
         let next = null;
         if (result.user) { next=sessionUser(result.user); setUser(next); setRecovering(false); }
-        if (action==='logout' || action==='delete-account') { setUser(null); setRecovering(false); }
-        setAvailable(true);
+        if (action==='logout' || action==='logout-all' || action==='delete-account') { setUser(null); setRecovering(false); }
         return { data:{ ...result, session:next ? {user:next} : null }, error:null };
       } catch (error) { return {data:null,error}; }
     };
-    return { user, session:user ? {user} : null, loading, configured:true, cloudConfigured:available, recovering,
+    return { user, session:user ? {user} : null, loading, configured:true, cloudConfigured:true, recovering,
       refresh, signIn:(email,password)=>perform('login',{email,password}),
       signUp:(email,password,metadata)=>perform('register',{email,password,name:metadata?.display_name || metadata?.fullName}),
       resendVerification:email=>perform('resend',{email}), reset:email=>perform('recover',{email}),
@@ -69,10 +66,10 @@ export function AuthProvider({ children }) {
           return { data:{user},error:null };
         } catch(error) {return {data:null,error};}
       },
-      signOut:()=>perform('logout',{}),
+      signOut:scope=>perform(scope==='global'?'logout-all':'logout',{}),
       deleteAccount:async()=>{ const r=await perform('delete-account',{},user?.id); if(r.error)throw r.error; },
     };
-  },[user,loading,available,recovering,refresh]);
+  },[user,loading,recovering,refresh]);
   return <C.Provider value={api}>{children}</C.Provider>;
 }
 export const useAuth = () => useContext(C);

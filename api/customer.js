@@ -2,7 +2,7 @@ import { SESSION, BINDING, ACTION, readCookie, customerCookie } from '../server/
 
 const base = (process.env.CENTER_VISION_API_BASE_URL || 'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api').replace(/\/$/, '');
 const routes = {
-  session: ['GET', 'session'], login: ['POST', 'login'], register: ['POST','register'],
+  status: ['GET', 'status'], 'logout-all': ['POST','logout-all'], session: ['GET', 'session'], login: ['POST', 'login'], register: ['POST','register'],
   logout: ['POST','logout'], resend: ['POST','resend'], recover: ['POST','recover'], redeem: ['POST','redeem'],
   'change-email': ['POST','change-email'], password: ['POST','data/password'], 'delete-account': ['POST','data/delete-account'],
   profile: ['GET POST','data/profile'], state: ['GET POST','data/state'], addresses: ['GET POST','data/addresses'], orders: ['GET','data/orders'],
@@ -56,7 +56,7 @@ export default async function handler(req, res) {
       res.setHeader('Set-Cookie',cookies);
       return res.status(200).json({ user:result.user });
     }
-    if (action === 'logout' || action === 'delete-account') cookies.push(...[SESSION,ACTION,BINDING].map(key=>customerCookie(key,'')));
+    if (action === 'logout' || action === 'logout-all' || action === 'delete-account') cookies.push(...[SESSION,ACTION,BINDING].map(key=>customerCookie(key,'')));
     if (cookies.length) res.setHeader('Set-Cookie',cookies);
     return res.status(200).json(action === 'register' ? { accepted:result.accepted === true } : result);
   } catch {

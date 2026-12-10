@@ -19,54 +19,16 @@ afterEach(() => {
   delete window.PaymentRequest;
 });
 
-describe('analytics consent lifecycle', () => {
-  beforeEach(() => vi.resetModules());
-
-  it('loads analytics and heatmap only after consent, deduplicates, then revokes', async () => {
-    vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-TEST');
-    vi.stubEnv('VITE_CLARITY_PROJECT_ID', 'clarity-test');
-    vi.stubEnv('VITE_ANALYTICS_DEBUG', 'true');
-    vi.stubEnv('DEV', true);
-    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
-    const mod = await import('../src/utils/analytics.js');
-
-    mod.initAnalytics(true);
-    mod.initAnalytics(true);
-    mod.initHeatmap(true);
-    mod.initHeatmap(true);
-    expect(document.querySelectorAll('[data-lha-analytics]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-lha-heatmap]')).toHaveLength(1);
-    expect(typeof window.gtag).toBe('function');
-    expect(typeof window.clarity).toBe('function');
-
-    const gtag = vi.fn();
-    const clarity = vi.fn();
-    window.gtag = gtag;
-    window.clarity = clarity;
-    vi.spyOn(Date, 'now').mockReturnValue(1000);
-    mod.trackEvent('search', { query: 'safe' });
-    mod.trackEvent('search', { query: 'safe' });
-    expect(gtag).toHaveBeenCalledTimes(1);
-    expect(clarity).toHaveBeenCalledTimes(1);
-    expect(debug).toHaveBeenCalled();
-
-    mod.disableAnalytics();
-    expect(window['ga-disable-G-TEST']).toBe(true);
-    mod.revokeAnalyticsConsent();
-    expect(document.querySelectorAll('[data-lha-analytics],[data-lha-heatmap]')).toHaveLength(0);
-  });
-
-  it('does nothing without consent or IDs and isolates provider failures', async () => {
-    const mod = await import('../src/utils/analytics.js');
-    mod.initAnalytics(false);
-    mod.initHeatmap(false);
-    expect(document.querySelectorAll('script')).toHaveLength(0);
-    mod.initAnalytics(true);
-    window.gtag = () => {
-      throw new Error('provider');
-    };
-    mod.trackEvent('route', { path: '/' });
-    expect(() => mod.trackPage('/')).not.toThrow();
+describe('analytics consent lifecycle',()=>{
+  beforeEach(()=>{vi.resetModules();});
+  it('counts an allowed action once without sending customer fields or a page URL',async()=>{
+    const fetcher=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(null,{status:204}));
+    const mod=await import('../src/utils/analytics');
+    mod.trackPage('/account?token=private');expect(fetcher).not.toHaveBeenCalled();
+    mod.initAnalytics(true);mod.trackEvent('search_query',{query:'private'});mod.trackEvent('search_query');
+    mod.trackEvent('unknown');expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][1]).toMatchObject({credentials:'omit',referrerPolicy:'no-referrer',body:'{"event":"search_query"}'});
+    mod.revokeAnalyticsConsent();mod.trackPage();expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
 

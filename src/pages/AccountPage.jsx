@@ -685,8 +685,8 @@ function AccountView() {
         if (emailResult?.error) throw emailResult.error;
         setMsg(
           pick({
-            en: 'Profile saved. Check both email inboxes to confirm the new address.',
-            ar: 'تم حفظ الملف الشخصي. راجع البريدين لتأكيد العنوان الجديد.',
+            en: 'Profile saved. Check your new inbox to confirm the address.',
+            ar: 'تم حفظ الملف الشخصي. راجع بريدك الجديد لتأكيد العنوان.',
           }),
         );
       } else {
