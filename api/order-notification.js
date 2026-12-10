@@ -1,7 +1,3 @@
-const ENDPOINT =
-  process.env.FORMSPREE_ORDER_ENDPOINT ||
-  process.env.VITE_FORM_ENDPOINT ||
-  'https://formspree.io/f/mqerbqvd';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -76,7 +72,7 @@ async function syncCenterVision(syncPayload, input) {
   ).toUpperCase();
   if (deliveryCountry !== 'LY') throw new Error('unsupported_cod_country');
 
-  if (!/^[0-9a-f-]{36}$/i.test(idempotencyKey)) throw new Error('invalid_idempotency_key');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) throw new Error('invalid_idempotency_key');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('invalid_customer_email');
   if (!/^[A-Z]{3}$/.test(currencyCode)) throw new Error('invalid_currency');
 
@@ -99,9 +95,10 @@ async function syncCenterVision(syncPayload, input) {
           lines,
         }),
         signal: AbortSignal.timeout(15000),
+        redirect: 'error',
       });
       const text = await response.text().catch(() => '');
-      if (!response.ok) throw new Error(`center_vision_${response.status}:${text.slice(0, 300)}`);
+      if (!response.ok) throw new Error(`center_vision_${response.status}`);
       const payload = text ? JSON.parse(text) : {};
       if (!payload?.publicId) throw new Error('center_vision_order_id_missing');
       return payload;
@@ -113,50 +110,14 @@ async function syncCenterVision(syncPayload, input) {
   throw lastError || new Error('center_vision_sync_failed');
 }
 
-async function notifyFormspree(input, canonicalOrderNumber) {
-  const message = safe(input.message).replace(
-    /^Order number:.*$/m,
-    `Order number: ${canonicalOrderNumber}`,
-  );
-  const params = new URLSearchParams({
-    _subject: safe(input._subject || `New LHA order ${canonicalOrderNumber}`, 180).replace(
-      safe(input.orderNumber, 80),
-      canonicalOrderNumber,
-    ),
-    _template: 'table',
-    form_type: 'order',
-    order_number: canonicalOrderNumber,
-    customer_name: safe(input.customerName || input.name, 160),
-    customer_email: safe(input.customerEmail || input.email, 240),
-    customer_phone: safe(input.customerPhone, 80),
-    payment_method: safe(input.paymentMethod, 100),
-    total: safe(input.total, 100),
-    currency: safe(input.currency, 20),
-    email: safe(input.customerEmail || input.email, 240),
-    _replyto: safe(input.customerEmail || input.email, 240),
-    message,
-  });
-  const response = await fetch(ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-    },
-    body: params.toString(),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    throw new Error(`formspree_${response.status}:${detail.slice(0, 240)}`);
-  }
-}
-
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ ok: false, error: 'method_not_allowed' });
   }
-  if (Number(req.headers['content-length'] || 0) > 64_000) {
+  if (Number(req.headers?.['content-length'] || 0) > 64_000 ||
+    (req.body && Buffer.byteLength(JSON.stringify(req.body)) > 64_000)) {
     return res.status(413).json({ ok: false, error: 'request_too_large' });
   }
 
@@ -166,18 +127,10 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, error: 'missing_order_sync_payload' });
   }
 
-  let stage = 'center_vision';
+  const stage = 'center_vision';
   try {
     const centerVision = await syncCenterVision(syncPayload, input);
     const canonicalOrderNumber = centerVision.publicId;
-
-    stage = 'notification';
-    let notification = 'sent';
-    try {
-      await notifyFormspree(input, canonicalOrderNumber);
-    } catch {
-      notification = 'pending';
-    }
 
     return res.status(200).json({
       ok: true,
@@ -186,7 +139,7 @@ export default async function handler(req, res) {
       duplicate: Boolean(centerVision.duplicate),
       centerVision: 'synced',
       centerVisionOrderPublicId: canonicalOrderNumber,
-      notification,
+      notification: 'not_sent',
     });
   } catch (error) {
     const detail = safe(error?.message || error, 500);
