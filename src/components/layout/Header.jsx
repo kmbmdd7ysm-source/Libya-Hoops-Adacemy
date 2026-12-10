@@ -315,13 +315,18 @@ export default function Header() {
                         {t.nav[l.key]}
                       </NavLink>
                     ))}
-                    {megaMenu.columns
-                      .flatMap((col) => col.links)
-                      .map((l) => (
-                        <NavLink key={l.to} to={l.to} onClick={close} className="mobile-sublink">
-                          {pick(l.label)}
-                        </NavLink>
-                      ))}
+                    {megaMenu.columns.map((col) => (
+                      <details className="menu-collection" key={col.links[0].to}>
+                        <summary>{pick(col.title)}<Icon name="chevron" size={18} /></summary>
+                        <div>
+                          {col.links.map((link) => (
+                            <NavLink key={link.to} to={link.to} onClick={close} className="mobile-sublink">
+                              {pick(link.label)}
+                            </NavLink>
+                          ))}
+                        </div>
+                      </details>
+                    ))}
                   </div>
                 )}
               </div>

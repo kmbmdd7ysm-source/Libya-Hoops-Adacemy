@@ -913,20 +913,20 @@ function AccountView() {
                       {pick({ en: 'We could not load your orders.', ar: 'تعذر تحميل طلباتك.' })}
                     </div>
                   )}
-                  {!['loading', 'error'].includes(ordersState.state) &&
+                  {['success', 'partial', 'retrying'].includes(ordersState.state) &&
                     (ordersState.orders.length ? (
                       <div className="orders-list">
                         {ordersState.orders.slice(0, 5).map((order) => (
                           <OrderCard key={order.id} order={order} compact />
                         ))}
                       </div>
-                    ) : (
-                      <div className="notice notice--muted">
+                    ) : ordersState.state === 'success' && (
+                      <div className="account-order-empty">
                         {pick({ en: 'No orders yet.', ar: 'لا توجد طلبات حتى الآن.' })}
                       </div>
                     ))}
                   <Link className="btn-secondary" to="/order-tracking">
-                    {pick({ en: 'View All Orders', ar: 'عرض كل الطلبات' })}
+                    {pick({ en: 'Track an order', ar: 'تتبّع طلب' })}
                   </Link>
                 </section>
               )}
@@ -1200,6 +1200,9 @@ function AccountView() {
   );
 }
 function Security({ auth, pick, lang }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [visiblePassword, setVisiblePassword] = useState(false);
+  const deleteTrigger = useRef(null);
   const [p, setP] = useState(''),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState('');
@@ -1210,6 +1213,7 @@ function Security({ auth, pick, lang }) {
       const result = await auth.updatePassword(p);
       if (result?.error) throw result.error;
       setP('');
+      setVisiblePassword(false);
       setMsg(pick({ en: 'Password changed.', ar: 'تم تغيير كلمة المرور.' }));
     } catch (x) {
       setMsg(errorText(x, lang));
@@ -1218,29 +1222,37 @@ function Security({ auth, pick, lang }) {
     }
   };
   const remove = async () => {
-    if (!confirm(pick({ en: 'Permanently delete this account?', ar: 'حذف هذا الحساب نهائيًا؟' })))
-      return;
+    if (busy) return;
+    setBusy(true);
+    setConfirmDelete(false);
     try {
       await auth.deleteAccount();
     } catch (x) {
-      setMsg(x.message);
+      setMsg(errorText(x, lang));
+    } finally {
+      setBusy(false);
     }
   };
   return (
     <div className="security-stack">
       <form onSubmit={change}>
         <h2>{pick({ en: 'Change password', ar: 'تغيير كلمة المرور' })}</h2>
-        <label>
+        <label htmlFor="security-new-password">
           {pick({ en: 'New password', ar: 'كلمة المرور الجديدة' })}
-          <input
-            type="password"
+        </label>
+        <div className="password-field">
+          <input id="security-new-password"
+            type={visiblePassword ? 'text' : 'password'}
             minLength="8"
             autoComplete="new-password"
             value={p}
             onChange={(e) => setP(e.target.value)}
             required
           />
-        </label>
+          <button type="button" aria-label={visiblePassword ? pick({en:'Hide password',ar:'إخفاء كلمة المرور'}) : pick({en:'Show password',ar:'إظهار كلمة المرور'})} onClick={() => setVisiblePassword(!visiblePassword)}>
+            <Icon name={visiblePassword ? 'eyeOff' : 'eye'} size={20} />
+          </button>
+        </div>
         <button className="btn-primary" disabled={busy}>
           {pick({ en: 'Update password', ar: 'تحديث كلمة المرور' })}
         </button>
@@ -1262,7 +1274,11 @@ function Security({ auth, pick, lang }) {
       >
         {pick({ en: 'Sign out all devices', ar: 'تسجيل الخروج من جميع الأجهزة' })}
       </button>
-      <button className="danger-button" onClick={remove}>
+      <ClearListDialog open={confirmDelete} triggerRef={deleteTrigger} onClose={() => setConfirmDelete(false)} onConfirm={remove}
+        title={pick({ en: 'Permanently delete your account?', ar: 'حذف حسابك نهائياً؟' })}
+        description={pick({ en: 'You won’t be able to sign in with this account again.', ar: 'بعد الحذف ما تقدرش تدخل بهذا الحساب من جديد.' })}
+        action={pick({ en: 'Delete account', ar: 'حذف الحساب' })} />
+      <button type="button" className="danger-button" disabled={busy} ref={deleteTrigger} aria-haspopup="dialog" onClick={() => setConfirmDelete(true)}>
         {pick({ en: 'Delete account', ar: 'حذف الحساب' })}
       </button>
       {msg && <p role="status">{msg}</p>}
