@@ -470,3 +470,13 @@
 .menu-collection summary::-webkit-details-marker { display: none; }
 .menu-collection[open] summary svg { transform: rotate(180deg); }
 .menu-collection > div { padding-inline-start: 1rem; }
+
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .site-footer .footer-top {
+    grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  }
+  .site-footer .footer-newsletter-col {
+    grid-column: 1 / -1;
+    inline-size: min(100%, 28rem);
+  }
+}
