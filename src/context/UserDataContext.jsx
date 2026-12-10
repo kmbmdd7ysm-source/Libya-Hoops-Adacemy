@@ -273,7 +273,13 @@ export function UserDataProvider({ children }) {
     saveProfile = useCallback(
       async (p) => {
         const clean = { ...profile, ...p };
-        if (uid) await upsertProfile(uid, clean);
+        if (uid) {
+          const stored = await upsertProfile(uid, p);
+          if (typeof stored?.marketing_consent === 'boolean') {
+            clean.marketingConsent = stored.marketing_consent;
+            clean.marketing_consent = stored.marketing_consent;
+          }
+        }
         setProfile(clean);
         return clean;
       },
