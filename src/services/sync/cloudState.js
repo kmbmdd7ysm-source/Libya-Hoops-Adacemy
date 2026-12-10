@@ -11,7 +11,7 @@ export function upsertCloudState(userId,state) {
 export function upsertProfile(userId,profile) {
   const fields = {
     first_name:profile.firstName ?? profile.first_name, last_name:profile.lastName ?? profile.last_name,
-    display_name:profile.displayName ?? profile.display_name, avatar_url:profile.avatarUrl ?? profile.avatar_url,
+    display_name:profile.displayName ?? profile.display_name, avatar_url: Object.hasOwn(profile,'avatarUrl') || Object.hasOwn(profile,'avatar_url') ? (profile.avatarUrl || profile.avatar_url || null) : undefined,
     phone:profile.phone, preferred_language:profile.preferredLanguage ?? profile.preferred_language,
     preferred_currency:profile.preferredCurrency ?? profile.preferred_currency, preferred_country:profile.preferredCountry ?? profile.preferred_country,
     preferred_size:profile.preferredSize ?? profile.preferred_size, preferred_colors:profile.preferredColors ?? profile.preferred_colors,

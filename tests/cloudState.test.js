@@ -2,7 +2,7 @@ import {beforeEach,describe,it,expect,vi} from 'vitest';
 const { customerRequest } = vi.hoisted(() => ({customerRequest:vi.fn()}));
 vi.mock('../src/services/customer', () => ({customerRequest}));
 import * as service from '../src/services/sync/cloudState';
-beforeEach(()=>customerRequest.mockReset());
+beforeEach(()=>{ customerRequest.mockReset(); });
 describe('central customer data',()=>{
   it('reads only under the expected customer session',async()=>{
     await service.fetchCloudState('u');expect(customerRequest.mock.lastCall).toEqual(['state',{userId:'u',body:undefined}]);
@@ -16,6 +16,8 @@ describe('central customer data',()=>{
   it('keeps unrelated fields out of partial profile writes',async()=>{
     await service.upsertProfile('u',{firstName:'A',preferredColors:['blue'],role:'manager',marketingConsent:false});
     expect(customerRequest.mock.lastCall[1].body).toEqual({first_name:'A',preferred_colors:['blue'],marketing_consent:false});
+    await service.upsertProfile('u',{avatarUrl:'',avatar_url:null});
+    expect(customerRequest.mock.lastCall[1].body).toEqual({avatar_url:null});
     await service.updateCommercePreferences('u',{preferredCurrency:'LYD'});
     expect(customerRequest.mock.lastCall[1].body).toEqual({preferred_currency:'LYD'});
   });

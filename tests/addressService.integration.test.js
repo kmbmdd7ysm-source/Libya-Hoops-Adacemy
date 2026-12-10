@@ -22,7 +22,7 @@ const validAddress = {
 };
 
 describe('address service', () => {
-  beforeEach(()=>customerRequest.mockReset());
+  beforeEach(()=>{ customerRequest.mockReset(); });
 
   it('normalizes whitespace, Unicode, unsafe brackets, optional fields and lengths', () => {
     const value = normalizeAddress({
