@@ -40,10 +40,10 @@ export default function CheckoutStatusPage({ status }) {
           <span className="return-symbol">
             <Icon name={cancelled ? 'back' : hasReference ? 'clock' : 'orders'} size={32} />
           </span>
-          <h1 className="display-title">{title}</h1>
+          <h1 className="return-title">{title}</h1>
           <p>{description}</p>
           {orderNumber && !cancelled && <p className="return-reference">{t.orderTracking.orderNumber} <bdi>{orderNumber}</bdi></p>}
-          <div className="hero-actions">
+          <div className="button-row return-actions">
             <Link to={cancelled ? (hasBag ? '/cart' : '/shop') : '/order-tracking'} state={orderNumber && !cancelled ? { orderNumber } : undefined} className="btn-primary">
               {cancelled ? (hasBag ? copy.viewBag : copy.backShop) : t.orderTracking.title}
             </Link>
