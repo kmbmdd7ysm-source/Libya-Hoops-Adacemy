@@ -10,6 +10,12 @@ export default async function handler(req,res) {
   let path,payload;
   if(action==='activity' && storefrontEvents.has(body.event)) {
     path='/v1/public/lha/activity';payload={event:body.event};
+  } else if (action === 'newsletter' && body.consent === true) {
+    path='/v1/public/lha/newsletter';
+    payload={email:body.email,consent:true,locale:body.locale === 'ar'?'ar':'en'};
+  } else if (action === 'newsletter-action') {
+    path='/v1/public/lha/newsletter/action';
+    payload={id:body.id,action:body.action,token:body.token};
   } else if (action === 'payment') {
     // Only payment instruments hosted by the merchant's processor may collect card details.
     // Center Vision receives product identifiers and contact details for central validation.
@@ -27,6 +33,8 @@ export default async function handler(req,res) {
     if(!upstream.ok)return res.status(upstream.status>=500 ? 503 : upstream.status).json({ok:false});
     const result=await upstream.json();
     if(action==='activity' && result.recorded===true)return res.status(204).end();
+    if (action === 'newsletter' && result.accepted === true) return res.status(200).json({ ok:true });
+    if (action === 'newsletter-action' && ['ACTIVE','WITHDRAWN'].includes(result.state)) return res.status(200).json({ ok:true,state:result.state });
     if (action === 'payment') {
       const checkout = new URL(result.checkoutUrl);
       const merchantOrigins = (process.env.CENTER_VISION_CHECKOUT_ORIGINS || '').split(',').map(value => value.trim());

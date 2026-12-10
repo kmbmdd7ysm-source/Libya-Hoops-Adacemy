@@ -1,3 +1,4 @@
+import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers';
 import Icon from '../components/icons/Icon';
 import { useCatalogParams } from '../hooks/useCatalogParams';
 import { useLanguage } from '../context/LanguageContext';
@@ -12,6 +13,7 @@ import { onlineTraining, suppliedTrainingPrograms } from '../data/onlineTraining
 import { durationFilters, matchesTraining, trainingGoals } from '../data/trainingDiscovery';
 
 export default function OnlineTrainingPage() {
+  const offers = useTrainingOffers();
   const paymentMethods = usePaymentMethods();
   const { t, pick } = useLanguage();
   const [params, setParams] = useCatalogParams();
@@ -22,7 +24,7 @@ export default function OnlineTrainingPage() {
     ? requestedDuration
     : 'all';
 
-  const readyPrograms = onlineTraining.filter((program) => program.available !== false);
+  const readyPrograms = onlineTraining.filter((program) => program.available !== false).map(program => withTrainingOffer(program, offers));
   const upcomingPrograms = onlineTraining.filter((program) => program.available === false);
   const filteredPrograms = readyPrograms.filter((program) =>
     matchesTraining(program, goal, duration),

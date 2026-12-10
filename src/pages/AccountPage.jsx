@@ -251,9 +251,7 @@ function AccountView() {
         const parts = normalizedName.split(/\s+/).filter(Boolean);
         const firstName = parts.shift() || '';
         const lastName = parts.join(' ');
-        // Keep signup metadata deliberately small. Embedding an uploaded image in
-        // auth metadata can exceed Supabase request limits and prevent account creation.
-        // The user can save the photo immediately after signing in or verifying email.
+        // The customer can save a profile photo after verifying the account.
         r = await auth.signUp(normalizedEmail, password, {
           fullName: normalizedName,
           full_name: normalizedName,
@@ -294,9 +292,7 @@ function AccountView() {
             mode === 'reset'
               ? 'If this email has an account, you’ll receive a reset link.'
               : mode === 'signup'
-                ? auth.cloudConfigured
-                  ? 'Check your email to verify your account.'
-                  : 'Account created successfully on this device.'
+                ? 'Check your email to verify your account.'
                 : mode === 'reset-password'
                   ? 'Password updated.'
                   : 'Signed in successfully.',
@@ -304,9 +300,7 @@ function AccountView() {
             mode === 'reset'
               ? 'لو عندك حساب بهذا البريد، حيوصلك رابط استرجاع.'
               : mode === 'signup'
-                ? auth.cloudConfigured
-                  ? 'راجع بريدك لتأكيد الحساب.'
-                  : 'تم إنشاء الحساب بنجاح على هذا الجهاز.'
+                ? 'راجع بريدك لتأكيد الحساب.'
                 : mode === 'reset-password'
                   ? 'تم تحديث كلمة المرور.'
                   : 'تم تسجيل الدخول بنجاح.',

@@ -1,3 +1,4 @@
+import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers';
 import { useAuth } from '../context/AuthContext';
 import { useCatalogParams } from '../hooks/useCatalogParams';
 import { writeScoped } from '../services/sync/storage';
@@ -24,6 +25,7 @@ import { isPaymentsConfigured, usePaymentMethods } from '../utils/payments';
 import { useWishlist } from '../hooks/useWishlist';
 
 export default function TrainingDetailPage() {
+  const offers = useTrainingOffers();
   const paymentMethods = usePaymentMethods();
   const { slug } = useParams();
   const { t, pick, lang } = useLanguage();
@@ -31,7 +33,7 @@ export default function TrainingDetailPage() {
   const userId = useAuth()?.user?.id;
   const { addItem } = useCart();
   const wishlist = useWishlist();
-  const program = getTraining(slug);
+  const program = withTrainingOffer(getTraining(slug), offers);
   const [params, setParams] = useCatalogParams();
   const selectedOptionId = params.get('plan');
   const selectOption = (optionId) => {
@@ -43,7 +45,7 @@ export default function TrainingDetailPage() {
   if (!program) return <NotFoundPage />;
 
   const comingSoon = program.available === false;
-  const paymentsConfigured = isPaymentsConfigured(paymentMethods);
+  const paymentsConfigured = program.centralOffer === true && isPaymentsConfigured(paymentMethods);
   const selectedOption = trainingOption(program, selectedOptionId);
   const {
     price: activePrice,
@@ -61,7 +63,7 @@ export default function TrainingDetailPage() {
     { label: t.training.title, to: '/online-training' },
     { label: pick(program.title) },
   ];
-  const related = relatedTraining(program);
+  const related = relatedTraining(program).map(item => withTrainingOffer(item, offers));
 
   const renderList = (title, field) => {
     const arr = pick(field);

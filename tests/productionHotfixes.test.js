@@ -14,7 +14,7 @@ describe('production deployment hotfixes', () => {
     expect(read('api/formspree.js')).toContain('/v1/public/inquiries');
     expect(read('api/order-notification.js')).not.toContain('https://formspree.io');
     expect(contact).toContain('sendFormspree');
-    expect(newsletter).toContain('sendFormspree');
+    expect(newsletter).toContain("newsletterRequest('newsletter'");
     expect(checkout).toContain('New LHA order');
     expect(checkout).toContain('orderNumber: confirmedNumber');
   });
