@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createOrder, lookupGuestOrder } from '../src/services/orders';
+import { cacheConfirmedOrder, readLocalOrders, lookupGuestOrder } from '../src/services/orders';
 
 vi.mock('../src/services/supabase', () => ({
   getSupabase: vi.fn(async () => null),
@@ -22,32 +22,18 @@ describe('LASTWEB final fixes', () => {
     expect(css).toContain("html[dir='rtl'] .contact-form .contact-consent");
   });
 
-  it('creates, stores, displays and looks up one stable cash-on-delivery order number', async () => {
-    const orderNumber = 'LHA-TEST-COD-001';
-    const result = await createOrder({
-      orderNumber,
-      idempotencyKey: 'idem-cod-001',
-      email: 'buyer@example.com',
-      paymentMethod: 'cash_on_delivery',
-      paymentStatus: 'pending',
-      orderStatus: 'received',
-      total: 73,
-      items: [
-        {
-          id: 'tee-1',
-          type: 'product',
-          sku: 'TEE-BLK-M',
-          name: 'Tee',
-          quantity: 1,
-          unitPrice: 73,
-          lineTotal: 73,
-        },
-      ],
-    });
-
-    expect(result.order.orderNumber).toBe(orderNumber);
-    const lookup = await lookupGuestOrder(orderNumber, 'buyer@example.com');
-    expect(lookup.order?.orderNumber).toBe(orderNumber);
-    expect(lookup.order?.paymentMethod).toBe('cash_on_delivery');
+  it('caches only an accepted member receipt and treats central lookup as authoritative', async () => {
+    const order = { idempotencyKey: 'test', userId: 'member', email: 'buyer@example.com',
+      shipping: { address: 'private' }, customer: { phone: 'private' }, total: 73 };
+    cacheConfirmedOrder(order, 'pending');
+    cacheConfirmedOrder({ ...order, userId: null }, 'LH-ORD-0000012');
+    expect(readLocalOrders().orders).toEqual([]);
+    cacheConfirmedOrder(order, 'LH-ORD-0000012');
+    expect(readLocalOrders().orders[0]).toMatchObject({ orderNumber: 'LH-ORD-0000012', email: '', customer: {}, shipping: null });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+    try {
+      const lookup = await lookupGuestOrder('LH-ORD-0000012', 'buyer@example.com');
+      expect(lookup).toMatchObject({ state: 'not-found', order: null, source: 'center-vision' });
+    } finally { vi.unstubAllGlobals(); }
   });
 });

@@ -32,4 +32,11 @@ jobs:
           npm run validate:commerce
           npm run validate:cloud-readiness
       - name: Production build
-        run: npm run build
+        env:
+          VITE_SUPABASE_ANON_KEY: sb_secret_ci_only_bundle_canary
+        run: |
+          npm run build
+          if grep -rFq sb_secret_ci_only_bundle_canary dist; then
+            echo "A server configuration value reached the browser bundle"
+            exit 1
+          fi

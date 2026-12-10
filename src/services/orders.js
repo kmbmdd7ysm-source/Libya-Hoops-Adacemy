@@ -189,40 +189,17 @@ export function writeLocalOrders(orders) {
   }
 }
 
-function saveLocal(order) {
-  const current = readLocalOrders();
-  const duplicate = current.orders.find(
-    (item) =>
-      item.idempotencyKey === order.idempotencyKey ||
-      (order.orderNumber && item.orderNumber === order.orderNumber),
-  );
-  if (duplicate) return { order: duplicate, duplicate: true, error: current.error };
-  const write = writeLocalOrders([order, ...current.orders]);
-  return { order, duplicate: false, error: write.error || current.error };
-}
-
-export function updateLocalOrderNumber(idempotencyKey, orderNumber) {
-  const key = clean(idempotencyKey);
-  const number = clean(orderNumber).toUpperCase();
-  if (!key || !number) return { ok: false, error: new Error('invalid_order_identity') };
-  const current = readLocalOrders();
-  if (current.error && !current.orders.length) return { ok: false, error: current.error };
-  let changed = false;
-  const orders = current.orders.map((order) => {
-    if (order.idempotencyKey !== key) return order;
-    changed = true;
-    return normalizeOrder({
-      ...order,
-      orderNumber: number,
-      source: 'center-vision',
-      syncState: 'synced',
-      orderStatus: 'confirmed',
-      fulfillmentStatus: 'unfulfilled',
-      updatedAt: new Date().toISOString(),
-    });
+// Retain only the signed-in customer's display receipt. The server owns the order.
+export function cacheConfirmedOrder(summary, canonicalNumber) {
+  if (!summary.userId || !/^LH-ORD-\d{7,}$/i.test(canonicalNumber)) return;
+  const existing = readLocalOrders();
+  if (existing.error) return;
+  const receipt = normalizeOrder({
+    ...summary, customer: {}, shipping: null, email: '', orderNumber: canonicalNumber,
+    source: 'center-vision', syncState: 'synced',
   });
-  if (!changed) return { ok: false, error: new Error('order_not_found') };
-  return writeLocalOrders(orders);
+  writeLocalOrders([receipt, ...existing.orders.filter(order =>
+    order.orderNumber !== canonicalNumber && order.idempotencyKey !== receipt.idempotencyKey)]);
 }
 
 async function invokeOrderFunction(name, body) {
@@ -283,144 +260,6 @@ async function readCloudOrderHistory(userId) {
   return orders.map((order) =>
     normalizeOrder({ ...order, userId, source: 'cloud', syncState: 'synced' }),
   );
-}
-
-async function writeCloudOrderHistory(userId, orders) {
-  const supabase = await getSupabase();
-  if (!supabase || !userId) throw new Error('cloud_unconfigured');
-  const { data: current, error: readError } = await supabase
-    .from('user_state')
-    .select('preferences')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (readError) throw readError;
-  const existingPreferences =
-    current?.preferences && typeof current.preferences === 'object' ? current.preferences : {};
-  const preferences = {
-    ...existingPreferences,
-    [CLOUD_ORDER_HISTORY_KEY]: mergeOrderLists(orders).map((order) => ({
-      ...order,
-      source: 'cloud',
-      syncState: 'synced',
-    })),
-  };
-  let query;
-  if (current) {
-    query = supabase
-      .from('user_state')
-      .update({ preferences, updated_at: new Date().toISOString() })
-      .eq('user_id', userId);
-  } else {
-    query = supabase.from('user_state').upsert(
-      {
-        user_id: userId,
-        cart: [],
-        wishlist: [],
-        compare: [],
-        recently_viewed: [],
-        preferences,
-        version: 1,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id' },
-    );
-  }
-  const { error } = await query;
-  if (error) throw error;
-  return preferences[CLOUD_ORDER_HISTORY_KEY];
-}
-
-async function saveCloudHistoryOrder(order) {
-  if (!order.userId) throw new Error('user_required');
-  const existing = await readCloudOrderHistory(order.userId);
-  const synced = normalizeOrder({ ...order, source: 'cloud', syncState: 'synced' });
-  await writeCloudOrderHistory(order.userId, mergeOrderLists(synced, existing));
-  return synced;
-}
-
-export async function createOrder(input, options = {}) {
-  const candidate = normalizeOrder({
-    ...input,
-    idempotencyKey: input.idempotencyKey || options.idempotencyKey,
-  });
-  if (!candidate.orderNumber || !candidate.email || !candidate.items.length)
-    throw new Error('invalid_order');
-  const isCash = ['cash', 'cash_on_delivery', 'cod'].includes(candidate.paymentMethod);
-  if (options.cloud !== false) {
-    const payload = {
-      idempotencyKey: candidate.idempotencyKey,
-      currency: candidate.currency,
-      paymentMethod: candidate.paymentMethod,
-      email: candidate.email,
-      shipping: candidate.shipping,
-      items: candidate.items.map((item) => ({
-        productId: item.id,
-        variantId: item.sku ? `${item.id}:${item.sku}` : `${item.type}:${item.id}`,
-        quantity: item.quantity,
-        registrationId: item.registrationId || null,
-      })),
-    };
-    const cloud = await invokeOrderFunction(
-      candidate.userId ? 'create-order' : 'create-guest-order',
-      payload,
-    );
-    if (!cloud.error && cloud.data?.order) {
-      const serverOrder = cloud.data.order;
-      const order = normalizeOrder({
-        ...candidate,
-        ...serverOrder,
-        orderNumber: serverOrder.order_number || serverOrder.orderNumber || candidate.orderNumber,
-        idempotencyKey:
-          serverOrder.idempotency_key || serverOrder.idempotencyKey || candidate.idempotencyKey,
-        items: serverOrder.order_items || serverOrder.items_snapshot || candidate.items,
-        displayCurrency: candidate.displayCurrency,
-        displaySubtotal: candidate.displaySubtotal,
-        displayShippingTotal: candidate.displayShippingTotal,
-        displayTotal: candidate.displayTotal,
-        customer: candidate.customer,
-        shipping: serverOrder.shipping_summary || candidate.shipping,
-        shippingRate: candidate.shippingRate,
-        source: 'cloud',
-        syncState: 'synced',
-      });
-      saveLocal(order);
-      if (candidate.userId) {
-        try {
-          await saveCloudHistoryOrder(order);
-        } catch {}
-      }
-      return { order, source: 'cloud', duplicate: Boolean(cloud.data.duplicate), warning: null };
-    }
-    if (!isCash) throw new Error('cloud_order_creation_failed', { cause: cloud.error });
-    if (candidate.userId) {
-      try {
-        const order = await saveCloudHistoryOrder(candidate);
-        saveLocal(order);
-        return {
-          order,
-          source: 'cloud',
-          duplicate: false,
-          warning: cloud.error ? 'order_api_unavailable_history_synced' : null,
-        };
-      } catch {}
-    }
-    const local = saveLocal({ ...candidate, source: 'local', syncState: 'local-only' });
-    return {
-      order: local.order,
-      source: 'local',
-      duplicate: local.duplicate,
-      warning: 'cloud_unavailable',
-    };
-  }
-  if (!isCash) throw new Error('online_payment_requires_server');
-  const local = saveLocal({ ...candidate, source: 'local', syncState: 'local-only' });
-  if (local.error && !local.order) throw local.error;
-  return {
-    order: local.order,
-    source: 'local',
-    duplicate: local.duplicate,
-    warning: local.error ? 'local_storage_issue' : null,
-  };
 }
 
 function mapCloudOrder(row) {
@@ -485,39 +324,7 @@ export async function getMyOrders(userId) {
     historyError = error;
   }
 
-  let cloudOrders = mergeOrderLists(tableOrders, historyOrders);
-  const localOnly = localOrders.filter(
-    (localOrder) =>
-      !cloudOrders.some(
-        (cloudOrder) =>
-          cloudOrder.idempotencyKey === localOrder.idempotencyKey ||
-          (localOrder.orderNumber && cloudOrder.orderNumber === localOrder.orderNumber),
-      ),
-  );
-
-  if (!historyError && localOnly.length) {
-    try {
-      const promoted = localOnly.map((order) =>
-        normalizeOrder({ ...order, userId, source: 'cloud', syncState: 'synced' }),
-      );
-      await writeCloudOrderHistory(userId, mergeOrderLists(promoted, cloudOrders));
-      cloudOrders = mergeOrderLists(promoted, cloudOrders);
-      const allLocal = readLocalOrders();
-      if (!allLocal.error) {
-        const promotedKeys = new Set(promoted.map((order) => orderIdentity(order)));
-        writeLocalOrders(
-          allLocal.orders.map((order) =>
-            promotedKeys.has(orderIdentity(order))
-              ? normalizeOrder({ ...order, source: 'cloud', syncState: 'synced' })
-              : order,
-          ),
-        );
-      }
-    } catch (error) {
-      historyError = error;
-    }
-  }
-
+  const cloudOrders = mergeOrderLists(tableOrders, historyOrders);
   const merged = mergeOrderLists(cloudOrders, localOrders);
   const cloudAvailable = !historyError || !tableError;
   const cloudHasData = cloudOrders.length > 0;
@@ -582,22 +389,16 @@ export async function lookupGuestOrder(orderNumber, email) {
   if (!number || !normalizedEmail)
     return { state: 'invalid', order: null, source: 'none', error: null };
 
-  let centerVisionError = null;
-  try {
-    const centerVisionOrder = await lookupCenterVisionOrder(number, normalizedEmail);
-    if (centerVisionOrder) {
-      saveLocal(centerVisionOrder);
-      return {
-        state: 'success',
-        order: centerVisionOrder,
-        source: 'center-vision',
-        error: null,
-      };
+  if (/^LH-ORD-/i.test(number)) {
+    try {
+      const order = await lookupCenterVisionOrder(number, normalizedEmail);
+      return { state: order ? 'success' : 'not-found', order, source: 'center-vision', error: null };
+    } catch (error) {
+      return { state: 'error', order: null, source: 'center-vision', error };
     }
-  } catch (error) {
-    centerVisionError = error;
   }
 
+  // Historical Supabase numbers retain read-only lookup until their records are migrated.
   const cloud = await invokeOrderFunction('lookup-guest-order', {
     orderNumber: number,
     email: normalizedEmail,
@@ -607,7 +408,7 @@ export async function lookupGuestOrder(orderNumber, email) {
       state: 'success',
       order: normalizeOrder({ ...cloud.data.order, source: 'cloud', syncState: 'synced' }),
       source: 'cloud',
-      error: centerVisionError,
+      error: null,
     };
 
   const local = readLocalOrders();
@@ -618,7 +419,7 @@ export async function lookupGuestOrder(orderNumber, email) {
         emailKey(item.email) === normalizedEmail,
     ) || null;
   if (order) {
-    const error = centerVisionError || cloud.error || local.error;
+    const error = cloud.error || local.error;
     return {
       state: error ? 'partial' : 'success',
       order,
@@ -627,8 +428,8 @@ export async function lookupGuestOrder(orderNumber, email) {
     };
   }
 
-  const error = centerVisionError || cloud.error || local.error || null;
-  if (centerVisionError || local.error)
+  const error = cloud.error || local.error || null;
+  if (cloud.error || local.error)
     return { state: 'error', order: null, source: 'none', error };
   return { state: 'not-found', order: null, source: 'none', error };
 }
