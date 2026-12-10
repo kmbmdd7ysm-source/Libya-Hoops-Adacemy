@@ -1,3 +1,4 @@
+import { useSectionAnchor } from '../hooks/useSectionAnchor';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
@@ -7,6 +8,8 @@ import EmptyState from '../components/common/EmptyState';
 import { faqCategories, allFaqs } from '../data/faqs';
 
 const destinations = {
+  onlineTraining: ['/order-tracking', { en: 'Track your order', ar: 'تتبّع طلبك' }],
+  registration: ['/events', { en: 'View events', ar: 'شوف الفعاليات' }],
   shipping: ['/shipping-returns', { en: 'Shipping and returns', ar: 'الشحن والإرجاع' }],
   returns: ['/refund-policy', { en: 'Refund policy', ar: 'سياسة الاسترداد' }],
   sizing: ['/size-guide', { en: 'Open the size guide', ar: 'افتح دليل المقاسات' }],
@@ -15,6 +18,7 @@ const destinations = {
 
 export default function FaqPage() {
   const { t, pick } = useLanguage();
+  useSectionAnchor('faq-');
 
   const jsonLd = [
     {

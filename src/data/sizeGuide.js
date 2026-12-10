@@ -4,8 +4,8 @@
 // ============================================================================
 
 export const sizeUnitNote = {
-  en: 'Measurements in centimetres. If between sizes, size up.',
-  ar: 'القياسات بالسنتيمتر. إذا كنت بين مقاسين، اختر الأكبر.',
+  en: 'Between two sizes? Choose the larger size.',
+  ar: 'لو قياساتك بين مقاسين، اختار الأكبر.',
 };
 
 export const sizeGuides = [
@@ -113,7 +113,7 @@ export const sizeGuides = [
   },
   {
     key: 'compression',
-    title: { en: 'Compression', ar: 'الملابس الضاغطة' },
+    title: { en: 'Compression tops', ar: 'القمصان الضاغطة' },
     columns: [
       { en: 'Size', ar: 'المقاس' },
       { en: 'Chest', ar: 'الصدر' },
@@ -128,5 +128,15 @@ export const sizeGuides = [
     ],
   },
 ];
+
+const compression = sizeGuides.find(guide => guide.key === 'compression');
+sizeGuides.push({
+  key: 'compression-bottoms',
+  title: { en: 'Compression shorts and tights', ar: 'الشورتات والبناطيل الضاغطة' },
+  note: { en: 'Body height is listed below. Waist measurements are unavailable.', ar: 'الجدول يبيّن طول اللاعب. قياسات الخصر غير متوفرة حالياً.' },
+  columns: [compression.columns[0], { en: 'Body height', ar: 'طول اللاعب' }],
+  rows: compression.rows.filter(([size]) => ['S', 'M', 'L', 'XL'].includes(size))
+    .map(([size, , height]) => [size, height]),
+});
 
 export const getSizeGuide = (key) => sizeGuides.find((g) => g.key === key);
