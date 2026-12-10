@@ -1,4 +1,26 @@
-const first = (...values) => values.find((value) => String(value || '').trim()) || '';
+const first = (...values) => values.map((value) => String(value || '').trim()).find(Boolean) || '';
+
+// Fail closed if a privileged key is accidentally assigned to a public env variable.
+export function isPublicSupabaseKey(key) {
+  if (/^sb_publishable_[A-Za-z0-9_-]{10,}$/.test(key)) return true;
+  if (key.length > 8192 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key)) return false;
+  try {
+    const claims = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8'));
+    return claims?.role === 'anon';
+  } catch {
+    return false;
+  }
+}
+
+function isPublicSupabaseUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && /\.supabase\.(co|in)$/.test(url.hostname) &&
+      !url.username && !url.password && !url.search && !url.hash && url.pathname === '/';
+  } catch {
+    return false;
+  }
+}
 
 export default function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -30,10 +52,11 @@ export default function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
+  const configured = isPublicSupabaseUrl(supabaseUrl) && isPublicSupabaseKey(supabaseAnonKey);
   if (req.method === 'HEAD') return res.status(204).end();
   return res.status(200).json({
-    configured: Boolean(supabaseUrl && supabaseAnonKey),
-    supabaseUrl,
-    supabaseAnonKey,
+    configured,
+    supabaseUrl: configured ? supabaseUrl : '',
+    supabaseAnonKey: configured ? supabaseAnonKey : '',
   });
 }
