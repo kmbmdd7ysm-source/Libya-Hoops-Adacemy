@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { cacheConfirmedOrder, readLocalOrders, lookupGuestOrder } from '../src/services/orders';
-
-vi.mock('../src/services/supabase', () => ({
-  getSupabase: vi.fn(async () => null),
-}));
+import { getMyOrders, lookupGuestOrder } from '../src/services/orders';
 
 const read = (file) => readFileSync(file, 'utf8');
 
@@ -22,18 +18,12 @@ describe('LASTWEB final fixes', () => {
     expect(css).toContain("html[dir='rtl'] .contact-form .contact-consent");
   });
 
-  it('caches only an accepted member receipt and treats central lookup as authoritative', async () => {
-    const order = { idempotencyKey: 'test', userId: 'member', email: 'buyer@example.com',
-      shipping: { address: 'private' }, customer: { phone: 'private' }, total: 73 };
-    cacheConfirmedOrder(order, 'pending');
-    cacheConfirmedOrder({ ...order, userId: null }, 'LH-ORD-0000012');
-    expect(readLocalOrders().orders).toEqual([]);
-    cacheConfirmedOrder(order, 'LH-ORD-0000012');
-    expect(readLocalOrders().orders[0]).toMatchObject({ orderNumber: 'LH-ORD-0000012', email: '', customer: {}, shipping: null });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+  it('keeps guest checkout history private and accepts a central not-found result',async()=>{
+    const fetcher=vi.fn(async()=>new Response('',{status:404})); vi.stubGlobal('fetch',fetcher);
     try {
-      const lookup = await lookupGuestOrder('LH-ORD-0000012', 'buyer@example.com');
-      expect(lookup).toMatchObject({ state: 'not-found', order: null, source: 'center-vision' });
+      expect((await getMyOrders(null)).orders).toEqual([]);
+      await expect(lookupGuestOrder('LH-ORD-0000012','buyer@example.com')).resolves.toMatchObject({state:'not-found',order:null,source:'center-vision'});
+      expect(fetcher).toHaveBeenCalledTimes(1);
     } finally { vi.unstubAllGlobals(); }
   });
 });

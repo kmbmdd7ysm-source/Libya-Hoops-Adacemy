@@ -35,7 +35,8 @@ describe('final mobile performance hardening', () => {
     const auth = read('src/context/AuthContext.jsx');
     const commerce = read('src/context/CommerceContext.jsx');
     const main = read('src/main.jsx');
-    expect(auth).toContain("globalThis.addEventListener?.('pointerdown', startBootstrap");
+    expect(auth).not.toContain('@supabase/supabase-js');
+    expect(auth).toContain("customerRequest('session')");
     expect(commerce).toContain("currency !== 'LYD' && !userId");
     expect(commerce).toContain("globalThis.addEventListener?.('pointerdown', startGeoLookup");
     expect(main).toContain('window.setTimeout(startBackgroundTasks, 20000)');

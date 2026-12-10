@@ -32,11 +32,10 @@ describe('production deployment hotfixes', () => {
     expect(commerce).toContain("rateStatus === 'fallback'");
   });
 
-  it('provides a local account fallback when Supabase is not configured', () => {
-    const auth = read('src/context/AuthContext.jsx');
-    expect(auth).toContain('LOCAL_ACCOUNTS_KEY');
-    expect(auth).toContain('localSignUp');
-    expect(auth).toContain('configured: cloudConfigured || allowLocalAuth');
+  it('uses the central account service for signup and login',()=>{
+    const auth=read('src/context/AuthContext.jsx');
+    expect(auth).toContain("perform('register'");expect(auth).toContain("perform('login'");
+    expect(auth).not.toContain('LOCAL_ACCOUNTS_KEY');
   });
 
   it('contains the mobile filter, colour and RTL containment corrections', () => {

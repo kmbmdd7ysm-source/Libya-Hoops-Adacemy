@@ -3,7 +3,6 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { cacheConfirmedOrder } from '../services/orders';
 import { SITE } from '../config';
 import { SHIPPING_MESSAGES } from '../config/shipping';
 import { useCommerce } from '../context/CommerceContext';
@@ -427,37 +426,6 @@ function CheckoutFlow() {
           displayUnitPrice: convert(item.unitPrice) ?? item.unitPrice,
           displayLineTotal: quote.lineAmount(items[index]),
         }));
-        const orderSummary = {
-          ...payload,
-          items: displayItems,
-          email: form.email.trim(),
-          userId: auth.user?.id || null,
-          total,
-          displaySubtotal,
-          displayShippingTotal,
-          displayTotal,
-          canonicalCurrency: SITE.currency,
-          displayCurrency: currency,
-          paymentMethod: 'cash_on_delivery',
-          paymentStatus: 'pending',
-          orderStatus: 'pending',
-          fulfillmentStatus: 'unfulfilled',
-          orderNumber,
-          createdAt: new Date().toISOString(),
-          idempotencyKey: idempotencyRef.current,
-          subtotal,
-          shippingTotal: shippingEstimate,
-          shippingRate: {
-            countryCode: shipping.countryCode,
-            amount: shipping.amount,
-            currency: shipping.currency,
-            originalAmount: shipping.originalRate?.amount ?? shipping.amount,
-            originalCurrency: shipping.originalRate?.currency ?? shipping.currency,
-            discountReason: shipping.discountReason || null,
-          },
-          taxTotal: 0,
-          discountTotal: 0,
-        };
         const confirmedNumber = orderNumber;
         let canonicalNumber;
         const orderMessage = [
@@ -536,7 +504,6 @@ function CheckoutFlow() {
             `New LHA order ${confirmedNumber}`,
           );
           canonicalNumber = notification.orderNumber;
-          cacheConfirmedOrder(orderSummary, canonicalNumber);
         } catch (notificationError) {
           console.error('Center Vision order confirmation failed', notificationError);
           setFailed(

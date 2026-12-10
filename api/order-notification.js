@@ -1,3 +1,4 @@
+import { SESSION, readCookie } from '../server/customer-cookie.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -39,7 +40,7 @@ function normalizeLines(syncPayload) {
   });
 }
 
-async function syncCenterVision(syncPayload, input) {
+async function syncCenterVision(syncPayload, input, customerToken) {
   const idempotencyKey = clean(syncPayload?.idempotencyKey);
   const email = clean(syncPayload?.email).toLowerCase();
   const currencyCode = clean(
@@ -81,7 +82,7 @@ async function syncCenterVision(syncPayload, input) {
     try {
       const response = await fetch(`${CENTER_VISION_API}/v1/public/store/lha/cod-order`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        headers: { 'content-type': 'application/json', accept: 'application/json', ...(customerToken ? { authorization:'Bearer ' + customerToken } : {}) },
         body: JSON.stringify({
           fullName,
           email,
@@ -122,6 +123,9 @@ export default async function handler(req, res) {
     return res.status(413).json({ ok: false, error: 'request_too_large' });
   }
 
+  if (readCookie(req,SESSION) && req.headers.origin !== 'https://' + req.headers.host) {
+    return res.status(403).json({ ok:false, error:'invalid_origin' });
+  }
   const input = req.body && typeof req.body === 'object' ? req.body : {};
   const syncPayload = parseObject(input.syncPayload);
   if (!input.orderNumber || !input.message || !syncPayload) {
@@ -130,7 +134,7 @@ export default async function handler(req, res) {
 
   const stage = 'center_vision';
   try {
-    const centerVision = await syncCenterVision(syncPayload, input);
+    const centerVision = await syncCenterVision(syncPayload, input, readCookie(req,SESSION));
     const canonicalOrderNumber = centerVision.publicId;
 
     return res.status(200).json({

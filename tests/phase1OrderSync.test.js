@@ -25,7 +25,7 @@ describe('phase 1 order synchronization invariants', () => {
     expect(notification).toContain('const sku = clean(item?.sku).toUpperCase()');
     expect(notification).toContain('idempotencyKey');
     expect(checkout).toContain('sku: item.sku || null');
-    expect(checkout).toContain('cacheConfirmedOrder(orderSummary, canonicalNumber)');
+    expect(checkout).toContain('canonicalNumber = notification.orderNumber');
     expect(orders).toContain("source: 'center-vision'");
   });
 

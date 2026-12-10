@@ -341,7 +341,7 @@ function AccountView() {
         {fieldError.message}
       </span>
     );
-  if (!auth.user && mode === 'reset-password') {
+  if (!auth.user && !auth.recovering && mode === 'reset-password') {
     return (
       <section className="container account-link-state">
         <h1>{pick({ en: 'Request a new reset link', ar: 'اطلب رابط استرجاع جديد' })}</h1>
