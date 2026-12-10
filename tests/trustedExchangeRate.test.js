@@ -1,21 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const rpc = vi.fn();
-vi.mock('../src/services/supabase', () => ({
-  getSupabase: vi.fn(async () => ({ rpc })),
-}));
+const transport = vi.fn();
 
 import { fetchUsdToLydRate, validateUsdToLydRate } from '../src/services/commerceSettings';
 import { resolveShipping } from '../src/config/shipping';
 import { events, canRegister, getEvent } from '../src/data/events';
 
-beforeEach(() => rpc.mockReset());
+beforeEach(() => {
+  transport.mockReset();
+  vi.stubGlobal('fetch', transport);
+});
+afterEach(() => vi.unstubAllGlobals());
 
 describe('backend-authoritative exchange rate', () => {
   it('retrieves and validates the approved backend value', async () => {
-    rpc.mockResolvedValue({ data: { usd_to_lyd_rate: 8.5 }, error: null });
+    transport.mockResolvedValue(Response.json({ ok: true, usdToLydRate: 8.5 }));
     await expect(fetchUsdToLydRate()).resolves.toBe(8.5);
-    expect(rpc).toHaveBeenCalledWith('get_public_commerce_settings');
+    expect(transport).toHaveBeenCalledWith('/api/commerce-settings', expect.objectContaining({ credentials: 'same-origin' }));
   });
 
   it.each([0, -1, null, undefined, 'not-a-number', NaN, Infinity, -Infinity])(
@@ -24,8 +25,8 @@ describe('backend-authoritative exchange rate', () => {
   );
 
   it('does not silently replace a failed backend response with a local rate', async () => {
-    rpc.mockResolvedValue({ data: null, error: new Error('backend unavailable') });
-    await expect(fetchUsdToLydRate()).rejects.toThrow('backend unavailable');
+    transport.mockResolvedValue(new Response('', { status: 503 }));
+    await expect(fetchUsdToLydRate()).rejects.toThrow('commerce_settings_unavailable');
   });
 
   it('changes new shipping calculations when the approved rate changes', () => {
