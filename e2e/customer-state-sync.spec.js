@@ -161,10 +161,10 @@ test('a direct product visit waits for the account and preserves the guest varia
   await store.connect(context, 'product');
   const guestChoiceKey = 'lha.catalog.recent.p014:guest';
   const previousGuestChoice = { color: 'black', size: 'L' };
-  await page.addInitScript(
-    ({ key, choice }) => localStorage.setItem(key, JSON.stringify(choice)),
-    { key: guestChoiceKey, choice: previousGuestChoice },
-  );
+  await page.addInitScript(({ key, choice }) => localStorage.setItem(key, JSON.stringify(choice)), {
+    key: guestChoiceKey,
+    choice: previousGuestChoice,
+  });
   let releaseSession;
   const sessionReady = new Promise((resolve) => {
     releaseSession = resolve;
@@ -206,13 +206,15 @@ test('a temporary session outage defers product history until the connection ret
       ? route.fulfill({ status: 503, json: { error: 'Temporary outage' } })
       : route.fallback(),
   );
-  const failedSession = page.waitForResponse((response) =>
-    response.url().endsWith('/api/customer?action=session') && response.status() === 503,
+  const failedSession = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/customer?action=session') && response.status() === 503,
   );
   await page.goto('/products/all-i-know-is-win-tee?color=white&size=XL');
   await failedSession;
   await expect(page.locator('.favorite-product')).toBeVisible();
-  const guestChoice = () => page.evaluate(() => localStorage.getItem('lha.catalog.recent.p014:guest'));
+  const guestChoice = () =>
+    page.evaluate(() => localStorage.getItem('lha.catalog.recent.p014:guest'));
   expect(await guestChoice()).toBeNull();
   expect(store.state().recentlyViewed).toHaveLength(0);
   unavailable = false;
