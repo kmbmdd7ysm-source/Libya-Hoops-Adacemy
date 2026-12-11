@@ -3,7 +3,7 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useReducer,
+  useLayoutEffect,
   useState,
   useCallback,
   useRef,
@@ -11,7 +11,7 @@ import {
 import { STORAGE_KEYS } from '../config';
 import { trackEvent } from '../utils/analytics';
 import { useAuth } from './AuthContext';
-import { readScoped, writeScoped, createChannel } from '../services/sync/storage';
+import { readScoped, writeScoped, scopeKey, createChannel } from '../services/sync/storage';
 import { cartRequiresPhysicalShipping } from '../utils/fulfillment';
 import { readCheckoutCart } from '../services/checkoutSession';
 const CartContext = createContext(null);
@@ -85,58 +85,90 @@ function reducer(state, action) {
 export function CartProvider({ children }) {
   const auth = useAuth(),
     scope = auth.user?.id || null;
-  const [items, dispatch] = useReducer(reducer, []),
-    [hydratedFor,setHydratedFor] = useState(undefined),
+  const [items, setItems] = useState([]),
+    [hydratedFor, setHydratedFor] = useState(undefined),
     [drawerOpen, setDrawerOpen] = useState(false);
   const activeScope = useRef(scope);
-  const received = useRef(null);
-  const skipPersist = useRef(false),
-    channel = useRef(null),
-    ready = useRef(false);
-  useEffect(() => {
+  const current = useRef([]);
+  const channel = useRef(null);
+  const unsaved = useRef(false);
+  const show = useCallback((next) => {
+    current.current = next;
+    setItems(next);
+  }, []);
+  useLayoutEffect(() => {
     activeScope.current = scope;
     if (auth.loading) return;
-    ready.current = false;
-    received.current = readCheckoutCart(scope);
-    dispatch({ type: 'REPLACE', items: received.current });
+    unsaved.current = false;
+    show(readCheckoutCart(scope));
     setHydratedFor(scope);
-    skipPersist.current = true;
-    ready.current = true;
-  }, [scope, auth.loading]);
+  }, [scope, auth.loading, show]);
   useEffect(() => {
-    channel.current?.close();
-    channel.current = createChannel('lha-cart', (msg) => {
-      if (scope || msg.type !== 'cart' || msg.scope !== 'guest') return;
-      const next = readScoped(STORAGE_KEYS.cart, scope, msg.payload);
-      if (!Array.isArray(next)) return;
-      received.current = next;
-      dispatch({ type: 'REPLACE', items: next });
+    if (scope) return;
+    function refresh(fallback = current.current) {
+      if (activeScope.current || unsaved.current) return;
+      const next = readScoped(STORAGE_KEYS.cart, null, fallback);
+      if (Array.isArray(next)) show(next);
+    }
+    function onStorage(event) {
+      if (event.key === scopeKey(STORAGE_KEYS.cart, null)) refresh();
+    }
+    function onVisible() {
+      if (document.visibilityState === 'visible') refresh();
+    }
+    const guestChannel = createChannel('lha-cart', (message) => {
+      if (message.type === 'cart' && message.scope === 'guest') refresh(message.payload);
     });
-    return () => channel.current?.close();
-  }, [scope]);
-  useEffect(() => {
-    if (!ready.current) return;
-    if (skipPersist.current) { skipPersist.current = false; return; }
-    if (received.current === items) return;
-    writeScoped(STORAGE_KEYS.cart, scope, items);
-    if (!scope) channel.current?.post('cart', items, { scope: 'guest', version: Date.now() });
-  }, [items, scope]);
+    channel.current = guestChannel;
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      guestChannel.close();
+      channel.current = null;
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [scope, show]);
+  const dispatch = useCallback((action) => {
+    const owner = activeScope.current;
+    function commit() {
+      if (activeScope.current !== owner) return;
+      const stored = !owner && !unsaved.current
+        ? readScoped(STORAGE_KEYS.cart, null, current.current)
+        : current.current;
+      const next = reducer(Array.isArray(stored) ? stored : current.current, action);
+      unsaved.current = !writeScoped(STORAGE_KEYS.cart, owner, next);
+      show(next);
+      if (!owner) channel.current?.post('cart', next, { scope: 'guest' });
+    }
+    if (!owner && globalThis.navigator?.locks?.request) {
+      let entered = false;
+      return navigator.locks.request('lha-guest-cart', () => {
+        entered = true;
+        commit();
+      }).catch((error) => {
+        if (entered) throw error;
+        commit();
+      });
+    }
+    commit();
+  }, [show]);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const addItem = useCallback((item, { openDrawer = true } = {}) => {
       dispatch({ type: 'ADD', item });
       trackEvent('add_to_cart', { item_id: item.id, item_type: item.type, value: item.price });
       if (openDrawer) setDrawerOpen(true);
-    }, []),
+    }, [dispatch]),
     updateQuantity = useCallback(
       (key, quantity) => dispatch({ type: 'UPDATE_QTY', key, quantity }),
-      [],
+      [dispatch],
     ),
-    removeItem = useCallback((key) => dispatch({ type: 'REMOVE', key }), []),
-    clearCart = useCallback(() => dispatch({ type: 'CLEAR' }), []),
+    removeItem = useCallback((key) => dispatch({ type: 'REMOVE', key }), [dispatch]),
+    clearCart = useCallback(() => dispatch({ type: 'CLEAR' }), [dispatch]),
     removePurchased = useCallback(lines => {
-      if (activeScope.current === scope) dispatch({ type: 'REMOVE_PURCHASED', lines });
-    }, [scope]),
-    replaceItems = useCallback((next) => dispatch({ type: 'REPLACE', items: next }), []);
+      if (activeScope.current === scope) return dispatch({ type: 'REMOVE_PURCHASED', lines });
+    }, [scope, dispatch]),
+    replaceItems = useCallback((next) => dispatch({ type: 'REPLACE', items: next }), [dispatch]);
   const subtotal = useMemo(
       () => items.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0),
       [items],

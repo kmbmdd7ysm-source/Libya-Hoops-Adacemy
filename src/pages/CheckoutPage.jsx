@@ -529,7 +529,7 @@ function CheckoutFlow() {
         setOrderConfirmed(receipt);
         // A refreshed receipt opens the verified tracker for the same order.
         navigate('/checkout', { replace: true, state: { receipt } });
-        if (first) removePurchased(items);
+        if (first) await removePurchased(items);
         clearCheckoutDraft(auth.user?.id);
         attemptRef.current = null;
         return;
