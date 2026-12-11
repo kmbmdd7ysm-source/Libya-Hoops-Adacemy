@@ -1,24 +1,21 @@
+import { centralAccount } from './fixtures/centralAccount.js';
 import { expect, test } from '@playwright/test';
 
 for (const lang of ['ar', 'en']) {
   for (const width of [390, 1440]) {
-    test(`order history, receipt and verification recovery · ${lang} · ${width}`, async ({ page }) => {
+    test(`order history, receipt and verification recovery · ${lang} · ${width}`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 850 });
       await page.addInitScript(locale => {
         localStorage.setItem('lha-language', locale);
         localStorage.setItem('lha-cookie-consent', '{}');
-        if (sessionStorage.getItem('history-fixture')) return;
-        sessionStorage.setItem('history-fixture', '1');
-        const user = { id: 'history-fixture', email: 'player@example.invalid', user_metadata: {} };
-        localStorage.setItem('lha-local-session-v1', JSON.stringify({ user }));
-        const orders = Array.from({ length: 7 }, (_, i) => ({
-          id: 'fixture-' + i, orderNumber: 'LHA-TEST-' + i, userId: user.id,
-          email: user.email, total: 40, subtotal: 40,
-          items: [{ id: 'p014', sku: 'LHA-TEE-WIN-WH-XL', name: 'LHA Win Tee', quantity: 2, unitPrice: 20 }],
-        }));
-        localStorage.setItem('lha-orders-v3', JSON.stringify(orders));
       }, lang);
-      await page.route('**/api/center-vision-order-lookup', route => route.fulfill({ status: 404, json: {} }));
+      const orders = Array.from({length:7}, (_,index)=>({
+        publicId: 'LH-ORD-'+String(index+1).padStart(7,'0'), currencyCode:'USD', orderDate:'2026-12-09T12:00:00Z',
+        subtotal:40,total:40,shippingTotal:0,status:'CONFIRMED',paymentStatus:'PENDING',fulfillmentStatus:'UNFULFILLED',
+        lines:[{sku:'LHA-TEE-WIN-WH-XL',description:'LHA Win Tee',quantity:2,unitPrice:20,lineTotal:40}],
+      }));
+      await page.route('**/api/**', route=>route.fulfill({json:{}}));
+      const session = await centralAccount(page,baseURL,{orders});
       await page.goto('/account?section=orders');
       await expect(page.locator('.order-card')).toHaveCount(5);
       await page.locator('.orders-list > button').click();
@@ -29,8 +26,8 @@ for (const lang of ['ar', 'en']) {
       const number = await page.locator('.order-detail-head h2').innerText();
       await page.locator('.receipt-page > .link-btn').click();
       await expect(page.locator('[name=orderNumber]')).toHaveValue(number);
-      await page.evaluate(() => localStorage.removeItem('lha-local-session-v1'));
-      await page.goto('/order-tracking/LHA-UNKNOWN');
+      session.signOut();
+      await page.goto('/order-tracking/LH-ORD-9999999');
       const field = page.locator('.track-form input[type=email]');
       const submit = page.locator('.track-form button');
       await submit.click();

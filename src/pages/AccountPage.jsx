@@ -258,7 +258,7 @@ function AccountView() {
           first_name: firstName,
           last_name: lastName,
           display_name: normalizedName,
-        });
+        }, returnTo);
       } else if (mode === 'reset') {
         if (!auth.cloudConfigured) {
           setMsg(
@@ -540,7 +540,7 @@ function AccountView() {
                       onClick={async () => {
                         setBusy(true);
                         try {
-                          const result = await auth.resendVerification(verificationEmail);
+                          const result = await auth.resendVerification(verificationEmail, returnTo);
                           if (result?.error) throw result.error;
                           setMsg(
                             pick({

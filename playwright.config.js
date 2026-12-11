@@ -15,6 +15,8 @@ export default defineConfig({
   outputDir: 'reports/playwright-artifacts',
   use: {
     baseURL,
+    // Page-level API fixtures need to own their requests. Offline tests enable the real worker.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     browserName: 'chromium',

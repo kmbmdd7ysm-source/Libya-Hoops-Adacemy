@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { centralAccount } from './fixtures/centralAccount';
 
 async function setup(page, baseURL, lang = 'en', width = 390) {
   const origin = new URL(baseURL).origin;
@@ -57,7 +58,8 @@ for (const lang of ['ar', 'en']) {
     'address editor, account preferences, sign-out and second login ' + lang,
     async ({ page, baseURL }) => {
       await setup(page, baseURL, lang);
-      await page.goto('/account?mode=signup');
+      const fixture=await centralAccount(page,baseURL,{verified:false,email:'fixture@lha.example'});
+      await page.goto('/account?mode=signup&returnTo=%2Fcheckout');
       const auth = page.locator('.auth-form');
       await auth.locator('[autocomplete=name]').fill('QA Player');
       await auth.locator('[type=email]').fill('fixture@lha.example');
@@ -67,6 +69,10 @@ for (const lang of ['ar', 'en']) {
       await expect(auth.locator('input[type=password]').last()).toBeFocused();
       await auth.locator('input[type=password]').last().fill('Testing-account-24');
       await auth.locator('button[type=submit]').click();
+      await expect(page.locator('.account-section-picker')).toHaveCount(0);
+      await fixture.confirmFromEmail();
+      await page.waitForURL(/verified=1|\/checkout$/);
+      await page.goto('/account');
       const picker = page.locator('.account-section-picker select');
       await expect(picker).toBeVisible();
       await picker.selectOption('addresses');
@@ -153,7 +159,7 @@ for (const lang of ['ar', 'en']) {
     const sent = [];
     await page.route('**/api/formspree', (route) => {
       sent.push(route.request().postDataJSON());
-      return route.fulfill({ json: { ok: true, provider: 'formspree' } });
+      return route.fulfill({ json: {ok:true,provider:'center-vision',centerVision:'synced',inquiryPublicId:'INQ-0000001',inbox:'routed'} });
     });
     await page.goto('/contact?type=order');
     const form = page.locator('.contact-form');
@@ -175,7 +181,7 @@ for (const lang of ['ar', 'en']) {
     });
   });
 }
-test('newsletter errors, queued contact and restored settings distinguish delivery states', async ({
+test('newsletter errors keep email out of browser storage and a later accepted request asks for confirmation', async ({
   page,
   baseURL,
 }) => {
@@ -187,16 +193,16 @@ test('newsletter errors, queued contact and restored settings distinguish delive
   await newsletter.locator('[type=email]').fill('qa@example.test');
   await newsletter.locator('[type=submit]').click();
   await expect(newsletter.locator('[type=checkbox]')).toBeFocused();
-  await page.route('**/api/formspree', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<html>Fixture</html>' }),
-  );
+  let accepted=false;
+  await page.route('**/api/storefront?action=newsletter', route => route.fulfill(
+    accepted ? {json:{ok:true}} : {status:503,json:{ok:false}}));
   await newsletter.locator('[type=checkbox]').check();
   await newsletter.locator('[type=submit]').click();
-  await expect(page.locator('.newsletter-success').last()).toContainText('saved on this device');
-  const queue = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('lha-formspree-retry-v3')),
-  );
-  expect(queue.length).toBe(1);
+  await expect(newsletter.getByRole('alert')).toBeVisible();
+  expect(await page.evaluate(()=>localStorage.getItem('lha-formspree-retry-v3'))).toBeNull();
+  accepted=true;
+  await newsletter.locator('[type=submit]').click();
+  await expect(page.locator('.newsletter-success').last()).toContainText('Check your inbox');
 });
 
 test('recovery keeps checkout as the return destination and handles a provider rejection', async ({
@@ -204,34 +210,11 @@ test('recovery keeps checkout as the return destination and handles a provider r
   baseURL,
 }) => {
   await setup(page, baseURL);
-  await page.route('**/api/public-config?*', (route) =>
-    route.fulfill({
-      json: {
-        configured: true,
-        supabaseUrl: 'https://fixture-account.supabase.co',
-        supabasePublishableKey: 'sb_publishable_fixture_only_12345678901234567890',
-      },
-    }),
-  );
-  let accept = false;
-  const requests = [];
-  await page.route('https://fixture-account.supabase.co/**', (route) => {
-    const url = new URL(route.request().url());
-    if (url.pathname === '/auth/v1/recover') {
-      requests.push({
-        email: route.request().postDataJSON().email,
-        redirect: url.searchParams.get('redirect_to'),
-      });
-      return route.fulfill(
-        accept
-          ? { json: {} }
-          : {
-              status: 429,
-              json: { message: 'Too many requests', code: 'over_email_send_rate_limit' },
-            },
-      );
-    }
-    return route.fulfill({ json: [] });
+  let accept=false;
+  const requests=[];
+  await page.route('**/api/customer?action=recover',route=>{
+    requests.push(route.request().postDataJSON());
+    return route.fulfill(accept ? {json:{accepted:true}} : {status:429,json:{error:'Account request failed'}});
   });
   await page.goto('/account?mode=reset&returnTo=%2Fcheckout');
   const form = page.locator('.auth-form');
@@ -242,33 +225,10 @@ test('recovery keeps checkout as the return destination and handles a provider r
   await form.locator('[type=submit]').click();
   await expect(form.locator('[role=status]')).toContainText('receive a reset link');
   expect(requests).toHaveLength(2);
-  const back = new URL(requests[1].redirect);
-  expect(back.origin).toBe(new URL(baseURL).origin);
-  expect(back.searchParams.get('mode')).toBe('reset-password');
-  expect(back.searchParams.get('returnTo')).toBe('/checkout');
+  expect(requests[1]).toEqual({email:'buyer@example.test'});
+  await expect(page).toHaveURL(/returnTo=%2Fcheckout/);
   await page.goto('/account?mode=reset-password');
   await expect(page.locator('main h1')).toHaveText('Request a new reset link');
-});
-
-test('offline navigation can retry the original public URL after reconnecting', async ({
-  page,
-  context,
-}) => {
-  await page.goto('/help');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.register('/sw.js');
-    await navigator.serviceWorker.ready;
-  });
-  await expect
-    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
-    .toBe(true);
-  await context.setOffline(true);
-  await page.goto('/faq?offline-check=1');
-  await expect(page.locator('h1')).toHaveText('الاتصال مقطوع');
-  await expect(page).toHaveURL(/faq\?offline-check=1/);
-  await context.setOffline(false);
-  await page.locator('nav a').first().click();
-  await expect(page.locator('.faq-jump-nav')).toBeVisible();
 });
 
 for (const lang of ['en', 'ar']) {

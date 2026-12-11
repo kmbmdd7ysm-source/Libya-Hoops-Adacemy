@@ -100,7 +100,7 @@ export function mapError(error) {
   )
     code = 'auth_network';
   else if (text.includes('password should be') || text.includes('weak password')) code = 'weak_password';
-  else if (text.includes('rate limit') || text.includes('too many requests')) code = 'rate_limit';
+  else if (error?.status === 429 || text.includes('rate limit') || text.includes('too many requests')) code = 'rate_limit';
   else if (text.includes('email not confirmed')) code = 'auth_unverified';
   else if (
     text.includes('otp has expired') ||

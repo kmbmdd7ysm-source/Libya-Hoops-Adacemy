@@ -67,12 +67,14 @@ for (const lang of ['ar', 'en']) {
       await expect(page.getByRole('main')).toHaveCount(1);
       const facets = page.locator('.search-facets');
       const toggle = facets.locator('.search-filter-toggle');
-      if (await toggle.isVisible()) {
+      if (width <= 900) {
+        await expect(toggle).toBeVisible();
         await expect(toggle).toHaveAttribute('aria-expanded', 'false');
         await expect(page.locator('.search-result-column')).toBeVisible();
         await toggle.click();
       }
       const clear = facets.locator('.filter-head button');
+      await expect(clear).toBeVisible();
       await expect(clear).toBeDisabled();
       expect(await clear.evaluate((el) => el.offsetHeight)).toBeGreaterThanOrEqual(44);
       await facets.getByLabel(ar ? 'أبيض' : 'White', { exact: true }).check();

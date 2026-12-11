@@ -11,7 +11,9 @@ export const safeRead = (key, fallback) => {
 };
 export const safeWrite = (key, value) => {
   try {
-    globalThis.localStorage?.setItem(key, JSON.stringify(value));
+    const storage = globalThis.localStorage;
+    if (!storage) return false;
+    storage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
@@ -45,8 +47,10 @@ export function createChannel(name, onMessage) {
     onMessage?.(msg);
   };
   if (typeof BroadcastChannel !== 'undefined') {
-    bc = new BroadcastChannel(name);
-    bc.onmessage = (e) => dispatch(e.data);
+    try {
+      bc = new BroadcastChannel(name);
+      bc.onmessage = (e) => dispatch(e.data);
+    } catch { /* Cross-tab storage events remain available on supported browsers. */ }
   }
   const storageListener = (e) => {
     if (e.key !== `__bc__:${name}` || !e.newValue) return;
@@ -67,7 +71,7 @@ export function createChannel(name, onMessage) {
         ...extra,
       };
       seen.add(msg.messageId);
-      bc?.postMessage(msg);
+      try { bc?.postMessage(msg); } catch { /* Continue with the storage event. */ }
       try {
         localStorage.setItem(`__bc__:${name}`, JSON.stringify(msg));
         localStorage.removeItem(`__bc__:${name}`);

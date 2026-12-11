@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -12,18 +13,16 @@ import { fetchUsdToLydRate } from '../services/commerceSettings';
 import { isSupportedCountryCode, normalizeCountryCode } from '../data/countries';
 import { convertPrice, formatMoney } from '../services/money';
 import {
-  clearPendingCommercePreference,
   hasCountryPreference,
   hasCurrencyPreference,
   normalizeCurrency,
   readCountryPreference,
   readCurrencyPreference,
-  readPendingCommercePreference,
   writeCountryPreference,
   writeCurrencyPreference,
-  writePendingCommercePreference,
 } from '../services/commercePreferences';
-import { fetchProfile, updateCommercePreferences } from '../services/sync/cloudState';
+import { createPreferenceSync } from '../services/sync/commercePreferenceSync';
+import { fetchProfile } from '../services/sync/cloudState';
 import { createChannel } from '../services/sync/storage';
 import { trackEvent } from '../utils/analytics';
 import { useAuth } from './AuthContext';
@@ -54,7 +53,7 @@ export function CommerceProvider({ children }) {
   const [rateStatus, setRateStatus] = useState('fallback');
   const channel = useRef(null);
   const cloudTimer = useRef();
-  const generation = useRef(0);
+  const preferenceSync = useRef(null);
   const explicitCurrency = useRef(false);
   const explicitCountry = useRef(false);
 
@@ -62,7 +61,12 @@ export function CommerceProvider({ children }) {
     // USD visitors already have every amount they need. Avoid booting the
     // cloud client on the anonymous home page; fetch the authoritative rate
     // only when LYD is actually selected or an authenticated profile needs it.
-    if (currency !== 'LYD' && !userId && countryCode !== 'LY' && !/^\/checkout(?:\/|$)/.test(globalThis.location?.pathname || '')) {
+    if (
+      currency !== 'LYD' &&
+      !userId &&
+      countryCode !== 'LY' &&
+      !/^\/checkout(?:\/|$)/.test(globalThis.location?.pathname || '')
+    ) {
       setUsdToLydRate(SAFE_USD_TO_LYD_FALLBACK);
       setRateStatus('fallback');
       return undefined;
@@ -89,33 +93,44 @@ export function CommerceProvider({ children }) {
   useEffect(() => {
     channel.current = createChannel('lha-commerce', (message) => {
       if (message.scope !== (userId || 'guest')) return;
-      if (message.type === 'currency') setCurrencyState(normalizeCurrency(message.payload));
-      if (message.type === 'country') setCountryState(normalizeCountryCode(message.payload));
+      if (message.type === 'currency') {
+        explicitCurrency.current = true;
+        setCurrencyState(normalizeCurrency(message.payload));
+      }
+      if (message.type === 'country') {
+        explicitCountry.current = true;
+        setCountryState(normalizeCountryCode(message.payload));
+      }
     });
     return () => channel.current?.close();
   }, [userId]);
 
-  useEffect(() => {
-    const currentGeneration = ++generation.current;
-    clearTimeout(cloudTimer.current);
+  useLayoutEffect(() => {
     explicitCurrency.current = false;
     explicitCountry.current = false;
-
-    if (!userId) {
-      setCurrencyState(readCurrencyPreference(null));
-      setCountryState(readCountryPreference(null));
+    const sync = userId ? createPreferenceSync(userId, setPreferenceStatus) : null;
+    preferenceSync.current = sync;
+    const edits = sync?.pending() || {};
+    setCurrencyState(edits.preferredCurrency || readCurrencyPreference(userId));
+    setCountryState(edits.preferredCountry || readCountryPreference(userId));
+    if (!sync) {
       setPreferenceStatus('local');
       return;
     }
-
-    setCurrencyState(readCurrencyPreference(userId));
-    setCountryState(readCountryPreference(userId));
-    setPreferenceStatus('syncing');
-    fetchProfile(userId)
-      .then((profile) => {
-        if (generation.current !== currentGeneration || !profile) return;
-        const cloudCurrency = validProfileCurrency(profile);
-        const cloudCountry = validProfileCountry(profile);
+    explicitCurrency.current = Boolean(edits.preferredCurrency);
+    explicitCountry.current = Boolean(edits.preferredCountry);
+    async function refresh() {
+      if (sync.signal.aborted) return;
+      if (!navigator.onLine) {
+        setPreferenceStatus('offline');
+        return;
+      }
+      try {
+        if (Object.keys(sync.pending()).length) await sync.sync();
+        const profile = await fetchProfile(userId, sync.signal);
+        if (sync.signal.aborted) return;
+        const cloudCurrency = validProfileCurrency(profile),
+          cloudCountry = validProfileCountry(profile);
         if (cloudCurrency && !explicitCurrency.current) {
           setCurrencyState(cloudCurrency);
           writeCurrencyPreference(userId, cloudCurrency);
@@ -124,13 +139,20 @@ export function CommerceProvider({ children }) {
           setCountryState(cloudCountry);
           writeCountryPreference(userId, cloudCountry);
         }
-        setPreferenceStatus('synced');
-      })
-      .catch(() => {
-        if (generation.current === currentGeneration) {
-          setPreferenceStatus(globalThis.navigator?.onLine === false ? 'offline' : 'error');
-        }
-      });
+        if (!Object.keys(sync.pending()).length) setPreferenceStatus('synced');
+      } catch {
+        if (!sync.signal.aborted) setPreferenceStatus(navigator.onLine ? 'error' : 'offline');
+      }
+    }
+    setPreferenceStatus('syncing');
+    void refresh();
+    window.addEventListener('online', refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      clearTimeout(cloudTimer.current);
+      sync.close();
+      preferenceSync.current = null;
+    };
   }, [userId]);
 
   useEffect(() => {
@@ -158,7 +180,9 @@ export function CommerceProvider({ children }) {
             !active ||
             geo?.country !== 'LY' ||
             explicitCurrency.current ||
-            explicitCountry.current
+            explicitCountry.current ||
+            hasCountryPreference(userId) ||
+            hasCurrencyPreference(userId)
           )
             return;
           setCountryState('LY');
@@ -188,38 +212,14 @@ export function CommerceProvider({ children }) {
 
   const persistCloud = useCallback(
     (patch) => {
-      if (!userId) return;
+      const sync = preferenceSync.current;
+      if (sync?.uid !== userId || !sync) return;
+      sync.stage(patch);
       clearTimeout(cloudTimer.current);
-      if (globalThis.navigator?.onLine === false) {
-        writePendingCommercePreference(userId, patch);
-        setPreferenceStatus('offline');
-        return;
-      }
-      setPreferenceStatus('syncing');
-      cloudTimer.current = setTimeout(async () => {
-        try {
-          await updateCommercePreferences(userId, patch);
-          clearPendingCommercePreference(userId);
-          setPreferenceStatus('synced');
-        } catch {
-          setPreferenceStatus(globalThis.navigator?.onLine === false ? 'offline' : 'error');
-        }
-      }, CLOUD_DEBOUNCE_MS);
+      cloudTimer.current = setTimeout(() => sync.sync().catch(() => {}), CLOUD_DEBOUNCE_MS);
     },
     [userId],
   );
-
-  useEffect(() => () => clearTimeout(cloudTimer.current), []);
-  useEffect(() => {
-    const onOnline = () => {
-      if (userId && (preferenceStatus === 'offline' || preferenceStatus === 'error')) {
-        const pending = readPendingCommercePreference(userId);
-        persistCloud(pending || { preferredCurrency: currency, preferredCountry: countryCode });
-      }
-    };
-    globalThis.addEventListener?.('online', onOnline);
-    return () => globalThis.removeEventListener?.('online', onOnline);
-  }, [userId, preferenceStatus, currency, countryCode, persistCloud]);
 
   const setCurrency = useCallback(
     (next) => {
@@ -228,10 +228,10 @@ export function CommerceProvider({ children }) {
       setCurrencyState(valid);
       writeCurrencyPreference(userId, valid);
       channel.current?.post('currency', valid, { scope: userId || 'guest', version: Date.now() });
-      persistCloud({ preferredCurrency: valid, preferredCountry: countryCode });
+      persistCloud({ preferredCurrency: valid });
       trackEvent('currency_changed', { currency: valid });
     },
-    [userId, countryCode, persistCloud],
+    [userId, persistCloud],
   );
 
   const setCountryCode = useCallback(
@@ -241,10 +241,10 @@ export function CommerceProvider({ children }) {
       setCountryState(valid);
       writeCountryPreference(userId, valid);
       channel.current?.post('country', valid, { scope: userId || 'guest', version: Date.now() });
-      persistCloud({ preferredCurrency: currency, preferredCountry: valid });
+      persistCloud({ preferredCountry: valid });
       trackEvent('country_changed', { country_code: valid });
     },
-    [userId, currency, persistCloud],
+    [userId, persistCloud],
   );
 
   const convert = useCallback(

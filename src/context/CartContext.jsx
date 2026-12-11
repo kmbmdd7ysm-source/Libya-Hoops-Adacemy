@@ -86,6 +86,7 @@ export function CartProvider({ children }) {
   const auth = useAuth(),
     scope = auth.user?.id || null;
   const [items, dispatch] = useReducer(reducer, []),
+    [hydratedFor,setHydratedFor] = useState(undefined),
     [drawerOpen, setDrawerOpen] = useState(false);
   const activeScope = useRef(scope);
   const received = useRef(null);
@@ -98,13 +99,14 @@ export function CartProvider({ children }) {
     ready.current = false;
     received.current = readCheckoutCart(scope);
     dispatch({ type: 'REPLACE', items: received.current });
+    setHydratedFor(scope);
     skipPersist.current = true;
     ready.current = true;
   }, [scope, auth.loading]);
   useEffect(() => {
     channel.current?.close();
     channel.current = createChannel('lha-cart', (msg) => {
-      if (msg.type !== 'cart' || msg.scope !== (scope || 'guest')) return;
+      if (scope || msg.type !== 'cart' || msg.scope !== 'guest') return;
       const next = readScoped(STORAGE_KEYS.cart, scope, msg.payload);
       if (!Array.isArray(next)) return;
       received.current = next;
@@ -117,7 +119,7 @@ export function CartProvider({ children }) {
     if (skipPersist.current) { skipPersist.current = false; return; }
     if (received.current === items) return;
     writeScoped(STORAGE_KEYS.cart, scope, items);
-    channel.current?.post('cart', items, { scope: scope || 'guest', version: Date.now() });
+    if (!scope) channel.current?.post('cart', items, { scope: 'guest', version: Date.now() });
   }, [items, scope]);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const addItem = useCallback((item, { openDrawer = true } = {}) => {
@@ -146,6 +148,7 @@ export function CartProvider({ children }) {
     <CartContext.Provider
       value={useMemo(
         () => ({
+          hydratedFor,
           items,
           addItem,
           updateQuantity,
@@ -162,6 +165,7 @@ export function CartProvider({ children }) {
           closeDrawer,
         }),
         [
+          hydratedFor,
           items,
           addItem,
           updateQuantity,

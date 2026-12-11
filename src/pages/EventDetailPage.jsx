@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 import { useCart, cartKey } from '../context/CartContext';
 import { SITE } from '../config';
 import { formatDate } from '../utils/format';
@@ -18,6 +19,17 @@ import { FULFILLMENT_TYPES } from '../utils/fulfillment';
 
 export default function EventDetailPage() {
   const { slug } = useParams();
+  const { user } = useAuth();
+  return <EventRegistrationView key={JSON.stringify([slug,user?.id])} slug={slug} />;
+}
+
+function EventRegistrationView({slug}) {
+  const mounted = useRef(true);
+  const sending = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const { t, pick, lang } = useLanguage();
   const { format } = useCommerce();
   const { addItem } = useCart();
@@ -59,12 +71,14 @@ export default function EventDetailPage() {
 
   const register = async (submitEvent) => {
     submitEvent.preventDefault();
-    if (!open || registrationState.status === 'submitting') return;
+    if (!open || sending.current) return;
+    sending.current = true;
     try {
       validateRegistrationInput(registration);
       setRegistrationErrors({});
       setRegistrationState({ status: 'submitting', message: '' });
       const result = await createEventRegistration(event.centerVisionPublicId || event.id, registration);
+      if (!mounted.current) return;
       if (result.status === 'WAITLISTED') {
         setRegistrationState({ status:'waitlisted', message:lang === 'ar' ? 'تسجلت في قائمة الانتظار.' : 'You are on the waiting list.' });
         return;
@@ -102,6 +116,7 @@ export default function EventDetailPage() {
             : 'Registration pending payment. Complete payment from your cart.',
       });
     } catch (error) {
+      if (!mounted.current) return;
       const code = error?.message || '';
       registrationDetailsRef.current?.setAttribute('open', '');
       if (code === 'invalid_registration_name') {
@@ -125,6 +140,8 @@ export default function EventDetailPage() {
             ? 'تعذر إكمال التسجيل مؤقتاً. حاول مرة أخرى.'
             : 'Registration is temporarily unavailable. Try again.',
       });
+    } finally {
+      sending.current = false;
     }
   };
 

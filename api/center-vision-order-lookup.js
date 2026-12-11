@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   const orderNumber = clean(body.orderNumber).toUpperCase();
   const email = clean(body.email).toLowerCase();
 
-  if (!/^LH-ORD-\d{7}$/.test(orderNumber) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (orderNumber.length > 80 || email.length > 240 || !/^LH-ORD-\d{7,}$/.test(orderNumber) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return json(res, 400, { ok: false, error: 'invalid_lookup' });
   }
 
@@ -27,13 +27,16 @@ export default async function handler(req, res) {
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ orderNumber, email }),
       signal: AbortSignal.timeout(12000),
+      redirect: 'error',
     });
     const text = await response.text().catch(() => '');
     if (response.status === 404) return json(res, 404, { ok: false, error: 'order_not_found' });
     if (!response.ok) return json(res, 503, { ok: false, error: 'center_vision_unavailable' });
     const order = text ? JSON.parse(text) : null;
-    if (!order?.publicId) return json(res, 502, { ok: false, error: 'invalid_center_vision_response' });
-    return json(res, 200, { ok: true, order });
+    if (order?.publicId !== orderNumber || !Array.isArray(order.lines)) return json(res, 502, { ok: false, error: 'invalid_center_vision_response' });
+    const { publicId, status, paymentStatus, fulfillmentStatus, currencyCode, subtotal, shippingTotal, total, orderDate } = order;
+    const lines = order.lines.map(({ description, sku, quantity, unitPrice, lineTotal }) => ({ description, sku, quantity, unitPrice, lineTotal }));
+    return json(res, 200, { ok: true, order: { publicId, status, paymentStatus, fulfillmentStatus, currencyCode, subtotal, shippingTotal, total, orderDate, lines } });
   } catch {
     return json(res, 503, { ok: false, error: 'center_vision_unavailable' });
   }

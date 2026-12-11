@@ -5,7 +5,10 @@ import { STORAGE_KEYS } from '../config';
 const LanguageContext = createContext(null);
 
 export function LanguageProvider({ children }) {
-  const [lang, setLangState] = useState(() => localStorage.getItem(STORAGE_KEYS.language) || 'en');
+  const [lang, setLangState] = useState(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.language) === 'ar' ? 'ar' : 'en'; }
+    catch { return 'en'; }
+  });
   const setLang = useCallback((value) => setLangState(value === 'ar' ? 'ar' : 'en'), []);
   const pick = useCallback(
     (value) =>
@@ -14,7 +17,7 @@ export function LanguageProvider({ children }) {
   );
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.language, lang);
+    try { localStorage.setItem(STORAGE_KEYS.language, lang); } catch { /* Use this session’s language. */ }
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.body.dir = lang === 'ar' ? 'rtl' : 'ltr';

@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('homepage, currency persistence, RTL, deep links and 404', async ({ page }) => {
-  await expect(page.getByText('OWN THE GAME.')).toBeVisible();
+  await expect(page.getByRole('heading',{level:1,name:/built to.*hoop/i})).toBeVisible();
   await chooseCurrency(page, 'LYD');
   await expect(page.locator('body')).toContainText('LYD');
   await page.reload();
@@ -38,7 +38,7 @@ test('homepage, currency persistence, RTL, deep links and 404', async ({ page })
   if (await languageButton.isVisible().catch(() => false)) await languageButton.click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
-  await page.goto('/products/lha-logo-performance-tee');
+  await page.goto('/products/core-logo-tee');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.goto('/definitely-not-a-real-route');
   await expect(page.locator('main')).toBeVisible();
@@ -47,10 +47,10 @@ test('homepage, currency persistence, RTL, deep links and 404', async ({ page })
 test('shop, wishlist, comparison, cart and checkout country/cash flows', async ({ page }) => {
   await page.goto('/shop');
   await dismissCookie(page);
-  // The first catalog item may be a Coming Soon item without Quick Add.
+  // Select a stocked product through its current catalog option controls.
   const card = page
     .locator('.product-card')
-    .filter({ has: page.locator('.quick-add') })
+    .filter({ has: page.locator('.tile-choose') })
     .first();
   await expect(card).toBeVisible();
   const addedProductName = (await card.locator('.product-card-name').textContent())?.trim();
@@ -58,7 +58,9 @@ test('shop, wishlist, comparison, cart and checkout country/cash flows', async (
   await expect(card.locator('.wishlist-btn')).toHaveAttribute('aria-pressed', 'true');
   await card.locator('.compare-btn').click();
   await expect(card.locator('.compare-btn')).toHaveAttribute('aria-pressed', 'true');
-  await card.locator('.quick-add').click();
+  await card.locator('.product-card-name').click();
+  await page.locator('.size-pill:enabled').first().click();
+  await page.locator('.purchase-primary').click();
   const drawer = page.locator('.cart-drawer');
   if (await drawer.isVisible().catch(() => false)) {
     const close = drawer.getByRole('button', { name: /close|إغلاق/i });
@@ -71,15 +73,15 @@ test('shop, wishlist, comparison, cart and checkout country/cash flows', async (
   const guestChoice = page.getByRole('button', { name: /Checkout as Guest|الدفع كضيف/i });
   await expect(guestChoice).toBeVisible();
   await guestChoice.click();
-  await expect(page.locator('button[aria-haspopup="listbox"]').first()).toBeVisible();
+  await expect(page.locator('.checkout-form .country-combobox__trigger').first()).toBeVisible();
 
-  const countryTrigger = page.locator('button[aria-haspopup="listbox"]').first();
+  const countryTrigger = page.locator('.checkout-form .country-combobox__trigger').first();
   await countryTrigger.click();
-  const search = page.locator('[role="combobox"]').first();
+  const search = page.locator('.country-combobox__popover [role="combobox"]');
   await search.fill('United States');
   await page.getByRole('option', { name: /United States/i }).click();
   await expect(page.locator('body')).toContainText(
-    /Cash payment is available only|الدفع النقدي متاح فقط/i,
+    /outside Libya|Cash payment is available only|الدفع النقدي متاح فقط/i,
   );
   const cash = page.getByRole('radio', { name: /Cash|نقد/i });
   if (await cash.count()) await expect(cash).not.toBeChecked();
@@ -131,16 +133,15 @@ test('physical product keeps its variant through cart drawer checkout', async ({
   );
   await page.goto('/products/hoopers-long-sleeve-performance');
   await dismissCookie(page);
-  // Select color first: changing its URL variant can intentionally reset the
-  // size selection. Always pick an available size for the resulting color.
-  const availableColor = page
-    .locator('.color-swatch:not(:disabled), .color-pill:not(:disabled)')
-    .first();
-  if (await availableColor.count()) await availableColor.click();
-  const availableSize = page.locator('.size-pill:not(:disabled)').first();
-  if (await availableSize.count()) await availableSize.click();
-  await expect(page.locator('.purchase-primary')).toBeEnabled();
-  await page.locator('.purchase-primary').click();
+  // Use the inventory contract of this fixture once the product has hydrated.
+  const color = page.getByRole('radio', { name: 'Grey', exact: true });
+  await color.click();
+  await expect(color).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'M unavailable', exact: true })).toBeDisabled();
+  const size = page.getByRole('radio', { name: 'L', exact: true });
+  await size.click();
+  await expect(size).toBeChecked();
+  await page.getByRole('button', { name: 'Add to bag', exact: true }).click();
   const drawer = page.locator('.cart-drawer');
   await expect(drawer).toBeVisible();
   await expect(drawer.locator('.cart-line')).toHaveCount(1);
@@ -152,7 +153,7 @@ test('physical product keeps its variant through cart drawer checkout', async ({
   await expect(guestChoice).toBeVisible();
   await guestChoice.click();
   if (sizeText) await expect(page.locator('main')).toContainText(sizeText.split(':').pop().trim());
-  await expect(page.locator('button[aria-haspopup="listbox"]').first()).toBeVisible();
+  await expect(page.locator('.checkout-form .country-combobox__trigger').first()).toBeVisible();
 });
 
 test('search, comparison, recently viewed and reduced motion', async ({ page }) => {
@@ -160,7 +161,7 @@ test('search, comparison, recently viewed and reduced motion', async ({ page }) 
   await page.goto('/search?q=tee');
   await dismissCookie(page);
   await expect(page.locator('#main-content')).toContainText(/tee|تيشيرت/i);
-  await page.goto('/products/lha-logo-performance-tee');
+  await page.goto('/products/core-logo-tee');
   await page.goto('/products/hoopers-performance-tee');
   await page.goto('/compare');
   await expect(page.locator('main')).toBeVisible();
@@ -213,7 +214,7 @@ test.describe('final mobile hardening', () => {
     await search.fill('refund');
     await expect(page.getByRole('button', { name: /Returns & Exchanges/i })).toBeVisible();
     await page.getByRole('button', { name: /Returns & Exchanges/i }).click();
-    await expect(page.getByRole('link', { name: 'Refund Policy' })).toHaveAttribute(
+    await expect(page.locator('#help-returns').getByRole('link', { name: 'Refund Policy' })).toHaveAttribute(
       'href',
       '/refund-policy',
     );
@@ -232,7 +233,8 @@ test('footer contact icons stay visible and accessible at 320px', async ({ page 
   await page.goto('/');
   await dismissCookie(page);
   const footer = page.locator('footer');
-  await footer.scrollIntoViewIfNeeded();
+  await page.locator('.deferred-footer').scrollIntoViewIfNeeded();
+  await expect(footer).toBeVisible();
   const links = footer.locator('.footer-social a');
   await expect(links).toHaveCount(4);
   for (let index = 0; index < 4; index += 1) {
@@ -264,7 +266,7 @@ test.describe('mandatory production mobile flows', () => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/');
       await dismissCookie(page);
-      for (const target of ['.header-actions .icon-btn']) {
+      for (const target of ['.header-actions .icon-btn:visible']) {
         const buttons = page.locator(target);
         for (let index = 0; index < (await buttons.count()); index += 1) {
           const box = await buttons.nth(index).boundingBox();
@@ -336,25 +338,30 @@ test.describe('mandatory production mobile flows', () => {
     await dismissCookie(page);
     const sizes = page.locator('.size-pill');
     await expect(sizes.first()).toBeVisible();
-    const available = sizes.filter({ hasNot: page.locator(':disabled') }).first();
+    const available = page.locator('.size-pill:enabled').first();
     if (await available.count()) await available.click();
     await expect(page.locator('.purchase-primary')).toHaveCSS('width', /\d+px/);
     const addBox = await page.locator('.purchase-primary').boundingBox();
-    const infoBox = await page.locator('.product-info').boundingBox();
-    expect(addBox.width).toBeGreaterThan(infoBox.width * 0.9);
+    const favoriteBox = await page.locator('.favorite-product').boundingBox();
+    const row = await page.getByTestId('purchase-actions').boundingBox();
+    expect(addBox.width + favoriteBox.width).toBeGreaterThan(row.width * 0.9);
+    expect(addBox.x + addBox.width).toBeLessThanOrEqual(favoriteBox.x + 1);
+    expect(Math.min(addBox.height, favoriteBox.height, favoriteBox.width)).toBeGreaterThanOrEqual(44);
     await expect(page.locator('.favorite-product')).toHaveAttribute('aria-pressed');
     await expect(page.locator('.compare-product')).toBeVisible();
 
     await page.goto('/');
-    const lang = page.getByRole('button', { name: /العربية/i }).first();
-    if (await lang.isVisible().catch(() => false)) await lang.click();
+    await page.locator('.mobile-more-action').click();
+    await page.locator('.mobile-menu-foot .menu-language').click();
+    const close = page.getByRole('button', { name: /إغلاق القائمة/i });
+    if (await close.isVisible()) await close.click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const hero = page.locator('.hero-title').first();
     if (await hero.count()) {
       const box = await hero.boundingBox();
       expect(box.width).toBeLessThanOrEqual(390);
     }
-    await page.locator('footer').scrollIntoViewIfNeeded();
+    await page.locator('.deferred-footer').scrollIntoViewIfNeeded();
     await expect(page.locator('footer .footer-brand')).toHaveCSS('direction', 'ltr');
   });
 });

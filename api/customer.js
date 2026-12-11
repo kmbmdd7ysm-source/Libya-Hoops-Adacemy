@@ -22,10 +22,16 @@ export default async function handler(req, res) {
   let body = req.body || {};
   const cookies = [];
   if (Buffer.byteLength(JSON.stringify(body)) > (action === 'profile' ? 285000 : 90000)) return res.status(413).json({ error:'request_too_large' });
+  const checkoutSignup = (action === 'register' || action === 'resend') && body.returnTo === '/checkout';
+  if (action === 'register' || action === 'resend') {
+    const { returnTo, ...fields } = body;
+    body = fields;
+  }
   if (action === 'redeem') {
     body = { token: body.token || pending, binding: readCookie(req,BINDING) || undefined, password: body.password };
   }
   const headers = { accept:'application/json' };
+  if (checkoutSignup) headers['x-lha-checkout-return'] = '1';
   if (token) headers.authorization = 'Bearer ' + token;
   if (req.headers['x-lha-customer-id']) headers['x-lha-customer-id'] = req.headers['x-lha-customer-id'];
   if (req.method === 'POST') headers['content-type'] = 'application/json';

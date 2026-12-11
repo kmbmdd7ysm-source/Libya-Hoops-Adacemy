@@ -15,6 +15,7 @@ export default async function handler(req, res) {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(12000),
       cache: 'no-store',
+      redirect: 'error',
     });
     if (!response.ok) return res.status(503).json({ ok: false, error: 'inventory_unavailable' });
     const data = await response.json();

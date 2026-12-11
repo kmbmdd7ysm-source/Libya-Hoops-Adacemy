@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { trackEvent } from '../../utils/analytics';
 async function newsletterRequest(action, payload) {
@@ -6,10 +6,10 @@ async function newsletterRequest(action, payload) {
     redirect:'error', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:AbortSignal.timeout(18000) });
   if (!response.ok) throw Error('Newsletter service unavailable');
   const result = await response.json();
-  if (result.ok !== true) throw Error('Newsletter request incomplete');
+  if (result?.ok !== true || (action === 'newsletter-action' && result.state !== (payload.action === 'confirm' ? 'ACTIVE' : 'WITHDRAWN'))) throw Error('Newsletter request incomplete');
   return result;
 }
-let pendingAction;
+const pendingActions = new Map();
 
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,26 +23,47 @@ export default function Newsletter({ compact = false }) {
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
   const [error, setError] = useState('');
 
+  const submitting = useRef(false);
   useEffect(() => {
-    const value = new URLSearchParams(location.hash.slice(1)).get('newsletter_action');
-    if (!value) return;
-    const [id, action, token] = value.split('.');
-    if (!pendingAction || pendingAction.value !== value) {
-      pendingAction = { value, promise: newsletterRequest('newsletter-action', { id, action, token }) };
-    }
     let active = true;
-    pendingAction.promise.then(result => {
-      if (active) {
+    let revision = 0;
+    const run = async () => {
+      const attempt = ++revision;
+      const params = new URLSearchParams(location.hash.slice(1));
+      const value = params.get('newsletter_action');
+      if (!value) return;
+      const parts = /^(INQ-\d{7,})\.(confirm|cancel)\.([A-Za-z0-9_-]{43})$/.exec(value);
+      try {
+        if (!parts) throw new Error('Invalid newsletter link');
+        const [,id,action,token] = parts;
+        if (!pendingActions.has(value)) {
+          pendingActions.set(value, newsletterRequest('newsletter-action', {id,action,token})
+            .finally(() => pendingActions.delete(value)));
+        }
+        const result = await pendingActions.get(value);
+        const latest = new URLSearchParams(location.hash.slice(1));
+        if (!active || attempt !== revision || latest.get('newsletter_action') !== value) return;
         setStatus(result.state === 'ACTIVE' ? 'confirmed' : 'withdrawn');
-        history.replaceState(history.state, '', location.pathname + location.search);
+        latest.delete('newsletter_action');
+        const rest = latest.toString();
+        history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+      } catch {
+        if (active && attempt === revision) { setStatus('error'); setError('error'); }
       }
-    }).catch(() => { if (active) { setStatus('error'); setError('error'); } });
-    return () => { active = false; };
+    };
+    void run();
+    window.addEventListener('hashchange', run);
+    window.addEventListener('online', run);
+    return () => {
+      active = false;
+      window.removeEventListener('hashchange', run);
+      window.removeEventListener('online', run);
+    };
   }, []);
 
   const submit = async (e) => {
     e.preventDefault();
-    if (status === 'sending') return;
+    if (submitting.current) return;
     setError('');
     setInvalid('');
     if (!EMAIL_RE.test(email.trim())) {
@@ -57,6 +78,7 @@ export default function Newsletter({ compact = false }) {
       e.currentTarget.elements.namedItem('newsletterConsent')?.focus();
       return;
     }
+    submitting.current = true;
     setStatus('sending');
     try {
       await newsletterRequest('newsletter', { email: email.trim(), consent: true, locale: lang });
@@ -65,7 +87,7 @@ export default function Newsletter({ compact = false }) {
     } catch {
       setStatus('error');
       setError('error');
-    }
+    } finally { submitting.current = false; }
   };
 
   if (['success', 'confirmed', 'withdrawn'].includes(status)) {

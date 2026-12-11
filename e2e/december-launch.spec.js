@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 const locales = [
-  { lang: 'en', width: 320, notice: /online only/i },
-  { lang: 'ar', width: 390, notice: /متاح أونلاين بس/ },
+  { lang: 'en', width: 320, notice: /registration coming soon/i },
+  { lang: 'ar', width: 390, notice: /التسجيل قريباً/ },
 ];
 
 for (const { lang, width, notice } of locales) {

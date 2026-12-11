@@ -200,6 +200,8 @@ async function lookupCenterVisionOrder(orderNumber, email) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ orderNumber, email }),
+    signal: AbortSignal.timeout(15000),
+    redirect: 'error',
     credentials: 'same-origin',
     cache: 'no-store',
   });
@@ -208,7 +210,7 @@ async function lookupCenterVisionOrder(orderNumber, email) {
   if (!response.ok) throw new Error(`center_vision_lookup_${response.status}`);
   const payload = text ? JSON.parse(text) : null;
   const row = payload?.order;
-  if (!row?.publicId) throw new Error('center_vision_lookup_invalid');
+  if (row?.publicId !== orderNumber) throw new Error('center_vision_lookup_invalid');
   return normalizeCentralOrder(row,email);
 }
 
@@ -270,14 +272,14 @@ export async function getOrderDetails({ orderNumber, userId, email }) {
   // A verified lookup must take precedence over local/cloud order snapshots.
   if (email) {
     const live = await lookupGuestOrder(number, email);
-    if (live.source === 'center-vision' || live.order || !userId) return live;
+    if (live.order) return { ...live, verifiedEmail: emailKey(email) };
+    if (!userId || (live.source === 'center-vision' && live.state !== 'not-found')) return live;
   }
   if (userId) {
     const result = await getMyOrders(userId);
     const order =
       result.orders.find((item) => clean(item.orderNumber).toUpperCase() === number) || null;
     if (order) return { ...result, order };
-    if (email) return lookupGuestOrder(number, email);
     return { ...result, state: 'not-found', order: null };
   }
   if (!email) return { state: 'verification-required', order: null, error: null };

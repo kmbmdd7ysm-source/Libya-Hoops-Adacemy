@@ -1,8 +1,16 @@
 import { SESSION, readCookie } from '../server/customer-cookie.js';
+import { canonicalVariantSku } from '../src/utils/variantSku.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
 ).replace(/\/$/, '');
+
+class OrderRejected extends Error {
+  constructor(status, reason) {
+    super(reason);
+    this.status = status;
+  }
+}
 
 const safe = (value, max = 12000) =>
   String(value ?? '')
@@ -23,10 +31,10 @@ function parseObject(value) {
 
 function normalizeLines(syncPayload) {
   if (!Array.isArray(syncPayload?.items) || !syncPayload.items.length) {
-    throw new Error('order_lines_missing');
+    throw new OrderRejected(400, 'order_lines_missing');
   }
   return syncPayload.items.map((item) => {
-    const sku = clean(item?.sku).toUpperCase();
+    const sku = canonicalVariantSku(clean(item?.sku).toUpperCase());
     const quantity = Number(item?.quantity);
     if (
       !/^[A-Z0-9][A-Z0-9._:-]{0,79}$/.test(sku) ||
@@ -34,7 +42,7 @@ function normalizeLines(syncPayload) {
       quantity < 1 ||
       quantity > 99
     ) {
-      throw new Error('invalid_order_line');
+      throw new OrderRejected(400, 'invalid_order_line');
     }
     return { sku, quantity };
   });
@@ -60,22 +68,39 @@ async function syncCenterVision(syncPayload, input, customerToken) {
         (item?.fulfillmentType && item.fulfillmentType !== 'physical'),
     )
   ) {
-    throw new Error('unsupported_cod_fulfillment');
+    throw new OrderRejected(400, 'unsupported_cod_fulfillment');
   }
   if (
     clean(input.paymentMethod).toLowerCase() !== 'cash on delivery' ||
     clean(syncPayload.paymentMethod || 'cash_on_delivery').toLowerCase() !== 'cash_on_delivery'
   ) {
-    throw new Error('invalid_cod_payment_method');
+    throw new OrderRejected(400, 'invalid_cod_payment_method');
   }
   const deliveryCountry = clean(
     shippingAddress.country || shippingAddress.countryCode,
   ).toUpperCase();
-  if (deliveryCountry !== 'LY') throw new Error('unsupported_cod_country');
+  if (deliveryCountry !== 'LY') throw new OrderRejected(400, 'unsupported_cod_country');
 
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) throw new Error('invalid_idempotency_key');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('invalid_customer_email');
-  if (!/^[A-Z]{3}$/.test(currencyCode)) throw new Error('invalid_currency');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) throw new OrderRejected(400, 'invalid_idempotency_key');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new OrderRejected(400, 'invalid_customer_email');
+  if (!/^[A-Z]{3}$/.test(currencyCode)) throw new OrderRejected(400, 'invalid_currency');
+
+  // Bind the retry to the checkout owner even when another tab changes the cookie.
+  // Older clients have no explicit scope and retain the original server checks.
+  const expected = syncPayload.accountScope;
+  if (expected !== undefined) {
+    const scopeChanged = new OrderRejected(409, 'checkout_session_changed');
+    if (expected === 'guest' ? customerToken : !customerToken || typeof expected !== 'string') throw scopeChanged;
+    if (expected !== 'guest') {
+      const session = await fetch(CENTER_VISION_API + '/v1/lha/customer/session', {
+        headers: {accept:'application/json', authorization:'Bearer ' + customerToken},
+        cache:'no-store', redirect:'error', signal:AbortSignal.timeout(7000),
+      });
+      if (session.status === 401 || session.status === 403) throw scopeChanged;
+      if (!session.ok) throw new Error('customer_session_unavailable');
+      if ((await session.json())?.id !== expected) throw scopeChanged;
+    }
+  }
 
   let lastError;
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -100,11 +125,15 @@ async function syncCenterVision(syncPayload, input, customerToken) {
         redirect: 'error',
       });
       const text = await response.text().catch(() => '');
+      if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+        throw new OrderRejected(response.status, 'center_vision_rejected_order');
+      }
       if (!response.ok) throw new Error(`center_vision_${response.status}`);
       const payload = text ? JSON.parse(text) : {};
-      if (!payload?.publicId) throw new Error('center_vision_order_id_missing');
+      if (typeof payload?.publicId !== 'string' || !/^LH-ORD-\d{7,}$/.test(payload.publicId)) throw new Error('center_vision_order_id_missing');
       return payload;
     } catch (error) {
+      if (error instanceof OrderRejected) throw error;
       lastError = error;
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 350 * 2 ** attempt));
     }
@@ -147,6 +176,9 @@ export default async function handler(req, res) {
       notification: ['sent','pending'].includes(centerVision.notification) ? centerVision.notification : 'not_sent',
     });
   } catch (error) {
+    if (error instanceof OrderRejected) {
+      return res.status(error.status).json({ ok: false, error: 'order_rejected', retryable: false });
+    }
     const detail = safe(error?.message || error, 500);
     console.error('LHA_ORDER_SYNC_FAILED', { stage, detail });
     return res.status(502).json({

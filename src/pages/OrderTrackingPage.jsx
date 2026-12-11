@@ -1,3 +1,4 @@
+import { rememberTrackingEmail } from '../services/orderVerification';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -51,17 +52,8 @@ function Tracking({ auth }) {
     if (attempt !== request.current) return;
     setLookup(result);
     if (result.order) {
-      try {
-        sessionStorage.setItem(
-          `lha-order-verification:${result.order.orderNumber}`,
-          email.trim().toLowerCase(),
-        );
-      } catch {
-        // The navigation state still carries the verified address if storage is blocked.
-      }
-      navigate(`/order-tracking/${encodeURIComponent(result.order.orderNumber)}`, {
-        state: { verifiedEmail: email.trim().toLowerCase() },
-      });
+      rememberTrackingEmail(auth.user?.id, result.order.orderNumber, email);
+      navigate('/order-tracking/' + encodeURIComponent(result.order.orderNumber));
     }
   };
 

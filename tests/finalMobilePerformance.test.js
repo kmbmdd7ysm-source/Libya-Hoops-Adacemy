@@ -37,7 +37,7 @@ describe('final mobile performance hardening', () => {
     const main = read('src/main.jsx');
     expect(auth).not.toContain('@supabase/supabase-js');
     expect(auth).toContain("customerRequest('session')");
-    expect(commerce).toContain("currency !== 'LYD' && !userId");
+    expect(commerce).toMatch(/currency !== 'LYD'\s*&&\s*!userId/);
     expect(commerce).toContain("globalThis.addEventListener?.('pointerdown', startGeoLookup");
     expect(main).toContain('window.setTimeout(startBackgroundTasks, 20000)');
   });

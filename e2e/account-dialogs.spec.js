@@ -1,3 +1,4 @@
+import { centralAccount } from './fixtures/centralAccount.js';
 import { expect, test } from '@playwright/test';
 
 for (const lang of ['ar', 'en']) {
@@ -15,13 +16,9 @@ for (const lang of ['ar', 'en']) {
         localStorage.setItem('lha-language', locale);
         localStorage.setItem('lha-cookie-consent', '{}');
       }, lang);
-      await page.goto('/account?mode=signup');
+      await centralAccount(page, baseURL);
+      await page.goto('/account');
       const auth = page.locator('.auth-form');
-      await auth.locator('[autocomplete=name]').fill('Local test');
-      await auth.locator('[type=email]').fill('account-dialog@example.invalid');
-      for (const password of await auth.locator('input[type=password]').all())
-        await password.fill('Local-test-password-24');
-      await auth.locator('[type=submit]').click();
       const picker = page.locator('.account-section-picker select');
       const section = async key => {
         if (width < 900) await picker.selectOption(key);

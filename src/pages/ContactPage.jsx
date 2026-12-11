@@ -42,6 +42,7 @@ export default function ContactPage() {
     orderNumber: params.get('type') === 'order' ? location.state?.orderNumber || '' : '',
   });
   const formRef = useRef(null);
+  const submitting = useRef(false);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
@@ -70,7 +71,8 @@ export default function ContactPage() {
 
   const submit = async (ev) => {
     ev.preventDefault();
-    if (status === 'sending' || !validate()) return;
+    if (submitting.current || !validate()) return;
+    submitting.current = true;
     setStatus('sending');
     const payload = {
       ...form,
@@ -89,7 +91,7 @@ export default function ContactPage() {
       setStatus(receipt.queued ? 'queued' : 'success');
     } catch {
       setStatus('error');
-    }
+    } finally { submitting.current = false; }
   };
 
   return (

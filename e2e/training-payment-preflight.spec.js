@@ -1,6 +1,7 @@
+import { configuredPayment } from './fixtures/centralPayment.js';
 import { expect, test } from '@playwright/test';
 
-const configuredBuild = process.env.LHA_E2E_PAYMENT_CONFIGURED === '1';
+
 const training = {
   key: 'training:bodyweight-work:default',
   type: 'training',
@@ -41,19 +42,18 @@ async function seed(page, lang, items) {
 
 for (const lang of ['en', 'ar']) {
   test(`training payment preflight: catalog and plan at 390px (${lang})`, async ({ page }) => {
+    await configuredPayment(page, false);
     await seed(page, lang, []);
     await page.goto('/online-training');
     const notice = page.getByTestId('training-payment-unavailable');
-    await expect(notice).toHaveCount(configuredBuild ? 0 : 1);
+    await expect(notice).toHaveCount(1);
     const cookie = page.locator('.cookie-banner .btn-secondary').first();
     if (await cookie.isVisible()) await cookie.click();
     await page.locator('a[href="/online-training/bodyweight-work"]').first().click();
     await expect(page).toHaveURL(/\/online-training\/bodyweight-work$/);
-    await expect(notice).toHaveCount(configuredBuild ? 0 : 1);
+    await expect(notice).toHaveCount(1);
     const purchase = page.locator('.purchase-primary');
-    if (configuredBuild) {
-      await expect(purchase).toBeEnabled();
-    } else {
+    {
       await expect(notice).toContainText(lang === 'ar' ? 'مش متاح توا' : 'not available yet');
       await expect(purchase).toBeDisabled();
       await expect(page.locator('.favorite-product')).toBeEnabled();
@@ -64,7 +64,7 @@ for (const lang of ['en', 'ar']) {
 test('unconfigured training bag stops before collecting contact details and preserves the bag', async ({
   page,
 }) => {
-  test.skip(configuredBuild, 'Requires an unconfigured build.');
+  await configuredPayment(page, false);
   await seed(page, 'en', [training]);
   await page.goto('/checkout');
   const notice = page.getByTestId('training-payment-unavailable');
@@ -79,7 +79,7 @@ test('unconfigured training bag stops before collecting contact details and pres
 });
 
 test('unconfigured mixed bag explains how to order gear separately', async ({ page }) => {
-  test.skip(configuredBuild, 'Requires an unconfigured build.');
+  await configuredPayment(page, false);
   await seed(page, 'en', [gear, training]);
   await page.goto('/checkout');
   const notice = page.getByTestId('training-payment-unavailable');
@@ -101,10 +101,10 @@ test('physical checkout still offers guest checkout', async ({ page }) => {
 test('configured training checkout reports a provider failure and lets the customer retry', async ({
   page,
 }) => {
-  test.skip(!configuredBuild, 'Requires a configured test build with a local mock endpoint.');
+  await configuredPayment(page);
   await seed(page, 'en', [training]);
   let attempts = 0;
-  await page.route('**/mock-checkout/create-session', async (route) => {
+  await page.route('**/api/storefront?action=payment', async (route) => {
     attempts++;
     expect(route.request().method()).toBe('POST');
     expect(route.request().postDataJSON().items[0]).toMatchObject({
