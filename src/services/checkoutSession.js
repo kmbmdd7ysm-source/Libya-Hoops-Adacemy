@@ -1,5 +1,6 @@
 import { mergeCartSnapshots } from './sync/protocol';
 import { readScoped, writeScoped } from './sync/storage';
+import { rememberGuestTransfer } from './sync/customerEdits';
 import { STORAGE_KEYS } from '../config';
 
 const duration = 30 * 60 * 1000;
@@ -42,12 +43,13 @@ export function pendingGuestCart(userId) {
 export function finishGuestCart(userId) { write('lha-cart-handoff:' + userId, null); }
 
 export function readCheckoutCart(userId) {
-  const existing = readScoped(STORAGE_KEYS.cart, userId, []);
+  const saved = readScoped(STORAGE_KEYS.cart,userId,[]);
+  const existing = Array.isArray(saved) ? saved : [];
   if (!userId || !(read(handoff) > Date.now())) return existing;
   const guest = readScoped(STORAGE_KEYS.cart, null, []);
+  if (!Array.isArray(guest)) return existing;
   const merged = mergeCartSnapshots(guest, existing);
-  if (writeScoped(STORAGE_KEYS.cart, userId, merged)) {
-    write('lha-cart-handoff:' + userId, { cart: guest, expires: Date.now() + duration });
+  if (writeScoped(STORAGE_KEYS.cart, userId, merged) && rememberGuestTransfer(userId, existing, guest)) {
     write(handoff, null);
     writeScoped(STORAGE_KEYS.cart, null, []);
     clearCheckoutDraft(null);

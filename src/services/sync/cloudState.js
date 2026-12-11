@@ -1,14 +1,29 @@
 import { customerRequest } from '../customer';
 
-const send = (action,userId,body = undefined) => userId ? customerRequest(action,{userId,body}) : Promise.resolve(null);
-export const fetchCloudState = userId => send('state',userId);
-export const fetchProfile = userId => send('profile',userId);
+const send = (action, userId, body = undefined, signal = undefined) =>
+  userId
+    ? customerRequest(action, { userId, body, ...(signal ? { signal } : {}) })
+    : Promise.resolve(null);
+export const fetchCloudState = (userId, signal = undefined) =>
+  send('state', userId, undefined, signal);
+export const fetchProfile = (userId, signal = undefined) =>
+  send('profile', userId, undefined, signal);
 export const fetchCommercePreferences = fetchProfile;
-export function upsertCloudState(userId,state) {
-  return send('state',userId,{ cart:state.cart || [], wishlist:state.wishlist || [], compare:state.compare || [],
-    recentlyViewed:state.recentlyViewed || [], version:Number(state.version || 1) });
+export function upsertCloudState(userId, state, signal = undefined) {
+  return send(
+    'state',
+    userId,
+    {
+      cart: state.cart || [],
+      wishlist: state.wishlist || [],
+      compare: state.compare || [],
+      recentlyViewed: state.recentlyViewed || [],
+      version: Number(state.version || 1),
+    },
+    signal,
+  );
 }
-export function upsertProfile(userId,profile) {
+export function upsertProfile(userId,profile,signal = undefined) {
   const fields = {
     first_name:profile.firstName ?? profile.first_name, last_name:profile.lastName ?? profile.last_name,
     display_name:profile.displayName ?? profile.display_name, avatar_url: Object.hasOwn(profile,'avatarUrl') || Object.hasOwn(profile,'avatar_url') ? (profile.avatarUrl || profile.avatar_url || null) : undefined,
@@ -17,7 +32,7 @@ export function upsertProfile(userId,profile) {
     preferred_size:profile.preferredSize ?? profile.preferred_size, preferred_colors:profile.preferredColors ?? profile.preferred_colors,
     preferred_categories:profile.preferredCategories ?? profile.preferred_categories, marketing_consent:profile.marketingConsent ?? profile.marketing_consent,
   };
-  return send('profile',userId,Object.fromEntries(Object.entries(fields).filter(([,value])=>value!==undefined)));
+  return send('profile',userId,Object.fromEntries(Object.entries(fields).filter(([,value])=>value!==undefined)),signal);
 }
 export function updateCommercePreferences(userId,preferences) {
   return upsertProfile(userId,{preferredCurrency:preferences.preferredCurrency,preferredCountry:preferences.preferredCountry});

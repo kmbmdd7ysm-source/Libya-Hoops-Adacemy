@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { prepareCheckoutSignIn } from '../services/checkoutSession';
 import { customerRequest } from '../services/customer';
 
@@ -30,17 +30,22 @@ export function AuthProvider({ children }) {
   const [user,setUser] = useState(null);
   const [loading,setLoading] = useState(true);
   const [recovering,setRecovering] = useState(false);
+  const sessionRevision = useRef(0);
   const refresh = useCallback(async () => {
+    const revision = ++sessionRevision.current;
     const data = await customerRequest('session');
-    setUser(sessionUser(data.user));
-    setRecovering(Boolean(data.requiresPassword));
+    if (sessionRevision.current === revision) {
+      setUser(sessionUser(data.user));
+      setRecovering(Boolean(data.requiresPassword));
+    }
     return data;
   },[]);
   useEffect(() => {
     let active = true;
+    const revision = ++sessionRevision.current;
     bootstrap().then(data => {
-      if (active) { setUser(sessionUser(data.user)); setRecovering(Boolean(data.requiresPassword)); }
-    }).catch(()=>{ if(active)setUser(null); }).finally(()=>{ if(active)setLoading(false); });
+      if (active && revision === sessionRevision.current) { setUser(sessionUser(data.user)); setRecovering(Boolean(data.requiresPassword)); }
+    }).catch(()=>{ if(active && revision === sessionRevision.current)setUser(null); }).finally(()=>{ if(active)setLoading(false); });
     const sync = () => { if(document.visibilityState==='visible') refresh().catch(()=>{}); };
     document.addEventListener('visibilitychange',sync);
     return () => { active=false; document.removeEventListener('visibilitychange',sync); };
@@ -50,8 +55,8 @@ export function AuthProvider({ children }) {
       try {
         const result = await customerRequest(action,{body,userId:expectedUser});
         let next = null;
-        if (result.user) { next=sessionUser(result.user); setUser(next); setRecovering(false); }
-        if (action==='logout' || action==='logout-all' || action==='delete-account') { setUser(null); setRecovering(false); }
+        if (result.user) { ++sessionRevision.current; next=sessionUser(result.user); setUser(next); setRecovering(false); }
+        if (action==='logout' || action==='logout-all' || action==='delete-account') { ++sessionRevision.current; setUser(null); setRecovering(false); }
         return { data:{ ...result, session:next ? {user:next} : null }, error:null };
       } catch (error) { return {data:null,error}; }
     };

@@ -17,19 +17,22 @@ export function CompareProvider({ children }) {
   const auth = useAuth(),
     scope = auth.user?.id || null,
     [ids, setIds] = useState([]),
+    [hydratedFor,setHydratedFor] = useState(undefined),
     received = useRef(null),
     ready = useRef(false),
     channel = useRef(null);
   useEffect(() => {
     if (auth.loading) return;
-    received.current = readScoped(STORAGE_KEYS.compare, scope, []).slice(0, MAX);
+    const saved = readScoped(STORAGE_KEYS.compare,scope,[]);
+    received.current = Array.isArray(saved) ? saved.slice(0,MAX) : [];
+    setHydratedFor(scope);
     setIds(received.current);
     ready.current = false;
   }, [scope, auth.loading]);
   useEffect(() => {
     channel.current?.close();
     channel.current = createChannel('lha-compare', (m) => {
-      if (m.type !== 'compare' || m.scope !== (scope || 'guest')) return;
+      if (scope || m.type !== 'compare' || m.scope !== 'guest') return;
       const stored = readScoped(STORAGE_KEYS.compare, scope, m.payload);
       if (!Array.isArray(stored)) return;
       received.current = stored.slice(0, MAX);
@@ -44,7 +47,7 @@ export function CompareProvider({ children }) {
     }
     if (auth.loading || !ready.current) return;
     writeScoped(STORAGE_KEYS.compare, scope, ids);
-    channel.current?.post('compare', ids, { scope: scope || 'guest', version: Date.now() });
+    if (!scope) channel.current?.post('compare', ids, { scope: 'guest', version: Date.now() });
   }, [ids, scope]);
   const toggle = useCallback(
       (id) =>
@@ -63,6 +66,7 @@ export function CompareProvider({ children }) {
     <CompareContext.Provider
       value={useMemo(
         () => ({
+          hydratedFor,
           ids,
           count: ids.length,
           has: (id) => ids.includes(id),
@@ -72,7 +76,7 @@ export function CompareProvider({ children }) {
           replace,
           max: MAX,
         }),
-        [ids, toggle, remove, clear, replace],
+        [hydratedFor, ids, toggle, remove, clear, replace],
       )}
     >
       {children}

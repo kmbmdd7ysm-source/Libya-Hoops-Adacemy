@@ -11,7 +11,9 @@ export const safeRead = (key, fallback) => {
 };
 export const safeWrite = (key, value) => {
   try {
-    globalThis.localStorage?.setItem(key, JSON.stringify(value));
+    const storage = globalThis.localStorage;
+    if (!storage) return false;
+    storage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
