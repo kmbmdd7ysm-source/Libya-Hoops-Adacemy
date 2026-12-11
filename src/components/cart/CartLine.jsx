@@ -16,11 +16,11 @@ export default function CartLine({ item, onNavigate }) {
     item.href ||
     (item.type === 'training' ? '/online-training' : item.type === 'event' ? '/events' : '/shop');
 
-  function remove(event) {
+  async function remove(event) {
     const row = event.currentTarget.closest('.cart-line');
     const next = row.nextElementSibling || row.previousElementSibling;
     const region = row.closest('[role="dialog"], main');
-    removeItem(item.key);
+    await removeItem(item.key);
     requestAnimationFrame(() => {
       const target =
         next?.querySelector('.cart-line-remove') ||
