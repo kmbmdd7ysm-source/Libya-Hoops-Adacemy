@@ -42,6 +42,15 @@
       ]
     },
     {
+      "source": "/:section(account|auth|cart|checkout|orders|order-tracking|favorites|compare)/:rest*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
       "source": "/assets/(.*)",
       "headers": [
         {

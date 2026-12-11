@@ -34,7 +34,7 @@ for (const route of [
   });
 }
 
-test('interactive open states are accessible', async ({ page }) => {
+test('mobile menu and search results are accessible', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await prepare(page, '/');
   await page.locator('.mobile-more-action').click();
@@ -46,7 +46,11 @@ test('interactive open states are accessible', async ({ page }) => {
   await assertAxe(page, 'search with results');
   await page.keyboard.press('Escape');
 
-  await page.goto('/shop');
+});
+
+test('mobile filter groups and sort sheet are accessible', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepare(page, '/shop');
   await page.locator('.mobile-filter-pills button').first().click();
   await assertAxe(page, 'filters main sheet');
   await page
@@ -58,7 +62,11 @@ test('interactive open states are accessible', async ({ page }) => {
   await page.getByRole('button', { name: /Sort By|ترتيب/i }).click();
   await assertAxe(page, 'sort sheet');
 
-  await page.goto('/products/core-logo-tee');
+});
+
+test('product options and footer are accessible', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepare(page, '/products/core-logo-tee');
   await assertAxe(page, 'product options');
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(page.locator('footer')).toBeVisible({ timeout: 12000 });
