@@ -6,7 +6,7 @@ async function newsletterRequest(action, payload) {
     redirect:'error', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:AbortSignal.timeout(18000) });
   if (!response.ok) throw Error('Newsletter service unavailable');
   const result = await response.json();
-  if (result.ok !== true) throw Error('Newsletter request incomplete');
+  if (result?.ok !== true || (action === 'newsletter-action' && !['ACTIVE','WITHDRAWN'].includes(result.state))) throw Error('Newsletter request incomplete');
   return result;
 }
 let pendingAction;
@@ -28,7 +28,10 @@ export default function Newsletter({ compact = false }) {
     if (!value) return;
     const [id, action, token] = value.split('.');
     if (!pendingAction || pendingAction.value !== value) {
-      pendingAction = { value, promise: newsletterRequest('newsletter-action', { id, action, token }) };
+      const promise = newsletterRequest('newsletter-action', { id, action, token }).finally(() => {
+        if (pendingAction?.promise === promise) pendingAction = undefined;
+      });
+      pendingAction = { value, promise };
     }
     let active = true;
     pendingAction.promise.then(result => {

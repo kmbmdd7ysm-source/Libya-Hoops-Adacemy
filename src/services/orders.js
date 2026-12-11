@@ -200,6 +200,8 @@ async function lookupCenterVisionOrder(orderNumber, email) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ orderNumber, email }),
+    signal: AbortSignal.timeout(15000),
+    redirect: 'error',
     credentials: 'same-origin',
     cache: 'no-store',
   });

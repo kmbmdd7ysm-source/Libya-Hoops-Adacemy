@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { revokeAnalyticsConsent } from '../utils/analytics';
 import { STORAGE_KEYS } from '../config';
 
@@ -15,6 +15,17 @@ function readConsent() {
 export function CookieProvider({ children }) {
   const [consent, setConsent] = useState(readConsent);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+
+  useEffect(() => {
+    const reflectConsent = (event) => {
+      if (event.key !== STORAGE_KEYS.consent && event.key !== null) return;
+      const value = readConsent();
+      if (value?.analytics !== true) revokeAnalyticsConsent();
+      setConsent(value);
+    };
+    window.addEventListener('storage', reflectConsent);
+    return () => window.removeEventListener('storage', reflectConsent);
+  }, []);
 
   const save = useCallback((analytics) => {
     const value = {
@@ -35,7 +46,7 @@ export function CookieProvider({ children }) {
     () => ({
       consent,
       save,
-      analyticsAllowed: Boolean(consent?.analytics),
+      analyticsAllowed: consent?.analytics === true,
       preferencesOpen,
       openPreferences,
       closePreferences,

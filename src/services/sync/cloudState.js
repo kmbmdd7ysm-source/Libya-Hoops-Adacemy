@@ -34,6 +34,6 @@ export function upsertProfile(userId,profile,signal = undefined) {
   };
   return send('profile',userId,Object.fromEntries(Object.entries(fields).filter(([,value])=>value!==undefined)),signal);
 }
-export function updateCommercePreferences(userId,preferences) {
-  return upsertProfile(userId,{preferredCurrency:preferences.preferredCurrency,preferredCountry:preferences.preferredCountry});
+export function updateCommercePreferences(userId,preferences,signal = undefined) {
+  return upsertProfile(userId,{preferredCurrency:preferences.preferredCurrency,preferredCountry:preferences.preferredCountry},signal);
 }

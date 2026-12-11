@@ -1,3 +1,4 @@
+import { configuredPayment } from './fixtures/centralPayment.js';
 import { test, expect } from '@playwright/test';
 
 for (const lang of ['en', 'ar']) {
@@ -53,7 +54,7 @@ for (const width of [375, 1024, 1440]) {
 }
 
 test('selected training tier and exact price reach the cart', async ({ page }) => {
-  test.skip(process.env.LHA_E2E_PAYMENT_CONFIGURED !== '1', 'Requires a configured test build.');
+  await configuredPayment(page);
   await page.goto('/online-training/bodyweight-work');
   const options = page.locator('.training-purchase-options');
   await expect(options.getByRole('radio')).toHaveCount(3);

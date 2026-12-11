@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart } from '../context/CartContext';
@@ -20,7 +20,7 @@ import CheckoutSummary from '../components/checkout/CheckoutSummary';
 import useBagQuote from '../hooks/useBagQuote';
 import {
   checkoutAttempt,
-  clearCheckoutAttempt,
+  completeCheckoutAttempt,
   clearCheckoutDraft,
   prepareCheckoutSignIn,
   readCheckoutDraft,
@@ -87,7 +87,11 @@ function CheckoutFlow() {
   const [checkoutMode, setCheckoutMode] = useState(auth.user ? 'account' : restored ? 'guest' : '');
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
-  const idempotencyRef = useRef(null);
+  const mounted = useRef(true);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const attemptRef = useRef(null);
   const submitting = useRef(false);
   const formRef = useRef(null);
@@ -215,7 +219,8 @@ function CheckoutFlow() {
   const total = subtotal + shippingEstimate;
 
   const lastReceipt = location.state?.receipt;
-  if (!orderConfirmed && lastReceipt?.number) {
+  if (!orderConfirmed && lastReceipt?.number && !auth.loading &&
+      (lastReceipt.scope === undefined || lastReceipt.scope === (auth.user?.id || 'guest'))) {
     return (
       <Navigate
         replace
@@ -396,20 +401,20 @@ function CheckoutFlow() {
           registrationId: i.registrationId || null,
         })),
       };
-      const attempt = await checkoutAttempt(
-        {
-          method: paymentMethod,
-          customer: payload.customer,
-          shipping: payload.shipping,
-          currency,
-          total: quote.displayTotal,
-          lines: items.map((i) => [i.key, i.quantity, i.price, i.purchaseOption]),
-        },
-        auth.user?.id,
-        attemptRef.current,
-      );
+      const previousRequest = {
+        method: paymentMethod, customer: payload.customer, shipping: payload.shipping,
+        currency, total: quote.displayTotal,
+        lines: items.map((i) => [i.key, i.quantity, i.price, i.purchaseOption]),
+      };
+      // Display currency and list order do not change the physical COD order.
+      const request = paymentMethod === 'cash' ? {
+        ...previousRequest, currency: SITE.currency, total,
+        customer: {...payload.customer, email:payload.customer.email.toLowerCase()},
+        lines: [...previousRequest.lines].sort((a,b) => String(a[0]).localeCompare(String(b[0]),'en')),
+      } : previousRequest;
+      const attempt = await checkoutAttempt(request, auth.user?.id, attemptRef.current, previousRequest);
+      if (!mounted.current) return;
       attemptRef.current = attempt;
-      idempotencyRef.current = attempt.id;
       if (paymentMethod === 'cash') {
         if (!physicalCodEligible) {
           setFailed(
@@ -482,7 +487,8 @@ function CheckoutFlow() {
               language: lang,
               createdAt: new Date().toISOString(),
               syncPayload: {
-                idempotencyKey: idempotencyRef.current,
+                idempotencyKey: attempt.id,
+                accountScope: auth.user?.id || 'guest',
                 email: payload.customer.email,
                 currency: SITE.currency,
                 paymentMethod: 'cash_on_delivery',
@@ -515,16 +521,20 @@ function CheckoutFlow() {
           );
           return;
         }
-        const receipt = { number: canonicalNumber, email: payload.customer.email };
+        if (!mounted.current) return;
+        const first = await completeCheckoutAttempt(auth.user?.id, attempt);
+        if (!mounted.current) return;
+        const receipt = { number: canonicalNumber, email: payload.customer.email, scope: auth.user?.id || 'guest' };
         setOrderConfirmed(receipt);
         // A refreshed receipt opens the verified tracker for the same order.
         navigate('/checkout', { replace: true, state: { receipt } });
-        removePurchased(items);
+        if (first) removePurchased(items);
         clearCheckoutDraft(auth.user?.id);
-        clearCheckoutAttempt(auth.user?.id);
+        attemptRef.current = null;
         return;
       }
       const session = await createCheckoutSession({ ...payload, idempotencyKey: attempt.id }, paymentMethods);
+      if (!mounted.current) return;
       if (session?.url) {
         window.location.href = session.url;
         return;

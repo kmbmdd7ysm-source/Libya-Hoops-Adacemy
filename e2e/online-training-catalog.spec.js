@@ -13,10 +13,11 @@ test('training catalogue separates available systems from draft file previews', 
   await expect(upcoming.locator('.training-card')).toHaveCount(1);
   const review = page.locator('.training-preview-section').last();
   await expect(review.locator('.training-card')).toHaveCount(5);
+  await review.locator('summary').click();
   await expect(review.locator('a[href="/online-training/source-pro-split"]').first()).toBeVisible();
 
   await page.goto('/online-training/source-pro-split');
   await expect(page.getByRole('heading', { level: 1, name: 'PRO SPLIT' })).toBeVisible();
-  await expect(page.locator('body')).toContainText('Coming Soon');
+  await expect(page.locator('.training-delivery-note')).toContainText('cannot be purchased');
   await expect(page.getByRole('button', { name: /add to bag|add to cart/i })).toHaveCount(0);
 });

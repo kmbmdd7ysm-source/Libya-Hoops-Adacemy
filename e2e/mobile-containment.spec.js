@@ -32,7 +32,7 @@ async function overflowSnapshot(page) {
       .filter((element) => {
         const style = getComputedStyle(element);
         if (style.display === 'none' || style.visibility === 'hidden') return false;
-        if (element.closest('[hidden]')) return false;
+        if (element.closest('[hidden], [inert], .cart-drawer[aria-hidden="true"]')) return false;
         const rect = element.getBoundingClientRect();
         if (!rect.width || !rect.height) return false;
         const scrollport = element.closest(
@@ -71,6 +71,7 @@ for (const width of widths) {
             localStorage.setItem('lha-language', language);
           }, direction);
           await page.goto(route);
+          await expect(page.locator('html')).toHaveAttribute('dir', direction === 'ar' ? 'rtl' : 'ltr');
           await dismissCookie(page);
           await page.evaluate(() => document.fonts?.ready);
           const result = await overflowSnapshot(page);
@@ -87,13 +88,12 @@ for (const width of widths) {
   }
 }
 
-test('mobile header geometry is edge aligned and non-overlapping in both directions', async ({
-  page,
-}) => {
-  for (const language of ['en', 'ar']) {
+for (const language of ['en', 'ar']) {
+  test('mobile header geometry is edge aligned and non-overlapping in '+language, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.addInitScript((value) => localStorage.setItem('lha-language', value), language);
     await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
     await dismissCookie(page);
     const geometry = await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
@@ -115,8 +115,8 @@ test('mobile header geometry is edge aligned and non-overlapping in both directi
       expect(geometry.header.right - geometry.brand.right).toBeLessThanOrEqual(12);
       expect(geometry.actions.left - geometry.header.left).toBeLessThanOrEqual(12);
     }
-  }
-});
+  });
+}
 
 test('contact page has no horizontal overflow at critical mobile widths in both languages', async ({
   page,
@@ -124,8 +124,10 @@ test('contact page has no horizontal overflow at critical mobile widths in both 
   for (const width of [320, 360, 390, 430]) {
     for (const language of ['en', 'ar']) {
       await page.setViewportSize({ width, height: 844 });
-      await page.addInitScript((value) => localStorage.setItem('lha-language', value), language);
       await page.goto('/contact');
+      await page.evaluate((value) => localStorage.setItem('lha-language', value), language);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
       await dismissCookie(page);
       const result = await overflowSnapshot(page);
       expect(result.htmlScrollWidth, JSON.stringify(result, null, 2)).toBeLessThanOrEqual(

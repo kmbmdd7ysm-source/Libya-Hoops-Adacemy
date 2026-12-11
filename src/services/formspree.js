@@ -41,6 +41,8 @@ async function postJson(path, body) {
     body: JSON.stringify(body),
     credentials: 'same-origin',
     cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(path === '/api/order-notification' ? 55000 : 18000),
   });
   const text = await response.text().catch(() => '');
   if (!response.ok) {
@@ -60,7 +62,7 @@ function requirePersistedOrderReceipt(result) {
     result?.ok !== true ||
     result.provider !== 'center-vision' ||
     result.centerVision !== 'synced' ||
-    !orderNumber ||
+    !/^LH-ORD-\d{7,}$/.test(orderNumber) ||
     result.centerVisionOrderPublicId !== orderNumber
   ) {
     throw new Error('order_persistence_not_confirmed');

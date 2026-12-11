@@ -1,13 +1,78 @@
-/* LHA service worker: public content only. Private/auth/payment requests are always network-only. */
-const VERSION='lha-v8-central-accounts',STATIC=`${VERSION}-static`,MEDIA=`${VERSION}-media`,PAGES=`${VERSION}-pages`;
-const CORE=['/','/offline','/offline-fallback.html','/favicon.svg','/site.webmanifest','/brand/lha-mark-black.png','/brand/lha-mark-white.png','/brand/lha-wordmark-black.svg','/brand/lha-wordmark-white.svg','/media/hero/lha-hero-poster.webp','/media/hero/lha-hero-poster-mobile.webp'];
-const PRIVATE=/\/api(?:\/|\?|$)|\/auth\b|\/account\b|\/checkout\b|\/order-tracking\b|supabase\.co\/auth|\/rest\/v1\/(profiles|user_state|addresses)/i;
-const limit=async(name,max)=>{const c=await caches.open(name),keys=await c.keys();await Promise.all(keys.slice(0,Math.max(0,keys.length-max)).map(k=>c.delete(k)))};
-self.addEventListener('install',e=>e.waitUntil(caches.open(STATIC).then(c=>c.addAll(CORE))));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(![STATIC,MEDIA,PAGES].includes(k))await caches.delete(k);await self.clients.claim()})()));
-self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||PRIVATE.test(u.href)||u.origin!==location.origin)return;
- if(r.mode==='navigate'){e.respondWith((async()=>{const c=await caches.open(PAGES);try{const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),4500),res=await fetch(r,{signal:ctrl.signal});clearTimeout(t);if(res.ok&&!PRIVATE.test(u.pathname))c.put(r,res.clone());limit(PAGES,24);return res}catch{return await c.match(r)||await caches.match('/offline-fallback.html') || Response.error()}})());return}
- if(/\.(?:png|jpg|jpeg|webp|avif|svg|woff2?)$/i.test(u.pathname)){e.respondWith((async()=>{const c=await caches.open(MEDIA),hit=await c.match(r);const update=fetch(r).then(res=>{if(res.ok){c.put(r,res.clone());limit(MEDIA,160)}return res}).catch(()=>null);return hit||await update||Response.error()})());return}
- if(/\/assets\/.*\.(?:js|css)$/i.test(u.pathname)){e.respondWith(caches.open(STATIC).then(async c=>await c.match(r)||fetch(r).then(res=>{if(res.ok)c.put(r,res.clone());return res})));}
+// Only cache public Academy documents and packaged assets.
+const VERSION = 'lha-v9-public-cache';
+const STATIC = VERSION + '-static', MEDIA = VERSION + '-media', PAGES = VERSION + '-pages';
+const CORE = ['/', '/offline', '/offline-fallback.html', '/favicon.svg', '/site.webmanifest',
+  '/brand/lha-mark-black.png', '/brand/lha-mark-white.png', '/brand/lha-wordmark-black.svg',
+  '/brand/lha-wordmark-white.svg', '/media/hero/lha-hero-poster.webp', '/media/hero/lha-hero-poster-mobile.webp'];
+const PRIVATE=/\/api(?:\/|\?|$)|\/auth\b|\/account\b|\/checkout\b|\/order-tracking\b|\/(?:orders|cart|favorites|compare)\b/i;
+const PUBLIC_PAGE = /^\/(?:$|(?:about|faq|help|size-guide|offline|cookies|terms|privacy-policy|refund-policy|shipping-returns)\/?$|(?:products|shop|programs|events|online-training|coaches)(?:\/[\w-]+){0,2}\/?$)/i;
+
+function cacheable(response) {
+  return response.status === 200 && !response.redirected &&
+    !/\b(?:no-store|private|no-cache)\b/i.test(response.headers.get('cache-control') || '') &&
+    !response.headers.get('vary')?.split(',').some(value => ['*','authorization','cookie'].includes(value.trim().toLowerCase()));
+}
+
+async function store(name, request, response, maximum) {
+  if (!cacheable(response)) return;
+  try {
+    const cache = await caches.open(name);
+    await cache.put(request,response);
+    if (maximum) {
+      const keys = await cache.keys();
+      await Promise.all(keys.slice(0,Math.max(0,keys.length-maximum)).map(key=>cache.delete(key)));
+    }
+  } catch { /* Storage limits must not prevent an online response. */ }
+}
+
+async function match(name, request) {
+  try { return await (await caches.open(name)).match(request); }
+  catch { return undefined; }
+}
+
+self.addEventListener('install', event => event.waitUntil(caches.open(STATIC).then(cache=>cache.addAll(CORE))));
+self.addEventListener('activate', event => event.waitUntil((async()=>{
+  for (const name of await caches.keys()) {
+    if (/^lha-v\d+[-\w]*-(?:static|media|pages)$/.test(name) && ![STATIC,MEDIA,PAGES].includes(name))
+      await caches.delete(name);
+  }
+  await self.clients.claim();
+})()));
+
+self.addEventListener('fetch', event => {
+  const r = event.request, u = new URL(r.url);
+  if (r.method !== 'GET' || u.origin !== location.origin || PRIVATE.test(u.href) ||
+      r.headers.has('authorization') || r.headers.has('range') || r.cache === 'no-store') return;
+  if (r.mode === 'navigate' && PUBLIC_PAGE.test(u.pathname)) {
+    event.respondWith((async()=>{
+      const ctrl = new AbortController();
+      const timer = setTimeout(()=>ctrl.abort(),4500);
+      try {
+        const response = await fetch(r,{signal:ctrl.signal});
+        if (!u.search) event.waitUntil(store(PAGES,r,response.clone(),24));
+        return response;
+      } catch {
+        return (!u.search && await match(PAGES,r)) || await match(STATIC,'/offline-fallback.html') || Response.error();
+      } finally { clearTimeout(timer); }
+    })());
+    return;
+  }
+  if (r.mode === 'navigate' || u.search) return;
+  const media = /^\/(?:media|images|brand|assets)\/.*\.(?:png|jpg|jpeg|webp|avif|svg|woff2?)$/i.test(u.pathname);
+  if (!media && !/^\/assets\/[^/]+\.(?:js|css)$/i.test(u.pathname)) return;
+  const name = media ? MEDIA : STATIC;
+  event.respondWith((async()=>{
+    const hit = await match(name,r);
+    if (hit && !media) return hit;
+    const refresh = fetch(r).then(async response=>{
+      await store(name,r,response.clone(),media ? 160 : 0);
+      return response;
+    });
+    event.waitUntil(refresh.then(()=>{},()=>{}));
+    return hit || await refresh;
+  })());
 });
-self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting();if(e.data?.type==='CLEAR_SAFE_CACHES')e.waitUntil(Promise.all([caches.delete(MEDIA),caches.delete(PAGES)]))});
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'CLEAR_SAFE_CACHES') event.waitUntil(Promise.all([caches.delete(MEDIA),caches.delete(PAGES)]));
+});

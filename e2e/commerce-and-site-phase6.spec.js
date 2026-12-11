@@ -1,9 +1,10 @@
+import { configuredPayment } from './fixtures/centralPayment.js';
 import { test, expect } from '@playwright/test';
 
 test('digital training checkout never presents physical cash-on-delivery as payment', async ({
   page,
 }) => {
-  test.skip(process.env.LHA_E2E_PAYMENT_CONFIGURED !== '1', 'Requires a configured test build.');
+  await configuredPayment(page);
   await page.goto('/online-training', { waitUntil: 'load' });
   const cookieDialog = page.locator('.cookie-banner');
   await expect(cookieDialog).toBeVisible();
@@ -19,7 +20,7 @@ test('digital training checkout never presents physical cash-on-delivery as paym
   await page.locator('.cart-drawer.open .cart-drawer-foot .btn-primary').click();
   await expect(page).toHaveURL(/\/checkout$/);
   const guest = page.getByRole('button', { name: /Checkout as Guest|الدفع كضيف/i });
-  if (await guest.isVisible().catch(() => false)) await guest.click();
+  await guest.click();
   const methods = page.locator('.payment-methods');
   await expect(methods).toBeVisible();
   await expect(methods.getByRole('radio', { name: /Cash on Delivery|الدفع نقداً/i })).toHaveCount(

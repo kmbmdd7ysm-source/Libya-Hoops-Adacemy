@@ -13,8 +13,8 @@ const accepted = {
   ok: true,
   provider: 'center-vision',
   centerVision: 'synced',
-  orderNumber: 'LHA-CANONICAL-FIXTURE',
-  centerVisionOrderPublicId: 'LHA-CANONICAL-FIXTURE',
+  orderNumber: 'LH-ORD-0000010',
+  centerVisionOrderPublicId: 'LH-ORD-0000010',
   notification: 'pending',
   duplicate: false,
 };
@@ -33,6 +33,7 @@ describe('authoritative Academy order receipt', () => {
       'different canonical IDs',
       JSON.stringify({ ...accepted, centerVisionOrderPublicId: 'LHA-OTHER' }),
     ],
+    ['non-canonical order number', JSON.stringify({ ...accepted, orderNumber:'other',centerVisionOrderPublicId:'other' })],
     ['not persisted', JSON.stringify({ ...accepted, centerVision: 'pending' })],
   ])('keeps %s unconfirmed and retries with the same key', async (_label, body) => {
     vi.useFakeTimers();

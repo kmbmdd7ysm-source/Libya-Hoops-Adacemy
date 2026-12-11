@@ -85,6 +85,23 @@ async function syncCenterVision(syncPayload, input, customerToken) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new OrderRejected(400, 'invalid_customer_email');
   if (!/^[A-Z]{3}$/.test(currencyCode)) throw new OrderRejected(400, 'invalid_currency');
 
+  // Bind the retry to the checkout owner even when another tab changes the cookie.
+  // Older clients have no explicit scope and retain the original server checks.
+  const expected = syncPayload.accountScope;
+  if (expected !== undefined) {
+    const scopeChanged = new OrderRejected(409, 'checkout_session_changed');
+    if (expected === 'guest' ? customerToken : !customerToken || typeof expected !== 'string') throw scopeChanged;
+    if (expected !== 'guest') {
+      const session = await fetch(CENTER_VISION_API + '/v1/lha/customer/session', {
+        headers: {accept:'application/json', authorization:'Bearer ' + customerToken},
+        cache:'no-store', redirect:'error', signal:AbortSignal.timeout(7000),
+      });
+      if (session.status === 401 || session.status === 403) throw scopeChanged;
+      if (!session.ok) throw new Error('customer_session_unavailable');
+      if ((await session.json())?.id !== expected) throw scopeChanged;
+    }
+  }
+
   let lastError;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {

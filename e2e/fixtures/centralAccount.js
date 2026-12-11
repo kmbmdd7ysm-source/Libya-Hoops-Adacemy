@@ -24,9 +24,17 @@ export async function centralAccount(page, baseURL, { verified = true, orders = 
       signedIn=true;
       return route.fulfill({json:{user}});
     }
+    if (action === 'login' && body?.email === user.email && user.emailVerifiedAt) {
+      signedIn=true;
+      return route.fulfill({json:{user}});
+    }
     if (action === 'session') return route.fulfill({json:{user:signedIn?user:null}});
     if (!signedIn) return route.fulfill({status:401,json:{error:'Session required'}});
-    if (action === 'delete-account') signedIn=false;
+    if (['delete-account','logout','logout-all'].includes(action)) {
+      signedIn=false;
+      return route.fulfill({json:{}});
+    }
+    if (action === 'profile' && body) Object.assign(user.profile,body);
     if (action === 'addresses' && body?.op==='save') addresses=[...addresses.filter(row=>row.id!==body.id),{id:body.id,...body.value}];
     if (action === 'addresses' && body?.op==='delete') addresses=addresses.filter(row=>row.id!==body.id);
     if (action === 'state' && body) state=body;
