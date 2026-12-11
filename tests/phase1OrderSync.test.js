@@ -52,7 +52,7 @@ describe('phase 1 order synchronization invariants', () => {
     expect(details.indexOf('const live = await lookupGuestOrder(number, email)')).toBeLessThan(
       details.indexOf('if (userId) {'),
     );
-    expect(details).toContain("live.source === 'center-vision'");
+    expect(details).toContain("lookup?.state === 'error'");
   });
 
   it('refreshes verified order tracking without requiring a page reload', () => {

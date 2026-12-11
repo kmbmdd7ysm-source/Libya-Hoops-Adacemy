@@ -1,4 +1,4 @@
-import { trackingEmail, rememberTrackingEmail, forgetTrackingEmail } from '../services/orderVerification';
+import { trackingEntry, trackingEmail, rememberTrackingEmail, forgetTrackingEmail } from '../services/orderVerification';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -10,7 +10,8 @@ import Seo from '../components/common/Seo';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 
 export default function OrderDetailPage() {
-  const { orderNumber = '' } = useParams();
+  const { orderNumber: parameter = '' } = useParams();
+  const orderNumber = parameter.trim().toUpperCase();
   const auth = useAuth();
   return <OrderDetail key={JSON.stringify([auth.user?.id, orderNumber])} orderNumber={orderNumber} auth={auth} />;
 }
@@ -21,12 +22,13 @@ function OrderDetail({ orderNumber, auth }) {
   const [invalidEmail, setInvalidEmail] = useState(false);
   const editEmail = useRef(false);
   const emailInput = useRef(null);
-  const [verifiedEmail, setVerifiedEmail] = useState('');
+  const [verification, setVerification] = useState(null);
+  const verifiedEmail = verification?.email || '';
   const [state, setState] = useState({ state: 'loading', order: null, error: null });
   const request = useRef(0);
-  const load = useCallback(async (address) => {
+  const load = useCallback(async (address, restored = null) => {
     const attempt = ++request.current;
-    setVerifiedEmail('');
+    setVerification(restored);
     setState({ state: 'loading', order: null, error: null });
     let result;
     try {
@@ -35,55 +37,81 @@ function OrderDetail({ orderNumber, auth }) {
       result = { state: 'error', order: null };
     }
     if (attempt !== request.current) return;
+    if (restored && trackingEmail(auth.user?.id, orderNumber) !== address) {
+      setVerification(null);
+      setEmail('');
+      setState({ state: 'verification-required', order: null });
+      return;
+    }
     setState(result);
     if (result.order) {
-      setVerifiedEmail(result.verifiedEmail || '');
-      if (result.verifiedEmail) rememberTrackingEmail(auth.user?.id, orderNumber, result.verifiedEmail);
-      else forgetTrackingEmail(auth.user?.id, orderNumber);
+      if (!result.verifiedEmail) forgetTrackingEmail(auth.user?.id, orderNumber);
+      else if (!restored) rememberTrackingEmail(auth.user?.id, orderNumber, result.verifiedEmail);
+      setVerification(result.verifiedEmail ? trackingEntry(auth.user?.id, orderNumber) : null);
     } else if (result.state === 'not-found') {
+      setVerification(null);
       forgetTrackingEmail(auth.user?.id, orderNumber);
     }
   }, [auth.user?.id, orderNumber]);
   useEffect(() => {
     if (!auth.loading) {
-      const address = trackingEmail(auth.user?.id, orderNumber) || auth.user?.email || '';
+      const saved = trackingEntry(auth.user?.id, orderNumber);
+      const address = saved?.email || auth.user?.email || '';
       setEmail(address);
-      load(address);
+      load(address, saved);
     }
     return () => { request.current += 1; };
   }, [auth.loading, auth.user?.id, auth.user?.email, orderNumber, load]);
+  useEffect(() => {
+    if (!verification) return;
+    const expiry = setTimeout(() => {
+      forgetTrackingEmail(auth.user?.id, orderNumber);
+      setEmail('');
+      void load('');
+    }, Math.max(0, verification.expires - Date.now()));
+    return () => clearTimeout(expiry);
+  }, [verification, load, auth.user?.id, orderNumber]);
   const hasOrder = Boolean(state.order);
   useEffect(() => {
     if (!hasOrder || (!verifiedEmail && !auth.user?.id)) return;
     let active = true;
     let pending = false;
+    const clearExpired = () => {
+      if (!verifiedEmail || trackingEmail(auth.user?.id, orderNumber) === verifiedEmail) return false;
+      setEmail('');
+      void load('');
+      return true;
+    };
     const refresh = async () => {
-      if (pending || document.visibilityState === 'hidden') return;
+      if (clearExpired() || pending || document.visibilityState === 'hidden') return;
       pending = true;
+      const attempt = request.current;
       try {
-        if (verifiedEmail && trackingEmail(auth.user?.id, orderNumber) !== verifiedEmail) {
-          setEmail('');
-          await load('');
-          return;
-        }
         const result = await getOrderDetails({ orderNumber, userId: auth.user?.id, email: verifiedEmail });
-        if (active && (result.order || result.state === 'not-found')) {
+        if (active && attempt === request.current && !clearExpired() && (result.order || result.state === 'not-found')) {
           if (!result.order || !result.verifiedEmail) {
             forgetTrackingEmail(auth.user?.id, orderNumber);
-            setVerifiedEmail('');
+            setVerification(null);
           }
           setState(result);
         }
-      } catch {
-        // Keep the last verified order on screen until the next refresh.
+      } catch (error) {
+        if (active && attempt === request.current && [401, 403, 409].includes(error?.status)) {
+          forgetTrackingEmail(auth.user?.id, orderNumber);
+          setVerification(null);
+          setEmail('');
+          setState({ state: 'error', order: null });
+        }
       } finally {
         pending = false;
       }
     };
     const interval = setInterval(refresh, 30_000);
+    window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       active = false;
+      window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', refresh);
       clearInterval(interval);
     };
@@ -95,6 +123,14 @@ function OrderDetail({ orderNumber, auth }) {
       editEmail.current = false;
     }
   }, [state.state]);
+  function changeEmail() {
+    request.current += 1;
+    forgetTrackingEmail(auth.user?.id, orderNumber);
+    setVerification(null);
+    editEmail.current = true;
+    setInvalidEmail(false);
+    setState({ state: 'verification-required', order: null });
+  }
   const order = state.order;
   const digitalOnly = Boolean(order?.items.length) && order.items.every(item =>
     item.type === 'training' || item.fulfillmentType === 'digital_training' || item.type === 'digital_training'
@@ -178,11 +214,11 @@ function OrderDetail({ orderNumber, auth }) {
               </p>
               <div className="receipt-recovery">
                 {state.state === 'error' && (
-                  <button className="btn-secondary" onClick={() => load(email.trim().toLowerCase())}>
+                  <button className="btn-secondary" onClick={() => load(email.trim().toLowerCase(), verification)}>
                     {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
                   </button>
                 )}
-                <button className="link-btn" onClick={() => { editEmail.current = true; setInvalidEmail(false); setState({ state: 'verification-required', order: null }); }}>
+                <button className="link-btn" onClick={changeEmail}>
                   {pick({ en: 'Change email', ar: 'تغيير البريد' })}
                 </button>
               </div>

@@ -1,5 +1,6 @@
+import { publicOrderReceipt } from '../server/order-receipt.js';
+import { inquiryEmail } from '../server/inquiry-email.js';
 const CENTER_VISION_API = (process.env.CENTER_VISION_API_BASE_URL || 'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api').replace(/\/$/, '');
-const clean = (value) => String(value ?? '').trim();
 
 const json = (res, status, body) => {
   res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
@@ -14,10 +15,10 @@ export default async function handler(req, res) {
   }
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const orderNumber = clean(body.orderNumber).toUpperCase();
-  const email = clean(body.email).toLowerCase();
+  const orderNumber = typeof body.orderNumber === 'string' ? body.orderNumber.trim().toUpperCase() : '';
+  const email = inquiryEmail(body.email);
 
-  if (orderNumber.length > 80 || email.length > 240 || !/^LH-ORD-\d{7,}$/.test(orderNumber) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (orderNumber.length > 80 || !/^LH-ORD-\d{7,}$/.test(orderNumber) || !email) {
     return json(res, 400, { ok: false, error: 'invalid_lookup' });
   }
 
@@ -32,11 +33,9 @@ export default async function handler(req, res) {
     const text = await response.text().catch(() => '');
     if (response.status === 404) return json(res, 404, { ok: false, error: 'order_not_found' });
     if (!response.ok) return json(res, 503, { ok: false, error: 'center_vision_unavailable' });
-    const order = text ? JSON.parse(text) : null;
-    if (order?.publicId !== orderNumber || !Array.isArray(order.lines)) return json(res, 502, { ok: false, error: 'invalid_center_vision_response' });
-    const { publicId, status, paymentStatus, fulfillmentStatus, currencyCode, subtotal, shippingTotal, total, orderDate } = order;
-    const lines = order.lines.map(({ description, sku, quantity, unitPrice, lineTotal }) => ({ description, sku, quantity, unitPrice, lineTotal }));
-    return json(res, 200, { ok: true, order: { publicId, status, paymentStatus, fulfillmentStatus, currencyCode, subtotal, shippingTotal, total, orderDate, lines } });
+    const order = publicOrderReceipt(text ? JSON.parse(text) : null);
+    if (!order || order.publicId !== orderNumber) return json(res, 502, { ok: false, error: 'invalid_center_vision_response' });
+    return json(res, 200, { ok: true, order });
   } catch {
     return json(res, 503, { ok: false, error: 'center_vision_unavailable' });
   }

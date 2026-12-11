@@ -54,8 +54,11 @@ export function selectTrackingScope(userId) {
   return current;
 }
 
+export function trackingEntry(userId, number) {
+  return selectTrackingScope(userId).entries.find(entry => entry.number === number);
+}
 export function trackingEmail(userId, number) {
-  return selectTrackingScope(userId).entries.find((entry) => entry.number === number)?.email || '';
+  return trackingEntry(userId, number)?.email || '';
 }
 export function rememberTrackingEmail(userId, number, email) {
   if (!/^LH-ORD-\d{7,}$/.test(number) || typeof email !== 'string' || !email.trim()) return;

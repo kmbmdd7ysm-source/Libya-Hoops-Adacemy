@@ -48,7 +48,9 @@ export function normalizeOrder(order = {}) {
   const rawItems = order.items ?? order.order_items ?? order.items_snapshot;
   const items = Array.isArray(rawItems)
     ? rawItems.map((item) => {
-        const quantity = Math.max(1, Math.trunc(safeNumber(item.quantity) || 1));
+        const quantity = order.source === 'center-vision' && Number(item.quantity) > 0
+          ? Number(item.quantity)
+          : Math.max(1, Math.trunc(safeNumber(item.quantity) || 1));
         const unitPrice = Math.max(0, safeNumber(item.unitPrice ?? item.unit_price ?? item.price));
         const displayUnitPrice = Math.max(
           0,
@@ -216,6 +218,7 @@ async function lookupCenterVisionOrder(orderNumber, email) {
 
 function normalizeCentralOrder(row,email = undefined) {
   return normalizeOrder({
+    id: row.publicId,
     orderNumber: row.publicId,
     email,
     createdAt: row.orderDate,
@@ -270,18 +273,19 @@ export async function getOrderDetails({ orderNumber, userId, email }) {
   if (!number) return { state: 'not-found', order: null, error: null };
   // Center Vision is authoritative for operational order status.
   // A verified lookup must take precedence over local/cloud order snapshots.
+  let lookup;
   if (email) {
     const live = await lookupGuestOrder(number, email);
     if (live.order) return { ...live, verifiedEmail: emailKey(email) };
-    if (!userId || (live.source === 'center-vision' && live.state !== 'not-found')) return live;
+    if (!userId) return live;
+    lookup = live;
   }
   if (userId) {
     const result = await getMyOrders(userId);
-    const order =
-      result.orders.find((item) => clean(item.orderNumber).toUpperCase() === number) || null;
+    const order = result.orders.find(item => item.orderNumber === number);
     if (order) return { ...result, order };
+    if (lookup?.state === 'error') return lookup;
     return { ...result, state: 'not-found', order: null };
   }
-  if (!email) return { state: 'verification-required', order: null, error: null };
-  return lookupGuestOrder(number, email);
+  return { state: 'verification-required', order: null, error: null };
 }

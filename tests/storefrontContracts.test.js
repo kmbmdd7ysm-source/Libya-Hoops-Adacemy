@@ -79,7 +79,7 @@ it.each([['/checkout','1'],['/shop',undefined],['https://example.test',undefined
   });
 
 it('returns only public tracking fields and line totals',async()=>{
-  upstream({publicId:'LH-ORD-0000001',internalNote:'private',lines:[{sku:'LHA-TEE',quantity:1,unitPrice:10,lineTotal:10,unitCost:5}]});
+  upstream({publicId:'LH-ORD-0000001',orderDate:'2026-12-01T12:00:00Z',currencyCode:'USD',status:'CONFIRMED',paymentStatus:'UNPAID',fulfillmentStatus:'UNFULFILLED',subtotal:10,shippingTotal:0,total:10,internalNote:'private',lines:[{description:'Tee',sku:'LHA-TEE',quantity:1,unitPrice:10,lineTotal:10,unitCost:5}]});
   const res=response(); await lookup(request(null,{orderNumber:'LH-ORD-0000001',email:'demo@example.test'}),res);
   expect(res.statusCode).toBe(200);
   expect(res.body.order).not.toHaveProperty('internalNote');
