@@ -1,8 +1,32 @@
+import { eventPublicId, isEventRegistrationId } from '../src/utils/eventRegistration.js';
+import { eventReceipt } from '../server/event-registration.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
 import { SESSION, readCookie } from '../server/customer-cookie.js';
 import { storefrontEvents } from '../src/services/storefrontEvents.js';
 import { inquiryEmail } from '../server/inquiry-email.js';
 const base=(process.env.CENTER_VISION_API_BASE_URL || 'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api').replace(/\/$/,'');
+function paymentLine(item) {
+  if (item.type === 'event' || item.fulfillmentType === 'event_registration' || item.registrationId != null) {
+    const id = eventPublicId(item.eventPublicId ?? item.id);
+    if (!id || !isEventRegistrationId(item.registrationId) || item.quantity !== 1 ||
+        (item.type && item.type !== 'event') || (item.fulfillmentType && item.fulfillmentType !== 'event_registration')) return null;
+    return {id:item.id, eventPublicId:id, type:'event', fulfillmentType:'event_registration', registrationId:item.registrationId, quantity:1};
+  }
+  return {id:item.id, sku:typeof item.sku === 'string' ? canonicalVariantSku(item.sku) : undefined,
+    quantity:item.quantity, purchaseOption:item.purchaseOption?.id || item.purchaseOption};
+}
+
+async function checkScope(base, expected, token, signal) {
+  // Older clients rely on the existing central session and email checks.
+  if (expected === undefined) return 200;
+  if (expected === 'guest') return token ? 409 : 200;
+  if (!token || typeof expected !== 'string' || !expected) return 409;
+  const result = await fetch(base+'/v1/lha/customer/session',{
+    headers:{accept:'application/json',authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal,
+  });
+  if (!result.ok) return [401,403].includes(result.status) ? 409 : 503;
+  return (await result.json())?.id === expected ? 200 : 409;
+}
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='POST')return res.status(405).json({ok:false});
@@ -29,15 +53,30 @@ export default async function handler(req,res) {
     if (!Array.isArray(body.items) || !body.items.length || body.items.length > 25 ||
         body.items.some(item => !item || typeof item !== 'object' || Array.isArray(item))) return res.status(400).json({ok:false});
     path='/v1/public/store/lha/payment-session';
-    payload={idempotencyKey:body.idempotencyKey, email:body.customer?.email, items:body.items.map(item=>({
-      id:item.id,sku:typeof item.sku === 'string' ? canonicalVariantSku(item.sku) : undefined,quantity:item.quantity,purchaseOption:item.purchaseOption?.id || item.purchaseOption,
-    }))};
-  } else if(action==='event' && /^(?:LHA-EV-\d{6,8}|LHA-EVENT-EV\d{2,6})$/.test(body.id) && typeof body.email==='string' && typeof body.fullName==='string') {
-    path='/v1/public/lha/events/'+body.id+'/register';
-    payload={fullName:body.fullName,email:body.email,phone:body.phone,notes:body.notes};
+    const lines = body.items.map(paymentLine);
+    const registrations = lines.filter(line => line?.registrationId).map(line => line.registrationId);
+    if (lines.some(line => !line) || new Set(registrations).size !== registrations.length) return res.status(400).json({ok:false});
+    payload={idempotencyKey:body.idempotencyKey,email:body.customer?.email,items:lines};
+  } else if(action==='event') {
+    const id = eventPublicId(body.id);
+    const email = inquiryEmail(body.email);
+    const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+    if (!id || !email || fullName.length < 2 || fullName.length > 160 ||
+        (body.phone != null && typeof body.phone !== 'string') || (body.notes != null && typeof body.notes !== 'string')) {
+      return res.status(400).json({ok:false});
+    }
+    path='/v1/public/lha/events/'+id+'/register';
+    payload={fullName,email,phone:body.phone,notes:body.notes,locale:body.locale==='ar'?'ar':body.locale==='en'?'en':undefined};
   } else return res.status(400).json({ok:false});
   try {
-    const upstream=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...((action==='payment' || action==='event') && readCookie(req,SESSION) ? {authorization:'Bearer '+readCookie(req,SESSION)} : {})},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(12000)});
+    const signal=AbortSignal.timeout(12000);
+    const scoped = action==='payment' || action==='event';
+    const token = scoped ? readCookie(req,SESSION) : '';
+    if (scoped) {
+      const status = await checkScope(base,body.accountScope,token,signal);
+      if (status !== 200) return res.status(status).json({ok:false});
+    }
+    const upstream=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token ? {authorization:'Bearer '+token} : {})},body:JSON.stringify(payload),redirect:'error',signal});
     if(!upstream.ok)return res.status(upstream.status>=500 ? 503 : upstream.status).json({ok:false});
     const result=await upstream.json();
     if(action==='activity' && result.recorded===true)return res.status(204).end();
@@ -51,10 +90,9 @@ export default async function handler(req,res) {
       }
       return res.status(200).json({ ok: true, url: checkout.href });
     }
-    if (action === 'event' && typeof result.registrationPublicId === 'string' &&
-        /^LHA-EVR-\d{7,}$/.test(result.registrationPublicId) && ['PENDING','CONFIRMED','WAITLISTED'].includes(result.status)) {
-      const { registrationPublicId, status, price, currencyCode, orderPublicId } = result;
-      return res.status(200).json({ ok:true, registrationPublicId, status, price, currencyCode, orderPublicId });
+    if (action === 'event') {
+      const receipt = await eventReceipt(base,result,payload.email,signal);
+      if (receipt) return res.status(200).json({ok:true,...receipt});
     }
     return res.status(502).json({ok:false});
   } catch {return res.status(503).json({ok:false});}

@@ -30,6 +30,7 @@ function EventRegistrationView({slug}) {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+  const { user, loading } = useAuth();
   const { t, pick, lang } = useLanguage();
   const { format } = useCommerce();
   const { addItem } = useCart();
@@ -71,13 +72,13 @@ function EventRegistrationView({slug}) {
 
   const register = async (submitEvent) => {
     submitEvent.preventDefault();
-    if (!open || sending.current) return;
+    if (!open || loading || sending.current) return;
     sending.current = true;
     try {
       validateRegistrationInput(registration);
       setRegistrationErrors({});
       setRegistrationState({ status: 'submitting', message: '' });
-      const result = await createEventRegistration(event.centerVisionPublicId || event.id, registration);
+      const result = await createEventRegistration(event.centerVisionPublicId || event.id, registration, { accountScope:user?.id || 'guest', locale:lang });
       if (!mounted.current) return;
       if (result.status === 'WAITLISTED') {
         setRegistrationState({ status:'waitlisted', message:lang === 'ar' ? 'تسجلت في قائمة الانتظار.' : 'You are on the waiting list.' });
@@ -106,6 +107,7 @@ function EventRegistrationView({slug}) {
         href: `/events/${event.slug}`,
         quantity: 1,
         registrationId: result.registration_id,
+        eventPublicId: result.eventPublicId,
         participantName: registration.participantName || registration.customerName,
       });
       setRegistrationState({

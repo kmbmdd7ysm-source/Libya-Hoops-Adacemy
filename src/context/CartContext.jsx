@@ -14,11 +14,15 @@ import { useAuth } from './AuthContext';
 import { readScoped, writeScoped, scopeKey, createChannel } from '../services/sync/storage';
 import { cartRequiresPhysicalShipping } from '../utils/fulfillment';
 import { readCheckoutCart } from '../services/checkoutSession';
+import { normalizeEventLines, isEventRegistrationId } from '../utils/eventRegistration';
 const CartContext = createContext(null);
 function reducer(state, action) {
   switch (action.type) {
     case 'ADD': {
       const item = action.item;
+      if (item.type === 'event' && isEventRegistrationId(item.registrationId)) {
+        return normalizeEventLines([...state, {...item, updatedAt:new Date().toISOString()}]);
+      }
       if (item.type === 'training') {
         const isSamePlan = (line) => line.type === 'training' && line.id === item.id;
         const next = { ...item, quantity: 1, updatedAt: new Date().toISOString() };
@@ -93,8 +97,8 @@ export function CartProvider({ children }) {
   const channel = useRef(null);
   const unsaved = useRef(false);
   const show = useCallback((next) => {
-    current.current = next;
-    setItems(next);
+    current.current = normalizeEventLines(next);
+    setItems(current.current);
   }, []);
   useLayoutEffect(() => {
     activeScope.current = scope;
@@ -136,7 +140,7 @@ export function CartProvider({ children }) {
       const stored = !owner && !unsaved.current
         ? readScoped(STORAGE_KEYS.cart, null, current.current)
         : current.current;
-      const next = reducer(Array.isArray(stored) ? stored : current.current, action);
+      const next = normalizeEventLines(reducer(Array.isArray(stored) ? stored : current.current, action));
       unsaved.current = !writeScoped(STORAGE_KEYS.cart, owner, next);
       show(next);
       if (!owner) channel.current?.post('cart', next, { scope: 'guest' });
