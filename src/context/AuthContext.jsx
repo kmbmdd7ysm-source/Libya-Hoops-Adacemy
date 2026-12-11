@@ -30,41 +30,64 @@ async function bootstrap() {
 export function AuthProvider({ children }) {
   const [user,setUser] = useState(null);
   const [loading,setLoading] = useState(true);
+  const [sessionConfirmed, setSessionConfirmed] = useState(false);
   const [recovering,setRecovering] = useState(false);
   const sessionRevision = useRef(0);
   useLayoutEffect(() => {
     if (!loading) selectTrackingScope(user?.id);
   }, [loading, user?.id]);
+  const confirmSession = useCallback((nextUser, requiresPassword = false) => {
+    setUser(nextUser);
+    setRecovering(Boolean(requiresPassword));
+    setSessionConfirmed(true);
+  }, []);
   const refresh = useCallback(async () => {
     const revision = ++sessionRevision.current;
     const data = await customerRequest('session');
     if (sessionRevision.current === revision) {
-      setUser(sessionUser(data.user));
-      setRecovering(Boolean(data.requiresPassword));
+      confirmSession(sessionUser(data.user), data.requiresPassword);
     }
     return data;
-  },[]);
+  }, [confirmSession]);
   useEffect(() => {
     let active = true;
     const revision = ++sessionRevision.current;
     bootstrap().then(data => {
-      if (active && revision === sessionRevision.current) { setUser(sessionUser(data.user)); setRecovering(Boolean(data.requiresPassword)); }
+      if (active && revision === sessionRevision.current) {
+        confirmSession(sessionUser(data.user), data.requiresPassword);
+      }
     }).catch(()=>{ if(active && revision === sessionRevision.current)setUser(null); }).finally(()=>{ if(active)setLoading(false); });
     const sync = () => { if(document.visibilityState==='visible') refresh().catch(()=>{}); };
     document.addEventListener('visibilitychange',sync);
-    return () => { active=false; document.removeEventListener('visibilitychange',sync); };
-  },[refresh]);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [confirmSession, refresh]);
+  useEffect(() => {
+    if (loading || sessionConfirmed) return;
+    const retry = () => refresh().catch(() => {});
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [loading, sessionConfirmed, refresh]);
   const api = useMemo(() => {
     const perform = async (action, body, expectedUser) => {
       try {
         const result = await customerRequest(action,{body,userId:expectedUser});
         let next = null;
-        if (result.user) { ++sessionRevision.current; next=sessionUser(result.user); setUser(next); setRecovering(false); }
-        if (action==='logout' || action==='logout-all' || action==='delete-account') { ++sessionRevision.current; setUser(null); setRecovering(false); }
+        if (result.user) {
+          ++sessionRevision.current;
+          next = sessionUser(result.user);
+          confirmSession(next);
+        }
+        if (action === 'logout' || action === 'logout-all' || action === 'delete-account') {
+          ++sessionRevision.current;
+          confirmSession(null);
+        }
         return { data:{ ...result, session:next ? {user:next} : null }, error:null };
       } catch (error) { return {data:null,error}; }
     };
-    return { user, session:user ? {user} : null, loading, configured:true, cloudConfigured:true, recovering,
+    return { user, session:user ? {user} : null, loading, sessionConfirmed, configured:true, cloudConfigured:true, recovering,
       refresh, signIn:(email,password)=>perform('login',{email,password}),
       signUp:(email,password,metadata,returnTo)=>perform('register',{email,password,name:metadata?.display_name || metadata?.fullName,returnTo}),
       resendVerification:(email,returnTo)=>perform('resend',{email,returnTo}), reset:email=>perform('recover',{email}),
@@ -82,7 +105,7 @@ export function AuthProvider({ children }) {
       signOut:scope=>perform(scope==='global'?'logout-all':'logout',{}),
       deleteAccount:async()=>{ const r=await perform('delete-account',{},user?.id); if(r.error)throw r.error; },
     };
-  },[user,loading,recovering,refresh]);
+  }, [user, loading, sessionConfirmed, recovering, refresh, confirmSession]);
   return <C.Provider value={api}>{children}</C.Provider>;
 }
 export const useAuth = () => useContext(C);
