@@ -272,14 +272,14 @@ export async function getOrderDetails({ orderNumber, userId, email }) {
   // A verified lookup must take precedence over local/cloud order snapshots.
   if (email) {
     const live = await lookupGuestOrder(number, email);
-    if (live.source === 'center-vision' || live.order || !userId) return live;
+    if (live.order) return { ...live, verifiedEmail: emailKey(email) };
+    if (!userId || (live.source === 'center-vision' && live.state !== 'not-found')) return live;
   }
   if (userId) {
     const result = await getMyOrders(userId);
     const order =
       result.orders.find((item) => clean(item.orderNumber).toUpperCase() === number) || null;
     if (order) return { ...result, order };
-    if (email) return lookupGuestOrder(number, email);
     return { ...result, state: 'not-found', order: null };
   }
   if (!email) return { state: 'verification-required', order: null, error: null };

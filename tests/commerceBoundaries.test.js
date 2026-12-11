@@ -152,7 +152,7 @@ describe('Center Vision inquiry boundaries', () => {
   });
   it('classifies newsletter consent independently of general messages', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-      ok: true, json: async () => ({ publicId: 'INQ-0000002' }),
+      ok: true, json: async () => ({ accepted:true, publicId: 'INQ-0000002' }),
     });
     const res = response();
     await inquiryHandler({ method: 'POST', headers: {}, body: { source: 'newsletter', email: 'test@example.com', consent: 'true' } }, res);

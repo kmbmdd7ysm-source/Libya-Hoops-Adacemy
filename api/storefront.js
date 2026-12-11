@@ -15,8 +15,9 @@ export default async function handler(req,res) {
     path='/v1/public/lha/activity';payload={event:body.event};
   } else if (action === 'newsletter' && body.consent === true) {
     path='/v1/public/lha/newsletter';
-    payload={email:body.email,consent:true,locale:body.locale === 'ar'?'ar':'en'};
-  } else if (action === 'newsletter-action') {
+    payload={email:body.email.trim().toLowerCase(),consent:true,locale:body.locale === 'ar'?'ar':'en'};
+  } else if (action === 'newsletter-action' && typeof body.id === 'string' && /^INQ-\d{7,}$/.test(body.id)
+      && ['confirm','cancel'].includes(body.action) && typeof body.token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.token)) {
     path='/v1/public/lha/newsletter/action';
     payload={id:body.id,action:body.action,token:body.token};
   } else if (action === 'payment') {
@@ -37,8 +38,8 @@ export default async function handler(req,res) {
     if(!upstream.ok)return res.status(upstream.status>=500 ? 503 : upstream.status).json({ok:false});
     const result=await upstream.json();
     if(action==='activity' && result.recorded===true)return res.status(204).end();
-    if (action === 'newsletter' && result.accepted === true) return res.status(200).json({ ok:true });
-    if (action === 'newsletter-action' && ['ACTIVE','WITHDRAWN'].includes(result.state)) return res.status(200).json({ ok:true,state:result.state });
+    if (action === 'newsletter' && result.accepted === true && typeof result.publicId === 'string' && /^INQ-\d{7,}$/.test(result.publicId)) return res.status(200).json({ ok:true });
+    if (action === 'newsletter-action' && result.state === (body.action === 'confirm' ? 'ACTIVE' : 'WITHDRAWN')) return res.status(200).json({ ok:true,state:result.state });
     if (action === 'payment') {
       const checkout = new URL(result.checkoutUrl);
       const merchantOrigins = (process.env.CENTER_VISION_CHECKOUT_ORIGINS || '').split(',').map(value => value.trim());

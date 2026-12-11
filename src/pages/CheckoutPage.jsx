@@ -1,3 +1,4 @@
+import { rememberTrackingEmail } from '../services/orderVerification';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -170,8 +171,9 @@ function CheckoutFlow() {
 
   const applySavedAddress = (address) => {
     if (!address) return;
+    const nextCountry = normalizeCountryCode(address.country, '');
+    if (!nextCountry) return;
     setSelectedAddressId(address.id || '');
-    const nextCountry = normalizeCountryCode(address.country || countryCode);
     setForm((current) => ({
       ...current,
       firstName: address.first_name || current.firstName,
@@ -199,7 +201,7 @@ function CheckoutFlow() {
     listAddresses(auth.user.id)
       .then((rows) => {
         if (!active) return;
-        const list = rows || [];
+        const list = rows.filter(row => normalizeCountryCode(row.country, ''));
         setSavedAddresses(list);
         const preferred = list.find((row) => row.is_default) || list[0];
         if (preferred && !addressEdited.current) applySavedAddress(preferred);
@@ -225,7 +227,6 @@ function CheckoutFlow() {
       <Navigate
         replace
         to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`}
-        state={{ verifiedEmail: lastReceipt.email }}
       />
     );
   }
@@ -255,7 +256,6 @@ function CheckoutFlow() {
                 <div className="button-row">
                   <Link
                     to={`/order-tracking/${encodeURIComponent(orderConfirmed.number)}`}
-                    state={{ verifiedEmail: orderConfirmed.email }}
                     className="btn-primary"
                   >
                     {pick({ en: 'Track order', ar: 'تتبّع الطلب' })}
@@ -524,7 +524,8 @@ function CheckoutFlow() {
         if (!mounted.current) return;
         const first = await completeCheckoutAttempt(auth.user?.id, attempt);
         if (!mounted.current) return;
-        const receipt = { number: canonicalNumber, email: payload.customer.email, scope: auth.user?.id || 'guest' };
+        rememberTrackingEmail(auth.user?.id, canonicalNumber, payload.customer.email);
+        const receipt = { number: canonicalNumber, scope: auth.user?.id || 'guest' };
         setOrderConfirmed(receipt);
         // A refreshed receipt opens the verified tracker for the same order.
         navigate('/checkout', { replace: true, state: { receipt } });

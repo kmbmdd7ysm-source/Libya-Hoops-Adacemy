@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { selectTrackingScope } from '../services/orderVerification';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { prepareCheckoutSignIn } from '../services/checkoutSession';
 import { customerRequest } from '../services/customer';
 
@@ -31,6 +32,9 @@ export function AuthProvider({ children }) {
   const [loading,setLoading] = useState(true);
   const [recovering,setRecovering] = useState(false);
   const sessionRevision = useRef(0);
+  useLayoutEffect(() => {
+    if (!loading) selectTrackingScope(user?.id);
+  }, [loading, user?.id]);
   const refresh = useCallback(async () => {
     const revision = ++sessionRevision.current;
     const data = await customerRequest('session');

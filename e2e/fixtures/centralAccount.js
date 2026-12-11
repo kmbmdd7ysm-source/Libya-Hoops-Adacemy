@@ -35,7 +35,12 @@ export async function centralAccount(page, baseURL, { verified = true, orders = 
       return route.fulfill({json:{}});
     }
     if (action === 'profile' && body) Object.assign(user.profile,body);
-    if (action === 'addresses' && body?.op==='save') addresses=[...addresses.filter(row=>row.id!==body.id),{id:body.id,...body.value}];
+    if (action === 'addresses' && body?.op==='save') {
+      const saved={...body.value,id:body.id,is_default:body.value.is_default || addresses.length===0};
+      addresses=[...addresses.filter(row=>row.id!==body.id).map(row=>saved.is_default?{...row,is_default:false}:row),saved];
+      return route.fulfill({json:saved});
+    }
+    if (action === 'addresses' && body?.op==='default') addresses=addresses.map(row=>({...row,is_default:row.id===body.id}));
     if (action === 'addresses' && body?.op==='delete') addresses=addresses.filter(row=>row.id!==body.id);
     if (action === 'state' && body) state=body;
     return route.fulfill({json:action==='addresses'?addresses:action==='orders'?orders:action==='state'?state:user.profile});

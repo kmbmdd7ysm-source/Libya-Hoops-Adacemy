@@ -86,13 +86,14 @@ describe('address service', () => {
   it('validates before submitting and keeps the draft identity across retries',async()=>{
     await expect(saveAddress('u',{})).rejects.toMatchObject({code:'VALIDATION'});
     expect(customerRequest).not.toHaveBeenCalled();
-    customerRequest.mockResolvedValue({id:'one'});
+    customerRequest.mockResolvedValue({id:'one',...normalizeAddress(validAddress)});
     await saveAddress('u',validAddress,null,'one');
     expect(customerRequest).toHaveBeenLastCalledWith('addresses',{userId:'u',body:{op:'save',id:'one',create:true,value:normalizeAddress(validAddress)}});
     await saveAddress('u',validAddress,'one');
     expect(customerRequest.mock.lastCall[1].body.create).toBe(false);
   });
   it('sends default and delete as scoped single operations', async()=>{
+    customerRequest.mockResolvedValueOnce([{id:'a',is_default:true}]).mockResolvedValueOnce([]);
     await setDefaultAddress('u','a');
     expect(customerRequest.mock.lastCall[1]).toEqual({userId:'u',body:{op:'default',id:'a'}});
     await deleteAddress('u','a');

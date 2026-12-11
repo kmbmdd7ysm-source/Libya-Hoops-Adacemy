@@ -81,25 +81,36 @@ const writeQueue = (items) => { try { localStorage.setItem(QUEUE_KEY, JSON.strin
 
 function requireInquiryReceipt(result) {
   if (result?.provider !== 'center-vision' || result.centerVision !== 'synced' ||
-      typeof result.inquiryPublicId !== 'string' || !result.inquiryPublicId.trim()) {
+      typeof result.inquiryPublicId !== 'string' || !/^INQ-\d{7,}$/.test(result.inquiryPublicId)) {
     throw new Error('inquiry_persistence_not_confirmed');
   }
   return result;
 }
 
 let pendingReplay;
+async function replayInquiryQueue() {
+  let sent = 0;
+  for (const item of readQueue()) {
+    const { body } = item;
+    // A checkout retry needs a confirmed order, never an inquiry receipt.
+    if (body.form_type === 'order' || body.formType === 'order' || body.syncPayload != null) continue;
+    try {
+      requireInquiryReceipt(await postJson('/api/formspree', body));
+      writeQueue(readQueue().filter(queued => queued.id !== item.id));
+      sent++;
+    } catch { /* An unconfirmed message remains available for another attempt. */ }
+  }
+  return { sent, remaining: readQueue().length };
+}
 export function retryPendingFormspree() {
-  if(pendingReplay) return pendingReplay;
-  pendingReplay=(async()=>{
-    let sent=0;
-    for(const item of readQueue()){
-      try {
-        requireInquiryReceipt(await postJson('/api/formspree', item.body));
-        writeQueue(readQueue().filter(queued=>queued.id!==item.id));sent++;
-      } catch { /* Keep this message for the next connection. */ }
-    }
-    return {sent,remaining:readQueue().length};
-  })().finally(()=>{pendingReplay=null;});
+  if (pendingReplay) return pendingReplay;
+  if (!readQueue().length) return Promise.resolve({sent:0,remaining:0});
+  // A second tab rereads the queue after the first tab has recorded its receipts.
+  const locks = globalThis.navigator?.locks;
+  const work = locks?.request
+    ? locks.request('lha-inquiry-replay', replayInquiryQueue)
+    : replayInquiryQueue();
+  pendingReplay = work.finally(() => { pendingReplay = undefined; });
   return pendingReplay;
 }
 export async function sendFormspree(payload, subject = 'Libya Hoops Academy website message') {

@@ -10,7 +10,9 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function buildInquiry(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
-  const email = clean(payload.email, 240).toLowerCase();
+  if (typeof payload.email !== 'string' || payload.email.trim().length > 240 || payload.email.includes('\0')) return null;
+  if (payload.form_type === 'order' || payload.formType === 'order' || payload.syncPayload != null) return null;
+  const email = payload.email.trim().toLowerCase();
   if (!emailPattern.test(email)) return null;
   const newsletter = payload.source === 'newsletter';
   if (newsletter && payload.consent !== true && payload.consent !== 'true') return null;
@@ -65,7 +67,7 @@ export default async function handler(req, res) {
     });
     if (!upstream.ok) return res.status(upstream.status === 429 ? 429 : 502).json({ ok: false, error: 'inquiry_delivery_failed' });
     const receipt = await upstream.json();
-    if (!receipt || typeof receipt.publicId !== 'string' || !receipt.publicId.trim()) {
+    if (!receipt || (inquiry.inquiryType === 'newsletter_subscription' && receipt.accepted !== true) || typeof receipt.publicId !== 'string' || !/^INQ-\d{7,}$/.test(receipt.publicId)) {
       return res.status(502).json({ ok: false, error: 'inquiry_persistence_unconfirmed' });
     }
     return res.status(200).json({
@@ -73,7 +75,7 @@ export default async function handler(req, res) {
       provider: 'center-vision',
       centerVision: 'synced',
       inquiryPublicId: receipt.publicId,
-      inbox: receipt.inboxThreadPublicId ? 'routed' : 'pending',
+      inbox: typeof receipt.inboxThreadPublicId === 'string' && /^COMM-\d{8,}$/.test(receipt.inboxThreadPublicId) ? 'routed' : 'pending',
     });
   } catch {
     return res.status(502).json({ ok: false, error: 'inquiry_delivery_failed' });

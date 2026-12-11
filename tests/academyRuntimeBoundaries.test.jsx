@@ -59,7 +59,7 @@ it('recovers from an unrecognized stored language and rejects a non-boolean anal
   expect(cookies.analyticsAllowed).toBe(false);
 });
 it('lets a newsletter confirmation recover from a temporary outage on remount', async () => {
-  history.replaceState({}, '', '/#newsletter_action=INQ-0000001.confirm.fixture');
+  history.replaceState({}, '', '/#newsletter_action=INQ-0000001.confirm.' + 'f'.repeat(43));
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(new Response('', { status: 503 }))

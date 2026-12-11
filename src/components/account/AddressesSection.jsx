@@ -36,7 +36,7 @@ const fromDb = (a) => ({
   city: a.city || '',
   region: a.region || '',
   postalCode: a.postal_code || '',
-  country: normalizeCountryCode(a.country || 'LY'),
+  country: normalizeCountryCode(a.country, ''),
   phone: a.phone || '',
   isDefault: Boolean(a.is_default),
 });

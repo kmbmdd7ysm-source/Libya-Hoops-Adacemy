@@ -1,5 +1,6 @@
+import { trackingEmail, rememberTrackingEmail, forgetTrackingEmail } from '../services/orderVerification';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { getOrderDetails } from '../services/orders';
@@ -14,20 +15,9 @@ export default function OrderDetailPage() {
   return <OrderDetail key={JSON.stringify([auth.user?.id, orderNumber])} orderNumber={orderNumber} auth={auth} />;
 }
 
-function readVerifiedEmail(orderNumber) {
-  try {
-    return sessionStorage.getItem(`lha-order-verification:${orderNumber}`) || '';
-  } catch {
-    return '';
-  }
-}
-
 function OrderDetail({ orderNumber, auth }) {
-  const location = useLocation();
   const { pick, lang, t } = useLanguage();
-  const [initialEmail] = useState(() => location.state?.verifiedEmail ||
-    readVerifiedEmail(orderNumber) || auth.user?.email || '');
-  const [email, setEmail] = useState(initialEmail);
+  const [email, setEmail] = useState('');
   const [invalidEmail, setInvalidEmail] = useState(false);
   const editEmail = useRef(false);
   const emailInput = useRef(null);
@@ -46,29 +36,44 @@ function OrderDetail({ orderNumber, auth }) {
     }
     if (attempt !== request.current) return;
     setState(result);
-    if (result.order && address) {
-      setVerifiedEmail(address);
-      try {
-        sessionStorage.setItem(`lha-order-verification:${orderNumber}`, address);
-      } catch {
-        // Storage can be unavailable; the verified order remains usable in memory.
-      }
+    if (result.order) {
+      setVerifiedEmail(result.verifiedEmail || '');
+      if (result.verifiedEmail) rememberTrackingEmail(auth.user?.id, orderNumber, result.verifiedEmail);
+      else forgetTrackingEmail(auth.user?.id, orderNumber);
+    } else if (result.state === 'not-found') {
+      forgetTrackingEmail(auth.user?.id, orderNumber);
     }
   }, [auth.user?.id, orderNumber]);
   useEffect(() => {
-    if (!auth.loading) load(initialEmail);
+    if (!auth.loading) {
+      const address = trackingEmail(auth.user?.id, orderNumber) || auth.user?.email || '';
+      setEmail(address);
+      load(address);
+    }
     return () => { request.current += 1; };
-  }, [auth.loading, load, initialEmail]);
+  }, [auth.loading, auth.user?.id, auth.user?.email, orderNumber, load]);
+  const hasOrder = Boolean(state.order);
   useEffect(() => {
-    if (!verifiedEmail) return;
+    if (!hasOrder || (!verifiedEmail && !auth.user?.id)) return;
     let active = true;
     let pending = false;
     const refresh = async () => {
       if (pending || document.visibilityState === 'hidden') return;
       pending = true;
       try {
+        if (verifiedEmail && trackingEmail(auth.user?.id, orderNumber) !== verifiedEmail) {
+          setEmail('');
+          await load('');
+          return;
+        }
         const result = await getOrderDetails({ orderNumber, userId: auth.user?.id, email: verifiedEmail });
-        if (active && result.order) setState(result);
+        if (active && (result.order || result.state === 'not-found')) {
+          if (!result.order || !result.verifiedEmail) {
+            forgetTrackingEmail(auth.user?.id, orderNumber);
+            setVerifiedEmail('');
+          }
+          setState(result);
+        }
       } catch {
         // Keep the last verified order on screen until the next refresh.
       } finally {
@@ -76,11 +81,13 @@ function OrderDetail({ orderNumber, auth }) {
       }
     };
     const interval = setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', refresh);
       clearInterval(interval);
     };
-  }, [auth.user?.id, orderNumber, verifiedEmail]);
+  }, [auth.user?.id, orderNumber, verifiedEmail, hasOrder, load]);
   useEffect(() => {
     if (state.state === 'verification-required' && editEmail.current) {
       emailInput.current?.focus();

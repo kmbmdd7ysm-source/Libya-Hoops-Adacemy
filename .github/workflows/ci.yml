@@ -51,4 +51,4 @@ jobs:
             if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
             sleep 1
           done
-          npx playwright test e2e/central-customer.spec.js e2e/customer-state-sync.spec.js e2e/checkout-retry-scope.spec.js e2e/cod-persistence-receipt.spec.js e2e/offline-cache-policy.spec.js --project=desktop-chromium --project=mobile-chromium --workers=2
+          npx playwright test e2e/central-customer.spec.js e2e/customer-state-sync.spec.js e2e/checkout-retry-scope.spec.js e2e/cod-persistence-receipt.spec.js e2e/offline-cache-policy.spec.js e2e/verified-customer-routes.spec.js --project=desktop-chromium --project=mobile-chromium --workers=2
