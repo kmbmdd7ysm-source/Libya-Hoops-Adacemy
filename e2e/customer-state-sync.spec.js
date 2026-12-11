@@ -150,3 +150,75 @@ test('two tabs editing separate favorites converge without reloading either tab'
     );
   }
 });
+
+test('a direct product visit waits for the account and preserves the guest variant', async ({
+  context,
+  page,
+  baseURL,
+}) => {
+  const store = shopAccount(baseURL);
+  store.state().recentlyViewed.push({ id: 'p015', viewedAt: '2026-01-01T00:00:00Z' });
+  await store.connect(context, 'product');
+  const guestChoiceKey = 'lha.catalog.recent.p014:guest';
+  const previousGuestChoice = { color: 'black', size: 'L' };
+  await page.addInitScript(({ key, choice }) => localStorage.setItem(key, JSON.stringify(choice)), {
+    key: guestChoiceKey,
+    choice: previousGuestChoice,
+  });
+  let releaseSession;
+  const sessionReady = new Promise((resolve) => {
+    releaseSession = resolve;
+  });
+  await page.route(/\/api\/customer\?action=session$/, async (route) => {
+    await sessionReady;
+    await route.fallback();
+  });
+  const readChoice = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+  try {
+    await page.goto('/products/all-i-know-is-win-tee?color=white&size=XL', {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(page.locator('.favorite-product')).toBeVisible();
+    expect(await readChoice(guestChoiceKey)).toEqual(previousGuestChoice);
+  } finally {
+    releaseSession();
+  }
+  await expect
+    .poll(() => store.state().recentlyViewed.map((entry) => entry.id))
+    .toEqual(['p014', 'p015']);
+  expect(await readChoice('lha.catalog.recent.p014:user:state-test-account')).toEqual({
+    color: 'white',
+    size: 'XL',
+  });
+  expect(await readChoice(guestChoiceKey)).toEqual(previousGuestChoice);
+});
+
+test('a temporary session outage defers product history until the connection returns', async ({
+  context,
+  page,
+  baseURL,
+}) => {
+  const store = shopAccount(baseURL);
+  await store.connect(context, 'reconnect');
+  let unavailable = true;
+  await page.route(/\/api\/customer\?action=session$/, (route) =>
+    unavailable
+      ? route.fulfill({ status: 503, json: { error: 'Temporary outage' } })
+      : route.fallback(),
+  );
+  const failedSession = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/customer?action=session') && response.status() === 503,
+  );
+  await page.goto('/products/all-i-know-is-win-tee?color=white&size=XL');
+  await failedSession;
+  await expect(page.locator('.favorite-product')).toBeVisible();
+  const guestChoice = () =>
+    page.evaluate(() => localStorage.getItem('lha.catalog.recent.p014:guest'));
+  expect(await guestChoice()).toBeNull();
+  expect(store.state().recentlyViewed).toHaveLength(0);
+  unavailable = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => store.state().recentlyViewed.map((item) => item.id)).toEqual(['p014']);
+  expect(await guestChoice()).toBeNull();
+});

@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createChannel, watchGuestLists, safeRead, safeRemove, safeWrite } from '../src/services/sync/storage';
+import {
+  createChannel,
+  watchGuestLists,
+  safeRead,
+  safeRemove,
+  safeWrite,
+} from '../src/services/sync/storage';
 
 describe('defensive storage primitives', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -58,7 +64,9 @@ it('receives only guest list changes from local storage and stops when the accou
     notify('favorites:guest');
     notify(null);
     expect(receive.mock.calls).toEqual([['favorites'], ['favorites'], ['recent']]);
-  } finally { stop(); }
+  } finally {
+    stop();
+  }
   notify('recent:guest');
   expect(receive).toHaveBeenCalledTimes(3);
 });
