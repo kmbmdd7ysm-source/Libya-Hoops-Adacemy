@@ -6,10 +6,13 @@ async function dismissCookie(page) {
   if (await reject.isVisible().catch(() => false)) await reject.click();
 }
 
-async function chooseCurrency(page, currency) {
-  const selectors = page.locator('select[aria-label*="currency" i], select[aria-label*="عملة" i]');
-  await expect(selectors.first()).toBeVisible();
-  await selectors.first().selectOption(currency);
+async function openHeaderSettings(page) {
+  const menu = page.getByRole('button', { name: /open menu|فتح القائمة/i });
+  if (await menu.isVisible()) {
+    await menu.click();
+    return page.getByRole('dialog');
+  }
+  return page.getByRole('banner');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -21,21 +24,15 @@ test.beforeEach(async ({ page }) => {
 
 test('homepage, currency persistence, RTL, deep links and 404', async ({ page }) => {
   await expect(page.getByRole('heading',{level:1,name:/built to.*hoop/i})).toBeVisible();
-  await chooseCurrency(page, 'LYD');
-  await expect(page.locator('body')).toContainText('LYD');
+  const settings = await openHeaderSettings(page);
+  const currency = settings.getByRole('combobox', { name: /currency|عملة/i });
+  await currency.selectOption('LYD');
+  await expect(currency).toHaveValue('LYD');
   await page.reload();
   await dismissCookie(page);
-  await expect(
-    page
-      .locator('select')
-      .filter({ has: page.locator('option[value="LYD"]') })
-      .first(),
-  ).toHaveValue('LYD');
-
-  const languageButton = page
-    .getByRole('button', { name: /العربية|Arabic|English|الإنجليزية/i })
-    .first();
-  if (await languageButton.isVisible().catch(() => false)) await languageButton.click();
+  const restored = await openHeaderSettings(page);
+  await expect(restored.getByRole('combobox', { name: /currency|عملة/i })).toHaveValue('LYD');
+  await restored.getByRole('button', { name: 'العربية', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
   await page.goto('/products/core-logo-tee');
