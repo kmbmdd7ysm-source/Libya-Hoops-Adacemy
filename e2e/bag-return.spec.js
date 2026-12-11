@@ -176,3 +176,25 @@ test('two open product pages share favorites and comparisons without repeated br
   }
   expect(await other.evaluate(() => window.listPosts.filter(type => type !== 'recent'))).toEqual([]);
 });
+
+test('two guest tabs receive the stored lists even without channel notifications', async ({ page, context, baseURL }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'BroadcastChannel', { configurable: true, value: undefined });
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (!key.startsWith('__bc__:')) return write.call(this, key, value);
+    };
+  });
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await setup(tab, baseURL, 'en');
+    await tab.goto('/products/all-i-know-is-win-tee');
+    await expect(tab.locator('.favorite-product')).toBeVisible();
+  }
+  for (const selector of ['.favorite-product', '.compare-product']) {
+    await page.locator(selector).click();
+    await expect(other.locator(selector)).toHaveAttribute('aria-pressed', 'true');
+    await other.locator(selector).click();
+    await expect(page.locator(selector)).toHaveAttribute('aria-pressed', 'false');
+  }
+});

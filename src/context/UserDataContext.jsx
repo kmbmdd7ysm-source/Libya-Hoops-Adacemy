@@ -12,7 +12,7 @@ import { STORAGE_KEYS } from '../config';
 import { useAuth } from './AuthContext';
 import { useCart } from './CartContext';
 import { useCompare } from './CompareContext';
-import { readScoped, writeScoped, createChannel, clearUserScope } from '../services/sync/storage';
+import { readScoped, writeScoped, createChannel, watchGuestLists, clearUserScope } from '../services/sync/storage';
 import { fetchProfile, upsertProfile } from '../services/sync/cloudState';
 import { MAX_COMPARE, MAX_RECENT } from '../services/sync/protocol';
 import { sameCustomerList } from '../services/sync/customerSnapshot';
@@ -99,24 +99,34 @@ export function UserDataProvider({ children }) {
   }, [uid, auth.loading, apply, reloadProfile]);
 
   useEffect(() => {
+    function receiveGuestList(base, fallback = []) {
+      const scope = active.current;
+      if (!scope || scope.uid !== null || uid) return;
+      const isWishlist = base === STORAGE_KEYS.wishlist;
+      const field = isWishlist ? 'wishlist' : 'recentlyViewed';
+      const stored = refs(readScoped(base, null, fallback));
+      const list = isWishlist ? stored : stored.slice(0, MAX_RECENT);
+      if (sameCustomerList(field, scope.lists[field], list)) return;
+      scope.lists[field] = list;
+      if (isWishlist) setWishlist(list);
+      else setRecent(list);
+    }
+    const unwatch = !uid && watchGuestLists(
+      [STORAGE_KEYS.wishlist, STORAGE_KEYS.recentlyViewed], receiveGuestList,
+    );
     channel.current = createChannel('lha-user-data', (message) => {
       if (message.scope !== (uid || 'guest') || active.current?.uid !== uid) return;
       if (uid && message.type === 'account-committed' && !active.current.needsInitialRead) {
         active.current.sync.sync().catch(() => {});
       }
-      if (!uid && message.type === 'wishlist') {
-        const list = refs(readScoped(STORAGE_KEYS.wishlist, uid, message.payload));
-        active.current.lists.wishlist = list;
-        setWishlist(list);
-      }
-      if (!uid && message.type === 'recent') {
-        const list = refs(readScoped(STORAGE_KEYS.recentlyViewed, uid, message.payload)).slice(0, MAX_RECENT);
-        active.current.lists.recentlyViewed = list;
-        setRecent(list);
-      }
+      if (message.type === 'wishlist') receiveGuestList(STORAGE_KEYS.wishlist, message.payload);
+      if (message.type === 'recent') receiveGuestList(STORAGE_KEYS.recentlyViewed, message.payload);
       if (message.type === 'auth-signout' && uid) auth.signOut();
     });
-    return () => channel.current?.close();
+    return () => {
+      if (unwatch) unwatch();
+      channel.current?.close();
+    };
   }, [uid]);
 
   useLayoutEffect(() => {

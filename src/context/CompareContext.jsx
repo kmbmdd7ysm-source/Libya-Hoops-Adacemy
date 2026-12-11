@@ -10,7 +10,7 @@ import {
 import { captureActivity } from '../utils/analytics';
 import { useAuth } from './AuthContext';
 import { STORAGE_KEYS } from '../config';
-import { readScoped, writeScoped, createChannel } from '../services/sync/storage';
+import { readScoped, writeScoped, createChannel, watchGuestLists } from '../services/sync/storage';
 const CompareContext = createContext(null),
   MAX = 4;
 export function CompareProvider({ children }) {
@@ -36,14 +36,23 @@ export function CompareProvider({ children }) {
   }, [scope, auth.loading, show]);
   useEffect(() => {
     channel.current?.close();
-    channel.current = createChannel('lha-compare', (m) => {
-      if (scope || m.type !== 'compare' || m.scope !== 'guest') return;
-      const stored = readScoped(STORAGE_KEYS.compare, scope, m.payload);
+    function receiveGuestCompare(_base, fallback = []) {
+      if (scope) return;
+      const stored = readScoped(STORAGE_KEYS.compare, null, fallback);
       if (!Array.isArray(stored)) return;
-      received.current = stored.slice(0, MAX);
-      show(received.current);
+      const next = stored.slice(0, MAX);
+      if (next.length === current.current.length && next.every((value, i) => value === current.current[i])) return;
+      received.current = next;
+      show(next);
+    }
+    const unwatch = !scope && watchGuestLists([STORAGE_KEYS.compare], receiveGuestCompare);
+    channel.current = createChannel('lha-compare', (m) => {
+      if (m.type === 'compare' && m.scope === 'guest') receiveGuestCompare(STORAGE_KEYS.compare, m.payload);
     });
-    return () => channel.current?.close();
+    return () => {
+      if (unwatch) unwatch();
+      channel.current?.close();
+    };
   }, [scope, show]);
   useEffect(() => {
     if (received.current === ids) {

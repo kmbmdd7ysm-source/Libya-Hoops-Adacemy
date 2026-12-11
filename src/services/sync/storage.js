@@ -28,6 +28,19 @@ export const safeRemove = (key) => {
   }
 };
 export const scopeKey = (base, userId) => `${base}:${userId ? `user:${userId}` : GUEST}`;
+export function watchGuestLists(bases, receive) {
+  const byKey = new Map(bases.map(base => [scopeKey(base, null), base]));
+  function onStorage(event) {
+    if (event.storageArea && event.storageArea !== globalThis.localStorage) return;
+    if (event.key === null) {
+      for (const base of bases) receive(base);
+    } else if (byKey.has(event.key)) {
+      receive(byKey.get(event.key));
+    }
+  }
+  globalThis.addEventListener?.('storage', onStorage);
+  return () => globalThis.removeEventListener?.('storage', onStorage);
+}
 export const readScoped = (base, userId, fallback) => safeRead(scopeKey(base, userId), fallback);
 export const writeScoped = (base, userId, value) => safeWrite(scopeKey(base, userId), value);
 export const clearUserScope = (bases, userId) => {
