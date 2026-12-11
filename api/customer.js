@@ -1,3 +1,4 @@
+import { publicOrderReceipt } from '../server/order-receipt.js';
 import { SESSION, BINDING, ACTION, readCookie, customerCookie } from '../server/customer-cookie.js';
 
 const base = (process.env.CENTER_VISION_API_BASE_URL || 'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api').replace(/\/$/, '');
@@ -49,6 +50,13 @@ export default async function handler(req, res) {
       return res.status(upstream.status).json({ error:upstream.status===401?'Invalid credentials or expired session':upstream.status===409?'Record changed. Refresh and try again.':'Account request failed' });
     }
     const result = upstream.status === 204 ? {} : await upstream.json();
+    if (action === 'orders') {
+      const orders = Array.isArray(result) ? result.map(publicOrderReceipt) : null;
+      if (!orders || orders.some(order => !order) || new Set(orders.map(order => order.publicId)).size !== orders.length) {
+        return res.status(502).json({ error:'invalid_center_vision_response' });
+      }
+      return res.status(200).json(orders);
+    }
     if (action === 'session') return res.status(200).json({ user:result });
     if (action === 'register' && /^[A-Za-z0-9_-]{43}$/.test(result.binding || '')) cookies.push(customerCookie(BINDING,result.binding,1800));
     if (action === 'redeem' && result.requiresPassword === true) {
