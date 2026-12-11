@@ -1183,10 +1183,30 @@ body {
   padding: 10px;
   max-height: min(420px, 70vh);
 }
-.country-search-row { display: flex; align-items: center; gap: .5rem; }
-.country-search-row label { flex: 1; min-width: 0; margin: 0; }
-.country-close { width: 44px; height: 44px; display: grid; place-items: center; background: transparent; border: 0; color: inherit; }
-.country-option-end { display: inline-flex; gap: .5rem; align-items: center; }
+.country-search-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.country-search-row label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.country-close {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  color: inherit;
+}
+.country-option-end {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
 .country-combobox__search input {
   width: 100%;
   min-height: 46px;
@@ -1209,20 +1229,43 @@ body {
   padding: 11px 12px;
   cursor: pointer;
 }
-.country-combobox__list li { min-height: 44px; align-items: center; }
-.country-combobox__list li.is-active { background: #f0f0f0; color: #171717; }
-.country-combobox__list li[aria-selected='true'] { font-weight: 700; }
+.country-combobox__list li {
+  min-height: 44px;
+  align-items: center;
+}
+.country-combobox__list li.is-active {
+  background: #f0f0f0;
+  color: #171717;
+}
+.country-combobox__list li[aria-selected='true'] {
+  font-weight: 700;
+}
 .country-combobox__empty {
   padding: 20px 12px;
   text-align: center;
   color: #666;
 }
-.country-combobox__empty { display: grid; justify-items: center; gap: .35rem; }
-.country-combobox__empty button { min-height: 44px; }
-.country-combobox__list:empty { display: none; }
+.country-combobox__empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+}
+.country-combobox__empty button {
+  min-height: 44px;
+}
+.country-combobox__list:empty {
+  display: none;
+}
 @media (max-width: 640px) {
-  .country-combobox__popover { position: static; margin-block-start: 4px; box-shadow: none; max-height: none; }
-  .country-combobox__list { max-height: min(38dvh, 300px); }
+  .country-combobox__popover {
+    position: static;
+    margin-block-start: 4px;
+    box-shadow: none;
+    max-height: none;
+  }
+  .country-combobox__list {
+    max-height: min(38dvh, 300px);
+  }
 }
 
 /* ---------- Premium interaction & media refinement ---------- */
@@ -1742,17 +1785,27 @@ main,
 }
 
 /* Product photography must remain on a pure white studio surface. */
-.product-card-media, .gallery-main, .smart-img { background: #fff !important; }
+.product-card-media,
+.gallery-main,
+.smart-img {
+  background: #fff !important;
+}
 
 /* Performance stability: reserve paint geometry and keep route motion composited. */
-.route-enter { will-change: opacity, transform; }
-.hero-poster { aspect-ratio: 1940 / 1024; }
+.route-enter {
+  will-change: opacity, transform;
+}
+.hero-poster {
+  aspect-ratio: 1940 / 1024;
+}
 .product-card-img,
 .category-card-img,
 .program-card-img,
 .event-card-img,
 .training-card-img,
-.coach-card-img { display: block; }
+.coach-card-img {
+  display: block;
+}
 
 /* Mobile performance hardening: preserve the visual design while keeping the
    first paint limited to the poster and above-the-fold content. */

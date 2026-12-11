@@ -48,7 +48,9 @@ for (const lang of ['en', 'ar']) {
       await link.click();
       await expect(page.locator('.size-pill[aria-checked=true]')).toHaveText('XL');
       await page.locator('.size-head .link-btn').click();
-      await expect(page.locator('.size-table tr[aria-current=true]').getByRole('rowheader')).toHaveText('XL');
+      await expect(
+        page.locator('.size-table tr[aria-current=true]').getByRole('rowheader'),
+      ).toHaveText('XL');
       await page.keyboard.press('Escape');
       await page.goBack();
       await expect(page.locator('.shop-count')).toBeVisible();
@@ -114,7 +116,11 @@ test('search facets, favorites and compare reopen the chosen variant', async ({
   await page.locator('.favorite-product').click();
   await page.locator('.compare-product').click();
   await page.goBack();
-  if (await filterToggle.isVisible() && await filterToggle.getAttribute('aria-expanded') === 'false') await filterToggle.click();
+  if (
+    (await filterToggle.isVisible()) &&
+    (await filterToggle.getAttribute('aria-expanded')) === 'false'
+  )
+    await filterToggle.click();
   await expect(page.locator('.search-facets').getByLabel('White', { exact: true })).toBeChecked();
   await page.goto('/favorites');
   await expect(page.locator('.product-card-name').first()).toHaveAttribute(

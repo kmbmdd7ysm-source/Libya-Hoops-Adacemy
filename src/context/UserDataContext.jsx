@@ -12,7 +12,13 @@ import { STORAGE_KEYS } from '../config';
 import { useAuth } from './AuthContext';
 import { useCart } from './CartContext';
 import { useCompare } from './CompareContext';
-import { readScoped, writeScoped, createChannel, watchGuestLists, clearUserScope } from '../services/sync/storage';
+import {
+  readScoped,
+  writeScoped,
+  createChannel,
+  watchGuestLists,
+  clearUserScope,
+} from '../services/sync/storage';
 import { fetchProfile, upsertProfile } from '../services/sync/cloudState';
 import { MAX_COMPARE, MAX_RECENT } from '../services/sync/protocol';
 import { sameCustomerList } from '../services/sync/customerSnapshot';
@@ -74,8 +80,13 @@ export function UserDataProvider({ children }) {
       compare: ids(readScoped(STORAGE_KEYS.compare, uid, [])),
       recentlyViewed: refs(readScoped(STORAGE_KEYS.recentlyViewed, uid, [])),
     };
-    const scope = { uid, profileRevision: 0, profileWrites: Promise.resolve(), sync: null,
-      lists: { wishlist: local.wishlist, recentlyViewed: local.recentlyViewed } };
+    const scope = {
+      uid,
+      profileRevision: 0,
+      profileWrites: Promise.resolve(),
+      sync: null,
+      lists: { wishlist: local.wishlist, recentlyViewed: local.recentlyViewed },
+    };
     active.current = scope;
     skipRender.current = true;
     setProfile({});
@@ -111,9 +122,9 @@ export function UserDataProvider({ children }) {
       if (isWishlist) setWishlist(list);
       else setRecent(list);
     }
-    const unwatch = !uid && watchGuestLists(
-      [STORAGE_KEYS.wishlist, STORAGE_KEYS.recentlyViewed], receiveGuestList,
-    );
+    const unwatch =
+      !uid &&
+      watchGuestLists([STORAGE_KEYS.wishlist, STORAGE_KEYS.recentlyViewed], receiveGuestList);
     channel.current = createChannel('lha-user-data', (message) => {
       if (message.scope !== (uid || 'guest') || active.current?.uid !== uid) return;
       if (uid && message.type === 'account-committed' && !active.current.needsInitialRead) {

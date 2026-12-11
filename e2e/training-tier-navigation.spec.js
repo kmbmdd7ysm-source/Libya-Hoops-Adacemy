@@ -1,7 +1,6 @@
 import { configuredPayment } from './fixtures/centralPayment.js';
 import { expect, test } from '@playwright/test';
 
-
 async function dismissCookie(page) {
   const cookie = page.locator('.cookie-banner .btn-secondary').first();
   if (await cookie.isVisible()) await cookie.click();

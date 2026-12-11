@@ -1,10 +1,4 @@
-export default function PageHero({
-  title,
-  description,
-  image,
-  position,
-  children,
-}) {
+export default function PageHero({ title, description, image, position, children }) {
   if (!image) {
     return (
       <header className="container service-heading tool-mast">

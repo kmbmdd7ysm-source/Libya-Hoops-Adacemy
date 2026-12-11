@@ -6,8 +6,11 @@ const LanguageContext = createContext(null);
 
 export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState(() => {
-    try { return localStorage.getItem(STORAGE_KEYS.language) === 'ar' ? 'ar' : 'en'; }
-    catch { return 'en'; }
+    try {
+      return localStorage.getItem(STORAGE_KEYS.language) === 'ar' ? 'ar' : 'en';
+    } catch {
+      return 'en';
+    }
   });
   const setLang = useCallback((value) => setLangState(value === 'ar' ? 'ar' : 'en'), []);
   const pick = useCallback(
@@ -17,7 +20,11 @@ export function LanguageProvider({ children }) {
   );
 
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEYS.language, lang); } catch { /* Use this session’s language. */ }
+    try {
+      localStorage.setItem(STORAGE_KEYS.language, lang);
+    } catch {
+      /* Use this session’s language. */
+    }
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.body.dir = lang === 'ar' ? 'rtl' : 'ltr';

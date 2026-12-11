@@ -526,7 +526,9 @@ a.edition-plan-meta {
   }
 }
 
-.practice-details { border-top: 1px solid #c4c4bd; }
+.practice-details {
+  border-top: 1px solid #c4c4bd;
+}
 .practice-details summary,
 .event-registration details > summary {
   display: flex;
@@ -572,16 +574,37 @@ a.edition-plan-meta {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.practice-details summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.practice-details .tick-list { padding-block-end: 1.3rem; }
-.training-contact-link, .faq-answer-link { display: inline-flex; align-items: center; min-height: 44px; }
+.practice-details summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.practice-details .tick-list {
+  padding-block-end: 1.3rem;
+}
+.training-contact-link,
+.faq-answer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 
 .academy-program-card .training-card-title .training-card-link {
-  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
-  width: 100%; font: inherit; letter-spacing: inherit; text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: none;
 }
-.academy-program-card .training-card-title .training-card-link svg { flex: 0 0 auto; }
-[dir=rtl] .academy-program-card .training-card-link [data-icon=arrow] { transform: scaleX(-1); }
+.academy-program-card .training-card-title .training-card-link svg {
+  flex: 0 0 auto;
+}
+[dir='rtl'] .academy-program-card .training-card-link [data-icon='arrow'] {
+  transform: scaleX(-1);
+}
 .academy-program-card .training-card-title .training-card-link:hover bdi {
-  text-decoration: underline; text-underline-offset: .17em;
+  text-decoration: underline;
+  text-underline-offset: 0.17em;
 }

@@ -15,6 +15,7 @@
 8. **Narrow mobile overflow fixed** in editorial CSS: training duration chips now wrap inside width 320–480px rather than render off-viewport; event image aspect ratio no longer forces the card to 360px wide on a 320px screen. RTL and LTR both affected and fixed.
 
 ## Verified QA so far
+
 - Prettier for all source/components/CSS/test changes, data validation, lint, typecheck and build passed in clean sandbox.
 - 66 static pages generated instead of the previous 71; exactly five unverified event demo pages intentionally removed. No legitimate academy route was deleted.
 - Stage 7 published-event Vitest 3/3 PASS.
@@ -23,17 +24,20 @@
 - Full 32-case responsive matrix at 320/375/390/430/768/1024/1440/1920 across English/Arabic was queued for final check. **Do not claim pass unless final run returns zero failures.**
 
 ## Outstanding scope
+
 - The original staff list has zero verified biographies; staff photos/names must not be invented. Source/demo events remain unpublished until the academy provides verified schedule, registrations and authorized media.
 - Real Center Vision merchant payment processing, digital entitlements/delivery, carrier tracking and stock/return reconciliation are STILL open from Stage 6.
 - Additional visual details including actual print-quality media selection, 71-route old copy/SEO/keyboard/contrast audits, and comprehensive account/checkout QA remain for Stages 8 and 9. User explicitly demands premium simplicity down to every icon and word; this cannot be called completed until visually checked.
 - **Remaining roadmap phases after phase 7: 2 — Phase 8 Accounts, Bilingual Help and UX; Phase 9 Global Visual/A11y/SEO/Performance Release QA.** There is separately unfinished operational work from Phase 6.
 
 ## Source
+
 - Durable project master: `docs/LHA-NEXT-LEVEL-HANDOFF.md`
 - Full outstanding UI checklist: `docs/LHA-EXPERIENCE-FINAL-AUDIT.md`
 - Stage 6 commerce safety report: `docs/LHA-PHASE-6-COMMERCE-DESIGN.md`
 
 ## Final verified production release
+
 - Main release code: `44356d5e73073b37cbd6ba97d356810513f716ea`; inspector: https://vercel.com/kmbmdd7ysm-sources-projects/libyahoopsacademy/9igFuBPMqq48Bz9hTWKqYcr2R92A — **production READY**.
 - Live homepage and interior pages `/events`, `/coaches`, `/about`, `/online-training` were fetched read-only and showed the new content, local WebP hero assets and no published stale event listing.
 - Additional 320–430px EN/AR narrow responsive rerun **7/7 passed** after correcting both overflow classes. An attempted full 32-test matrix rerun after this fix could not finish due to a Vercel sandbox stop (exit 143); therefore NO blanket 32/32 claim for that last source.

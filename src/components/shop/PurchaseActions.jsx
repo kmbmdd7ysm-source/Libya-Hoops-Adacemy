@@ -33,12 +33,15 @@ export default function PurchaseActions({
       >
         {adding
           ? pick({ en: 'Adding…', ar: 'جارٍ الإضافة…' })
-          : actionLabel ?? pick({ en: 'Add to bag', ar: 'أضف للحقيبة' })}
+          : (actionLabel ?? pick({ en: 'Add to bag', ar: 'أضف للحقيبة' }))}
       </button>
       <button
         type="button"
         className={`btn-secondary block favorite-product${favorite ? ' active' : ''}`}
-        aria-label={pick({ en: favorite ? 'Remove from favorites' : 'Save to favorites', ar: favorite ? 'إزالة من المفضلة' : 'احفظ في المفضلة' })}
+        aria-label={pick({
+          en: favorite ? 'Remove from favorites' : 'Save to favorites',
+          ar: favorite ? 'إزالة من المفضلة' : 'احفظ في المفضلة',
+        })}
         aria-pressed={Boolean(favorite)}
         onClick={onFavorite}
       >

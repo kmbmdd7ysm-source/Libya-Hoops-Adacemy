@@ -189,11 +189,13 @@ export default function ProductCard({
                 compare.toggle(product.id);
               }}
               aria-pressed={compare.has(product.id)}
-              aria-label={pick(compareFull
-                ? { en: 'Comparison is full', ar: 'قائمة المقارنة ممتلئة' }
-                : compare.has(product.id)
-                  ? { en: 'Remove from compare', ar: 'إزالة من المقارنة' }
-                  : { en: 'Compare product', ar: 'قارن المنتج' })}
+              aria-label={pick(
+                compareFull
+                  ? { en: 'Comparison is full', ar: 'قائمة المقارنة ممتلئة' }
+                  : compare.has(product.id)
+                    ? { en: 'Remove from compare', ar: 'إزالة من المقارنة' }
+                    : { en: 'Compare product', ar: 'قارن المنتج' },
+              )}
             >
               <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
             </button>

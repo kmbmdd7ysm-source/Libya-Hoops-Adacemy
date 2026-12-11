@@ -20,15 +20,17 @@ import { FULFILLMENT_TYPES } from '../utils/fulfillment';
 export default function EventDetailPage() {
   const { slug } = useParams();
   const { user } = useAuth();
-  return <EventRegistrationView key={JSON.stringify([slug,user?.id])} slug={slug} />;
+  return <EventRegistrationView key={JSON.stringify([slug, user?.id])} slug={slug} />;
 }
 
-function EventRegistrationView({slug}) {
+function EventRegistrationView({ slug }) {
   const mounted = useRef(true);
   const sending = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+    };
   }, []);
   const { user, loading } = useAuth();
   const { t, pick, lang } = useLanguage();
@@ -78,10 +80,17 @@ function EventRegistrationView({slug}) {
       validateRegistrationInput(registration);
       setRegistrationErrors({});
       setRegistrationState({ status: 'submitting', message: '' });
-      const result = await createEventRegistration(event.centerVisionPublicId || event.id, registration, { accountScope:user?.id || 'guest', locale:lang });
+      const result = await createEventRegistration(
+        event.centerVisionPublicId || event.id,
+        registration,
+        { accountScope: user?.id || 'guest', locale: lang },
+      );
       if (!mounted.current) return;
       if (result.status === 'WAITLISTED') {
-        setRegistrationState({ status:'waitlisted', message:lang === 'ar' ? 'تسجلت في قائمة الانتظار.' : 'You are on the waiting list.' });
+        setRegistrationState({
+          status: 'waitlisted',
+          message: lang === 'ar' ? 'تسجلت في قائمة الانتظار.' : 'You are on the waiting list.',
+        });
         return;
       }
       if (result.status === 'CONFIRMED') {
@@ -94,7 +103,12 @@ function EventRegistrationView({slug}) {
         });
         return;
       }
-      if (result.status !== 'PENDING' || result.currency !== 'USD' || !(Number(result.trusted_price)>0)) throw new Error('registration_price_unavailable');
+      if (
+        result.status !== 'PENDING' ||
+        result.currency !== 'USD' ||
+        !(Number(result.trusted_price) > 0)
+      )
+        throw new Error('registration_price_unavailable');
       addItem({
         key: cartKey('event', event.id, result.registration_id),
         type: 'event',
@@ -150,12 +164,15 @@ function EventRegistrationView({slug}) {
   const facts = [
     {
       label: t.events.date,
-      value: comingSoon ? pick({ en: 'Date to be announced', ar: 'سيتم إعلان الموعد قريباً' }) : `${formatDate(event.startDate, lang)}${event.endDate && event.endDate !== event.startDate ? ' – ' + formatDate(event.endDate, lang) : ''}`,
+      value: comingSoon
+        ? pick({ en: 'Date to be announced', ar: 'سيتم إعلان الموعد قريباً' })
+        : `${formatDate(event.startDate, lang)}${event.endDate && event.endDate !== event.startDate ? ' – ' + formatDate(event.endDate, lang) : ''}`,
     },
-    !comingSoon && (event.startTime || event.endTime) && {
-      label: t.events.time,
-      value: [event.startTime, event.endTime].filter(Boolean).join(' – '),
-    },
+    !comingSoon &&
+      (event.startTime || event.endTime) && {
+        label: t.events.time,
+        value: [event.startTime, event.endTime].filter(Boolean).join(' – '),
+      },
     event.venue && { label: t.events.location, value: pick(event.venue) },
     event.ageGroup && { label: t.events.ageGroup, value: pick(event.ageGroup) },
     event.level && { label: t.events.level, value: pick(event.level) },
@@ -168,7 +185,13 @@ function EventRegistrationView({slug}) {
       '@type': 'Event',
       name: pick(event.title),
       description: pick(event.description),
-      ...(!comingSoon && event.startDate ? {startDate: event.startDate, endDate: event.endDate || event.startDate, eventStatus:'https://schema.org/EventScheduled'} : {}),
+      ...(!comingSoon && event.startDate
+        ? {
+            startDate: event.startDate,
+            endDate: event.endDate || event.startDate,
+            eventStatus: 'https://schema.org/EventScheduled',
+          }
+        : {}),
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       location: { '@type': 'Place', name: pick(event.venue), address: pick(event.address) },
       image: `${SITE.domain}${event.coverImage}`,
@@ -177,13 +200,21 @@ function EventRegistrationView({slug}) {
         name: event.organizer ? pick(event.organizer) : SITE.name,
         url: SITE.domain,
       },
-      ...(!comingSoon && Number.isFinite(event.price) ? {offers: {
-        '@type': 'Offer',
-        price: event.price || 0,
-        priceCurrency: SITE.currency,
-        availability: open ? 'https://schema.org/InStock' : full ? 'https://schema.org/SoldOut' : 'https://schema.org/OutOfStock',
-        url: `${SITE.domain}/events/${event.slug}`,
-      }} : {}),
+      ...(!comingSoon && Number.isFinite(event.price)
+        ? {
+            offers: {
+              '@type': 'Offer',
+              price: event.price || 0,
+              priceCurrency: SITE.currency,
+              availability: open
+                ? 'https://schema.org/InStock'
+                : full
+                  ? 'https://schema.org/SoldOut'
+                  : 'https://schema.org/OutOfStock',
+              url: `${SITE.domain}/events/${event.slug}`,
+            },
+          }
+        : {}),
     },
   ];
 
@@ -232,7 +263,9 @@ function EventRegistrationView({slug}) {
 
             <div className="detail-cta">
               {comingSoon ? (
-                <span className="status-pill closed">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
+                <span className="status-pill closed">
+                  {pick({ en: 'Coming Soon', ar: 'قريباً' })}
+                </span>
               ) : ended ? (
                 <span className="status-pill ended">{t.events.ended}</span>
               ) : full ? (

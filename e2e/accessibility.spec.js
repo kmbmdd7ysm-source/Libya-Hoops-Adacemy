@@ -45,7 +45,6 @@ test('mobile menu and search results are accessible', async ({ page }) => {
   await page.getByRole('combobox').fill('tee');
   await assertAxe(page, 'search with results');
   await page.keyboard.press('Escape');
-
 });
 
 test('mobile filter groups and sort sheet are accessible', async ({ page }) => {
@@ -61,7 +60,6 @@ test('mobile filter groups and sort sheet are accessible', async ({ page }) => {
   await page.getByRole('button', { name: /close|إغلاق/i }).click();
   await page.getByRole('button', { name: /Sort By|ترتيب/i }).click();
   await assertAxe(page, 'sort sheet');
-
 });
 
 test('product options and footer are accessible', async ({ page }) => {

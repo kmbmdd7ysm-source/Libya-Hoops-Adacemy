@@ -1,4 +1,9 @@
-import { trackingEntry, trackingEmail, rememberTrackingEmail, forgetTrackingEmail } from '../services/orderVerification';
+import {
+  trackingEntry,
+  trackingEmail,
+  rememberTrackingEmail,
+  forgetTrackingEmail,
+} from '../services/orderVerification';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -13,7 +18,13 @@ export default function OrderDetailPage() {
   const { orderNumber: parameter = '' } = useParams();
   const orderNumber = parameter.trim().toUpperCase();
   const auth = useAuth();
-  return <OrderDetail key={JSON.stringify([auth.user?.id, orderNumber])} orderNumber={orderNumber} auth={auth} />;
+  return (
+    <OrderDetail
+      key={JSON.stringify([auth.user?.id, orderNumber])}
+      orderNumber={orderNumber}
+      auth={auth}
+    />
+  );
 }
 
 function OrderDetail({ orderNumber, auth }) {
@@ -26,33 +37,36 @@ function OrderDetail({ orderNumber, auth }) {
   const verifiedEmail = verification?.email || '';
   const [state, setState] = useState({ state: 'loading', order: null, error: null });
   const request = useRef(0);
-  const load = useCallback(async (address, restored = null) => {
-    const attempt = ++request.current;
-    setVerification(restored);
-    setState({ state: 'loading', order: null, error: null });
-    let result;
-    try {
-      result = await getOrderDetails({ orderNumber, userId: auth.user?.id, email: address });
-    } catch {
-      result = { state: 'error', order: null };
-    }
-    if (attempt !== request.current) return;
-    if (restored && trackingEmail(auth.user?.id, orderNumber) !== address) {
-      setVerification(null);
-      setEmail('');
-      setState({ state: 'verification-required', order: null });
-      return;
-    }
-    setState(result);
-    if (result.order) {
-      if (!result.verifiedEmail) forgetTrackingEmail(auth.user?.id, orderNumber);
-      else if (!restored) rememberTrackingEmail(auth.user?.id, orderNumber, result.verifiedEmail);
-      setVerification(result.verifiedEmail ? trackingEntry(auth.user?.id, orderNumber) : null);
-    } else if (result.state === 'not-found') {
-      setVerification(null);
-      forgetTrackingEmail(auth.user?.id, orderNumber);
-    }
-  }, [auth.user?.id, orderNumber]);
+  const load = useCallback(
+    async (address, restored = null) => {
+      const attempt = ++request.current;
+      setVerification(restored);
+      setState({ state: 'loading', order: null, error: null });
+      let result;
+      try {
+        result = await getOrderDetails({ orderNumber, userId: auth.user?.id, email: address });
+      } catch {
+        result = { state: 'error', order: null };
+      }
+      if (attempt !== request.current) return;
+      if (restored && trackingEmail(auth.user?.id, orderNumber) !== address) {
+        setVerification(null);
+        setEmail('');
+        setState({ state: 'verification-required', order: null });
+        return;
+      }
+      setState(result);
+      if (result.order) {
+        if (!result.verifiedEmail) forgetTrackingEmail(auth.user?.id, orderNumber);
+        else if (!restored) rememberTrackingEmail(auth.user?.id, orderNumber, result.verifiedEmail);
+        setVerification(result.verifiedEmail ? trackingEntry(auth.user?.id, orderNumber) : null);
+      } else if (result.state === 'not-found') {
+        setVerification(null);
+        forgetTrackingEmail(auth.user?.id, orderNumber);
+      }
+    },
+    [auth.user?.id, orderNumber],
+  );
   useEffect(() => {
     if (!auth.loading) {
       const saved = trackingEntry(auth.user?.id, orderNumber);
@@ -60,15 +74,20 @@ function OrderDetail({ orderNumber, auth }) {
       setEmail(address);
       load(address, saved);
     }
-    return () => { request.current += 1; };
+    return () => {
+      request.current += 1;
+    };
   }, [auth.loading, auth.user?.id, auth.user?.email, orderNumber, load]);
   useEffect(() => {
     if (!verification) return;
-    const expiry = setTimeout(() => {
-      forgetTrackingEmail(auth.user?.id, orderNumber);
-      setEmail('');
-      void load('');
-    }, Math.max(0, verification.expires - Date.now()));
+    const expiry = setTimeout(
+      () => {
+        forgetTrackingEmail(auth.user?.id, orderNumber);
+        setEmail('');
+        void load('');
+      },
+      Math.max(0, verification.expires - Date.now()),
+    );
     return () => clearTimeout(expiry);
   }, [verification, load, auth.user?.id, orderNumber]);
   const hasOrder = Boolean(state.order);
@@ -77,7 +96,8 @@ function OrderDetail({ orderNumber, auth }) {
     let active = true;
     let pending = false;
     const clearExpired = () => {
-      if (!verifiedEmail || trackingEmail(auth.user?.id, orderNumber) === verifiedEmail) return false;
+      if (!verifiedEmail || trackingEmail(auth.user?.id, orderNumber) === verifiedEmail)
+        return false;
       setEmail('');
       void load('');
       return true;
@@ -87,8 +107,17 @@ function OrderDetail({ orderNumber, auth }) {
       pending = true;
       const attempt = request.current;
       try {
-        const result = await getOrderDetails({ orderNumber, userId: auth.user?.id, email: verifiedEmail });
-        if (active && attempt === request.current && !clearExpired() && (result.order || result.state === 'not-found')) {
+        const result = await getOrderDetails({
+          orderNumber,
+          userId: auth.user?.id,
+          email: verifiedEmail,
+        });
+        if (
+          active &&
+          attempt === request.current &&
+          !clearExpired() &&
+          (result.order || result.state === 'not-found')
+        ) {
           if (!result.order || !result.verifiedEmail) {
             forgetTrackingEmail(auth.user?.id, orderNumber);
             setVerification(null);
@@ -132,11 +161,22 @@ function OrderDetail({ orderNumber, auth }) {
     setState({ state: 'verification-required', order: null });
   }
   const order = state.order;
-  const digitalOnly = Boolean(order?.items.length) && order.items.every(item =>
-    item.type === 'training' || item.fulfillmentType === 'digital_training' || item.type === 'digital_training'
-  );
-  const verifiedTraining = (state.source === 'cloud' || state.source === 'center-vision') &&
-    order?.items.some(item => item.type === 'training' || item.type === 'digital_training' || item.fulfillmentType === 'digital_training');
+  const digitalOnly =
+    Boolean(order?.items.length) &&
+    order.items.every(
+      (item) =>
+        item.type === 'training' ||
+        item.fulfillmentType === 'digital_training' ||
+        item.type === 'digital_training',
+    );
+  const verifiedTraining =
+    (state.source === 'cloud' || state.source === 'center-vision') &&
+    order?.items.some(
+      (item) =>
+        item.type === 'training' ||
+        item.type === 'digital_training' ||
+        item.fulfillmentType === 'digital_training',
+    );
   const payment = order ? presentOrderStatus('payment', order.paymentStatus, lang) : null;
   const status = order ? presentOrderStatus('order', order.orderStatus, lang) : null;
   const fulfillment = order
@@ -166,7 +206,8 @@ function OrderDetail({ orderNumber, auth }) {
           )}
           {state.state === 'verification-required' && (
             <form
-              className="track-form" noValidate
+              className="track-form"
+              noValidate
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!emailInput.current?.validity.valid) {
@@ -186,13 +227,24 @@ function OrderDetail({ orderNumber, auth }) {
               <label className="field">
                 <span>{pick({ en: 'Order email', ar: 'بريد الطلب' })}</span>
                 <input
-                  type="email" dir="ltr" autoComplete="email"
-                  ref={emailInput} value={email}
-                  aria-invalid={invalidEmail} aria-describedby={invalidEmail ? 'receipt-email-error' : undefined}
-                  onChange={(event) => { setEmail(event.target.value); setInvalidEmail(false); }}
+                  type="email"
+                  dir="ltr"
+                  autoComplete="email"
+                  ref={emailInput}
+                  value={email}
+                  aria-invalid={invalidEmail}
+                  aria-describedby={invalidEmail ? 'receipt-email-error' : undefined}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setInvalidEmail(false);
+                  }}
                   required
                 />
-                {invalidEmail && <span id="receipt-email-error" className="form-error" role="alert">{t.contact.invalidEmail}</span>}
+                {invalidEmail && (
+                  <span id="receipt-email-error" className="form-error" role="alert">
+                    {t.contact.invalidEmail}
+                  </span>
+                )}
               </label>
               <button className="btn-primary" type="submit">
                 {pick({ en: 'Verify Order', ar: 'التحقق من الطلب' })}
@@ -214,7 +266,10 @@ function OrderDetail({ orderNumber, auth }) {
               </p>
               <div className="receipt-recovery">
                 {state.state === 'error' && (
-                  <button className="btn-secondary" onClick={() => load(email.trim().toLowerCase(), verification)}>
+                  <button
+                    className="btn-secondary"
+                    onClick={() => load(email.trim().toLowerCase(), verification)}
+                  >
                     {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
                   </button>
                 )}
@@ -229,7 +284,9 @@ function OrderDetail({ orderNumber, auth }) {
               <div className="order-detail-head">
                 <div>
                   <p className="section-label">{pick({ en: 'Order number', ar: 'رقم الطلب' })}</p>
-                  <h2><bdi>{order.orderNumber}</bdi></h2>
+                  <h2>
+                    <bdi>{order.orderNumber}</bdi>
+                  </h2>
                   <time dateTime={order.createdAt}>
                     {new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', {
                       dateStyle: 'long',
@@ -246,7 +303,12 @@ function OrderDetail({ orderNumber, auth }) {
                 )}
               </div>
               {state.source === 'local' && order.syncState !== 'local-only' && (
-                <p className="receipt-snapshot" role="status">{pick({en:'Showing the last order update saved on this device.',ar:'هذا آخر تحديث للطلب محفوظ على جهازك.'})}</p>
+                <p className="receipt-snapshot" role="status">
+                  {pick({
+                    en: 'Showing the last order update saved on this device.',
+                    ar: 'هذا آخر تحديث للطلب محفوظ على جهازك.',
+                  })}
+                </p>
               )}
               <dl className="order-detail-status">
                 <div>
@@ -270,7 +332,9 @@ function OrderDetail({ orderNumber, auth }) {
                 {order.shipment?.trackingNumber && (
                   <div>
                     <dt>{pick({ en: 'Tracking number', ar: 'رقم تتبع الشحنة' })}</dt>
-                    <dd><bdi>{order.shipment.trackingNumber}</bdi></dd>
+                    <dd>
+                      <bdi>{order.shipment.trackingNumber}</bdi>
+                    </dd>
                   </div>
                 )}
                 <div>
@@ -284,10 +348,19 @@ function OrderDetail({ orderNumber, auth }) {
               </dl>
               {verifiedTraining && (
                 <section className="receipt-training">
-                  <h3>{pick({en:'Digital training',ar:'التدريب الرقمي'})}</h3>
-                  <p>{order.paymentStatus === 'paid' && !['cancelled','refunded'].includes(order.orderStatus)
-                    ? pick({en:'Use your order email for training access details.',ar:'راجع بريد الطلب للاطلاع على تفاصيل الوصول إلى التدريب.'})
-                    : pick({en:'Training access requires confirmed payment.',ar:'الوصول إلى التدريب يحتاج إلى دفع مؤكّد.'})}</p>
+                  <h3>{pick({ en: 'Digital training', ar: 'التدريب الرقمي' })}</h3>
+                  <p>
+                    {order.paymentStatus === 'paid' &&
+                    !['cancelled', 'refunded'].includes(order.orderStatus)
+                      ? pick({
+                          en: 'Use your order email for training access details.',
+                          ar: 'راجع بريد الطلب للاطلاع على تفاصيل الوصول إلى التدريب.',
+                        })
+                      : pick({
+                          en: 'Training access requires confirmed payment.',
+                          ar: 'الوصول إلى التدريب يحتاج إلى دفع مؤكّد.',
+                        })}
+                  </p>
                 </section>
               )}
               <h2>{pick({ en: 'Order items', ar: 'محتويات الطلب' })}</h2>
@@ -295,15 +368,22 @@ function OrderDetail({ orderNumber, auth }) {
                 {order.items.map((item, index) => (
                   <li key={`${item.id || item.sku}-${index}`}>
                     <div>
-                      <strong><bdi>{item.name}</bdi></strong>
+                      <strong>
+                        <bdi>{item.name}</bdi>
+                      </strong>
                       <OrderItemVariant item={item} />
                     </div>
                     <span>
-                      <bdi>{item.quantity} × {(item.displayUnitPrice ?? item.unitPrice).toFixed(2)}{' '}
-                      {order.displayCurrency}</bdi>
+                      <bdi>
+                        {item.quantity} × {(item.displayUnitPrice ?? item.unitPrice).toFixed(2)}{' '}
+                        {order.displayCurrency}
+                      </bdi>
                     </span>
                     <strong>
-                      <bdi>{(item.displayLineTotal ?? item.lineTotal).toFixed(2)} {order.displayCurrency}</bdi>
+                      <bdi>
+                        {(item.displayLineTotal ?? item.lineTotal).toFixed(2)}{' '}
+                        {order.displayCurrency}
+                      </bdi>
                     </strong>
                   </li>
                 ))}
@@ -312,24 +392,38 @@ function OrderDetail({ orderNumber, auth }) {
                 <div>
                   <dt>{pick({ en: 'Subtotal', ar: 'المجموع الفرعي' })}</dt>
                   <dd>
-                    <bdi>{(order.displaySubtotal ?? order.subtotal).toFixed(2)} {order.displayCurrency}</bdi>
+                    <bdi>
+                      {(order.displaySubtotal ?? order.subtotal).toFixed(2)} {order.displayCurrency}
+                    </bdi>
                   </dd>
                 </div>
-                {(!digitalOnly || order.shippingTotal > 0) && <div>
-                  <dt>{pick({ en: 'Shipping', ar: 'الشحن' })}</dt>
-                  <dd>
-                    <bdi>{(order.displayShippingTotal ?? order.shippingTotal).toFixed(2)}{' '}
-                    {order.displayCurrency}</bdi>
-                  </dd>
-                </div>}
+                {(!digitalOnly || order.shippingTotal > 0) && (
+                  <div>
+                    <dt>{pick({ en: 'Shipping', ar: 'الشحن' })}</dt>
+                    <dd>
+                      <bdi>
+                        {(order.displayShippingTotal ?? order.shippingTotal).toFixed(2)}{' '}
+                        {order.displayCurrency}
+                      </bdi>
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
                   <dd>
-                    <bdi>{(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}</bdi>
+                    <bdi>
+                      {(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}
+                    </bdi>
                   </dd>
                 </div>
               </dl>
-              <Link className="inline-link receipt-enquiry" to="/contact?type=order" state={{ orderNumber: order.orderNumber }}>{pick({en:'Ask about this order',ar:'استفسر عن هذا الطلب'})}</Link>
+              <Link
+                className="inline-link receipt-enquiry"
+                to="/contact?type=order"
+                state={{ orderNumber: order.orderNumber }}
+              >
+                {pick({ en: 'Ask about this order', ar: 'استفسر عن هذا الطلب' })}
+              </Link>
             </article>
           )}
           <Link className="link-btn" to="/order-tracking" state={{ orderNumber }}>

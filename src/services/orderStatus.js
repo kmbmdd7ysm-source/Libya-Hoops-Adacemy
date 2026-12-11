@@ -5,7 +5,11 @@ const STATUS_MAP = {
     unpaid: { category: 'warning', en: 'Unpaid', ar: 'غير مدفوع' },
     failed: { category: 'error', en: 'Payment Failed', ar: 'فشل الدفع' },
     partially_paid: { category: 'pending', en: 'Partially Paid', ar: 'مدفوع جزئياً' },
-    partially_refunded: { category: 'neutral', en: 'Partially Refunded', ar: 'تم رد جزء من المبلغ' },
+    partially_refunded: {
+      category: 'neutral',
+      en: 'Partially Refunded',
+      ar: 'تم رد جزء من المبلغ',
+    },
     refunded: { category: 'neutral', en: 'Refunded', ar: 'تم رد المبلغ' },
     cancelled: { category: 'error', en: 'Payment Cancelled', ar: 'تم إلغاء الدفع' },
   },

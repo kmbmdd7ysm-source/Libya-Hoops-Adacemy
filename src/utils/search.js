@@ -23,7 +23,10 @@ export const SEARCH_PAGES = [
     type: 'page',
     title: { en: 'On-court training', ar: 'التدريب في الملعب' },
     to: '/programs',
-    keywords: { en: ['basketball training', 'programs', 'in person'], ar: ['تدريب كرة السلة', 'البرامج', 'حضوري'] },
+    keywords: {
+      en: ['basketball training', 'programs', 'in person'],
+      ar: ['تدريب كرة السلة', 'البرامج', 'حضوري'],
+    },
   },
   {
     type: 'page',
@@ -82,11 +85,17 @@ export const normalizeSearchText = (value = '') =>
     .trim();
 
 export function searchColor(product, query, facets = []) {
-  const choices = facets.length ? product.colors.filter((c) => facets.includes(c.name.en)) : product.colors;
+  const choices = facets.length
+    ? product.colors.filter((c) => facets.includes(c.name.en))
+    : product.colors;
   const words = ` ${normalizeSearchText(query)} `;
-  return choices.find((c) => [c.key, c.name.en, c.name.ar].some(
-    (name) => words.includes(` ${normalizeSearchText(name)} `),
-  )) || (facets.length ? choices[0] : undefined);
+  return (
+    choices.find((c) =>
+      [c.key, c.name.en, c.name.ar].some((name) =>
+        words.includes(` ${normalizeSearchText(name)} `),
+      ),
+    ) || (facets.length ? choices[0] : undefined)
+  );
 }
 
 const flattenText = (...values) =>
@@ -131,7 +140,10 @@ function suggestionCandidates() {
     for (const entry of [category, ...category.subcategories]) {
       const path = entry === category ? category.slug : `${category.slug}/${entry.slug}`;
       out.push({
-        id: `category:${path}`, type: 'category', label: entry.name, to: `/shop/${path}`,
+        id: `category:${path}`,
+        type: 'category',
+        label: entry.name,
+        to: `/shop/${path}`,
         searchable: flattenText(...localizedValues(entry.name), entry.slug),
       });
     }
@@ -223,7 +235,9 @@ export function getSearchSuggestions(query, limit = 8) {
 
 const hit = (query, ...values) => {
   const text = flattenText(...values);
-  return normalizeSearchText(query).split(' ').every((term) => text.includes(term));
+  return normalizeSearchText(query)
+    .split(' ')
+    .every((term) => text.includes(term));
 };
 export function searchSite(query = '', limit = 999, filters = {}) {
   const types = filters.types || [];

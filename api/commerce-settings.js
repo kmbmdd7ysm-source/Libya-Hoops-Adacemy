@@ -3,16 +3,30 @@ const CENTER_VISION_API = (
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
 ).replace(/\/$/, '');
 
-const publicPeriods = new Set(['standard', 'monthly', 'annual', 'one-month', 'three-months', 'six-months']);
-const validPrice = value => Number.isFinite(value) && value >= 0;
+const publicPeriods = new Set([
+  'standard',
+  'monthly',
+  'annual',
+  'one-month',
+  'three-months',
+  'six-months',
+]);
+const validPrice = (value) => Number.isFinite(value) && value >= 0;
 
 function publicTrainingOffers(data) {
   if (!Array.isArray(data?.offers)) throw new Error('invalid_training_catalog');
   const seen = new Set();
-  return data.offers.map(offer => {
-    if (typeof offer?.publicId !== 'string' || !/^LHA-ONLINE-OT\d+$/.test(offer.publicId) ||
-        seen.has(offer.publicId) || offer.currency !== 'USD' || !validPrice(offer.price) ||
-        !offer.tiers || typeof offer.tiers !== 'object' || Array.isArray(offer.tiers)) {
+  return data.offers.map((offer) => {
+    if (
+      typeof offer?.publicId !== 'string' ||
+      !/^LHA-ONLINE-OT\d+$/.test(offer.publicId) ||
+      seen.has(offer.publicId) ||
+      offer.currency !== 'USD' ||
+      !validPrice(offer.price) ||
+      !offer.tiers ||
+      typeof offer.tiers !== 'object' ||
+      Array.isArray(offer.tiers)
+    ) {
       throw new Error('invalid_training_offer');
     }
     seen.add(offer.publicId);
@@ -20,7 +34,12 @@ function publicTrainingOffers(data) {
     if (!periods.length || periods.some(([, price]) => !validPrice(price))) {
       throw new Error('invalid_training_periods');
     }
-    return { publicId: offer.publicId, currency: offer.currency, price: offer.price, tiers: Object.fromEntries(periods) };
+    return {
+      publicId: offer.publicId,
+      currency: offer.currency,
+      price: offer.price,
+      tiers: Object.fromEntries(periods),
+    };
   });
 }
 
@@ -33,7 +52,9 @@ export default async function handler(req, res) {
   try {
     if (req.query?.view === 'training-offers') {
       const response = await fetch(CENTER_VISION_API + '/v1/public/lha/training-offers', {
-        redirect:'error', headers:{accept:'application/json'}, signal:AbortSignal.timeout(7000),
+        redirect: 'error',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(7000),
       });
       if (!response.ok) throw Error('training_catalog_unavailable');
       const offers = publicTrainingOffers(await response.json());
@@ -46,14 +67,25 @@ export default async function handler(req, res) {
     });
     if (!upstream.ok) throw new Error('settings_unavailable');
     const settings = await upstream.json();
-    if (settings?.currency !== 'USD' || settings.shippingCountry !== 'LY' ||
-        typeof settings.usdToLydRate !== 'number' || !Number.isFinite(settings.usdToLydRate) ||
-        settings.usdToLydRate <= 0 || settings.shippingLyd !== 20 ||
-        settings.freeShippingThresholdUsd !== 70) throw new Error('settings_invalid');
+    if (
+      settings?.currency !== 'USD' ||
+      settings.shippingCountry !== 'LY' ||
+      typeof settings.usdToLydRate !== 'number' ||
+      !Number.isFinite(settings.usdToLydRate) ||
+      settings.usdToLydRate <= 0 ||
+      settings.shippingLyd !== 20 ||
+      settings.freeShippingThresholdUsd !== 70
+    )
+      throw new Error('settings_invalid');
     if (req.query?.view === 'payment-methods') {
       const methods = Array.isArray(settings.paymentMethods) ? settings.paymentMethods : [];
-      return res.status(200).json({ methods: methods.filter(code =>
-        ['cash_on_delivery', 'libyan_card', 'international_card', 'digital_wallet'].includes(code)) });
+      return res.status(200).json({
+        methods: methods.filter((code) =>
+          ['cash_on_delivery', 'libyan_card', 'international_card', 'digital_wallet'].includes(
+            code,
+          ),
+        ),
+      });
     }
     return res.status(200).json({ ok: true, usdToLydRate: settings.usdToLydRate });
   } catch {

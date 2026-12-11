@@ -21,7 +21,7 @@
 - Automated axe serious/critical violations on home/shop/product/cart/checkout/account/help/guest-order-tracking and mobile search/menu including Arabic: **11/11 PASS**.
 - Earlier narrow CTA layout regression: **8/8 PASS** for 320/375/390/430 English/Arabic. No route introduced horizontal overflow in final tested UI.
 - Lighthouse on locally built preview: **mobile** Performance 93, Accessibility 100, Best Practices 100, SEO 100; **desktop** Performance 75, Accessibility 100, Best Practices 100, SEO 100. CLS 0 in both. Desktop performance needs more work to reach premium benchmark.
-- Legacy broad unit suite: **275/308 PASS, 33 FAIL (18 files)**. Ran *the same suite on main prior to phase-9 changes* and got exactly **275 PASS/33 FAIL**. These inherited fails are **NOT fixed** by this design relaunch and MUST NOT be represented as green; they touch commerce/address/etc. Their source, severity and backend effects require separate triage.
+- Legacy broad unit suite: **275/308 PASS, 33 FAIL (18 files)**. Ran _the same suite on main prior to phase-9 changes_ and got exactly **275 PASS/33 FAIL**. These inherited fails are **NOT fixed** by this design relaunch and MUST NOT be represented as green; they touch commerce/address/etc. Their source, severity and backend effects require separate triage.
 
 ## Explicit unfinished acceptance — do not hide or claim 100% complete
 
@@ -37,6 +37,7 @@
 Continue from `docs/LHA-NEXT-LEVEL-HANDOFF.md` and `docs/LHA-EXPERIENCE-FINAL-AUDIT.md`. The original nine-stage design roadmap reaches its **visual-relaunch implementation** at Phase 9, but real product readiness still depends on the outstanding tests and verified backends above.
 
 ## Confirmed public deployment
+
 - Main source released as `21bbcd5608bfc78b94b53b470f66bb8b93a7d022`, production deployment READY at https://vercel.com/kmbmdd7ysm-sources-projects/libyahoopsacademy/CFRcujBZvgZyw3n5rDSVEc1tXrRc
 - Official public URL https://www.libyahoopsacademy.com/ read-only smoke loaded home, shop, clothing, online training, events, account and support; new `BUILT TO HOOP.` home hero text is visible, with actual bundled media source.
 - Navigation labels for events were simplified from 'Upcoming Events' and 'الفعاليات القادمة' to neutral 'Events' and 'الفعاليات' because there is currently no verified upcoming academy event schedule. This is a copy correction, not a new event announcement.

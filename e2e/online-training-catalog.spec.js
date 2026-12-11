@@ -2,7 +2,9 @@ import { test, expect } from '@playwright/test';
 
 // The 10 existing programs are listed separately from one academy launch
 // preview and five unlicensed/unverified source-file previews.
-test('training catalogue separates available systems from draft file previews', async ({ page }) => {
+test('training catalogue separates available systems from draft file previews', async ({
+  page,
+}) => {
   await page.goto('/online-training');
   const ready = page.locator('.training-discovery');
   await expect(ready.getByRole('heading', { level: 2 })).toBeVisible();

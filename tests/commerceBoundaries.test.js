@@ -100,12 +100,10 @@ describe('COD boundaries', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
   it('accepts physical COD only after Center Vision returns a public order ID', async () => {
-    const fetch = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce({
-        ok: true,
-        text: async () => JSON.stringify({ publicId: 'LH-ORD-0000123', duplicate: false }),
-      });
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      text: async () => JSON.stringify({ publicId: 'LH-ORD-0000123', duplicate: false }),
+    });
     const res = response();
     await handler(request(), res);
     expect(res.statusCode).toBe(200);
@@ -137,30 +135,61 @@ describe('Center Vision inquiry boundaries', () => {
     const res = response();
     await inquiryHandler({ method: 'POST', headers: {}, body: contact }, res);
     expect(res.statusCode).toBe(200);
-    expect(res.body).toMatchObject({ ok: true, provider: 'center-vision', inquiryPublicId: 'INQ-0000001', inbox: 'routed' });
+    expect(res.body).toMatchObject({
+      ok: true,
+      provider: 'center-vision',
+      inquiryPublicId: 'INQ-0000001',
+      inbox: 'routed',
+    });
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, options] = fetch.mock.calls[0];
     expect(url).toMatch(/\/v1\/public\/inquiries$/);
-    expect(JSON.parse(options.body)).toMatchObject({ siteKey: 'LHA', inquiryType: 'order', email: 'test@example.com', locale: 'ar', metadata: { orderNumber: 'LH-ORD-0000001' } });
+    expect(JSON.parse(options.body)).toMatchObject({
+      siteKey: 'LHA',
+      inquiryType: 'order',
+      email: 'test@example.com',
+      locale: 'ar',
+      metadata: { orderNumber: 'LH-ORD-0000001' },
+    });
   });
   it('requires explicit newsletter consent before forwarding', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch');
     const res = response();
-    await inquiryHandler({ method: 'POST', headers: {}, body: { source: 'newsletter', email: 'test@example.com', consent: false } }, res);
+    await inquiryHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: { source: 'newsletter', email: 'test@example.com', consent: false },
+      },
+      res,
+    );
     expect(res.statusCode).toBe(400);
     expect(fetch).not.toHaveBeenCalled();
   });
   it('classifies newsletter consent independently of general messages', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-      ok: true, json: async () => ({ accepted:true, publicId: 'INQ-0000002' }),
+      ok: true,
+      json: async () => ({ accepted: true, publicId: 'INQ-0000002' }),
     });
     const res = response();
-    await inquiryHandler({ method: 'POST', headers: {}, body: { source: 'newsletter', email: 'test@example.com', consent: 'true' } }, res);
+    await inquiryHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: { source: 'newsletter', email: 'test@example.com', consent: 'true' },
+      },
+      res,
+    );
     expect(res.statusCode).toBe(200);
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ inquiryType: 'newsletter_subscription', metadata: { consent: true, category: 'newsletter' } });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+      inquiryType: 'newsletter_subscription',
+      metadata: { consent: true, category: 'newsletter' },
+    });
   });
   it('never claims success or attempts an outside destination when central persistence fails', async () => {
-    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
     const res = response();
     await inquiryHandler({ method: 'POST', headers: {}, body: contact }, res);
     expect(res.statusCode).toBe(502);
@@ -170,14 +199,19 @@ describe('Center Vision inquiry boundaries', () => {
   it('rejects excessive bodies even without Content-Length', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch');
     const res = response();
-    await inquiryHandler({ method: 'POST', headers: {}, body: { ...contact, message: 'x'.repeat(33000) } }, res);
+    await inquiryHandler(
+      { method: 'POST', headers: {}, body: { ...contact, message: 'x'.repeat(33000) } },
+      res,
+    );
     expect(res.statusCode).toBe(413);
     expect(fetch).not.toHaveBeenCalled();
   });
 });
 
 it('sends legacy sock lines using their current central SKU and stops on a final rejection', async () => {
-  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 409 }));
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(null, { status: 409 }));
   const req = request();
   const data = JSON.parse(req.body.syncPayload);
   data.items[0].sku = 'LHA-SOCK-PERF-BL-S/M';

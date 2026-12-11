@@ -38,6 +38,7 @@
 6. **Cross-device site-wide old issues** from the phase-1 audit remain independently tracked; passing focused tests is not equivalent to proving every earlier failure fixed.
 
 ## Sources / continuation
+
 - Main tracking: `docs/LHA-NEXT-LEVEL-HANDOFF.md`
 - Previous homepage: `docs/LHA-PHASE-4-HOMEPAGE.md`
 - Training and large apparel visuals: `docs/LHA-PHASE-5-TRAINING-GEAR.md`
@@ -45,6 +46,7 @@
 - Future work: maintain this document with final published code hash and deployment only **after** confirming production READY.
 
 ## Production release and final QA (confirmed)
+
 - Released code SHA `8de257d2fb6e745cc044e179078969b8ac3a0615`; production Vercel inspector: https://vercel.com/kmbmdd7ysm-sources-projects/libyahoopsacademy/BWaeV9L1vM4H7FxG2gctgxUSiWtp — state **READY**, target **production**.
 - Clean sandbox verified all nine edited files match Prettier, validated `npm run validate:data`, `validate:commerce`, `validate:media` (0 warnings/errors), `validate:seo`, ESLint, TypeScript, build (71 prerendered routes), production dependency audit (0 known vulnerabilities), Vitest 12/12, Playwright 7/7 (including English/Arabic, 390px/1440px, digital payment eligibility, checkout and order tracking).
 - Read-only live smoke confirmed https://www.libyahoopsacademy.com/, /checkout, /online-training and /order-tracking load. Public tracking copy still accurately states external live carrier tracking is not connected.

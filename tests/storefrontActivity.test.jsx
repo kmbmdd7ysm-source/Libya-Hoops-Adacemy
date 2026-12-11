@@ -36,7 +36,15 @@ it('counts distinct rapid visits, ignores repeated renders and resets when conse
     navigate = useNavigate();
     return null;
   }
-  render(<StrictMode><CookieProvider><MemoryRouter><Probe /></MemoryRouter></CookieProvider></StrictMode>);
+  render(
+    <StrictMode>
+      <CookieProvider>
+        <MemoryRouter>
+          <Probe />
+        </MemoryRouter>
+      </CookieProvider>
+    </StrictMode>,
+  );
   expect(counts).toEqual([]);
   act(() => consent.save(true));
   act(() => navigate('/shop'));
@@ -49,7 +57,15 @@ it('counts distinct rapid visits, ignores repeated renders and resets when conse
 });
 
 it('counts a product or checkout when it becomes available, once per visible identity', () => {
-  const display = (identity) => <StrictMode><CookieProvider><MemoryRouter><Probe identity={identity} /></MemoryRouter></CookieProvider></StrictMode>;
+  const display = (identity) => (
+    <StrictMode>
+      <CookieProvider>
+        <MemoryRouter>
+          <Probe identity={identity} />
+        </MemoryRouter>
+      </CookieProvider>
+    </StrictMode>
+  );
   function Probe({ identity }) {
     usePageTracking();
     useStorefrontView('view_item', identity);
@@ -66,30 +82,54 @@ it('counts a product or checkout when it becomes available, once per visible ide
 
 it('counts rapid cart additions after the change and ignores stock limits and restored seats', () => {
   let bag;
-  function Probe() { bag = useCart(); return null; }
-  render(<StrictMode><CartProvider><Probe /></CartProvider></StrictMode>);
+  function Probe() {
+    bag = useCart();
+    return null;
+  }
+  render(
+    <StrictMode>
+      <CartProvider>
+        <Probe />
+      </CartProvider>
+    </StrictMode>,
+  );
   initAnalytics(true);
-  const item={key:'product:x:red-X',id:'x',type:'product',quantity:1,maxStock:2};
-  const seat={key:'event:one',type:'event',id:'ev01',registrationId:'LHA-EVR-0000055',quantity:1};
+  const item = { key: 'product:x:red-X', id: 'x', type: 'product', quantity: 1, maxStock: 2 };
+  const seat = {
+    key: 'event:one',
+    type: 'event',
+    id: 'ev01',
+    registrationId: 'LHA-EVR-0000055',
+    quantity: 1,
+  };
   act(() => {
     bag.addItem(item);
     bag.addItem(item);
     bag.addItem(item);
     bag.addItem(seat);
-    bag.addItem({...seat,key:'event:old-key'});
+    bag.addItem({ ...seat, key: 'event:old-key' });
     bag.replaceItems([]);
   });
-  expect(counts).toEqual(['add_to_cart','add_to_cart','add_to_cart']);
+  expect(counts).toEqual(['add_to_cart', 'add_to_cart', 'add_to_cart']);
 });
 
 it('counts each successful comparison action including removal, and ignores a full or synchronized list', () => {
   let list;
-  function Probe() { list = useCompare(); return null; }
-  render(<StrictMode><CompareProvider><Probe /></CompareProvider></StrictMode>);
+  function Probe() {
+    list = useCompare();
+    return null;
+  }
+  render(
+    <StrictMode>
+      <CompareProvider>
+        <Probe />
+      </CompareProvider>
+    </StrictMode>,
+  );
   initAnalytics(true);
   act(() => {
     list.replace(['saved']);
-    for (const id of ['a','b','c','full']) list.toggle(id);
+    for (const id of ['a', 'b', 'c', 'full']) list.toggle(id);
     list.remove('missing');
     list.remove('a');
     list.toggle('b');
@@ -98,7 +138,10 @@ it('counts each successful comparison action including removal, and ignores a fu
     list.replace(['cloud']);
   });
   expect(list.ids).toEqual(['cloud']);
-  expect(counts).toEqual([...Array(3).fill('comparison_add'), ...Array(3).fill('comparison_remove')]);
+  expect(counts).toEqual([
+    ...Array(3).fill('comparison_add'),
+    ...Array(3).fill('comparison_remove'),
+  ]);
 });
 
 it('does not send a delayed change under a new grant or an unknown activity category', () => {

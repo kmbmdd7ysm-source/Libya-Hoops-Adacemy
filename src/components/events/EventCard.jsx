@@ -29,34 +29,45 @@ export default function EventCard({ event, eager = false }) {
           {comingSoon && <Badge tone="limited">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</Badge>}
           {!comingSoon && ended && <Badge tone="sold">{t.events.ended}</Badge>}
           {!comingSoon && full && <Badge tone="limited">{t.events.full}</Badge>}
-          {!comingSoon && !ended && !full && !canRegister(event) && <Badge tone="limited">{t.events.closed}</Badge>}
+          {!comingSoon && !ended && !full && !canRegister(event) && (
+            <Badge tone="limited">{t.events.closed}</Badge>
+          )}
         </div>
       </Link>
       <div className="event-card-body">
-        <span className="event-card-date">{comingSoon ? pick({ en: 'Date to be announced', ar: 'سيتم إعلان الموعد قريباً' }) : formatDate(event.startDate, lang)}</span>
+        <span className="event-card-date">
+          {comingSoon
+            ? pick({ en: 'Date to be announced', ar: 'سيتم إعلان الموعد قريباً' })
+            : formatDate(event.startDate, lang)}
+        </span>
         <Link to={to} className="event-card-title academy-card-title-link">
-          {pick(event.title)}<Icon name="arrow" size={19} />
+          {pick(event.title)}
+          <Icon name="arrow" size={19} />
         </Link>
-        {!comingSoon && <ul className="event-card-meta">
-          <li>
-            {event.startTime}
-            {event.endTime ? `–${event.endTime}` : ''}
-          </li>
-          <li>{pick(event.venue)}</li>
-          <li>{pick(event.ageGroup)}</li>
-        </ul>}
-        {!comingSoon && <div className="event-card-foot">
-          {event.price > 0 ? (
-            <Price amount={event.price} size="sm" />
-          ) : (
-            <span className="event-free">{t.events.free}</span>
-          )}
-          {!comingSoon && !ended && !full && canRegister(event) && (
-            <span className="event-spaces">
-              {event.remaining} {t.events.spacesLeft}
-            </span>
-          )}
-        </div>}
+        {!comingSoon && (
+          <ul className="event-card-meta">
+            <li>
+              {event.startTime}
+              {event.endTime ? `–${event.endTime}` : ''}
+            </li>
+            <li>{pick(event.venue)}</li>
+            <li>{pick(event.ageGroup)}</li>
+          </ul>
+        )}
+        {!comingSoon && (
+          <div className="event-card-foot">
+            {event.price > 0 ? (
+              <Price amount={event.price} size="sm" />
+            ) : (
+              <span className="event-free">{t.events.free}</span>
+            )}
+            {!comingSoon && !ended && !full && canRegister(event) && (
+              <span className="event-spaces">
+                {event.remaining} {t.events.spacesLeft}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );

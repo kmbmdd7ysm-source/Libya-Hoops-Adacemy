@@ -1,6 +1,7 @@
 # Final Pricing, Coming Soon & Online Training Update
 
 ## Completed
+
 - Own The Game collection marked Coming Soon with no visible price or purchase action.
 - Updated all requested apparel, compression, socks and backpack prices.
 - All upcoming events now show Coming Soon with no public date.
@@ -11,6 +12,7 @@
 - Added catalog pricing/availability regression tests.
 
 ## Validation
+
 - `node scripts/validate-data.mjs`: passed with 0 errors and 0 warnings.
 - `node scripts/validate-commerce.mjs`: passed.
 - Direct ES module import validation for products, training and events: passed.

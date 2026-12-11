@@ -33,7 +33,11 @@ export function CookieProvider({ children }) {
       analytics: Boolean(analytics),
       updatedAt: new Date().toISOString(),
     };
-    try {localStorage.setItem(STORAGE_KEYS.consent, JSON.stringify(value));} catch { /* Apply consent for this session if storage is restricted. */ }
+    try {
+      localStorage.setItem(STORAGE_KEYS.consent, JSON.stringify(value));
+    } catch {
+      /* Apply consent for this session if storage is restricted. */
+    }
     setConsent(value);
     setPreferencesOpen(false);
     if (!value.analytics) revokeAnalyticsConsent();

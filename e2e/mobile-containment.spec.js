@@ -44,7 +44,9 @@ async function overflowSnapshot(page) {
         if (element.matches('.home-v2-gear-tile-content')) {
           const range = document.createRange();
           range.selectNodeContents(element);
-          return [...range.getClientRects()].some(box => box.width && (box.left < -1 || box.right > viewportWidth + 1));
+          return [...range.getClientRects()].some(
+            (box) => box.width && (box.left < -1 || box.right > viewportWidth + 1),
+          );
         }
         return rect.left < -1 || rect.right > viewportWidth + 1;
       })
@@ -78,7 +80,10 @@ for (const width of widths) {
             localStorage.setItem('lha-language', language);
           }, direction);
           await page.goto(route);
-          await expect(page.locator('html')).toHaveAttribute('dir', direction === 'ar' ? 'rtl' : 'ltr');
+          await expect(page.locator('html')).toHaveAttribute(
+            'dir',
+            direction === 'ar' ? 'rtl' : 'ltr',
+          );
           await dismissCookie(page);
           await page.evaluate(() => document.fonts?.ready);
           const result = await overflowSnapshot(page);
@@ -96,35 +101,37 @@ for (const width of widths) {
 }
 
 for (const language of ['en', 'ar']) {
-  test('mobile header geometry is edge aligned and non-overlapping in '+language, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.addInitScript((value) => localStorage.setItem('lha-language', value), language);
-    await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
-    await dismissCookie(page);
-    const geometry = await page.evaluate(() => {
-      const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
-      const brand = rect('.header-inner > .brand');
-      const actions = rect('.header-actions');
-      const header = rect('.header-inner');
-      return { brand, actions, header, dir: document.documentElement.dir };
-    });
-    expect(geometry.brand.width).toBeGreaterThan(0);
-    expect(geometry.actions.width).toBeGreaterThan(0);
-    expect(
-      geometry.brand.right <= geometry.actions.left + 1 ||
-        geometry.actions.right <= geometry.brand.left + 1,
-    ).toBe(true);
-    // The approved 320px header keeps the wordmark on the physical left in both
-    // languages. The Arabic wordmark has a different inset inside the same row.
-    expect(geometry.dir).toBe(language === 'ar' ? 'rtl' : 'ltr');
-    const logoInset = geometry.brand.left - geometry.header.left;
-    const controlsInset = geometry.header.right - geometry.actions.right;
-    expect(Math.abs(logoInset - (language === 'ar' ? 19 : 12))).toBeLessThanOrEqual(1);
-    expect(Math.abs(controlsInset - 12)).toBeLessThanOrEqual(1);
-    expect(geometry.brand.right).toBeLessThanOrEqual(geometry.actions.left);
-
-  });
+  test(
+    'mobile header geometry is edge aligned and non-overlapping in ' + language,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.addInitScript((value) => localStorage.setItem('lha-language', value), language);
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
+      await dismissCookie(page);
+      const geometry = await page.evaluate(() => {
+        const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+        const brand = rect('.header-inner > .brand');
+        const actions = rect('.header-actions');
+        const header = rect('.header-inner');
+        return { brand, actions, header, dir: document.documentElement.dir };
+      });
+      expect(geometry.brand.width).toBeGreaterThan(0);
+      expect(geometry.actions.width).toBeGreaterThan(0);
+      expect(
+        geometry.brand.right <= geometry.actions.left + 1 ||
+          geometry.actions.right <= geometry.brand.left + 1,
+      ).toBe(true);
+      // The approved 320px header keeps the wordmark on the physical left in both
+      // languages. The Arabic wordmark has a different inset inside the same row.
+      expect(geometry.dir).toBe(language === 'ar' ? 'rtl' : 'ltr');
+      const logoInset = geometry.brand.left - geometry.header.left;
+      const controlsInset = geometry.header.right - geometry.actions.right;
+      expect(Math.abs(logoInset - (language === 'ar' ? 19 : 12))).toBeLessThanOrEqual(1);
+      expect(Math.abs(controlsInset - 12)).toBeLessThanOrEqual(1);
+      expect(geometry.brand.right).toBeLessThanOrEqual(geometry.actions.left);
+    },
+  );
 }
 
 test('contact page has no horizontal overflow at critical mobile widths in both languages', async ({

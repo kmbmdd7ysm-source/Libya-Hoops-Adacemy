@@ -73,7 +73,6 @@ export function convertPrice(amount, fromCurrency, toCurrency, rate) {
   return toCurrency === 'LYD' ? roundLydPrice(converted) : converted;
 }
 
-
 export function sumMoney(values, currency = commerceConfig.baseCurrency) {
   assertCurrency(currency);
   return values.reduce(

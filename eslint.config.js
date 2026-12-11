@@ -6,16 +6,16 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: [
-      'dist/**',
-      'node_modules/**',
-      'reports/**',
-      'coverage/**',
-      'scripts/generated/**',
-    ],
+    ignores: ['dist/**', 'node_modules/**', 'reports/**', 'coverage/**', 'scripts/generated/**'],
   },
   {
-    files: ['api/**/*.js', 'server/**/*.js', 'scripts/**/*.{js,mjs}', 'e2e/**/*.js', 'public/sw.js'],
+    files: [
+      'api/**/*.js',
+      'server/**/*.js',
+      'scripts/**/*.{js,mjs}',
+      'e2e/**/*.js',
+      'public/sw.js',
+    ],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

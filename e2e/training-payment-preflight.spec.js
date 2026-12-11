@@ -1,7 +1,6 @@
 import { configuredPayment } from './fixtures/centralPayment.js';
 import { expect, test } from '@playwright/test';
 
-
 const training = {
   key: 'training:bodyweight-work:default',
   type: 'training',

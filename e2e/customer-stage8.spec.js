@@ -13,7 +13,9 @@ for (const lang of locales)
       await expect(page.locator('.account-access-art img')).toHaveJSProperty('naturalWidth', 1312);
       await expect(page.locator('form.auth-form')).toBeVisible();
       await expect(page.locator('.account-access-guest-note a[href="/shop"]')).toBeVisible();
-      await expect(page.locator('form.auth-form h1')).toHaveText(lang === 'ar' ? 'إنشاء حساب' : 'Create account');
+      await expect(page.locator('form.auth-form h1')).toHaveText(
+        lang === 'ar' ? 'إنشاء حساب' : 'Create account',
+      );
       await page.goto('/help');
       await expect(page.locator('.help-featured-links a')).toHaveCount(3);
       await expect(page.locator('.help-featured-link[href="/order-tracking"]')).toBeVisible();

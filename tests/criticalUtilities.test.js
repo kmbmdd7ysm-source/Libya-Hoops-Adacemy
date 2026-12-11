@@ -6,16 +6,9 @@ import {
   getAccessibleMoneyLabel,
   sumMoney,
 } from '../src/services/money';
-import {
-  trackEvent,
-  trackPage,
-  revokeAnalyticsConsent,
-} from '../src/utils/analytics';
+import { trackEvent, trackPage, revokeAnalyticsConsent } from '../src/utils/analytics';
 import { mapError, errorText } from '../src/utils/errors';
-import {
-  isPaymentsConfigured,
-  createCheckoutSession,
-} from '../src/utils/payments';
+import { isPaymentsConfigured, createCheckoutSession } from '../src/utils/payments';
 import { onPwaEvent, promptInstall, applyPwaUpdate, isStandalone } from '../src/utils/registerPwa';
 import {
   mergeCart,
@@ -137,10 +130,13 @@ describe('privacy utilities and safe errors', () => {
     expect(errorText(new Error('unknown'), 'xx')).toBe('Something went wrong. Please try again.');
   });
 
-  it('suppresses all analytics after consent is revoked',()=>{
-    const fetcher=vi.spyOn(globalThis,'fetch');
-    revokeAnalyticsConsent();trackEvent('search_query');trackPage();
-    expect(fetcher).not.toHaveBeenCalled();fetcher.mockRestore();
+  it('suppresses all analytics after consent is revoked', () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch');
+    revokeAnalyticsConsent();
+    trackEvent('search_query');
+    trackPage();
+    expect(fetcher).not.toHaveBeenCalled();
+    fetcher.mockRestore();
   });
 });
 

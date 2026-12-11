@@ -19,32 +19,59 @@ afterEach(() => {
   delete window.PaymentRequest;
 });
 
-describe('analytics consent lifecycle',()=>{
-  beforeEach(()=>{vi.resetModules();});
-  it('counts an allowed action once without sending customer fields or a page URL',async()=>{
-    const fetcher=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(null,{status:204}));
-    const mod=await import('../src/utils/analytics');
-    mod.trackPage('/account?token=private');expect(fetcher).not.toHaveBeenCalled();
-    mod.initAnalytics(true);mod.trackEvent('search_query',{query:'private'});mod.trackEvent('search_query');
-    mod.trackEvent('unknown');expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher.mock.calls[0][1]).toMatchObject({credentials:'omit',referrerPolicy:'no-referrer',body:'{"event":"search_query"}'});
-    mod.revokeAnalyticsConsent();mod.trackPage();expect(fetcher).toHaveBeenCalledTimes(1);
+describe('analytics consent lifecycle', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+  it('counts an allowed action once without sending customer fields or a page URL', async () => {
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    const mod = await import('../src/utils/analytics');
+    mod.trackPage('/account?token=private');
+    expect(fetcher).not.toHaveBeenCalled();
+    mod.initAnalytics(true);
+    mod.trackEvent('search_query', { query: 'private' });
+    mod.trackEvent('search_query');
+    mod.trackEvent('unknown');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][1]).toMatchObject({
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      body: '{"event":"search_query"}',
+    });
+    mod.revokeAnalyticsConsent();
+    mod.trackPage();
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('central payment routing', () => {
   it('sends enabled online methods through the storefront gateway only', async () => {
-    const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ok: true, url: 'https://checkout.example.test' }));
+    const transport = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json({ ok: true, url: 'https://checkout.example.test' }));
     const { createCheckoutSession } = await import('../src/utils/payments');
-    await expect(createCheckoutSession({ cart: [] }, ['libyan_card'])).resolves.toEqual({ url: 'https://checkout.example.test' });
-    expect(transport).toHaveBeenCalledWith('/api/storefront?action=payment', expect.objectContaining({ method: 'POST' }));
+    await expect(createCheckoutSession({ cart: [] }, ['libyan_card'])).resolves.toEqual({
+      url: 'https://checkout.example.test',
+    });
+    expect(transport).toHaveBeenCalledWith(
+      '/api/storefront?action=payment',
+      expect.objectContaining({ method: 'POST' }),
+    );
   });
   it('keeps checkout closed when the merchant is unavailable', async () => {
-    const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
+    const transport = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 503 }));
     const { createCheckoutSession } = await import('../src/utils/payments');
-    await expect(createCheckoutSession({}, ['cash_on_delivery'])).rejects.toMatchObject({ code:'not_configured' });
+    await expect(createCheckoutSession({}, ['cash_on_delivery'])).rejects.toMatchObject({
+      code: 'not_configured',
+    });
     expect(transport).not.toHaveBeenCalled();
-    await expect(createCheckoutSession({}, ['libyan_card'])).rejects.toMatchObject({ code:'session_failed' });
+    await expect(createCheckoutSession({}, ['libyan_card'])).rejects.toMatchObject({
+      code: 'session_failed',
+    });
   });
 });
 

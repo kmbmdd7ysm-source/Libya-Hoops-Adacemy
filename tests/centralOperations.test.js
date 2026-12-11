@@ -17,11 +17,20 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('central order readiness', () => {
   it('requires a ready database and storage before confirming order-service health', async () => {
-    const { status, body } = await request(readiness, Response.json({
-      status: 'ready', database: 'ok', storage: { status: 'ok', driver: 'local' },
-    }));
+    const { status, body } = await request(
+      readiness,
+      Response.json({
+        status: 'ready',
+        database: 'ok',
+        storage: { status: 'ok', driver: 'local' },
+      }),
+    );
     expect(status).toBe(200);
-    expect(body).toEqual({ ok: true, orderAuthority: 'center-vision', centerVision: { status: 'ready' } });
+    expect(body).toEqual({
+      ok: true,
+      orderAuthority: 'center-vision',
+      centerVision: { status: 'ready' },
+    });
   });
 
   it.each([
@@ -40,16 +49,31 @@ describe('central order readiness', () => {
 describe('public inventory contract', () => {
   const row = { sku: 'LHA-ITEM-XL', available: 0 };
   it('exposes only the public SKU and quantity, preserving zero stock', async () => {
-    const { body, status } = await request(inventory, Response.json({
-      authority: 'center-vision', ok: false, internalId: 'fixture',
-      variants: [{ ...row, warehouse: 'fixture' }, { sku: 'LHA-ITEM-L', available: 2 }],
-    }));
+    const { body, status } = await request(
+      inventory,
+      Response.json({
+        authority: 'center-vision',
+        ok: false,
+        internalId: 'fixture',
+        variants: [
+          { ...row, warehouse: 'fixture' },
+          { sku: 'LHA-ITEM-L', available: 2 },
+        ],
+      }),
+    );
     expect(status).toBe(200);
-    expect(body).toEqual({ ok: true, authority: 'center-vision', variants: [row, { sku: 'LHA-ITEM-L', available: 2 }] });
+    expect(body).toEqual({
+      ok: true,
+      authority: 'center-vision',
+      variants: [row, { sku: 'LHA-ITEM-L', available: 2 }],
+    });
   });
 
   it('preserves the explicit disabled state', async () => {
-    const { body } = await request(inventory, Response.json({ authority: 'not-enabled', variants: [] }));
+    const { body } = await request(
+      inventory,
+      Response.json({ authority: 'not-enabled', variants: [] }),
+    );
     expect(body).toEqual({ ok: true, authority: 'not-enabled', variants: [] });
   });
 
@@ -57,8 +81,9 @@ describe('public inventory contract', () => {
     { authority: 'not-enabled', variants: [row] },
     { authority: 'center-vision', variants: [] },
     { authority: 'center-vision', variants: [row, row] },
-    ...[-1, 0.5, '2', Number.MAX_SAFE_INTEGER + 1].map(available => ({
-      authority: 'center-vision', variants: [row, { sku: 'LHA-ITEM-L', available }],
+    ...[-1, 0.5, '2', Number.MAX_SAFE_INTEGER + 1].map((available) => ({
+      authority: 'center-vision',
+      variants: [row, { sku: 'LHA-ITEM-L', available }],
     })),
     { authority: 'center-vision', variants: [{ sku: ' ', available: 1 }] },
   ])('rejects the whole inconsistent snapshot', async (snapshot) => {

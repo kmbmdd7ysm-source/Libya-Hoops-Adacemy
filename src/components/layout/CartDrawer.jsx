@@ -13,14 +13,7 @@ export default function CartDrawer() {
   const { t, lang } = useLanguage();
   const { format, countryCode } = useCommerce();
   const quote = useBagQuote();
-  const {
-    items,
-    drawerOpen,
-    closeDrawer,
-    subtotal,
-    count,
-    hasPhysical,
-  } = useCart();
+  const { items, drawerOpen, closeDrawer, subtotal, count, hasPhysical } = useCart();
   const ref = useRef(null);
   const navigate = useNavigate();
 
@@ -80,21 +73,23 @@ export default function CartDrawer() {
                   <span style={{ width: `${freeShipping.progressPercent}%` }} />
                 </div>
               </div>
-            ) : !hasPhysical && (
-              <div className="freeship-bar">
-                <p>
-                  {items.some((item) => item.type === 'training') &&
-                  items.some((item) => item.type === 'event')
-                    ? lang === 'ar'
-                      ? 'توصيل التدريب رقمياً وتأكيد تسجيل الفعالية — دون شحن مادي'
-                      : 'Digital training delivery and event registration confirmation — no physical shipping'
-                    : items.some((item) => item.type === 'event')
+            ) : (
+              !hasPhysical && (
+                <div className="freeship-bar">
+                  <p>
+                    {items.some((item) => item.type === 'training') &&
+                    items.some((item) => item.type === 'event')
                       ? lang === 'ar'
-                        ? 'تأكيد تسجيل الفعالية — دون شحن مادي'
-                        : 'Event registration confirmation — no physical shipping'
-                      : SHIPPING_MESSAGES.digitalDelivery[lang]}
-                </p>
-              </div>
+                        ? 'توصيل التدريب رقمياً وتأكيد تسجيل الفعالية — دون شحن مادي'
+                        : 'Digital training delivery and event registration confirmation — no physical shipping'
+                      : items.some((item) => item.type === 'event')
+                        ? lang === 'ar'
+                          ? 'تأكيد تسجيل الفعالية — دون شحن مادي'
+                          : 'Event registration confirmation — no physical shipping'
+                        : SHIPPING_MESSAGES.digitalDelivery[lang]}
+                  </p>
+                </div>
+              )
             )}
             <ul className="cart-drawer-items">
               {items.map((item) => (
@@ -107,7 +102,9 @@ export default function CartDrawer() {
                 <span>{t.cart.subtotal}</span>
                 <strong dir="ltr">{quote.money(quote.displaySubtotal)}</strong>
               </div>
-              <p className="cart-shipping-note">{t.cart.shipping} · <bdi>{quote.shippingLabel}</bdi></p>
+              <p className="cart-shipping-note">
+                {t.cart.shipping} · <bdi>{quote.shippingLabel}</bdi>
+              </p>
               <button
                 type="button"
                 className="btn-primary block"

@@ -58,7 +58,10 @@ for (const lang of ['ar', 'en']) {
     'address editor, account preferences, sign-out and second login ' + lang,
     async ({ page, baseURL }) => {
       await setup(page, baseURL, lang);
-      const fixture=await centralAccount(page,baseURL,{verified:false,email:'fixture@lha.example'});
+      const fixture = await centralAccount(page, baseURL, {
+        verified: false,
+        email: 'fixture@lha.example',
+      });
       await page.goto('/account?mode=signup&returnTo=%2Fcheckout');
       const auth = page.locator('.auth-form');
       await auth.locator('[autocomplete=name]').fill('QA Player');
@@ -159,7 +162,16 @@ for (const lang of ['ar', 'en']) {
     const sent = [];
     await page.route('**/api/formspree', (route) => {
       sent.push(route.request().postDataJSON());
-      return route.fulfill({ json: {ok:true,provider:'center-vision',centerVision:'synced',inquiryPublicId:'INQ-0000001',inbox:'routed',attemptId:sent.at(-1).attemptId} });
+      return route.fulfill({
+        json: {
+          ok: true,
+          provider: 'center-vision',
+          centerVision: 'synced',
+          inquiryPublicId: 'INQ-0000001',
+          inbox: 'routed',
+          attemptId: sent.at(-1).attemptId,
+        },
+      });
     });
     await page.goto('/contact?type=order');
     const form = page.locator('.contact-form');
@@ -193,14 +205,15 @@ test('newsletter errors keep email out of browser storage and a later accepted r
   await newsletter.locator('[type=email]').fill('qa@example.test');
   await newsletter.locator('[type=submit]').click();
   await expect(newsletter.locator('[type=checkbox]')).toBeFocused();
-  let accepted=false;
-  await page.route('**/api/storefront?action=newsletter', route => route.fulfill(
-    accepted ? {json:{ok:true}} : {status:503,json:{ok:false}}));
+  let accepted = false;
+  await page.route('**/api/storefront?action=newsletter', (route) =>
+    route.fulfill(accepted ? { json: { ok: true } } : { status: 503, json: { ok: false } }),
+  );
   await newsletter.locator('[type=checkbox]').check();
   await newsletter.locator('[type=submit]').click();
   await expect(newsletter.getByRole('alert')).toBeVisible();
-  expect(await page.evaluate(()=>localStorage.getItem('lha-formspree-retry-v3'))).toBeNull();
-  accepted=true;
+  expect(await page.evaluate(() => localStorage.getItem('lha-formspree-retry-v3'))).toBeNull();
+  accepted = true;
   await newsletter.locator('[type=submit]').click();
   await expect(page.locator('.newsletter-success').last()).toContainText('Check your inbox');
 });
@@ -210,11 +223,15 @@ test('recovery keeps checkout as the return destination and handles a provider r
   baseURL,
 }) => {
   await setup(page, baseURL);
-  let accept=false;
-  const requests=[];
-  await page.route('**/api/customer?action=recover',route=>{
+  let accept = false;
+  const requests = [];
+  await page.route('**/api/customer?action=recover', (route) => {
     requests.push(route.request().postDataJSON());
-    return route.fulfill(accept ? {json:{accepted:true}} : {status:429,json:{error:'Account request failed'}});
+    return route.fulfill(
+      accept
+        ? { json: { accepted: true } }
+        : { status: 429, json: { error: 'Account request failed' } },
+    );
   });
   await page.goto('/account?mode=reset&returnTo=%2Fcheckout');
   const form = page.locator('.auth-form');
@@ -225,49 +242,59 @@ test('recovery keeps checkout as the return destination and handles a provider r
   await form.locator('[type=submit]').click();
   await expect(form.locator('[role=status]')).toContainText('receive a reset link');
   expect(requests).toHaveLength(2);
-  expect(requests[1]).toEqual({email:'buyer@example.test'});
+  expect(requests[1]).toEqual({ email: 'buyer@example.test' });
   await expect(page).toHaveURL(/returnTo=%2Fcheckout/);
   await page.goto('/account?mode=reset-password');
   await expect(page.locator('main h1')).toHaveText('Request a new reset link');
 });
 
 for (const lang of ['en', 'ar']) {
-  test('tracking corrections and order enquiry preserve context ' + lang, async ({ page, baseURL }) => {
-    await setup(page, baseURL, lang, 320);
-    await page.goto('/order-tracking');
-    const form = page.locator('.track-form');
-    await form.locator('[type=submit]').click();
-    const number = form.locator('[name=orderNumber]');
-    await expect(number).toBeFocused();
-    await expect(number).toHaveAccessibleDescription(lang === 'ar' ? 'اكتب رقم طلبك.' : 'Enter your order number.');
-    await number.fill('LHA-EXAMPLE');
-    await expect(page.locator('#track-number-error')).toHaveCount(0);
-    await expect(page.locator('#track-email-error')).toBeVisible();
-    await page.locator('main a[href="/contact?type=order"]').last().click();
-    await expect(page.locator('.contact-form [name=orderNumber]')).toHaveValue('LHA-EXAMPLE');
-    await expect(page).not.toHaveURL(/LHA-EXAMPLE/);
-    const hero = page.locator('main .page-hero--media');
-    await expect(hero.locator('h1')).toBeVisible();
-    expect((await hero.locator('img').boundingBox()).width).toBeGreaterThanOrEqual(319);
-    await fitted(page);
-  });
+  test(
+    'tracking corrections and order enquiry preserve context ' + lang,
+    async ({ page, baseURL }) => {
+      await setup(page, baseURL, lang, 320);
+      await page.goto('/order-tracking');
+      const form = page.locator('.track-form');
+      await form.locator('[type=submit]').click();
+      const number = form.locator('[name=orderNumber]');
+      await expect(number).toBeFocused();
+      await expect(number).toHaveAccessibleDescription(
+        lang === 'ar' ? 'اكتب رقم طلبك.' : 'Enter your order number.',
+      );
+      await number.fill('LHA-EXAMPLE');
+      await expect(page.locator('#track-number-error')).toHaveCount(0);
+      await expect(page.locator('#track-email-error')).toBeVisible();
+      await page.locator('main a[href="/contact?type=order"]').last().click();
+      await expect(page.locator('.contact-form [name=orderNumber]')).toHaveValue('LHA-EXAMPLE');
+      await expect(page).not.toHaveURL(/LHA-EXAMPLE/);
+      const hero = page.locator('main .page-hero--media');
+      await expect(hero.locator('h1')).toBeVisible();
+      expect((await hero.locator('img').boundingBox()).width).toBeGreaterThanOrEqual(319);
+      await fitted(page);
+    },
+  );
 
-  test('comparison clear, cancel and single removal preserve focus ' + lang, async ({ page, baseURL }) => {
-    await setup(page, baseURL, lang, 390);
-    await page.addInitScript(() => localStorage.setItem('lha-compare:guest', '["p014","p015","p016"]'));
-    await page.goto('/compare');
-    const remove = page.locator('.compare-remove');
-    await expect(remove).toHaveCount(3);
-    const trigger = page.locator('.compare-head button');
-    await trigger.click();
-    await page.keyboard.press('Escape');
-    await expect(trigger).toBeFocused();
-    await expect(remove).toHaveCount(3);
-    await remove.nth(1).click();
-    await expect(remove.nth(1)).toBeFocused();
-    await trigger.click();
-    await page.getByRole('dialog').locator('.clear-list-actions .btn-primary').click();
-    await expect(remove).toHaveCount(0);
-    await expect(page.locator('main h1')).toBeFocused();
-  });
+  test(
+    'comparison clear, cancel and single removal preserve focus ' + lang,
+    async ({ page, baseURL }) => {
+      await setup(page, baseURL, lang, 390);
+      await page.addInitScript(() =>
+        localStorage.setItem('lha-compare:guest', '["p014","p015","p016"]'),
+      );
+      await page.goto('/compare');
+      const remove = page.locator('.compare-remove');
+      await expect(remove).toHaveCount(3);
+      const trigger = page.locator('.compare-head button');
+      await trigger.click();
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+      await expect(remove).toHaveCount(3);
+      await remove.nth(1).click();
+      await expect(remove.nth(1)).toBeFocused();
+      await trigger.click();
+      await page.getByRole('dialog').locator('.clear-list-actions .btn-primary').click();
+      await expect(remove).toHaveCount(0);
+      await expect(page.locator('main h1')).toBeFocused();
+    },
+  );
 }

@@ -55,7 +55,7 @@ export function selectTrackingScope(userId) {
 }
 
 export function trackingEntry(userId, number) {
-  return selectTrackingScope(userId).entries.find(entry => entry.number === number);
+  return selectTrackingScope(userId).entries.find((entry) => entry.number === number);
 }
 export function trackingEmail(userId, number) {
   return trackingEntry(userId, number)?.email || '';

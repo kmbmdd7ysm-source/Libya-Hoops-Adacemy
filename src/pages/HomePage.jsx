@@ -74,7 +74,9 @@ export default function HomePage() {
 
       <section id="home-paths" className="home-v2-paths section" aria-labelledby="home-paths-title">
         <div className="container">
-          <h2 id="home-paths-title" className="sr-only">{pick({ en: 'Training and shop', ar: 'التدريب والمتجر' })}</h2>
+          <h2 id="home-paths-title" className="sr-only">
+            {pick({ en: 'Training and shop', ar: 'التدريب والمتجر' })}
+          </h2>
           <div className="home-v2-path-grid">
             {pathways.map((path) => (
               <Link to={path.href} className="home-v2-path" key={path.id} data-path={path.id}>
@@ -103,7 +105,9 @@ export default function HomePage() {
       <section className="home-v2-gear-feature section" aria-labelledby="home-gear-feature-title">
         <div className="container">
           <div className="home-v2-gear-feature-head">
-            <h2 id="home-gear-feature-title" className="section-title">{pick({ en: 'Shop by collection', ar: 'مجموعات المتجر' })}</h2>
+            <h2 id="home-gear-feature-title" className="section-title">
+              {pick({ en: 'Shop by collection', ar: 'مجموعات المتجر' })}
+            </h2>
           </div>
           <div className="home-v2-gear-editorial">
             <Link to="/shop/clothing" className="home-v2-gear-tile home-v2-gear-tile--clothing">

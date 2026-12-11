@@ -10,6 +10,7 @@
 - Order email payload includes customer, address, products, quantities, totals, currency, payment and order number.
 
 Validation completed:
+
 - validate:data: passed, 0 errors / 0 warnings
 - validate:commerce: passed
 - validate:brand: passed
@@ -20,5 +21,6 @@ Validation completed:
 Full npm install/build/browser tests could not run in the isolated build environment because its package mirror returned 404 for `zod-validation-error-4.0.2`.
 
 Deployment requirements:
+
 - Vercel must contain `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (or server aliases `SUPABASE_URL` and `SUPABASE_ANON_KEY`).
 - The Formspree form `mqerbqvd` must remain activated and configured to deliver to the store email. The code now uses the same endpoint and direct submission path as Contact.

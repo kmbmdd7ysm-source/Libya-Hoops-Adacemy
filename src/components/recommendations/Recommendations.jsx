@@ -15,7 +15,9 @@ export default function Recommendations({ current, excludedIds = [] }) {
     recent: ids,
     wishlist: w.ids || [],
     cart: items,
-  }).filter((item) => !excludedIds.includes(item.id)).slice(0, 4);
+  })
+    .filter((item) => !excludedIds.includes(item.id))
+    .slice(0, 4);
   if (!list.length) return null;
   return (
     <section className="section section--muted">

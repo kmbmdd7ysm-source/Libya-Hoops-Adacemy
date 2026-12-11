@@ -29,9 +29,10 @@ export default function SearchPage() {
     mutate(next);
     setParams(next, { replace: true, preventScrollReset: true });
   }
-  const clearFilters = () => update((next) => {
-    for (const key of ['type', 'color', 'age']) next.delete(key);
-  });
+  const clearFilters = () =>
+    update((next) => {
+      for (const key of ['type', 'color', 'age']) next.delete(key);
+    });
   const toggle = (key, value) =>
     update((next) => {
       if (next.getAll(key).includes(value)) next.delete(key, value);
@@ -66,73 +67,91 @@ export default function SearchPage() {
             placeholder={t.search.placeholder}
             aria-label={t.search.placeholder}
           />
-          <button className="search-submit" aria-label={t.common.search}><Icon name="search" size={22} /></button>
+          <button className="search-submit" aria-label={t.common.search}>
+            <Icon name="search" size={22} />
+          </button>
         </form>
       </PageHero>
       <section className="section">
         <div className="container search-layout">
           <aside className="search-facets" data-open={filtersOpen}>
-            <button type="button" className="search-filter-toggle" ref={filterButton}
-              aria-expanded={filtersOpen} aria-controls="search-filter-body"
-              onClick={() => setFiltersOpen((value) => !value)}>
-              <Icon name="filter" size={21} />{t.common.filters}
+            <button
+              type="button"
+              className="search-filter-toggle"
+              ref={filterButton}
+              aria-expanded={filtersOpen}
+              aria-controls="search-filter-body"
+              onClick={() => setFiltersOpen((value) => !value)}
+            >
+              <Icon name="filter" size={21} />
+              {t.common.filters}
               {filterCount > 0 && <bdi>{filterCount}</bdi>}
               <Icon name={filtersOpen ? 'minus' : 'plus'} size={18} />
             </button>
             <div id="search-filter-body">
-            <div className="filter-head">
-              <strong>{lang === 'ar' ? 'تصفية النتائج' : 'Filter Results'}</strong>
+              <div className="filter-head">
+                <strong>{lang === 'ar' ? 'تصفية النتائج' : 'Filter Results'}</strong>
+                <button
+                  type="button"
+                  disabled={!types.length && !colors.length && !ages.length}
+                  onClick={clearFilters}
+                >
+                  {t.common.clearAll}
+                </button>
+              </div>
+              <Facet
+                title={lang === 'ar' ? 'القسم' : 'Category'}
+                vals={searchFacets.types}
+                active={types}
+                toggle={(v) => toggle('type', v)}
+                labels={L}
+              />
+              <Facet
+                title={lang === 'ar' ? 'العمر' : 'Age'}
+                vals={searchFacets.ages}
+                labels={{ 'All ages': pick({ en: 'All ages', ar: 'كل الأعمار' }) }}
+                active={ages}
+                toggle={(v) => toggle('age', v)}
+              />
+              <Facet
+                title={lang === 'ar' ? 'اللون' : 'Color'}
+                vals={searchFacets.colors}
+                labels={Object.fromEntries(
+                  searchFacets.colors.map((color) => [color, pick(searchColorLabels[color])]),
+                )}
+                active={colors}
+                toggle={(v) => toggle('color', v)}
+              />
               <button
                 type="button"
-                disabled={!types.length && !colors.length && !ages.length}
-                onClick={clearFilters}
+                className="search-filter-done btn-primary"
+                onClick={() => {
+                  setFiltersOpen(false);
+                  filterButton.current?.focus();
+                }}
               >
-                {t.common.clearAll}
+                {pick({ en: 'Show results', ar: 'عرض النتائج' })} <bdi>({R.total})</bdi>
               </button>
-            </div>
-            <Facet
-              title={lang === 'ar' ? 'القسم' : 'Category'}
-              vals={searchFacets.types}
-              active={types}
-              toggle={(v) => toggle('type', v)}
-              labels={L}
-            />
-            <Facet
-              title={lang === 'ar' ? 'العمر' : 'Age'}
-              vals={searchFacets.ages}
-              labels={{ 'All ages': pick({ en: 'All ages', ar: 'كل الأعمار' }) }}
-              active={ages}
-              toggle={(v) => toggle('age', v)}
-            />
-            <Facet
-              title={lang === 'ar' ? 'اللون' : 'Color'}
-              vals={searchFacets.colors}
-              labels={Object.fromEntries(
-                searchFacets.colors.map((color) => [color, pick(searchColorLabels[color])]),
-              )}
-              active={colors}
-              toggle={(v) => toggle('color', v)}
-            />
-            <button type="button" className="search-filter-done btn-primary" onClick={() => {
-              setFiltersOpen(false);
-              filterButton.current?.focus();
-            }}>{pick({ en: 'Show results', ar: 'عرض النتائج' })} <bdi>({R.total})</bdi></button>
             </div>
           </aside>
           <div className="search-result-column">
             {!query.trim() && !types.length && !colors.length && !ages.length ? (
               <EmptyState icon="search" message={t.search.typeToSearch} />
             ) : R.total === 0 ? (
-              <EmptyState icon="search" message={t.search.noResults} action={{
-                label: filterCount
-                  ? pick({ en: 'Clear filters', ar: 'مسح الفلاتر' })
-                  : pick({ en: 'Try another search', ar: 'جرّب بحث ثاني' }),
-                onClick: () => {
-                  if (filterCount) clearFilters();
-                  searchInput.current?.focus();
-                  if (!filterCount) searchInput.current?.select();
-                },
-              }} />
+              <EmptyState
+                icon="search"
+                message={t.search.noResults}
+                action={{
+                  label: filterCount
+                    ? pick({ en: 'Clear filters', ar: 'مسح الفلاتر' })
+                    : pick({ en: 'Try another search', ar: 'جرّب بحث ثاني' }),
+                  onClick: () => {
+                    if (filterCount) clearFilters();
+                    searchInput.current?.focus();
+                    if (!filterCount) searchInput.current?.select();
+                  },
+                }}
+              />
             ) : (
               <div className="search-results">
                 <p className="shop-count" role="status">

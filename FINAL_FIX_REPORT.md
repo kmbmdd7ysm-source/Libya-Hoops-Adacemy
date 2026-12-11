@@ -1,6 +1,7 @@
 # Final Fix Report
 
 Implemented:
+
 - Replaced Samsung Pay artwork with a transparent-background logo asset.
 - Strengthened order notification delivery to Formspree with direct delivery first and a same-origin API fallback.
 - Added Own The Game Zip Hoodie and Own The Game Crewneck, each with black, light grey, and cream variants.
@@ -10,6 +11,7 @@ Implemented:
 - Added focused regression tests for catalogue variants, category placement, unique IDs/slugs, and geo-preference detection.
 
 Validation completed:
+
 - validate:data: passed
 - validate:media: passed
 - validate:commerce: passed

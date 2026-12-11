@@ -91,14 +91,23 @@ export default function ContactPage() {
       setStatus(receipt.queued ? 'queued' : 'success');
     } catch {
       setStatus('error');
-    } finally { submitting.current = false; }
+    } finally {
+      submitting.current = false;
+    }
   };
 
   return (
     <>
       <Seo title={t.contact.title} description={t.contact.sub} path="/contact" />
-      <PageHero title={t.contact.title} image="/images/training/basketball-iq.webp" position="center 45%"
-        description={pick({ en: 'Ask us about an order, a training program or the academy.', ar: 'راسلنا بخصوص طلبك، برنامج تدريب، أو الأكاديمية.' })} />
+      <PageHero
+        title={t.contact.title}
+        image="/images/training/basketball-iq.webp"
+        position="center 45%"
+        description={pick({
+          en: 'Ask us about an order, a training program or the academy.',
+          ar: 'راسلنا بخصوص طلبك، برنامج تدريب، أو الأكاديمية.',
+        })}
+      />
       <div className="container">
         <Breadcrumbs items={[{ label: t.contact.title }]} />
       </div>
@@ -214,13 +223,19 @@ export default function ContactPage() {
                     <select value={form.program} onChange={set('program')}>
                       <option value="">{t.contact.select}</option>
                       <optgroup label={t.nav.onlineTraining}>
-                        {onlineTraining.filter((p) => p.available !== false).map((p) => (
-                          <option key={p.id} value={'online/' + p.slug}>{pick(p.title)}</option>
-                        ))}
+                        {onlineTraining
+                          .filter((p) => p.available !== false)
+                          .map((p) => (
+                            <option key={p.id} value={'online/' + p.slug}>
+                              {pick(p.title)}
+                            </option>
+                          ))}
                       </optgroup>
                       <optgroup label={t.nav.programs}>
                         {enabledPrograms().map((p) => (
-                          <option key={p.id} value={p.slug}>{pick(p.name)}</option>
+                          <option key={p.id} value={p.slug}>
+                            {pick(p.name)}
+                          </option>
                         ))}
                       </optgroup>
                     </select>
@@ -242,7 +257,12 @@ export default function ContactPage() {
                 {form.inquiryType === 'order' && (
                   <label className="field">
                     <span>{t.contact.orderNumber}</span>
-                    <input name="orderNumber" dir="ltr" value={form.orderNumber} onChange={set('orderNumber')} />
+                    <input
+                      name="orderNumber"
+                      dir="ltr"
+                      value={form.orderNumber}
+                      onChange={set('orderNumber')}
+                    />
                   </label>
                 )}
 
@@ -293,7 +313,10 @@ export default function ContactPage() {
                 </label>
                 {errors.consent && (
                   <span id="contact-consent-error" className="form-error">
-                    {pick({ en: 'Confirm consent to send your message.', ar: 'أكّد موافقتك باش تبعث الرسالة.' })}
+                    {pick({
+                      en: 'Confirm consent to send your message.',
+                      ar: 'أكّد موافقتك باش تبعث الرسالة.',
+                    })}
                   </span>
                 )}
 

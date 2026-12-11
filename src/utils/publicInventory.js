@@ -8,8 +8,15 @@ export function publicInventory(data) {
   const seen = new Set();
   const variants = [];
   for (const row of data.variants) {
-    if (typeof row?.sku !== 'string' || !row.sku || row.sku !== row.sku.trim() ||
-        seen.has(row.sku) || !Number.isSafeInteger(row.available) || row.available < 0) return null;
+    if (
+      typeof row?.sku !== 'string' ||
+      !row.sku ||
+      row.sku !== row.sku.trim() ||
+      seen.has(row.sku) ||
+      !Number.isSafeInteger(row.available) ||
+      row.available < 0
+    )
+      return null;
     seen.add(row.sku);
     variants.push({ sku: row.sku, available: row.available });
   }

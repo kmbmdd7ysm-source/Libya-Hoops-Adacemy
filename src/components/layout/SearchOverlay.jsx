@@ -1,7 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { getSearchSuggestions, POPULAR_SEARCHES, searchColor, searchSite } from '../../utils/search';
+import {
+  getSearchSuggestions,
+  POPULAR_SEARCHES,
+  searchColor,
+  searchSite,
+} from '../../utils/search';
 import { trackEvent } from '../../utils/analytics';
 import SmartImage from '../common/SmartImage';
 import { isUpcoming, productLink } from '../../utils/catalog';
@@ -57,7 +62,12 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
 
   const activate = (item) => {
     trackEvent('search_suggestion_click', { type: item.type });
-    navigate(item.type === 'product' ? productLink(item.item, searchColor(item.item, query)?.key) : item.to, { replace });
+    navigate(
+      item.type === 'product'
+        ? productLink(item.item, searchColor(item.item, query)?.key)
+        : item.to,
+      { replace },
+    );
   };
   const submit = (event) => {
     event?.preventDefault?.();
@@ -153,70 +163,71 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
             </section>
           ) : (
             <>
-              {suggestions.length > 0 && <section className="search-suggestions" aria-labelledby={`${listId}-suggestions`}>
-                <h2 id={`${listId}-suggestions`}>
-                  {pick({ en: 'Top Suggestions', ar: 'أفضل الاقتراحات' })}
-                </h2>
-                {suggestions.length > 0 && (
-                  <ul
-                    id={listId}
-                    role="listbox"
-                    aria-label={pick({ en: 'Search suggestions', ar: 'اقتراحات البحث' })}
-                  >
-                    {suggestions.map((item, index) => (
-                      <li
-                        key={item.id}
-                        id={`${listId}-${index}`}
-                        role="option"
-                        aria-selected={activeIndex === index}
-                        tabIndex={-1}
-                        className={activeIndex === index ? 'active' : ''}
-                        onMouseEnter={() => setActiveIndex(index)}
-                        onClick={() => activate(item)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            activate(item);
-                          }
-                        }}
-                      >
-                        <span>
-                          <Highlight text={pick(item.label)} query={query} />
-                        </span>
-                        <small>
-                          {pick({
-                            en:
-                              {
-                                product: 'Product',
-                                category: 'Category',
-                                program: 'Program',
-                                event: 'Event',
-                                training: 'Online Training',
-                                coach: 'Coach',
-                                page: 'Page',
-                              }[item.type] || 'Result',
-                            ar:
-                              {
-                                product: 'منتج',
-                                category: 'فئة',
-                                program: 'برنامج',
-                                event: 'فعالية',
-                                training: 'التدريب أونلاين',
-                                coach: 'مدرب',
-                                page: 'صفحة',
-                              }[item.type] || 'نتيجة',
-                          })}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>}
+              {suggestions.length > 0 && (
+                <section className="search-suggestions" aria-labelledby={`${listId}-suggestions`}>
+                  <h2 id={`${listId}-suggestions`}>
+                    {pick({ en: 'Top Suggestions', ar: 'أفضل الاقتراحات' })}
+                  </h2>
+                  {suggestions.length > 0 && (
+                    <ul
+                      id={listId}
+                      role="listbox"
+                      aria-label={pick({ en: 'Search suggestions', ar: 'اقتراحات البحث' })}
+                    >
+                      {suggestions.map((item, index) => (
+                        <li
+                          key={item.id}
+                          id={`${listId}-${index}`}
+                          role="option"
+                          aria-selected={activeIndex === index}
+                          tabIndex={-1}
+                          className={activeIndex === index ? 'active' : ''}
+                          onMouseEnter={() => setActiveIndex(index)}
+                          onClick={() => activate(item)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              activate(item);
+                            }
+                          }}
+                        >
+                          <span>
+                            <Highlight text={pick(item.label)} query={query} />
+                          </span>
+                          <small>
+                            {pick({
+                              en:
+                                {
+                                  product: 'Product',
+                                  category: 'Category',
+                                  program: 'Program',
+                                  event: 'Event',
+                                  training: 'Online Training',
+                                  coach: 'Coach',
+                                  page: 'Page',
+                                }[item.type] || 'Result',
+                              ar:
+                                {
+                                  product: 'منتج',
+                                  category: 'فئة',
+                                  program: 'برنامج',
+                                  event: 'فعالية',
+                                  training: 'التدريب أونلاين',
+                                  coach: 'مدرب',
+                                  page: 'صفحة',
+                                }[item.type] || 'نتيجة',
+                            })}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
               {results.products.length > 0 && (
                 <section className="search-products" aria-labelledby={`${listId}-products`}>
                   <div className="search-section-title">
                     <h2 id={`${listId}-products`}>{t.search.products}</h2>
-
                   </div>
                   <div className="search-product-grid">
                     {results.products.slice(0, 4).map((product) => (
@@ -237,7 +248,11 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
                         <strong>
                           <Highlight text={pick(product.name)} query={query} />
                         </strong>
-                        {isUpcoming(product) ? <span>{pick({ en: 'Coming soon', ar: 'قريباً' })}</span> : <Price amount={product.price} compareAt={product.compareAt} size="sm" />}
+                        {isUpcoming(product) ? (
+                          <span>{pick({ en: 'Coming soon', ar: 'قريباً' })}</span>
+                        ) : (
+                          <Price amount={product.price} compareAt={product.compareAt} size="sm" />
+                        )}
                       </Link>
                     ))}
                   </div>

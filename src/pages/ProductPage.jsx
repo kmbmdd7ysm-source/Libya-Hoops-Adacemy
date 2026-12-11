@@ -234,13 +234,15 @@ export default function ProductPage() {
       sku: product.sku,
       image: `${SITE.domain}${gallery[0]}`,
       brand: { '@type': 'Brand', name: SITE.name },
-      ...(!comingSoon && { offers: {
-        '@type': 'Offer',
-        priceCurrency: product.currency || SITE.currency,
-        price: product.price,
-        availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
-        url: `${SITE.domain}/products/${product.slug}`,
-      } }),
+      ...(!comingSoon && {
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: product.currency || SITE.currency,
+          price: product.price,
+          availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+          url: `${SITE.domain}/products/${product.slug}`,
+        },
+      }),
     },
     {
       '@context': 'https://schema.org',
@@ -394,7 +396,15 @@ export default function ProductPage() {
                 {needsSize && (
                   <div className="size-block" ref={sizesRef}>
                     <div className="size-head">
-                      <span className="variant-label">{t.common.size}{size && <> · <bdi>{size}</bdi></>}</span>
+                      <span className="variant-label">
+                        {t.common.size}
+                        {size && (
+                          <>
+                            {' '}
+                            · <bdi>{size}</bdi>
+                          </>
+                        )}
+                      </span>
                       {sizeGuideButton}
                     </div>
                     <SizeSelector
@@ -489,40 +499,39 @@ export default function ProductPage() {
             )}
 
             <div className="piece-tools">
-            <button
-              type="button"
-              className={`compare-product${compare.has(product.id) ? ' active' : ''}`}
-              disabled={compareFull}
-              aria-pressed={compare.has(product.id)}
-              onClick={() => {
-                if (!compare.has(product.id))
-                  rememberChoice('compare', product.id, userId, color, size);
-                compare.toggle(product.id);
-              }}
-            >
-              <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
-              {pick({
-                en: compareFull
-                  ? 'Comparison is full'
-                  : compare.has(product.id)
-                    ? 'Remove from compare'
-                    : 'Compare product',
-                ar: compareFull
-                  ? 'قائمة المقارنة ممتلئة'
-                  : compare.has(product.id)
-                    ? 'إزالة من المقارنة'
-                    : 'قارن المنتج',
-              })}
-            </button>
+              <button
+                type="button"
+                className={`compare-product${compare.has(product.id) ? ' active' : ''}`}
+                disabled={compareFull}
+                aria-pressed={compare.has(product.id)}
+                onClick={() => {
+                  if (!compare.has(product.id))
+                    rememberChoice('compare', product.id, userId, color, size);
+                  compare.toggle(product.id);
+                }}
+              >
+                <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
+                {pick({
+                  en: compareFull
+                    ? 'Comparison is full'
+                    : compare.has(product.id)
+                      ? 'Remove from compare'
+                      : 'Compare product',
+                  ar: compareFull
+                    ? 'قائمة المقارنة ممتلئة'
+                    : compare.has(product.id)
+                      ? 'إزالة من المقارنة'
+                      : 'قارن المنتج',
+                })}
+              </button>
 
-            <ShareButtons
-              label={t.product.share}
-              color={searchParams.has('color') ? color : undefined}
-              size={searchParams.has('size') ? selectedVariant?.size : undefined}
-              title={pick(product.name)}
-              text={pick(product.description)}
-            />
-
+              <ShareButtons
+                label={t.product.share}
+                color={searchParams.has('color') ? color : undefined}
+                size={searchParams.has('size') ? selectedVariant?.size : undefined}
+                title={pick(product.name)}
+                text={pick(product.description)}
+              />
             </div>
 
             <div className="product-accordion">

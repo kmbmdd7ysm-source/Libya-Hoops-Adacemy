@@ -16,7 +16,10 @@ describe('backend-authoritative exchange rate', () => {
   it('retrieves and validates the approved backend value', async () => {
     transport.mockResolvedValue(Response.json({ ok: true, usdToLydRate: 8.5 }));
     await expect(fetchUsdToLydRate()).resolves.toBe(8.5);
-    expect(transport).toHaveBeenCalledWith('/api/commerce-settings', expect.objectContaining({ credentials: 'same-origin' }));
+    expect(transport).toHaveBeenCalledWith(
+      '/api/commerce-settings',
+      expect.objectContaining({ credentials: 'same-origin' }),
+    );
   });
 
   it.each([0, -1, null, undefined, 'not-a-number', NaN, Infinity, -Infinity])(

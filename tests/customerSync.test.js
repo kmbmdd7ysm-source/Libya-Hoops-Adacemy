@@ -211,23 +211,41 @@ it('stops after a committed revision if the browser refuses to remove its pendin
   expect(upsertCloudState).toHaveBeenCalledTimes(1);
 });
 
-it('recovers legacy queued state and cart handoff together for a new central account', async()=>{
-  central=snapshot({version:0});
-  enqueueMutation('one',{id:'legacy-no-base',type:'state',payload:{wishlist:['saved']}});
-  sessionStorage.setItem('lha-cart-handoff:one',JSON.stringify({expires:Date.now()+60000,cart:[line(2)]}));
-  const client=mount();
+it('recovers legacy queued state and cart handoff together for a new central account', async () => {
+  central = snapshot({ version: 0 });
+  enqueueMutation('one', { id: 'legacy-no-base', type: 'state', payload: { wishlist: ['saved'] } });
+  sessionStorage.setItem(
+    'lha-cart-handoff:one',
+    JSON.stringify({ expires: Date.now() + 60000, cart: [line(2)] }),
+  );
+  const client = mount();
   await client.sync();
-  expect(central.wishlist).toEqual(['saved']);expect(central.cart[0].quantity).toBe(2);
-  expect(queueRead('one')).toEqual([]);expect(sessionStorage.getItem('lha-cart-handoff:one')).toBeNull();
-  client.close();await client.sync();expect(upsertCloudState).toHaveBeenCalledTimes(1);
+  expect(central.wishlist).toEqual(['saved']);
+  expect(central.cart[0].quantity).toBe(2);
+  expect(queueRead('one')).toEqual([]);
+  expect(sessionStorage.getItem('lha-cart-handoff:one')).toBeNull();
+  client.close();
+  await client.sync();
+  expect(upsertCloudState).toHaveBeenCalledTimes(1);
 });
-it('does not acknowledge a previous owner after the central write resolves or reports failure late',async()=>{
-  for(const fail of [false,true]){
-    const slow=deferred();const started=deferred();
-    upsertCloudState.mockImplementationOnce(async()=>{started.resolve();await slow.promise;if(fail)throw Error('offline');return {version:2}});
-    const uid='late-'+fail;const client=mount(snapshot(),uid);
-    client.stage(snapshot({compare:['x']}));const saving=client.sync();
-    await started.promise;client.close();slow.resolve();await saving;
+it('does not acknowledge a previous owner after the central write resolves or reports failure late', async () => {
+  for (const fail of [false, true]) {
+    const slow = deferred();
+    const started = deferred();
+    upsertCloudState.mockImplementationOnce(async () => {
+      started.resolve();
+      await slow.promise;
+      if (fail) throw Error('offline');
+      return { version: 2 };
+    });
+    const uid = 'late-' + fail;
+    const client = mount(snapshot(), uid);
+    client.stage(snapshot({ compare: ['x'] }));
+    const saving = client.sync();
+    await started.promise;
+    client.close();
+    slow.resolve();
+    await saving;
     expect(pendingCustomerEdits(uid).edits).toHaveLength(1);
     expect(client.status).not.toHaveBeenCalledWith('synced');
   }

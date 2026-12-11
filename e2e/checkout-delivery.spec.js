@@ -128,7 +128,10 @@ test('a sign-in from checkout carries the selected guest lines into the account 
   baseURL,
 }) => {
   await prepare(page, baseURL);
-  const session = await centralAccount(page,baseURL,{verified:false,email:'checkout-test@lha.example'});
+  const session = await centralAccount(page, baseURL, {
+    verified: false,
+    email: 'checkout-test@lha.example',
+  });
   await page.goto('/checkout');
   await page.getByRole('link', { name: 'Create Account', exact: true }).click();
   const form = page.locator('.account-access-form');
@@ -208,28 +211,46 @@ test('verified order lookup distinguishes an unavailable service from a missing 
   await expect(page.locator('main [role=alert]')).toContainText('No matching order');
 });
 
-test('a restored event seat keeps its registration and guest scope through checkout', async ({page,baseURL}) => {
+test('a restored event seat keeps its registration and guest scope through checkout', async ({
+  page,
+  baseURL,
+}) => {
   const registrationId = 'LHA-EVR-0000054';
   const event = {
-    id:'ev54',key:'event:ev54:'+registrationId,type:'event',fulfillmentType:'event_registration',
-    name:{en:'Academy registration',ar:'تسجيل الفعالية'},price:18.5,quantity:1,registrationId,
-    eventPublicId:'LHA-EV-000054',
+    id: 'ev54',
+    key: 'event:ev54:' + registrationId,
+    type: 'event',
+    fulfillmentType: 'event_registration',
+    name: { en: 'Academy registration', ar: 'تسجيل الفعالية' },
+    price: 18.5,
+    quantity: 1,
+    registrationId,
+    eventPublicId: 'LHA-EV-000054',
   };
-  await prepare(page,baseURL,{items:[{...event,key:'old-event-line',quantity:4,price:70},event]});
+  await prepare(page, baseURL, {
+    items: [{ ...event, key: 'old-event-line', quantity: 4, price: 70 }, event],
+  });
   await configuredPayment(page);
   let payment;
-  await page.route('**/api/storefront?action=payment',route=>{
-    payment=route.request().postDataJSON();
-    return route.fulfill({status:503,json:{ok:false}});
+  await page.route('**/api/storefront?action=payment', (route) => {
+    payment = route.request().postDataJSON();
+    return route.fulfill({ status: 503, json: { ok: false } });
   });
   await page.goto('/checkout');
-  await page.getByRole('button',{name:'Checkout as Guest'}).click();
-  const form=page.locator('.checkout-form');
+  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  const form = page.locator('.checkout-form');
   await form.locator('input[type=email]').fill('fixture@example.invalid');
   await form.locator('input[type=checkbox]').check();
   await form.locator('button[type=submit]').click();
-  await expect.poll(()=>payment?.items?.length).toBe(1);
+  await expect.poll(() => payment?.items?.length).toBe(1);
   expect(payment.accountScope).toBe('guest');
-  expect(payment.items[0]).toMatchObject({type:'event',fulfillmentType:'event_registration',registrationId,eventPublicId:'LHA-EV-000054',quantity:1,unitPrice:18.5});
+  expect(payment.items[0]).toMatchObject({
+    type: 'event',
+    fulfillmentType: 'event_registration',
+    registrationId,
+    eventPublicId: 'LHA-EV-000054',
+    quantity: 1,
+    unitPrice: 18.5,
+  });
   await expect(form.getByRole('alert')).toBeVisible();
 });

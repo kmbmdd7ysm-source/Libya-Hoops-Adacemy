@@ -3,16 +3,19 @@ import { expect, test } from '@playwright/test';
 
 for (const lang of ['ar', 'en']) {
   for (const width of [390, 1440]) {
-    test(`address and account confirmations preserve the selected record · ${lang} · ${width}`, async ({ page, baseURL }) => {
+    test(`address and account confirmations preserve the selected record · ${lang} · ${width}`, async ({
+      page,
+      baseURL,
+    }) => {
       const origin = new URL(baseURL).origin;
-      await page.route('**/*', route => {
+      await page.route('**/*', (route) => {
         const url = new URL(route.request().url());
         if (url.origin !== origin) return route.abort();
         if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { configured: false } });
         return route.continue();
       });
       await page.setViewportSize({ width, height: 850 });
-      await page.addInitScript(locale => {
+      await page.addInitScript((locale) => {
         localStorage.setItem('lha-language', locale);
         localStorage.setItem('lha-cookie-consent', '{}');
       }, lang);
@@ -20,18 +23,26 @@ for (const lang of ['ar', 'en']) {
       await page.goto('/account');
       const auth = page.locator('.auth-form');
       const picker = page.locator('.account-section-picker select');
-      const section = async key => {
+      const section = async (key) => {
         if (width < 900) await picker.selectOption(key);
         else {
           const label = await picker.locator('option[value="' + key + '"]').textContent();
-          await page.locator('.account-nav').getByRole('button', { name: label, exact: true }).click();
+          await page
+            .locator('.account-nav')
+            .getByRole('button', { name: label, exact: true })
+            .click();
         }
       };
       await section('addresses');
       await page.locator('.address-toolbar button').click();
       const editor = page.locator('.address-form');
       await expect(page.locator('.address-section .account-empty')).toHaveCount(0);
-      for (const [name, value] of Object.entries({ firstName:'Test', lastName:'Player', addressLine1:'Fixture street', city:'Tripoli' }))
+      for (const [name, value] of Object.entries({
+        firstName: 'Test',
+        lastName: 'Player',
+        addressLine1: 'Fixture street',
+        city: 'Tripoli',
+      }))
         await editor.locator('#address-' + name).fill(value);
       await editor.locator('.btn-primary').click();
       const remove = page.locator('.address-card button[aria-haspopup=dialog]');
@@ -47,9 +58,9 @@ for (const lang of ['ar', 'en']) {
       await section('security');
       const password = page.locator('#security-new-password');
       await page.locator('.security-stack .password-field button').click();
-      await expect(password).toHaveAttribute('type','text');
+      await expect(password).toHaveAttribute('type', 'text');
       await page.locator('.security-stack .password-field button').click();
-      await expect(password).toHaveAttribute('type','password');
+      await expect(password).toHaveAttribute('type', 'password');
       const accountDelete = page.locator('.danger-button');
       await accountDelete.click();
       await page.keyboard.press('Escape');

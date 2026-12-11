@@ -252,13 +252,18 @@ function AccountView() {
         const firstName = parts.shift() || '';
         const lastName = parts.join(' ');
         // The customer can save a profile photo after verifying the account.
-        r = await auth.signUp(normalizedEmail, password, {
-          fullName: normalizedName,
-          full_name: normalizedName,
-          first_name: firstName,
-          last_name: lastName,
-          display_name: normalizedName,
-        }, returnTo);
+        r = await auth.signUp(
+          normalizedEmail,
+          password,
+          {
+            fullName: normalizedName,
+            full_name: normalizedName,
+            first_name: firstName,
+            last_name: lastName,
+            display_name: normalizedName,
+          },
+          returnTo,
+        );
       } else if (mode === 'reset') {
         if (!auth.cloudConfigured) {
           setMsg(
@@ -637,7 +642,9 @@ function AccountView() {
           preferredCurrency: commerce.currency,
           preferredCountry: commerce.countryCode,
           preferredSize: profile.preferredSize.trim(),
-          ...(dirty.current.has('marketingConsent') ? { marketingConsent: profile.marketingConsent } : {}),
+          ...(dirty.current.has('marketingConsent')
+            ? { marketingConsent: profile.marketingConsent }
+            : {}),
         };
         await data.saveProfile(preferences);
         if (!auth.cloudConfigured) {
@@ -855,7 +862,9 @@ function AccountView() {
                       '/account?section=orders',
                       'orders',
                       t.orders,
-                      ordersState.state === 'success' || ordersState.orders.length ? ordersState.orders.length : null,
+                      ordersState.state === 'success' || ordersState.orders.length
+                        ? ordersState.orders.length
+                        : null,
                     ],
                   ].map(([href, icon, label, count]) => (
                     <Link key={href} to={href}>
@@ -910,15 +919,21 @@ function AccountView() {
                           <OrderCard key={order.id} order={order} compact />
                         ))}
                         {ordersState.orders.length > visibleOrders && (
-                          <button className="btn-secondary" type="button" onClick={() => setVisibleOrders(count => count + 5)}>
+                          <button
+                            className="btn-secondary"
+                            type="button"
+                            onClick={() => setVisibleOrders((count) => count + 5)}
+                          >
                             {pick({ en: 'Show more orders', ar: 'عرض طلبات أكثر' })}
                           </button>
                         )}
                       </div>
-                    ) : ordersState.state === 'success' && (
-                      <div className="account-order-empty">
-                        {pick({ en: 'No orders yet.', ar: 'لا توجد طلبات حتى الآن.' })}
-                      </div>
+                    ) : (
+                      ordersState.state === 'success' && (
+                        <div className="account-order-empty">
+                          {pick({ en: 'No orders yet.', ar: 'لا توجد طلبات حتى الآن.' })}
+                        </div>
+                      )
                     ))}
                   <Link className="btn-secondary" to="/order-tracking">
                     {pick({ en: 'Track an order', ar: 'تتبّع طلب' })}
@@ -1068,8 +1083,14 @@ function AccountView() {
                       {pick({ en: 'Remove profile photo', ar: 'إزالة الصورة الشخصية' })}
                     </button>
                   )}
-                  <button className="btn-primary" disabled={busy} aria-busy={savingSection === 'profile'}>
-                    {savingSection === 'profile' ? pick({ en: 'Saving…', ar: 'جارٍ الحفظ…' }) : pick({ en: 'Save profile', ar: 'حفظ الملف الشخصي' })}
+                  <button
+                    className="btn-primary"
+                    disabled={busy}
+                    aria-busy={savingSection === 'profile'}
+                  >
+                    {savingSection === 'profile'
+                      ? pick({ en: 'Saving…', ar: 'جارٍ الحفظ…' })
+                      : pick({ en: 'Save profile', ar: 'حفظ الملف الشخصي' })}
                   </button>
                 </form>
               )}
@@ -1153,8 +1174,14 @@ function AccountView() {
                       ar: 'استلام تحديثات الأكاديمية والمنتجات',
                     })}
                   </label>
-                  <button className="btn-primary" disabled={busy} aria-busy={savingSection === 'preferences'}>
-                    {savingSection === 'preferences' ? pick({ en: 'Saving…', ar: 'جارٍ الحفظ…' }) : pick({ en: 'Save preferences', ar: 'حفظ التفضيلات' })}
+                  <button
+                    className="btn-primary"
+                    disabled={busy}
+                    aria-busy={savingSection === 'preferences'}
+                  >
+                    {savingSection === 'preferences'
+                      ? pick({ en: 'Saving…', ar: 'جارٍ الحفظ…' })
+                      : pick({ en: 'Save preferences', ar: 'حفظ التفضيلات' })}
                   </button>
                   <button
                     type="button"
@@ -1165,15 +1192,22 @@ function AccountView() {
                   >
                     {pick({ en: 'Clear personalization history', ar: 'مسح سجل التخصيص' })}
                   </button>
-                  <ClearListDialog open={confirmHistory} triggerRef={historyTrigger} onClose={() => setConfirmHistory(false)}
+                  <ClearListDialog
+                    open={confirmHistory}
+                    triggerRef={historyTrigger}
+                    onClose={() => setConfirmHistory(false)}
                     title={pick({ en: 'Clear saved history?', ar: 'تمسح السجل المحفوظ؟' })}
-                    description={pick({ en: 'This clears your favorites and recently viewed items.', ar: 'بنمسح المفضلة والقطع اللي شفتها مؤخراً.' })}
+                    description={pick({
+                      en: 'This clears your favorites and recently viewed items.',
+                      ar: 'بنمسح المفضلة والقطع اللي شفتها مؤخراً.',
+                    })}
                     action={pick({ en: 'Clear history', ar: 'امسح السجل' })}
                     onConfirm={() => {
                       data.clearPersonalization();
                       setConfirmHistory(false);
                       setMsg(pick({ en: 'Saved history cleared.', ar: 'تم مسح السجل المحفوظ.' }));
-                    }} />
+                    }}
+                  />
                 </form>
               )}
               {location.state?.passwordUpdated && section === 'security' && (
@@ -1236,7 +1270,8 @@ function Security({ auth, pick, lang }) {
           {pick({ en: 'New password', ar: 'كلمة المرور الجديدة' })}
         </label>
         <div className="password-field">
-          <input id="security-new-password"
+          <input
+            id="security-new-password"
             type={visiblePassword ? 'text' : 'password'}
             minLength="8"
             autoComplete="new-password"
@@ -1244,7 +1279,15 @@ function Security({ auth, pick, lang }) {
             onChange={(e) => setP(e.target.value)}
             required
           />
-          <button type="button" aria-label={visiblePassword ? pick({en:'Hide password',ar:'إخفاء كلمة المرور'}) : pick({en:'Show password',ar:'إظهار كلمة المرور'})} onClick={() => setVisiblePassword(!visiblePassword)}>
+          <button
+            type="button"
+            aria-label={
+              visiblePassword
+                ? pick({ en: 'Hide password', ar: 'إخفاء كلمة المرور' })
+                : pick({ en: 'Show password', ar: 'إظهار كلمة المرور' })
+            }
+            onClick={() => setVisiblePassword(!visiblePassword)}
+          >
             <Icon name={visiblePassword ? 'eyeOff' : 'eye'} size={20} />
           </button>
         </div>
@@ -1269,11 +1312,26 @@ function Security({ auth, pick, lang }) {
       >
         {pick({ en: 'Sign out all devices', ar: 'تسجيل الخروج من جميع الأجهزة' })}
       </button>
-      <ClearListDialog open={confirmDelete} triggerRef={deleteTrigger} onClose={() => setConfirmDelete(false)} onConfirm={remove}
+      <ClearListDialog
+        open={confirmDelete}
+        triggerRef={deleteTrigger}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={remove}
         title={pick({ en: 'Permanently delete your account?', ar: 'حذف حسابك نهائياً؟' })}
-        description={pick({ en: 'You won’t be able to sign in with this account again.', ar: 'بعد الحذف ما تقدرش تدخل بهذا الحساب من جديد.' })}
-        action={pick({ en: 'Delete account', ar: 'حذف الحساب' })} />
-      <button type="button" className="danger-button" disabled={busy} ref={deleteTrigger} aria-haspopup="dialog" onClick={() => setConfirmDelete(true)}>
+        description={pick({
+          en: 'You won’t be able to sign in with this account again.',
+          ar: 'بعد الحذف ما تقدرش تدخل بهذا الحساب من جديد.',
+        })}
+        action={pick({ en: 'Delete account', ar: 'حذف الحساب' })}
+      />
+      <button
+        type="button"
+        className="danger-button"
+        disabled={busy}
+        ref={deleteTrigger}
+        aria-haspopup="dialog"
+        onClick={() => setConfirmDelete(true)}
+      >
         {pick({ en: 'Delete account', ar: 'حذف الحساب' })}
       </button>
       {msg && <p role="status">{msg}</p>}

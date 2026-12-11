@@ -1892,10 +1892,18 @@ strong {
   letter-spacing: 0.06em;
   color: var(--muted);
 }
-.size-table th[scope="row"] { font-weight: 600; }
-.size-table-wrap:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.size-table th[scope='row'] {
+  font-weight: 600;
+}
+.size-table-wrap:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 @media (max-width: 480px) {
-  .size-table th, .size-table td { padding: .75em .45em; }
+  .size-table th,
+  .size-table td {
+    padding: 0.75em 0.45em;
+  }
 }
 .size-table tr:last-child > * {
   border-bottom: 0;
@@ -4412,10 +4420,16 @@ html[dir='rtl'] * {
   font-size: clamp(2rem, 5vw, 3.75rem);
   line-height: 1.2;
 }
-.order-confirmed p { margin: 0; }
-.order-confirmed .button-row { margin-block-start: .5rem; }
+.order-confirmed p {
+  margin: 0;
+}
+.order-confirmed .button-row {
+  margin-block-start: 0.5rem;
+}
 @media (max-width: 540px) {
-  .order-confirmed .button-row { inline-size: 100%; }
+  .order-confirmed .button-row {
+    inline-size: 100%;
+  }
 }
 @media (max-width: 720px) {
   .brand-logo {
@@ -6723,35 +6737,138 @@ button {
 }
 
 /* Product photography must remain on a pure white studio surface. */
-.product-card-media, .gallery-main, .smart-img { background: #fff !important; }
+.product-card-media,
+.gallery-main,
+.smart-img {
+  background: #fff !important;
+}
 
-/* Final launch fixes */.payment-logo--samsung-pay{background:transparent!important;object-fit:contain!important}@media(min-width:860px){.contact-info .section-title{font-size:clamp(1.65rem,2.7vw,3rem)!important;line-height:1!important;max-width:100%!important;overflow-wrap:anywhere!important}}
-
+/* Final launch fixes */
+.payment-logo--samsung-pay {
+  background: transparent !important;
+  object-fit: contain !important;
+}
+@media (min-width: 860px) {
+  .contact-info .section-title {
+    font-size: clamp(1.65rem, 2.7vw, 3rem) !important;
+    line-height: 1 !important;
+    max-width: 100% !important;
+    overflow-wrap: anywhere !important;
+  }
+}
 
 /* Reliable product image viewer: white, viewport-bound, and immediately visible on mobile/desktop. */
-.payment-logo--samsung-pay { background: transparent !important; object-fit: contain !important; }
+.payment-logo--samsung-pay {
+  background: transparent !important;
+  object-fit: contain !important;
+}
 
 /* LHA branded 404 */
-.notfound{min-height:70vh;display:grid;place-items:center;background:radial-gradient(circle at 50% 20%,#1e1e1e 0,#080808 55%,#000 100%);color:#fff;text-align:center}
-.notfound-inner{max-width:760px;padding-block:72px}
-.notfound-code{font-size:clamp(7rem,22vw,15rem);font-weight:900;line-height:.72;letter-spacing:-.08em;margin:0 0 28px;color:transparent;-webkit-text-stroke:2px #fff;position:relative}
-.notfound-code::after{content:'LHA';position:absolute;inset:0;display:grid;place-items:center;font-size:.16em;letter-spacing:.18em;color:#fff;-webkit-text-stroke:0}
-.notfound .display-title{max-width:none;margin-inline:auto}
-.notfound-links{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:28px}
-.notfound-links .block{width:auto;min-width:170px}
-.payment-logo--samsung-pay{width:158px!important;height:34px!important;max-width:158px!important;filter:none!important;background:transparent!important}
-
+.notfound {
+  min-height: 70vh;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 20%, #1e1e1e 0, #080808 55%, #000 100%);
+  color: #fff;
+  text-align: center;
+}
+.notfound-inner {
+  max-width: 760px;
+  padding-block: 72px;
+}
+.notfound-code {
+  font-size: clamp(7rem, 22vw, 15rem);
+  font-weight: 900;
+  line-height: 0.72;
+  letter-spacing: -0.08em;
+  margin: 0 0 28px;
+  color: transparent;
+  -webkit-text-stroke: 2px #fff;
+  position: relative;
+}
+.notfound-code::after {
+  content: 'LHA';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.16em;
+  letter-spacing: 0.18em;
+  color: #fff;
+  -webkit-text-stroke: 0;
+}
+.notfound .display-title {
+  max-width: none;
+  margin-inline: auto;
+}
+.notfound-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+.notfound-links .block {
+  width: auto;
+  min-width: 170px;
+}
+.payment-logo--samsung-pay {
+  width: 158px !important;
+  height: 34px !important;
+  max-width: 158px !important;
+  filter: none !important;
+  background: transparent !important;
+}
 
 /* Online training access-plan selector */
-.training-purchase-options{display:grid;gap:10px;margin:18px 0;width:100%}
-.training-purchase-option{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;padding:14px 16px;border:1px solid #cfcfcf;background:#fff;color:#111;text-align:start;cursor:pointer}
-.training-purchase-option.active{border:2px solid #111;padding:13px 15px}
-.training-purchase-option>span{display:flex;flex-direction:column;gap:4px}
-.training-purchase-option>span:last-child{align-items:flex-end;text-align:end}
-.training-purchase-option small{font-size:.78rem;opacity:.72}
-.training-purchase-option .option-saving{font-weight:700;opacity:1}
-@media(max-width:640px){.training-purchase-option{align-items:flex-start}.training-purchase-option>span:last-child{min-width:110px}}
-
+.training-purchase-options {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  width: 100%;
+}
+.training-purchase-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid #cfcfcf;
+  background: #fff;
+  color: #111;
+  text-align: start;
+  cursor: pointer;
+}
+.training-purchase-option.active {
+  border: 2px solid #111;
+  padding: 13px 15px;
+}
+.training-purchase-option > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.training-purchase-option > span:last-child {
+  align-items: flex-end;
+  text-align: end;
+}
+.training-purchase-option small {
+  font-size: 0.78rem;
+  opacity: 0.72;
+}
+.training-purchase-option .option-saving {
+  font-weight: 700;
+  opacity: 1;
+}
+@media (max-width: 640px) {
+  .training-purchase-option {
+    align-items: flex-start;
+  }
+  .training-purchase-option > span:last-child {
+    min-width: 110px;
+  }
+}
 
 /* Cross-device catalogue media hardening */
 .event-card-media,
@@ -6824,13 +6941,49 @@ button {
     transform: scale(1.025);
   }
 }
-.saved-address-picker { margin-bottom: 1rem; }
-.saved-address-picker select { width: 100%; min-height: 52px; }
+.saved-address-picker {
+  margin-bottom: 1rem;
+}
+.saved-address-picker select {
+  width: 100%;
+  min-height: 52px;
+}
 .size-pill.out,
-.size-pill:disabled { opacity: .5; text-decoration-thickness: 2px; text-decoration-color: currentColor; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
-.saved-address-picker { margin-bottom: 1rem; }
-.saved-address-picker select { width: 100%; min-height: 52px; }
+.size-pill:disabled {
+  opacity: 0.5;
+  text-decoration-thickness: 2px;
+  text-decoration-color: currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+.saved-address-picker {
+  margin-bottom: 1rem;
+}
+.saved-address-picker select {
+  width: 100%;
+  min-height: 52px;
+}
 .size-pill.out,
-.size-pill:disabled { opacity: .5; text-decoration-thickness: 2px; text-decoration-color: currentColor; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+.size-pill:disabled {
+  opacity: 0.5;
+  text-decoration-thickness: 2px;
+  text-decoration-color: currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

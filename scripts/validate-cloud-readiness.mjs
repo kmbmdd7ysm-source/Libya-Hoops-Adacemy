@@ -54,7 +54,8 @@ const env = fs.readFileSync('.env.example', 'utf8');
 if (!env.includes('CENTER_VISION_API_BASE_URL')) errors.push('Missing central API configuration');
 for (const file of frontendFiles) {
   const source = fs.readFileSync(file, 'utf8');
-  if (/from ['"]@supabase|import\(['"]@supabase|VITE_CHECKOUT_API_BASE/.test(source)) errors.push('Direct external integration in ' + file);
+  if (/from ['"]@supabase|import\(['"]@supabase|VITE_CHECKOUT_API_BASE/.test(source))
+    errors.push('Direct external integration in ' + file);
 }
 if (errors.length) {
   console.error(errors.join('\n'));

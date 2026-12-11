@@ -2,15 +2,25 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { trackEvent } from '../../utils/analytics';
 async function newsletterRequest(action, payload) {
-  const response = await fetch('/api/storefront?action=' + action, { method:'POST', credentials:'same-origin',
-    redirect:'error', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:AbortSignal.timeout(18000) });
+  const response = await fetch('/api/storefront?action=' + action, {
+    method: 'POST',
+    credentials: 'same-origin',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(18000),
+  });
   if (!response.ok) throw Error('Newsletter service unavailable');
   const result = await response.json();
-  if (result?.ok !== true || (action === 'newsletter-action' && result.state !== (payload.action === 'confirm' ? 'ACTIVE' : 'WITHDRAWN'))) throw Error('Newsletter request incomplete');
+  if (
+    result?.ok !== true ||
+    (action === 'newsletter-action' &&
+      result.state !== (payload.action === 'confirm' ? 'ACTIVE' : 'WITHDRAWN'))
+  )
+    throw Error('Newsletter request incomplete');
   return result;
 }
 const pendingActions = new Map();
-
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -35,10 +45,14 @@ export default function Newsletter({ compact = false }) {
       const parts = /^(INQ-\d{7,})\.(confirm|cancel)\.([A-Za-z0-9_-]{43})$/.exec(value);
       try {
         if (!parts) throw new Error('Invalid newsletter link');
-        const [,id,action,token] = parts;
+        const [, id, action, token] = parts;
         if (!pendingActions.has(value)) {
-          pendingActions.set(value, newsletterRequest('newsletter-action', {id,action,token})
-            .finally(() => pendingActions.delete(value)));
+          pendingActions.set(
+            value,
+            newsletterRequest('newsletter-action', { id, action, token }).finally(() =>
+              pendingActions.delete(value),
+            ),
+          );
         }
         const result = await pendingActions.get(value);
         const latest = new URLSearchParams(location.hash.slice(1));
@@ -46,9 +60,16 @@ export default function Newsletter({ compact = false }) {
         setStatus(result.state === 'ACTIVE' ? 'confirmed' : 'withdrawn');
         latest.delete('newsletter_action');
         const rest = latest.toString();
-        history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+        history.replaceState(
+          history.state,
+          '',
+          location.pathname + location.search + (rest ? '#' + rest : ''),
+        );
       } catch {
-        if (active && attempt === revision) { setStatus('error'); setError('error'); }
+        if (active && attempt === revision) {
+          setStatus('error');
+          setError('error');
+        }
       }
     };
     void run();
@@ -87,13 +108,26 @@ export default function Newsletter({ compact = false }) {
     } catch {
       setStatus('error');
       setError('error');
-    } finally { submitting.current = false; }
+    } finally {
+      submitting.current = false;
+    }
   };
 
   if (['success', 'confirmed', 'withdrawn'].includes(status)) {
-    const feedback = status === 'success' ? pick({ en:'Check your inbox to confirm your subscription.', ar:'راجع بريدك لتأكيد الاشتراك.' })
-      : status === 'withdrawn' ? pick({ en:'You are unsubscribed.', ar:'تم إلغاء اشتراكك.' }) : t.newsletter.success;
-    return <p className="newsletter-success" role="status">{feedback}</p>;
+    const feedback =
+      status === 'success'
+        ? pick({
+            en: 'Check your inbox to confirm your subscription.',
+            ar: 'راجع بريدك لتأكيد الاشتراك.',
+          })
+        : status === 'withdrawn'
+          ? pick({ en: 'You are unsubscribed.', ar: 'تم إلغاء اشتراكك.' })
+          : t.newsletter.success;
+    return (
+      <p className="newsletter-success" role="status">
+        {feedback}
+      </p>
+    );
   }
 
   return (

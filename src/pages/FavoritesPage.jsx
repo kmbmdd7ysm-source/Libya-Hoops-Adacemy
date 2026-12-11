@@ -84,7 +84,10 @@ export default function FavoritesPage() {
           ) : userData?.status === 'error' || userData?.status === 'offline' ? (
             <div className="empty-state">
               <h2>
-                {pick({ en: 'No local favorites are available', ar: 'ما فيش عناصر محفوظة على هذا الجهاز' })}
+                {pick({
+                  en: 'No local favorites are available',
+                  ar: 'ما فيش عناصر محفوظة على هذا الجهاز',
+                })}
               </h2>
               <p>
                 {pick({
@@ -104,10 +107,12 @@ export default function FavoritesPage() {
                 })}
               </p>
               <div className="saved-empty-actions">
-              <Link className="btn-primary" to="/shop">
-                {pick({ en: 'Browse shop', ar: 'تصفح المتجر' })}
-              </Link>
-              <Link className="inline-link" to="/online-training">{pick({ en: 'Explore training', ar: 'اكتشف التدريب' })}</Link>
+                <Link className="btn-primary" to="/shop">
+                  {pick({ en: 'Browse shop', ar: 'تصفح المتجر' })}
+                </Link>
+                <Link className="inline-link" to="/online-training">
+                  {pick({ en: 'Explore training', ar: 'اكتشف التدريب' })}
+                </Link>
               </div>
             </div>
           )}

@@ -94,7 +94,6 @@ export default function ProgramDetailPage() {
             />
           </div>
           <div className="detail-intro">
-
             <h1 className="detail-title">{pick(program.name)}</h1>
             <p className="lead">{pick(program.summary)}</p>
             {facts.length > 0 && (
@@ -109,7 +108,10 @@ export default function ProgramDetailPage() {
             )}
             <div className="detail-cta">
               <span className="inquiry-tag">
-                {pick({ en: 'In-person registration has yet to open.', ar: 'التسجيل في الملعب ما فتحش توا.' })}
+                {pick({
+                  en: 'In-person registration has yet to open.',
+                  ar: 'التسجيل في الملعب ما فتحش توا.',
+                })}
               </span>
               <Link to="/online-training" className="btn-primary block">
                 {t.nav.onlineTraining}

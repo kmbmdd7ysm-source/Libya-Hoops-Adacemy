@@ -162,10 +162,19 @@ export default function AddressesSection({ userId, pick, language }) {
           {pick({ en: 'Add address', ar: 'إضافة عنوان' })}
         </button>
       </div>
-      <ClearListDialog open={Boolean(pendingDelete)} triggerRef={deleteTrigger}
-        onClose={() => setPendingDelete(null)} onConfirm={() => remove(pendingDelete)}
+      <ClearListDialog
+        open={Boolean(pendingDelete)}
+        triggerRef={deleteTrigger}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => remove(pendingDelete)}
         title={pick({ en: 'Delete this address?', ar: 'حذف هذا العنوان؟' })}
-        description={<bdi>{[pendingDelete?.label, pendingDelete?.address_line_1, pendingDelete?.city].filter(Boolean).join(' · ')}</bdi>}
+        description={
+          <bdi>
+            {[pendingDelete?.label, pendingDelete?.address_line_1, pendingDelete?.city]
+              .filter(Boolean)
+              .join(' · ')}
+          </bdi>
+        }
         action={pick({ en: 'Delete address', ar: 'حذف العنوان' })}
       />
       {loading ? (
@@ -178,9 +187,11 @@ export default function AddressesSection({ userId, pick, language }) {
           </button>
         </div>
       ) : list.length === 0 ? (
-        !formOpen && <div className="account-empty">
-          <h3>{pick({ en: 'No saved addresses', ar: 'لا توجد عناوين محفوظة' })}</h3>
-        </div>
+        !formOpen && (
+          <div className="account-empty">
+            <h3>{pick({ en: 'No saved addresses', ar: 'لا توجد عناوين محفوظة' })}</h3>
+          </div>
+        )
       ) : (
         <div className="address-grid">
           {list.map((a) => (
@@ -201,7 +212,9 @@ export default function AddressesSection({ userId, pick, language }) {
                     </>
                   ) : null}
                   <br />
-                  {[a.city, a.region, a.postal_code].filter(Boolean).join(language === 'ar' ? '، ' : ', ')}
+                  {[a.city, a.region, a.postal_code]
+                    .filter(Boolean)
+                    .join(language === 'ar' ? '، ' : ', ')}
                   <br />
                   {getCountryName(a.country, language)}
                 </p>
@@ -234,7 +247,15 @@ export default function AddressesSection({ userId, pick, language }) {
                     {pick({ en: 'Set default', ar: 'تعيين افتراضي' })}
                   </button>
                 )}
-                <button type="button" disabled={busy} aria-haspopup="dialog" onClick={(event) => { deleteTrigger.current = event.currentTarget; setPendingDelete(a); }}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-haspopup="dialog"
+                  onClick={(event) => {
+                    deleteTrigger.current = event.currentTarget;
+                    setPendingDelete(a);
+                  }}
+                >
                   {pick({ en: 'Delete', ar: 'حذف' })}
                 </button>
               </div>
