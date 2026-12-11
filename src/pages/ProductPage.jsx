@@ -53,14 +53,15 @@ export default function ProductPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
-  const userId = useAuth()?.user?.id;
+  const { user, loading: sessionLoading } = useAuth();
+  const userId = user?.id;
   const stock = useCatalogInventory(Boolean(product && !isUpcoming(product)));
   const effectiveStock = (variant) => stockOf(variant, stock);
 
   useStorefrontView('view_item', product?.id);
   useEffect(() => {
-    if (product) record(product.id);
-  }, [slug]);
+    if (!sessionLoading && product) record(product.id);
+  }, [sessionLoading, userId, product, record]);
 
   const color =
     product?.colors.find((c) => c.key === searchParams.get('color'))?.key ||
@@ -72,8 +73,10 @@ export default function ProductPage() {
   );
   const size = selectedVariant && effectiveStock(selectedVariant) > 0 ? requestedSize : '';
   useEffect(() => {
-    if (product && color) rememberChoice('recent', product.id, userId, color, size);
-  }, [product, color, size, userId]);
+    if (!sessionLoading && product && color) {
+      rememberChoice('recent', product.id, userId, color, size);
+    }
+  }, [sessionLoading, product, color, size, userId]);
   useEffect(() => {
     setActiveImg(0);
     setQty(1);

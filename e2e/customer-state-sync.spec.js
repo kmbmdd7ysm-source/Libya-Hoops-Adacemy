@@ -150,3 +150,45 @@ test('two tabs editing separate favorites converge without reloading either tab'
     );
   }
 });
+
+test('a direct product visit waits for the account and preserves the guest variant', async ({
+  context,
+  page,
+  baseURL,
+}) => {
+  const store = shopAccount(baseURL);
+  store.state().recentlyViewed.push({ id: 'p015', viewedAt: '2026-01-01T00:00:00Z' });
+  await store.connect(context, 'product');
+  const guestChoiceKey = 'lha.catalog.recent.p014:guest';
+  const previousGuestChoice = { color: 'black', size: 'L' };
+  await page.addInitScript(
+    ({ key, choice }) => localStorage.setItem(key, JSON.stringify(choice)),
+    { key: guestChoiceKey, choice: previousGuestChoice },
+  );
+  let releaseSession;
+  const sessionReady = new Promise((resolve) => {
+    releaseSession = resolve;
+  });
+  await page.route(/\/api\/customer\?action=session$/, async (route) => {
+    await sessionReady;
+    await route.fallback();
+  });
+  const readChoice = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+  try {
+    await page.goto('/products/all-i-know-is-win-tee?color=white&size=XL', {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(page.locator('.favorite-product')).toBeVisible();
+    expect(await readChoice(guestChoiceKey)).toEqual(previousGuestChoice);
+  } finally {
+    releaseSession();
+  }
+  await expect
+    .poll(() => store.state().recentlyViewed.map((entry) => entry.id))
+    .toEqual(['p014', 'p015']);
+  expect(await readChoice('lha.catalog.recent.p014:user:state-test-account')).toEqual({
+    color: 'white',
+    size: 'XL',
+  });
+  expect(await readChoice(guestChoiceKey)).toEqual(previousGuestChoice);
+});

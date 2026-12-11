@@ -197,4 +197,24 @@ test('two guest tabs receive the stored lists even without channel notifications
     await other.locator(selector).click();
     await expect(page.locator(selector)).toHaveAttribute('aria-pressed', 'false');
   }
+
+  let releaseSession;
+  const sessionReady = new Promise((resolve) => {
+    releaseSession = resolve;
+  });
+  await other.route(/\/api\/customer\?action=session$/, async (route) => {
+    await sessionReady;
+    await route.fulfill({ json: { user: null } });
+  });
+  const nextProduct = '/products/hoops-for-troops-tee';
+  try {
+    await other.goto(nextProduct, { waitUntil: 'domcontentloaded' });
+    await expect(other.locator('.favorite-product')).toBeVisible();
+  } finally {
+    releaseSession();
+  }
+  const recent = page.locator('section').filter({
+    has: page.getByRole('heading', { name: /recently viewed/i }),
+  });
+  await expect(recent.locator(`a[href^="${nextProduct}"]`).first()).toBeVisible();
 });
