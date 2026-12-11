@@ -9,7 +9,7 @@ import {
   useRef,
 } from 'react';
 import { STORAGE_KEYS } from '../config';
-import { trackEvent } from '../utils/analytics';
+import { captureActivity } from '../utils/analytics';
 import { useAuth } from './AuthContext';
 import { readScoped, writeScoped, scopeKey, createChannel } from '../services/sync/storage';
 import { cartRequiresPhysicalShipping } from '../utils/fulfillment';
@@ -135,14 +135,26 @@ export function CartProvider({ children }) {
   }, [scope, show]);
   const dispatch = useCallback((action) => {
     const owner = activeScope.current;
+    const reportAddition = action.type === 'ADD' ? captureActivity('add_to_cart') : null;
     function commit() {
       if (activeScope.current !== owner) return;
       const stored = !owner && !unsaved.current
         ? readScoped(STORAGE_KEYS.cart, null, current.current)
         : current.current;
-      const next = normalizeEventLines(reducer(Array.isArray(stored) ? stored : current.current, action));
+      const previous = Array.isArray(stored) ? stored : current.current;
+      const next = normalizeEventLines(reducer(previous, action));
       unsaved.current = !writeScoped(STORAGE_KEYS.cart, owner, next);
       show(next);
+      if (reportAddition) {
+        const item = action.item;
+        const prior = previous.find(line =>
+          item.type === 'event' && isEventRegistrationId(item.registrationId)
+            ? line.type === 'event' && line.registrationId === item.registrationId
+            : line.key === item.key,
+        );
+        const added = next.find(line => line.key === item.key);
+        if (added && added.quantity > (prior?.quantity ?? 0)) reportAddition();
+      }
       if (!owner) channel.current?.post('cart', next, { scope: 'guest' });
     }
     if (!owner && globalThis.navigator?.locks?.request) {
@@ -160,7 +172,6 @@ export function CartProvider({ children }) {
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const addItem = useCallback((item, { openDrawer = true } = {}) => {
       dispatch({ type: 'ADD', item });
-      trackEvent('add_to_cart', { item_id: item.id, item_type: item.type, value: item.price });
       if (openDrawer) setDrawerOpen(true);
     }, [dispatch]),
     updateQuantity = useCallback(

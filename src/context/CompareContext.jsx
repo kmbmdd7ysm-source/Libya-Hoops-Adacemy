@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { trackEvent } from '../utils/analytics';
+import { captureActivity } from '../utils/analytics';
 import { useAuth } from './AuthContext';
 import { STORAGE_KEYS } from '../config';
 import { readScoped, writeScoped, createChannel } from '../services/sync/storage';
@@ -18,17 +18,22 @@ export function CompareProvider({ children }) {
     scope = auth.user?.id || null,
     [ids, setIds] = useState([]),
     [hydratedFor,setHydratedFor] = useState(undefined),
+    current = useRef([]),
     received = useRef(null),
     ready = useRef(false),
     channel = useRef(null);
+  const show = useCallback((next) => {
+    current.current = next;
+    setIds(next);
+  }, []);
   useEffect(() => {
     if (auth.loading) return;
     const saved = readScoped(STORAGE_KEYS.compare,scope,[]);
     received.current = Array.isArray(saved) ? saved.slice(0,MAX) : [];
     setHydratedFor(scope);
-    setIds(received.current);
+    show(received.current);
     ready.current = false;
-  }, [scope, auth.loading]);
+  }, [scope, auth.loading, show]);
   useEffect(() => {
     channel.current?.close();
     channel.current = createChannel('lha-compare', (m) => {
@@ -36,10 +41,10 @@ export function CompareProvider({ children }) {
       const stored = readScoped(STORAGE_KEYS.compare, scope, m.payload);
       if (!Array.isArray(stored)) return;
       received.current = stored.slice(0, MAX);
-      setIds(received.current);
+      show(received.current);
     });
     return () => channel.current?.close();
-  }, [scope]);
+  }, [scope, show]);
   useEffect(() => {
     if (received.current === ids) {
       ready.current = true;
@@ -49,19 +54,23 @@ export function CompareProvider({ children }) {
     writeScoped(STORAGE_KEYS.compare, scope, ids);
     if (!scope) channel.current?.post('compare', ids, { scope: 'guest', version: Date.now() });
   }, [ids, scope]);
-  const toggle = useCallback(
-      (id) =>
-        setIds((s) => {
-          const has = s.includes(id),
-            next = has ? s.filter((x) => x !== id) : s.length < MAX ? [...s, id] : s;
-          trackEvent(has ? 'comparison_remove' : 'comparison_add', { item_id: id });
-          return next;
-        }),
-      [],
-    ),
-    remove = useCallback((id) => setIds((s) => s.filter((x) => x !== id)), []),
-    clear = useCallback(() => setIds([]), []),
-    replace = useCallback((next) => setIds(Array.isArray(next) ? next.slice(0, MAX) : []), []);
+  const remove = useCallback((id) => {
+    if (!current.current.includes(id)) return;
+    show(current.current.filter(item => item !== id));
+    captureActivity('comparison_remove')?.();
+  }, [show]);
+  const toggle = useCallback((id) => {
+    if (current.current.includes(id)) return remove(id);
+    if (current.current.length >= MAX) return;
+    show([...current.current, id]);
+    captureActivity('comparison_add')?.();
+  }, [remove, show]);
+  const clear = useCallback(() => {
+    if (!current.current.length) return;
+    show([]);
+    captureActivity('comparison_remove')?.();
+  }, [show]);
+  const replace = useCallback((next) => show(Array.isArray(next) ? next.slice(0, MAX) : []), [show]);
   return (
     <CompareContext.Provider
       value={useMemo(

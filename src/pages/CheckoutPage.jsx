@@ -16,6 +16,7 @@ import {
 } from '../data/countries';
 import { isPaymentsConfigured, createCheckoutSession, usePaymentMethods } from '../utils/payments';
 import { trackEvent } from '../utils/analytics';
+import { useStorefrontView } from '../hooks/usePageTracking';
 import Seo from '../components/common/Seo';
 import CheckoutSummary from '../components/checkout/CheckoutSummary';
 import useBagQuote from '../hooks/useBagQuote';
@@ -112,15 +113,7 @@ function CheckoutFlow() {
       setCheckoutMode('account');
     }
   }, [auth.user?.id]);
-  useEffect(() => {
-    if (items.length)
-      trackEvent('begin_checkout', {
-        value: subtotal,
-        currency: SITE.currency,
-        display_currency: currency,
-        items: items.length,
-      });
-  }, []);
+  useStorefrontView('begin_checkout', items.length && !orderConfirmed ? 'checkout' : null);
 
   const set = (k) => (e) => {
     const value = e.target.value;

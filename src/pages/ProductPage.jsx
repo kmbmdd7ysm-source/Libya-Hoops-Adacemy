@@ -7,7 +7,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { SITE } from '../config';
-import { trackEvent } from '../utils/analytics';
+import { useStorefrontView } from '../hooks/usePageTracking';
 import Seo from '../components/common/Seo';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import SmartImage from '../components/common/SmartImage';
@@ -57,11 +57,9 @@ export default function ProductPage() {
   const stock = useCatalogInventory(Boolean(product && !isUpcoming(product)));
   const effectiveStock = (variant) => stockOf(variant, stock);
 
+  useStorefrontView('view_item', product?.id);
   useEffect(() => {
-    if (product) {
-      record(product.id);
-      trackEvent('view_item', { item_id: product.id, item_name: pick(product.name) });
-    }
+    if (product) record(product.id);
   }, [slug]);
 
   const color =
@@ -180,12 +178,6 @@ export default function ProductPage() {
       colorName: product.colors.find((choice) => choice.key === matchedVariant.color)?.name,
       href: `/products/${product.slug}?${new URLSearchParams({ color: matchedVariant.color, size: matchedVariant.size })}`,
       quantity: qty,
-    });
-    trackEvent('add_to_cart', {
-      item_id: product.id,
-      item_name: pick(product.name),
-      quantity: qty,
-      value: product.price * qty,
     });
     window.setTimeout(() => setAdding(false), 250);
   };
