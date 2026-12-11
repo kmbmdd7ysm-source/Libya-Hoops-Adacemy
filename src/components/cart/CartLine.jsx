@@ -21,12 +21,24 @@ export default function CartLine({ item, onNavigate }) {
     const next = row.nextElementSibling || row.previousElementSibling;
     const region = row.closest('[role="dialog"], main');
     await removeItem(item.key);
-    requestAnimationFrame(() => {
+    function focusAfterRemoval() {
+      if (row.isConnected || !region?.isConnected) return false;
       const target =
-        next?.querySelector('.cart-line-remove') ||
+        (next?.isConnected && next.querySelector('.cart-line-remove')) ||
         region?.querySelector('.cart-drawer-empty a, .empty-state a');
       target?.focus();
+      return Boolean(target);
+    }
+    if (focusAfterRemoval() || !region?.isConnected) return;
+    // React can commit the new controls after the storage operation completes.
+    const observer = new MutationObserver(() => {
+      if (focusAfterRemoval()) {
+        observer.disconnect();
+        clearTimeout(timeout);
+      }
     });
+    observer.observe(region, { childList: true, subtree: true });
+    const timeout = setTimeout(() => observer.disconnect(), 2000);
   }
 
   return (
