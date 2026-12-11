@@ -400,6 +400,7 @@ function CheckoutFlow() {
           lineTotal: i.price * i.quantity,
           fulfillmentType: i.fulfillmentType,
           registrationId: i.registrationId || null,
+          ...(i.type === 'event' && i.eventPublicId ? { eventPublicId:i.eventPublicId } : {}),
         })),
       };
       const previousRequest = {
@@ -536,7 +537,7 @@ function CheckoutFlow() {
         attemptRef.current = null;
         return;
       }
-      const session = await createCheckoutSession({ ...payload, idempotencyKey: attempt.id }, paymentMethods);
+      const session = await createCheckoutSession({ ...payload, idempotencyKey: attempt.id, accountScope:auth.user?.id || 'guest' }, paymentMethods);
       if (!mounted.current) return;
       if (session?.url) {
         window.location.href = session.url;

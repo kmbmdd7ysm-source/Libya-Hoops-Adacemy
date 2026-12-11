@@ -93,6 +93,7 @@ it('requires a confirmed central registration contract before offering a paid ev
   const valid = {
     ok: true,
     registrationPublicId: 'LHA-EVR-0000001',
+    orderPublicId: 'LH-ORD-0000001',
     status: 'PENDING',
     currencyCode: 'USD',
     price: '25.00',

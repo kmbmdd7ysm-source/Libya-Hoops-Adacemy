@@ -1,4 +1,5 @@
 // Legacy route name retained for existing clients. Center Vision is the only destination.
+import { inquiryCatalogReference } from '../server/inquiry-catalog.js';
 import { inquiryEmail } from '../server/inquiry-email.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
@@ -32,6 +33,7 @@ export function buildInquiry(payload) {
     metadata: {
       source: 'libyahoopsacademy.com',
       category: newsletter ? 'newsletter' : 'contact',
+      ...inquiryCatalogReference(inquiryType, clean(payload.program,120), clean(payload.event,120)),
       ...(newsletter ? { consent: true, consentRecordedAt: new Date().toISOString() } : {}),
       subject: clean(payload.subject || payload._subject, 180) || null,
       country: clean(payload.country, 80) || null,

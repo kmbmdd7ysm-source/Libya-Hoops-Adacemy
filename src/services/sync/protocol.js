@@ -1,3 +1,5 @@
+import { normalizeEventLines } from '../../utils/eventRegistration.js';
+
 export const MAX_COMPARE = 4,
   MAX_RECENT = 24,
   RECENT_RETENTION_MS = 1000 * 60 * 60 * 24 * 90;
@@ -27,10 +29,11 @@ export function mergeRecent(local = [], cloud = [], now = Date.now()) {
 export function mergeCart(local = [], cloud = [], catalogById) {
   const map = new Map(),
     notices = [];
-  for (const raw of [...cloud, ...local]) {
+  for (const raw of normalizeEventLines([...cloud, ...local])) {
     if (!raw?.key || !raw?.id) continue;
-    const product = catalogById?.get?.(raw.id);
-    if (catalogById && !product) {
+    const checkCatalog = catalogById && raw.type !== 'event';
+    const product = checkCatalog ? catalogById.get(raw.id) : undefined;
+    if (checkCatalog && !product) {
       notices.push({ code: 'removed_product', id: raw.id });
       continue;
     }
@@ -69,7 +72,7 @@ export function mergeCartSnapshots(local = [], cloud = []) {
     const key = item.type === 'training' ? 'training:' + item.id : item.key;
     lines.set(key, item);
   }
-  return [...lines.values()];
+  return normalizeEventLines([...lines.values()]);
 }
 export function reconcileState(local, cloud, options = {}) {
   const cart = options.cartSnapshots

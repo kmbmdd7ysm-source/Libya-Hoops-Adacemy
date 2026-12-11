@@ -5,6 +5,7 @@ import {
   pendingCustomerEdits,
   acknowledgeCustomerEdits,
 } from './customerEdits';
+import { normalizeEventLines } from '../../utils/eventRegistration';
 import { mergeCartSnapshots } from './protocol';
 import { pendingGuestCart, finishGuestCart } from '../checkoutSession';
 
@@ -43,6 +44,7 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         if (guest.length) next.cart = mergeCartSnapshots(guest, next.cart);
         for (const edit of batch.edits)
           next = reconcileCustomerEdits(edit.base, edit.payload, next);
+        if (Array.isArray(next.cart)) next.cart = normalizeEventLines(next.cart);
         const changed = differs(remote, next);
         if (changed) {
           try {
