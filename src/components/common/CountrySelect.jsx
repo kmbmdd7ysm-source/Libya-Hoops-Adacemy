@@ -67,6 +67,24 @@ export default function CountrySelect({
     inputRef.current?.focus();
   }, [open, selectedCode, filtered, query]);
 
+  useEffect(() => {
+    let lastX;
+    let lastY;
+    const onMouseMove = (event) => {
+      // WebKit may retarget mousemove after scrolling the list beneath a stationary pointer.
+      if (event.clientX === lastX && event.clientY === lastY) return;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      if (!rootRef.current?.contains(event.target)) return;
+      const option = event.target.closest?.('[role="option"]');
+      if (!option) return;
+      const index = optionRefs.current.indexOf(option);
+      if (index >= 0) setActiveIndex(index);
+    };
+    document.addEventListener('mousemove', onMouseMove);
+    return () => document.removeEventListener('mousemove', onMouseMove);
+  }, []);
+
   const close = (restoreFocus = true) => {
     setOpen(false);
     setQuery('');
@@ -225,7 +243,6 @@ export default function CountrySelect({
                 aria-selected={country.code === selectedCode}
                 tabIndex={-1}
                 className={index === activeIndex ? 'is-active' : undefined}
-                onMouseMove={() => setActiveIndex(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(country)}
                 onKeyDown={(event) => {

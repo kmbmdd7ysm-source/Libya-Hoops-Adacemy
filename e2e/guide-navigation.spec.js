@@ -166,6 +166,17 @@ for (const lang of ['ar', 'en']) {
         );
         await search.press('Enter');
         await expect(country).toHaveValue(otherCode);
+
+        // WebKit can replay mousemove on a different row after list layout, with unchanged coordinates.
+        await trigger.click();
+        await page.mouse.move(0, 0);
+        const stationary = { clientX: 195, clientY: 687 };
+        await options.nth(3).dispatchEvent('mousemove', stationary);
+        await search.fill('US');
+        await expect(search).toHaveAttribute('aria-activedescendant', 'checkout-country-option-US');
+        await options.nth(1).dispatchEvent('mousemove', stationary);
+        await search.press('Enter');
+        await expect(country).toHaveValue('US');
       });
 
       for (const [key, doc] of Object.entries(legal)) {
