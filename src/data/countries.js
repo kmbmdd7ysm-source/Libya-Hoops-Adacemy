@@ -91,6 +91,7 @@ export function isSupportedCountryCode(value) {
   return typeof value === 'string' && countryByCode.has(value.toUpperCase());
 }
 
+/** @param {unknown} value @param {string} [fallback] */
 export function normalizeCountryCode(value, fallback = commerceConfig.defaultCountryCode) {
   const code = String(value || '')
     .trim()
