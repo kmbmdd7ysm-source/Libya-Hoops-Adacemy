@@ -141,3 +141,14 @@ it('dispatches changes in the right account even before its initial state read c
   expect(state.recentlyViewed[0].id).toBe('tee');
   expect(pendingCustomerEdits('alice').edits).toHaveLength(0);
 });
+
+it('keeps a guest favorite saved by another tab when a recent-product render happens before its notification', async () => {
+  auth.user = null;
+  render(tree());
+  await waitFor(() => expect(comparison.hydratedFor).toBeNull());
+  const fromOtherTab = [{ id: 'academy-tee', updatedAt: '2026-12-01T00:00:00Z' }];
+  writeScoped('lha-wishlist', null, fromOtherTab);
+  act(() => customer.recordViewed('academy-ball'));
+  expect(readScoped('lha-wishlist', null, [])).toEqual(fromOtherTab);
+  expect(customer.recentlyViewed).toContain('academy-ball');
+});

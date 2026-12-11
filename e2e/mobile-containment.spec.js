@@ -39,6 +39,15 @@ async function overflowSnapshot(page) {
           '.shop-category-scroll,.shop-subcategory-scroll,.mobile-filter-pills',
         );
         if (scrollport && scrollport !== element) return false;
+        // The gear caption has transparent padding inside a clipped link. Check the
+        // actual label and arrow against both edges of the link and the viewport.
+        if (element.matches('.home-v2-gear-tile-content')) {
+          const tile = element.closest('a').getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const left = Math.max(0, tile.left), right = Math.min(viewportWidth, tile.right);
+          return [...range.getClientRects()].some(box => box.width && (box.left < left - 1 || box.right > right + 1));
+        }
         return rect.left < -1 || rect.right > viewportWidth + 1;
       })
       .map((element) => {
