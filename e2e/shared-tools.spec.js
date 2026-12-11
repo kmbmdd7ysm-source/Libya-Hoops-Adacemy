@@ -178,6 +178,9 @@ test.describe('touch and slow-loading states', () => {
       await page.locator('.gallery-open').tap();
       const stage = page.locator('.lightbox-stage');
       const image = stage.locator('img');
+      await image.evaluate(img => img.decode());
+      await page.evaluate(() => document.fonts.ready);
+      await expect(stage).toBeInViewport();
       const before = await image.getAttribute('src');
       const box = await stage.boundingBox();
       const startX = box.x + box.width * (ar ? 0.2 : 0.8);

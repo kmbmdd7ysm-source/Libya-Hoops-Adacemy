@@ -164,6 +164,7 @@ test('two open product pages share favorites and comparisons without repeated br
   });
   await page.goto('/products/all-i-know-is-win-tee');
   const other = await context.newPage();
+  await setup(other, baseURL, 'en');
   await other.goto('/products/all-i-know-is-win-tee');
   await expect(other.locator('.favorite-product')).toBeVisible();
   await other.evaluate(() => { window.listPosts = []; });

@@ -1,3 +1,5 @@
+import { contactAttempt, finishContactAttempt, queuedContactAttempt } from './contactAttempt';
+
 const stringifyValue = (value) => {
   if (value == null) return '';
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
@@ -77,7 +79,7 @@ const readQueue = () => {
     return Array.isArray(items) ? items.filter(item => item?.id && item.body && typeof item.body === 'object') : [];
   } catch { return []; }
 };
-const writeQueue = (items) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(items.slice(-25))); } catch { /* Retain existing data when storage is unavailable. */ } };
+const writeQueue = (items) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(items)); } catch { /* Retain existing data when storage is unavailable. */ } };
 
 function requireInquiryReceipt(result) {
   if (result?.provider !== 'center-vision' || result.centerVision !== 'synced' ||
@@ -95,7 +97,9 @@ async function replayInquiryQueue() {
     // A checkout retry needs a confirmed order, never an inquiry receipt.
     if (body.form_type === 'order' || body.formType === 'order' || body.syncPayload != null) continue;
     try {
-      requireInquiryReceipt(await postJson('/api/formspree', body));
+      const attemptId = body.source === 'newsletter' ? undefined : await queuedContactAttempt(item);
+      const result = requireInquiryReceipt(await postJson('/api/formspree', { ...body, attemptId }));
+      if (attemptId && result.attemptId !== attemptId) continue;
       writeQueue(readQueue().filter(queued => queued.id !== item.id));
       sent++;
     } catch { /* An unconfirmed message remains available for another attempt. */ }
@@ -129,4 +133,15 @@ export async function sendFormspree(payload, subject = 'Libya Hoops Academy webs
   }
   // Do not resend an ambiguous non-idempotent submission or store fresh personal data in the browser.
   return requireInquiryReceipt(await postJson('/api/formspree', body));
+}
+
+
+export async function sendContactInquiry(payload, subject) {
+  const body = normalizePayload(payload, subject);
+  const attemptId = await contactAttempt(body);
+  if (!attemptId) return requireInquiryReceipt(await postJson('/api/formspree', body));
+  const result = requireInquiryReceipt(await postJson('/api/formspree', { ...body, attemptId }));
+  if (result.attemptId !== attemptId) throw new Error('inquiry_attempt_unconfirmed');
+  finishContactAttempt(attemptId);
+  return result;
 }

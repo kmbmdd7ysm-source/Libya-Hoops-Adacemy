@@ -1,5 +1,8 @@
 name: Libya Hoops Academy CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -13,8 +16,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           cache: npm
@@ -26,6 +31,8 @@ jobs:
         run: npm run typecheck
       - name: Unit and integration tests
         run: npx vitest run --pool=vmForks --maxWorkers=2 --configLoader=runner
+      - name: Critical path coverage
+        run: npm run coverage:critical
       - name: Data and commerce validation
         run: |
           npm run validate:data
@@ -40,15 +47,34 @@ jobs:
             echo "A server configuration value reached the browser bundle"
             exit 1
           fi
-      - name: Production dependency audit
-        run: npm run audit:production -- --audit-level=high
-      - name: Browser account, state synchronization and checkout recovery
+      - name: Dependency audit including build and test tools
+        run: npm audit --audit-level=low
+
+  browser:
+    name: Browser / ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chromium, mobile-chromium, reduced-motion, arabic-rtl]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Run all browser scenarios for this project
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
+          BROWSER_PROJECT: ${{ matrix.project }}
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/lha-preview.log" 2>&1 &
           for attempt in {1..30}; do
             if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
             sleep 1
           done
-          npx playwright test e2e/storefront-activity.spec.js e2e/checkout-delivery.spec.js e2e/central-customer.spec.js e2e/customer-state-sync.spec.js e2e/checkout-retry-scope.spec.js e2e/order-read-recovery.spec.js e2e/cod-persistence-receipt.spec.js e2e/offline-cache-policy.spec.js e2e/verified-customer-routes.spec.js --project=desktop-chromium --project=mobile-chromium --workers=2
+          npx playwright test --project="$BROWSER_PROJECT" --workers=2

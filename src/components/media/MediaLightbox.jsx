@@ -29,6 +29,19 @@ function Viewer({ onClose, items, index = 0, onIndexChange, label, triggerRef })
     node.scrollTop = (node.scrollHeight - node.clientHeight) / 2;
   }, [zoom, active]);
 
+  useLayoutEffect(() => {
+    const node = stage.current;
+    function keepHorizontalSwipe(event) {
+      if (!swipe.current || !event.cancelable || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dx = Math.abs(touch.clientX - swipe.current.x);
+      const dy = Math.abs(touch.clientY - swipe.current.y);
+      if (dx > 6 && dx > 2 * dy) event.preventDefault();
+    }
+    node.addEventListener('touchmove', keepHorizontalSwipe, { passive: false });
+    return () => node.removeEventListener('touchmove', keepHorizontalSwipe);
+  }, []);
+
   function move(step) {
     const next = (active + step + items.length) % items.length;
     setPosition(next);

@@ -25,7 +25,7 @@ export default async function handler(req, res) {
   if (Buffer.byteLength(JSON.stringify(body)) > (action === 'profile' ? 285000 : 90000)) return res.status(413).json({ error:'request_too_large' });
   const checkoutSignup = (action === 'register' || action === 'resend') && body.returnTo === '/checkout';
   if (action === 'register' || action === 'resend') {
-    const { returnTo, ...fields } = body;
+    const { returnTo: _returnTo, ...fields } = body;
     body = fields;
   }
   if (action === 'redeem') {

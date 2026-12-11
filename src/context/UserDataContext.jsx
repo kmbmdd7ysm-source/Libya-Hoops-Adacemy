@@ -74,7 +74,8 @@ export function UserDataProvider({ children }) {
       compare: ids(readScoped(STORAGE_KEYS.compare, uid, [])),
       recentlyViewed: refs(readScoped(STORAGE_KEYS.recentlyViewed, uid, [])),
     };
-    const scope = { uid, profileRevision: 0, profileWrites: Promise.resolve(), sync: null };
+    const scope = { uid, profileRevision: 0, profileWrites: Promise.resolve(), sync: null,
+      lists: { wishlist: local.wishlist, recentlyViewed: local.recentlyViewed } };
     active.current = scope;
     skipRender.current = true;
     setProfile({});
@@ -103,12 +104,16 @@ export function UserDataProvider({ children }) {
       if (uid && message.type === 'account-committed' && !active.current.needsInitialRead) {
         active.current.sync.sync().catch(() => {});
       }
-      if (!uid && message.type === 'wishlist')
-        setWishlist(refs(readScoped(STORAGE_KEYS.wishlist, uid, message.payload)));
-      if (!uid && message.type === 'recent')
-        setRecent(
-          refs(readScoped(STORAGE_KEYS.recentlyViewed, uid, message.payload)).slice(0, MAX_RECENT),
-        );
+      if (!uid && message.type === 'wishlist') {
+        const list = refs(readScoped(STORAGE_KEYS.wishlist, uid, message.payload));
+        active.current.lists.wishlist = list;
+        setWishlist(list);
+      }
+      if (!uid && message.type === 'recent') {
+        const list = refs(readScoped(STORAGE_KEYS.recentlyViewed, uid, message.payload)).slice(0, MAX_RECENT);
+        active.current.lists.recentlyViewed = list;
+        setRecent(list);
+      }
       if (message.type === 'auth-signout' && uid) auth.signOut();
     });
     return () => channel.current?.close();
@@ -126,6 +131,10 @@ export function UserDataProvider({ children }) {
       ['wishlist', STORAGE_KEYS.wishlist, 'wishlist'],
       ['recentlyViewed', STORAGE_KEYS.recentlyViewed, 'recent'],
     ]) {
+      // A render caused by another list must not write an obsolete guest snapshot
+      // over a change that has already been saved by a different tab.
+      if (!uid && scope.lists[field] === snapshot[field]) continue;
+      scope.lists[field] = snapshot[field];
       if (
         !sameCustomerList(field, snapshot[field], readScoped(key, uid, [])) &&
         writeScoped(key, uid, snapshot[field])
