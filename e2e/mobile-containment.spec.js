@@ -108,13 +108,15 @@ for (const language of ['en', 'ar']) {
       geometry.brand.right <= geometry.actions.left + 1 ||
         geometry.actions.right <= geometry.brand.left + 1,
     ).toBe(true);
-    if (language === 'en') {
-      expect(geometry.brand.left - geometry.header.left).toBeLessThanOrEqual(12);
-      expect(geometry.header.right - geometry.actions.right).toBeLessThanOrEqual(12);
-    } else {
-      expect(geometry.header.right - geometry.brand.right).toBeLessThanOrEqual(12);
-      expect(geometry.actions.left - geometry.header.left).toBeLessThanOrEqual(12);
-    }
+    // The approved 320px header keeps the wordmark on the physical left in both
+    // languages. The Arabic wordmark has a different inset inside the same row.
+    expect(geometry.dir).toBe(language === 'ar' ? 'rtl' : 'ltr');
+    const logoInset = geometry.brand.left - geometry.header.left;
+    const controlsInset = geometry.header.right - geometry.actions.right;
+    expect(Math.abs(logoInset - (language === 'ar' ? 19 : 12))).toBeLessThanOrEqual(1);
+    expect(Math.abs(controlsInset - 12)).toBeLessThanOrEqual(1);
+    expect(geometry.brand.right).toBeLessThanOrEqual(geometry.actions.left);
+
   });
 }
 
