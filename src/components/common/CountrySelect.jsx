@@ -225,7 +225,7 @@ export default function CountrySelect({
                 aria-selected={country.code === selectedCode}
                 tabIndex={-1}
                 className={index === activeIndex ? 'is-active' : undefined}
-                onMouseEnter={() => setActiveIndex(index)}
+                onMouseMove={() => setActiveIndex(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(country)}
                 onKeyDown={(event) => {

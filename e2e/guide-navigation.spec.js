@@ -122,6 +122,52 @@ for (const lang of ['ar', 'en']) {
         await expect(page.locator('input[name=country]')).toHaveValue('US');
       });
 
+      test('filtering countries keeps keyboard selection until the pointer moves', async ({
+        page,
+      }) => {
+        await page.goto('/checkout');
+        await page.locator('.checkout-entry .btn-primary').click();
+        const trigger = page.locator('#checkout-country');
+        const search = page.locator('.country-combobox__search input');
+        const options = page.locator('.country-combobox__list').getByRole('option');
+        const country = page.locator('input[name=country]');
+
+        await trigger.click();
+        await options.nth(3).hover();
+        await search.fill('US');
+        // Let the browser hit-test the new list under the stationary pointer.
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+        await expect(search).toHaveAttribute('aria-activedescendant', 'checkout-country-option-US');
+        await search.press('Enter');
+        await expect(country).toHaveValue('US');
+
+        await trigger.click();
+        await search.fill('US');
+        await page.mouse.move(0, 0);
+        const other = options.nth(1);
+        const otherCode = await other.locator('bdi').innerText();
+        await other.hover();
+        await expect(search).toHaveAttribute(
+          'aria-activedescendant',
+          'checkout-country-option-' + otherCode,
+        );
+        await search.press('Enter');
+        await expect(country).toHaveValue(otherCode);
+
+        await trigger.click();
+        await search.fill('US');
+        await search.press('ArrowDown');
+        await expect(search).toHaveAttribute(
+          'aria-activedescendant',
+          'checkout-country-option-' + otherCode,
+        );
+        await search.press('Enter');
+        await expect(country).toHaveValue(otherCode);
+      });
+
       for (const [key, doc] of Object.entries(legal)) {
         test(`document links focus every section of ${key}`, async ({ page }) => {
           await page.goto('/' + key + '#policy-2');
