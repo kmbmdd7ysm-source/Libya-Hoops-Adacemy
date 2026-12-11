@@ -133,16 +133,15 @@ test('physical product keeps its variant through cart drawer checkout', async ({
   );
   await page.goto('/products/hoopers-long-sleeve-performance');
   await dismissCookie(page);
-  // Select color first: changing its URL variant can intentionally reset the
-  // size selection. Always pick an available size for the resulting color.
-  const availableColor = page
-    .locator('.color-swatch:not(:disabled), .color-pill:not(:disabled)')
-    .first();
-  if (await availableColor.count()) await availableColor.click();
-  const availableSize = page.locator('.size-pill:not(:disabled)').first();
-  if (await availableSize.count()) await availableSize.click();
-  await expect(page.locator('.purchase-primary')).toBeEnabled();
-  await page.locator('.purchase-primary').click();
+  // Use the inventory contract of this fixture once the product has hydrated.
+  const color = page.getByRole('radio', { name: 'Grey', exact: true });
+  await color.click();
+  await expect(color).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'M unavailable', exact: true })).toBeDisabled();
+  const size = page.getByRole('radio', { name: 'L', exact: true });
+  await size.click();
+  await expect(size).toBeChecked();
+  await page.getByRole('button', { name: 'Add to bag', exact: true }).click();
   const drawer = page.locator('.cart-drawer');
   await expect(drawer).toBeVisible();
   await expect(drawer.locator('.cart-line')).toHaveCount(1);
