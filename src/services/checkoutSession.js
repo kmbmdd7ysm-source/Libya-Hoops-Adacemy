@@ -21,11 +21,22 @@ function write(key, value) {
   }
 }
 const draftKey = (userId) => 'lha-checkout-form:' + (userId || 'guest');
-const draftFields = ['email', 'firstName', 'lastName', 'country', 'address', 'apartment', 'city', 'state', 'postal', 'phone'];
+const draftFields = [
+  'email',
+  'firstName',
+  'lastName',
+  'country',
+  'address',
+  'apartment',
+  'city',
+  'state',
+  'postal',
+  'phone',
+];
 function checkoutForm(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const fields = draftFields.filter(key => typeof value[key] === 'string');
-  return fields.length ? Object.fromEntries(fields.map(key => [key, value[key]])) : null;
+  const fields = draftFields.filter((key) => typeof value[key] === 'string');
+  return fields.length ? Object.fromEntries(fields.map((key) => [key, value[key]])) : null;
 }
 export function readCheckoutDraft(userId) {
   const saved = read(draftKey(userId));

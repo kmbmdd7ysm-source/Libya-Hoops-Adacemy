@@ -4,11 +4,14 @@ const Footer = lazy(() => import('./Footer'));
 
 export default function DeferredFooter() {
   const anchorRef = useRef(null);
-  const hasNewsletterAction = () => new URLSearchParams(globalThis.location?.hash.slice(1)).has('newsletter_action');
+  const hasNewsletterAction = () =>
+    new URLSearchParams(globalThis.location?.hash.slice(1)).has('newsletter_action');
   const [ready, setReady] = useState(hasNewsletterAction);
   useEffect(() => {
     if (ready) return;
-    const onLink = () => { if (hasNewsletterAction()) setReady(true); };
+    const onLink = () => {
+      if (hasNewsletterAction()) setReady(true);
+    };
     window.addEventListener('hashchange', onLink);
     return () => window.removeEventListener('hashchange', onLink);
   }, [ready]);

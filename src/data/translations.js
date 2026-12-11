@@ -309,7 +309,8 @@ export const translations = {
       pendingTitle: 'Payment confirmation pending',
       pendingText: 'Check your order status before attempting another payment.',
       unverifiedTitle: 'No order confirmation',
-      unverifiedText: 'This link has no checkout reference. Use your order number to check its status.',
+      unverifiedText:
+        'This link has no checkout reference. Use your order number to check its status.',
       cancelledTitle: 'Checkout cancelled',
       cancelledText: 'Your bag is saved. You can review your items or continue shopping.',
       backShop: 'Back to Shop',

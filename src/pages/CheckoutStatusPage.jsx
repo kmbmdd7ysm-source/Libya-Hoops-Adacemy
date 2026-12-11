@@ -20,10 +20,12 @@ export default function CheckoutStatusPage({ status }) {
       ? copy.pendingTitle
       : copy.unverifiedTitle;
   const description = cancelled
-    ? hasBag ? copy.cancelledText : pick({
-        en: 'Your bag is empty on this device.',
-        ar: 'الحقيبة فارغة على هذا الجهاز.',
-      })
+    ? hasBag
+      ? copy.cancelledText
+      : pick({
+          en: 'Your bag is empty on this device.',
+          ar: 'الحقيبة فارغة على هذا الجهاز.',
+        })
     : hasReference
       ? copy.pendingText
       : copy.unverifiedText;
@@ -42,9 +44,17 @@ export default function CheckoutStatusPage({ status }) {
           </span>
           <h1 className="return-title">{title}</h1>
           <p>{description}</p>
-          {orderNumber && !cancelled && <p className="return-reference">{t.orderTracking.orderNumber} <bdi>{orderNumber}</bdi></p>}
+          {orderNumber && !cancelled && (
+            <p className="return-reference">
+              {t.orderTracking.orderNumber} <bdi>{orderNumber}</bdi>
+            </p>
+          )}
           <div className="button-row return-actions">
-            <Link to={cancelled ? (hasBag ? '/cart' : '/shop') : '/order-tracking'} state={orderNumber && !cancelled ? { orderNumber } : undefined} className="btn-primary">
+            <Link
+              to={cancelled ? (hasBag ? '/cart' : '/shop') : '/order-tracking'}
+              state={orderNumber && !cancelled ? { orderNumber } : undefined}
+              className="btn-primary"
+            >
               {cancelled ? (hasBag ? copy.viewBag : copy.backShop) : t.orderTracking.title}
             </Link>
             {(!cancelled || hasBag) && (

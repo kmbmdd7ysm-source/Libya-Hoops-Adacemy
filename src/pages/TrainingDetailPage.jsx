@@ -62,7 +62,7 @@ export default function TrainingDetailPage() {
     { label: t.training.title, to: '/online-training' },
     { label: pick(program.title) },
   ];
-  const related = relatedTraining(program).map(item => withTrainingOffer(item, offers));
+  const related = relatedTraining(program).map((item) => withTrainingOffer(item, offers));
 
   const renderList = (title, field) => {
     const arr = pick(field);
@@ -281,8 +281,14 @@ export default function TrainingDetailPage() {
                 {pick({
                   en: 'Access details follow payment confirmation.',
                   ar: 'تلقى تعليمات الوصول بعد تأكيد الدفع.',
-                })}
-                {' '}<Link className="inline-link training-contact-link" to={'/contact?' + new URLSearchParams({ type: 'program', program: 'online/' + program.slug })}>
+                })}{' '}
+                <Link
+                  className="inline-link training-contact-link"
+                  to={
+                    '/contact?' +
+                    new URLSearchParams({ type: 'program', program: 'online/' + program.slug })
+                  }
+                >
                   {pick({ en: 'Ask about this program', ar: 'استفسر عن البرنامج' })}
                 </Link>
               </p>

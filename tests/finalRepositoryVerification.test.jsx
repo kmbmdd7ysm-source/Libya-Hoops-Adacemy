@@ -78,6 +78,10 @@ describe('final repository-wide verification', () => {
 
   it('keeps implementation reports in the repository and out of the public website', () => {
     expect(fs.existsSync('FINAL_MANDATORY_CORRECTION_REPORT.md')).toBe(true);
-    expect(fs.readdirSync('public',{recursive:true}).filter(name=>/(?:REPORT|REVIEW).*\.md$/i.test(name))).toEqual([]);
+    expect(
+      fs
+        .readdirSync('public', { recursive: true })
+        .filter((name) => /(?:REPORT|REVIEW).*\.md$/i.test(name)),
+    ).toEqual([]);
   });
 });

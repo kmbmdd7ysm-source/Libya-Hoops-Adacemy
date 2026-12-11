@@ -81,8 +81,14 @@ async function syncCenterVision(syncPayload, input, customerToken) {
   ).toUpperCase();
   if (deliveryCountry !== 'LY') throw new OrderRejected(400, 'unsupported_cod_country');
 
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) throw new OrderRejected(400, 'invalid_idempotency_key');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new OrderRejected(400, 'invalid_customer_email');
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      idempotencyKey,
+    )
+  )
+    throw new OrderRejected(400, 'invalid_idempotency_key');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    throw new OrderRejected(400, 'invalid_customer_email');
   if (!/^[A-Z]{3}$/.test(currencyCode)) throw new OrderRejected(400, 'invalid_currency');
 
   // Bind the retry to the checkout owner even when another tab changes the cookie.
@@ -90,11 +96,14 @@ async function syncCenterVision(syncPayload, input, customerToken) {
   const expected = syncPayload.accountScope;
   if (expected !== undefined) {
     const scopeChanged = new OrderRejected(409, 'checkout_session_changed');
-    if (expected === 'guest' ? customerToken : !customerToken || typeof expected !== 'string') throw scopeChanged;
+    if (expected === 'guest' ? customerToken : !customerToken || typeof expected !== 'string')
+      throw scopeChanged;
     if (expected !== 'guest') {
       const session = await fetch(CENTER_VISION_API + '/v1/lha/customer/session', {
-        headers: {accept:'application/json', authorization:'Bearer ' + customerToken},
-        cache:'no-store', redirect:'error', signal:AbortSignal.timeout(7000),
+        headers: { accept: 'application/json', authorization: 'Bearer ' + customerToken },
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(7000),
       });
       if (session.status === 401 || session.status === 403) throw scopeChanged;
       if (!session.ok) throw new Error('customer_session_unavailable');
@@ -107,7 +116,11 @@ async function syncCenterVision(syncPayload, input, customerToken) {
     try {
       const response = await fetch(`${CENTER_VISION_API}/v1/public/store/lha/cod-order`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json', ...(customerToken ? { authorization:'Bearer ' + customerToken } : {}) },
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          ...(customerToken ? { authorization: 'Bearer ' + customerToken } : {}),
+        },
         body: JSON.stringify({
           fullName,
           email,
@@ -117,7 +130,9 @@ async function syncCenterVision(syncPayload, input, customerToken) {
           idempotencyKey,
           sourceOrderNumber: clean(input.orderNumber) || undefined,
           shippingTotal: clean(input.canonicalShippingTotal || '0'),
-          ...(input.canonicalSubtotal != null ? { expectedSubtotal: clean(input.canonicalSubtotal) } : {}),
+          ...(input.canonicalSubtotal != null
+            ? { expectedSubtotal: clean(input.canonicalSubtotal) }
+            : {}),
           shippingAddress,
           lines,
         }),
@@ -130,7 +145,8 @@ async function syncCenterVision(syncPayload, input, customerToken) {
       }
       if (!response.ok) throw new Error(`center_vision_${response.status}`);
       const payload = text ? JSON.parse(text) : {};
-      if (typeof payload?.publicId !== 'string' || !/^LH-ORD-\d{7,}$/.test(payload.publicId)) throw new Error('center_vision_order_id_missing');
+      if (typeof payload?.publicId !== 'string' || !/^LH-ORD-\d{7,}$/.test(payload.publicId))
+        throw new Error('center_vision_order_id_missing');
       return payload;
     } catch (error) {
       if (error instanceof OrderRejected) throw error;
@@ -147,13 +163,15 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ ok: false, error: 'method_not_allowed' });
   }
-  if (Number(req.headers?.['content-length'] || 0) > 64_000 ||
-    (req.body && Buffer.byteLength(JSON.stringify(req.body)) > 64_000)) {
+  if (
+    Number(req.headers?.['content-length'] || 0) > 64_000 ||
+    (req.body && Buffer.byteLength(JSON.stringify(req.body)) > 64_000)
+  ) {
     return res.status(413).json({ ok: false, error: 'request_too_large' });
   }
 
-  if (readCookie(req,SESSION) && req.headers.origin !== 'https://' + req.headers.host) {
-    return res.status(403).json({ ok:false, error:'invalid_origin' });
+  if (readCookie(req, SESSION) && req.headers.origin !== 'https://' + req.headers.host) {
+    return res.status(403).json({ ok: false, error: 'invalid_origin' });
   }
   const input = req.body && typeof req.body === 'object' ? req.body : {};
   const syncPayload = parseObject(input.syncPayload);
@@ -163,7 +181,7 @@ export default async function handler(req, res) {
 
   const stage = 'center_vision';
   try {
-    const centerVision = await syncCenterVision(syncPayload, input, readCookie(req,SESSION));
+    const centerVision = await syncCenterVision(syncPayload, input, readCookie(req, SESSION));
     const canonicalOrderNumber = centerVision.publicId;
 
     return res.status(200).json({
@@ -173,11 +191,15 @@ export default async function handler(req, res) {
       duplicate: Boolean(centerVision.duplicate),
       centerVision: 'synced',
       centerVisionOrderPublicId: canonicalOrderNumber,
-      notification: ['sent','pending'].includes(centerVision.notification) ? centerVision.notification : 'not_sent',
+      notification: ['sent', 'pending'].includes(centerVision.notification)
+        ? centerVision.notification
+        : 'not_sent',
     });
   } catch (error) {
     if (error instanceof OrderRejected) {
-      return res.status(error.status).json({ ok: false, error: 'order_rejected', retryable: false });
+      return res
+        .status(error.status)
+        .json({ ok: false, error: 'order_rejected', retryable: false });
     }
     const detail = safe(error?.message || error, 500);
     console.error('LHA_ORDER_SYNC_FAILED', { stage, detail });

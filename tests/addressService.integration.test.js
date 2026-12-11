@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { customerRequest } = vi.hoisted(() => ({customerRequest:vi.fn()}));
-vi.mock('../src/services/customer', () => ({customerRequest}));
+const { customerRequest } = vi.hoisted(() => ({ customerRequest: vi.fn() }));
+vi.mock('../src/services/customer', () => ({ customerRequest }));
 import {
   deleteAddress,
   listAddresses,
@@ -22,7 +22,9 @@ const validAddress = {
 };
 
 describe('address service', () => {
-  beforeEach(()=>{ customerRequest.mockReset(); });
+  beforeEach(() => {
+    customerRequest.mockReset();
+  });
 
   it('normalizes whitespace, Unicode, unsafe brackets, optional fields and lengths', () => {
     const value = normalizeAddress({
@@ -77,32 +79,56 @@ describe('address service', () => {
   });
 
   it('uses the signed-in scope and supports abortable reads', async () => {
-    const signal=new AbortController().signal;
-    customerRequest.mockResolvedValue([{id:'a',is_default:false},{id:'b',is_default:true}]);
-    expect((await listAddresses('u',{signal}))[0].id).toBe('b');
-    expect(customerRequest).toHaveBeenCalledWith('addresses',{userId:'u',signal});
+    const signal = new AbortController().signal;
+    customerRequest.mockResolvedValue([
+      { id: 'a', is_default: false },
+      { id: 'b', is_default: true },
+    ]);
+    expect((await listAddresses('u', { signal }))[0].id).toBe('b');
+    expect(customerRequest).toHaveBeenCalledWith('addresses', { userId: 'u', signal });
     await expect(listAddresses(null)).resolves.toEqual([]);
   });
-  it('validates before submitting and keeps the draft identity across retries',async()=>{
-    await expect(saveAddress('u',{})).rejects.toMatchObject({code:'VALIDATION'});
+  it('validates before submitting and keeps the draft identity across retries', async () => {
+    await expect(saveAddress('u', {})).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(customerRequest).not.toHaveBeenCalled();
-    customerRequest.mockResolvedValue({id:'one',...normalizeAddress(validAddress)});
-    await saveAddress('u',validAddress,null,'one');
-    expect(customerRequest).toHaveBeenLastCalledWith('addresses',{userId:'u',body:{op:'save',id:'one',create:true,value:normalizeAddress(validAddress)}});
-    await saveAddress('u',validAddress,'one');
+    customerRequest.mockResolvedValue({ id: 'one', ...normalizeAddress(validAddress) });
+    await saveAddress('u', validAddress, null, 'one');
+    expect(customerRequest).toHaveBeenLastCalledWith('addresses', {
+      userId: 'u',
+      body: { op: 'save', id: 'one', create: true, value: normalizeAddress(validAddress) },
+    });
+    await saveAddress('u', validAddress, 'one');
     expect(customerRequest.mock.lastCall[1].body.create).toBe(false);
   });
-  it('sends default and delete as scoped single operations', async()=>{
-    customerRequest.mockResolvedValueOnce([{id:'a',is_default:true}]).mockResolvedValueOnce([]);
-    await setDefaultAddress('u','a');
-    expect(customerRequest.mock.lastCall[1]).toEqual({userId:'u',body:{op:'default',id:'a'}});
-    await deleteAddress('u','a');
-    expect(customerRequest.mock.lastCall[1]).toEqual({userId:'u',body:{op:'delete',id:'a'}});
+  it('sends default and delete as scoped single operations', async () => {
+    customerRequest
+      .mockResolvedValueOnce([{ id: 'a', is_default: true }])
+      .mockResolvedValueOnce([]);
+    await setDefaultAddress('u', 'a');
+    expect(customerRequest.mock.lastCall[1]).toEqual({
+      userId: 'u',
+      body: { op: 'default', id: 'a' },
+    });
+    await deleteAddress('u', 'a');
+    expect(customerRequest.mock.lastCall[1]).toEqual({
+      userId: 'u',
+      body: { op: 'delete', id: 'a' },
+    });
   });
-  it('propagates denial, abort and network failures across reads and writes',async()=>{
-    for (const error of [new Error('denied'),new TypeError('network'),new DOMException('Aborted','AbortError')]) {
+  it('propagates denial, abort and network failures across reads and writes', async () => {
+    for (const error of [
+      new Error('denied'),
+      new TypeError('network'),
+      new DOMException('Aborted', 'AbortError'),
+    ]) {
       customerRequest.mockRejectedValue(error);
-      for(const pending of [()=>listAddresses('u'),()=>saveAddress('u',validAddress),()=>deleteAddress('u','a'),()=>setDefaultAddress('u','a')]) await expect(pending()).rejects.toBe(error);
+      for (const pending of [
+        () => listAddresses('u'),
+        () => saveAddress('u', validAddress),
+        () => deleteAddress('u', 'a'),
+        () => setDefaultAddress('u', 'a'),
+      ])
+        await expect(pending()).rejects.toBe(error);
     }
   });
 });

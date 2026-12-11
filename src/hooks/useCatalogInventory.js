@@ -23,11 +23,14 @@ async function refresh() {
     if (controller.signal.aborted) return;
     const data = response.ok ? publicInventory(raw) : null;
     if (data) {
-      snapshot = data.authority === 'center-vision'
-        ? Object.fromEntries(data.variants.map(row => [row.sku, row.available]))
-        : null;
-    } else if (snapshot === null &&
-        (raw?.authority === 'center-vision' || raw?.error === 'invalid_inventory_response')) {
+      snapshot =
+        data.authority === 'center-vision'
+          ? Object.fromEntries(data.variants.map((row) => [row.sku, row.available]))
+          : null;
+    } else if (
+      snapshot === null &&
+      (raw?.authority === 'center-vision' || raw?.error === 'invalid_inventory_response')
+    ) {
       snapshot = {};
     } else return;
     listeners.forEach((notify) => notify());

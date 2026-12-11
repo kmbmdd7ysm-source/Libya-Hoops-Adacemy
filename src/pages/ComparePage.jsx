@@ -61,10 +61,18 @@ export default function ComparePage() {
         <div className="container">
           <div className="compare-head">
             <div>
-              <h1 ref={heading} tabIndex={-1}>{title}</h1>
+              <h1 ref={heading} tabIndex={-1}>
+                {title}
+              </h1>
             </div>
             {list.length > 0 && (
-              <button className="btn-secondary" type="button" ref={clearTrigger} aria-haspopup="dialog" onClick={() => setConfirmClear(true)}>
+              <button
+                className="btn-secondary"
+                type="button"
+                ref={clearTrigger}
+                aria-haspopup="dialog"
+                onClick={() => setConfirmClear(true)}
+              >
                 {pick({ en: 'Clear all', ar: 'مسح الكل' })}
               </button>
             )}
@@ -82,7 +90,12 @@ export default function ComparePage() {
           {!list.length ? (
             <div className="empty-state">
               <h2>{pick({ en: 'No products selected', ar: 'لم تختر منتجات' })}</h2>
-              <p>{pick({ en: 'Choose Compare on two products to see their differences.', ar: 'اختار «قارن» على قطعتين باش تشوف الفرق بينهم.' })}</p>
+              <p>
+                {pick({
+                  en: 'Choose Compare on two products to see their differences.',
+                  ar: 'اختار «قارن» على قطعتين باش تشوف الفرق بينهم.',
+                })}
+              </p>
               <Link className="btn-primary" to="/shop">
                 {pick({ en: 'Browse shop', ar: 'تصفح المتجر' })}
               </Link>
@@ -202,16 +215,23 @@ export default function ComparePage() {
           )}
         </div>
       </section>
-      <ClearListDialog open={confirmClear} triggerRef={clearTrigger} onClose={() => setConfirmClear(false)}
+      <ClearListDialog
+        open={confirmClear}
+        triggerRef={clearTrigger}
+        onClose={() => setConfirmClear(false)}
         title={pick({ en: 'Clear comparison?', ar: 'تمسح قائمة المقارنة؟' })}
-        description={pick({ en: 'This removes all products from your comparison.', ar: 'كل القطع اللي اخترتها للمقارنة بتنحذف من القائمة.' })}
+        description={pick({
+          en: 'This removes all products from your comparison.',
+          ar: 'كل القطع اللي اخترتها للمقارنة بتنحذف من القائمة.',
+        })}
         action={pick({ en: 'Clear comparison', ar: 'امسح المقارنة' })}
         onConfirm={() => {
           c.clear();
           setDifferences(false);
           setConfirmClear(false);
           requestAnimationFrame(() => heading.current?.focus());
-        }} />
+        }}
+      />
     </>
   );
 }

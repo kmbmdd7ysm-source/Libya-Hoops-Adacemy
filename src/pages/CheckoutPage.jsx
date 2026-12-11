@@ -37,7 +37,6 @@ import { canSubmitCodCart, requiresNonCodCheckout } from '../utils/commerceGuard
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-
 function CheckoutHeading() {
   const { t } = useLanguage();
   return (
@@ -93,7 +92,9 @@ function CheckoutFlow() {
   const mounted = useRef(true);
   useLayoutEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+    };
   }, []);
   const attemptRef = useRef(null);
   const submitting = useRef(false);
@@ -195,7 +196,7 @@ function CheckoutFlow() {
     listAddresses(auth.user.id)
       .then((rows) => {
         if (!active) return;
-        const list = rows.filter(row => normalizeCountryCode(row.country, ''));
+        const list = rows.filter((row) => normalizeCountryCode(row.country, ''));
         setSavedAddresses(list);
         const preferred = list.find((row) => row.is_default) || list[0];
         if (preferred && !addressEdited.current) applySavedAddress(preferred);
@@ -215,14 +216,13 @@ function CheckoutFlow() {
   const total = subtotal + shippingEstimate;
 
   const lastReceipt = location.state?.receipt;
-  if (!orderConfirmed && lastReceipt?.number && !auth.loading &&
-      (lastReceipt.scope === undefined || lastReceipt.scope === (auth.user?.id || 'guest'))) {
-    return (
-      <Navigate
-        replace
-        to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`}
-      />
-    );
+  if (
+    !orderConfirmed &&
+    lastReceipt?.number &&
+    !auth.loading &&
+    (lastReceipt.scope === undefined || lastReceipt.scope === (auth.user?.id || 'guest'))
+  ) {
+    return <Navigate replace to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`} />;
   }
 
   if (orderConfirmed || items.length === 0) {
@@ -235,7 +235,9 @@ function CheckoutFlow() {
             <div className="container">
               <div className="order-confirmed">
                 <Icon name="check" size={32} />
-                <h1 ref={receiptTitle} tabIndex={-1}>{lang === 'ar' ? 'تم استلام طلبك' : 'Order received'}</h1>
+                <h1 ref={receiptTitle} tabIndex={-1}>
+                  {lang === 'ar' ? 'تم استلام طلبك' : 'Order received'}
+                </h1>
                 <p>
                   {lang === 'ar' ? 'رقم الطلب' : 'Order number'}:{' '}
                   <strong>
@@ -385,30 +387,48 @@ function CheckoutFlow() {
           sku: i.sku,
           ...(i.type === 'training' ? { purchaseOption: i.purchaseOption ?? null } : {}),
           name: pick(i.name),
-          ...(i.type === 'product' && (i.color || i.size) ? {
-            variant: { color: i.color, colorName: i.colorName, size: i.size },
-          } : {}),
+          ...(i.type === 'product' && (i.color || i.size)
+            ? {
+                variant: { color: i.color, colorName: i.colorName, size: i.size },
+              }
+            : {}),
           quantity: i.quantity,
           unitPrice: i.price,
           lineTotal: i.price * i.quantity,
           fulfillmentType: i.fulfillmentType,
           registrationId: i.registrationId || null,
-          ...(i.type === 'event' && i.eventPublicId ? { eventPublicId:i.eventPublicId } : {}),
+          ...(i.type === 'event' && i.eventPublicId ? { eventPublicId: i.eventPublicId } : {}),
         })),
       };
       const previousRequest = {
-        method: paymentMethod, customer: payload.customer, shipping: payload.shipping,
-        currency, total: quote.displayTotal,
+        method: paymentMethod,
+        customer: payload.customer,
+        shipping: payload.shipping,
+        currency,
+        total: quote.displayTotal,
         lines: items.map((i) => [i.key, i.quantity, i.price, i.purchaseOption]),
       };
       // Display currency and list order do not change the physical COD order.
-      const request = paymentMethod === 'cash' ? {
-        ...previousRequest, currency: SITE.currency, total,
-        customer: {...payload.customer, email:payload.customer.email.toLowerCase()},
-        lines: [...previousRequest.lines].sort((a,b) => String(a[0]).localeCompare(String(b[0]),'en')),
-      } : previousRequest;
+      const request =
+        paymentMethod === 'cash'
+          ? {
+              ...previousRequest,
+              currency: SITE.currency,
+              total,
+              customer: { ...payload.customer, email: payload.customer.email.toLowerCase() },
+              lines: [...previousRequest.lines].sort((a, b) =>
+                String(a[0]).localeCompare(String(b[0]), 'en'),
+              ),
+            }
+          : previousRequest;
       const cashIntent = paymentMethod === 'cash' ? cashOrderIdentity(payload) : undefined;
-      const attempt = await checkoutAttempt(request, auth.user?.id, attemptRef.current, previousRequest, cashIntent);
+      const attempt = await checkoutAttempt(
+        request,
+        auth.user?.id,
+        attemptRef.current,
+        previousRequest,
+        cashIntent,
+      );
       if (!mounted.current) return;
       attemptRef.current = attempt;
       if (paymentMethod === 'cash') {
@@ -530,7 +550,10 @@ function CheckoutFlow() {
         attemptRef.current = null;
         return;
       }
-      const session = await createCheckoutSession({ ...payload, idempotencyKey: attempt.id, accountScope:auth.user?.id || 'guest' }, paymentMethods);
+      const session = await createCheckoutSession(
+        { ...payload, idempotencyKey: attempt.id, accountScope: auth.user?.id || 'guest' },
+        paymentMethods,
+      );
       if (!mounted.current) return;
       if (session?.url) {
         window.location.href = session.url;

@@ -162,16 +162,24 @@ it('does not turn a saved checkout attempt into a general contact or remove it u
     body: { name: 'Test', email, message: 'Q', inquiryType: 'order' },
   };
   localStorage.setItem('lha-formspree-retry-v3', JSON.stringify([queuedOrder, contact]));
-  const fetch = vi.fn(async (_url, options) => Response.json({
-    ok: true, provider: 'center-vision', centerVision: 'synced',
-    inquiryPublicId: 'INQ-0000009', attemptId: JSON.parse(options.body).attemptId,
-  }));
+  const fetch = vi.fn(async (_url, options) =>
+    Response.json({
+      ok: true,
+      provider: 'center-vision',
+      centerVision: 'synced',
+      inquiryPublicId: 'INQ-0000009',
+      attemptId: JSON.parse(options.body).attemptId,
+    }),
+  );
   vi.stubGlobal('fetch', fetch);
   try {
     const results = await Promise.all([retryPendingFormspree(), retryPendingFormspree()]);
     expect(results[0]).toEqual({ sent: 1, remaining: 1 });
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ ...contact.body, attemptId:expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+      ...contact.body,
+      attemptId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
     expect(JSON.parse(localStorage.getItem('lha-formspree-retry-v3'))).toEqual([queuedOrder]);
     const res = response();
     await inquiry(

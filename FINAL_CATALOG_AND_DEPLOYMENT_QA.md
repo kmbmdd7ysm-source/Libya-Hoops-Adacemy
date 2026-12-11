@@ -1,6 +1,7 @@
 # Final catalogue and deployment QA
 
 ## Corrected
+
 - Confirmed all supplied product and category media is inside `public/images`.
 - Kept the supplied Clothing and Accessories hero images wired to their category cards.
 - Preserved the two backpack families, each with three colour variants.
@@ -12,6 +13,7 @@
 - Confirmed the live catalogue now contains 18 real products and no legacy black-placeholder catalogue products.
 
 ## Validation completed
+
 - Content/data validation: passed with 0 errors and 0 warnings.
 - Commerce validation: passed.
 - Brand validation: passed (optional legacy raster fallbacks remain intentionally absent and are not referenced).
@@ -21,4 +23,5 @@
 - JavaScript syntax checks for product and category data: passed.
 
 ## Deployment note
+
 The earlier GitHub update did not appear because the new files were in `lha_final_hardening 3`, while Git was tracking the cloned `Libya-Hoops-Adacemy` folder. Replace the contents of the tracked repository with the contents of this final folder, keeping the repository's hidden `.git` directory, then commit and push.

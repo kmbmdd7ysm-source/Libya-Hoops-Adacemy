@@ -24,13 +24,21 @@ describe('final launch media requirements', () => {
     }
     const image = read('src/components/common/SmartImage.jsx');
     expect(image).toContain('MEDIA_VERSION');
-    expect(image).toContain("decoding=\"async\"");
+    expect(image).toContain('decoding="async"');
   });
 
   it('keeps every referenced program, event and training image in public', () => {
-    for (const file of ['src/data/programs.js', 'src/data/events.js', 'src/data/onlineTraining.js']) {
+    for (const file of [
+      'src/data/programs.js',
+      'src/data/events.js',
+      'src/data/onlineTraining.js',
+    ]) {
       const source = read(file);
-      const references = [...source.matchAll(/["'](\/images\/(?:programs|events|training)\/[^"']+\.(?:jpg|jpeg|png|webp))["']/gi)].map((m) => m[1]);
+      const references = [
+        ...source.matchAll(
+          /["'](\/images\/(?:programs|events|training)\/[^"']+\.(?:jpg|jpeg|png|webp))["']/gi,
+        ),
+      ].map((m) => m[1]);
       expect(references.length).toBeGreaterThan(0);
       for (const reference of references) {
         expect(fs.existsSync(path.join(root, 'public', reference))).toBe(true);
@@ -42,7 +50,9 @@ describe('final launch media requirements', () => {
     const transport = vi.fn(async () => new Response('', { status: 503 }));
     vi.stubGlobal('fetch', transport);
     try {
-      await expect(sendFormspree({ formType: 'contact', email: 'fixture@lha.example' })).rejects.toThrow();
+      await expect(
+        sendFormspree({ formType: 'contact', email: 'fixture@lha.example' }),
+      ).rejects.toThrow();
       expect(transport).toHaveBeenCalledTimes(1);
       expect(transport.mock.calls[0][0]).toBe('/api/formspree');
     } finally {

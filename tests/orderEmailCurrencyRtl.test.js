@@ -56,7 +56,9 @@ describe('final order email, tracking currency and RTL corrections', () => {
 
   it('derives missing line totals from the saved unit price and quantity', () => {
     const order = normalizeOrder({
-      items: [{ name: null, product_name: 'Tee', quantity: 2, unitPrice: 12, displayUnitPrice: 108 }],
+      items: [
+        { name: null, product_name: 'Tee', quantity: 2, unitPrice: 12, displayUnitPrice: 108 },
+      ],
     });
     expect(order.items[0]).toMatchObject({ name: 'Tee', lineTotal: 24, displayLineTotal: 216 });
   });
@@ -64,12 +66,14 @@ describe('final order email, tracking currency and RTL corrections', () => {
   it('requires the persisted order number before rendering a COD confirmation', () => {
     const checkout = read('src/pages/CheckoutPage.jsx');
     const received = checkout.indexOf('canonicalNumber = notification.orderNumber');
-    const failure = checkout.indexOf('catch (notificationError)',received);
-    const confirmed = checkout.indexOf('setOrderConfirmed(receipt)',failure);
+    const failure = checkout.indexOf('catch (notificationError)', received);
+    const confirmed = checkout.indexOf('setOrderConfirmed(receipt)', failure);
     expect(received).toBeGreaterThan(-1);
     expect(failure).toBeGreaterThan(received);
     expect(confirmed).toBeGreaterThan(failure);
-    expect(checkout.slice(failure,confirmed)).toMatch(/setFailed\([\s\S]*?return;[\s\S]*?number: canonicalNumber/);
+    expect(checkout.slice(failure, confirmed)).toMatch(
+      /setFailed\([\s\S]*?return;[\s\S]*?number: canonicalNumber/,
+    );
   });
 
   it('keeps the html RTL attribute while forcing Safari viewport geometry to LTR', () => {

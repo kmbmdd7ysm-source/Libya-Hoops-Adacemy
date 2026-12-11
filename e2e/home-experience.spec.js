@@ -70,7 +70,7 @@ test('390px hero loads the muted inline film behind the primary links', async ({
 test('reduced motion keeps the poster without downloading the film', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const requests = [];
-  page.on('request', request => {
+  page.on('request', (request) => {
     if (request.url().includes('/media/hero/lha-hero.mp4')) requests.push(request.url());
   });
   await page.goto('/');
@@ -83,8 +83,10 @@ test('reduced motion keeps the poster without downloading the film', async ({ pa
 test('failed film keeps the Arabic poster and both destinations visible', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 860 });
   await page.addInitScript(() => localStorage.setItem('lha-language', 'ar'));
-  await page.route('**/media/hero/lha-hero.mp4*', route => route.abort());
-  const failure = page.waitForEvent('requestfailed', request => request.url().includes('/media/hero/lha-hero.mp4'));
+  await page.route('**/media/hero/lha-hero.mp4*', (route) => route.abort());
+  const failure = page.waitForEvent('requestfailed', (request) =>
+    request.url().includes('/media/hero/lha-hero.mp4'),
+  );
   await page.goto('/');
   await failure;
   const hero = page.locator('.home-v2-hero');

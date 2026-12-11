@@ -36,7 +36,11 @@ export const categories = [
         name: { en: 'Hoodies', ar: 'هوديز' },
         image: '/images/products/own-the-game-zip-hoodie-black.webp',
       },
-      { slug: 'pants', name: { en: 'Pants', ar: 'بناطيل' }, image: '/images/products/own-the-game-fleece-pants-black.webp' },
+      {
+        slug: 'pants',
+        name: { en: 'Pants', ar: 'بناطيل' },
+        image: '/images/products/own-the-game-fleece-pants-black.webp',
+      },
       {
         slug: 'fleece-sets',
         name: { en: 'Fleece Sets', ar: 'أطقم فليس' },
@@ -54,13 +58,29 @@ export const categories = [
     name: { en: 'Accessories', ar: 'الإكسسوارات' },
     image: '/images/categories/accessories-hero-player.webp',
     subcategories: [
-      { slug: 'bags', name: { en: 'Bags', ar: 'حقائب' }, image: '/images/products/lha-academy-backpack-black.webp' },
-      { slug: 'socks', name: { en: 'Socks', ar: 'جوارب' }, image: '/images/products/performance-socks-black-white.webp' },
+      {
+        slug: 'bags',
+        name: { en: 'Bags', ar: 'حقائب' },
+        image: '/images/products/lha-academy-backpack-black.webp',
+      },
+      {
+        slug: 'socks',
+        name: { en: 'Socks', ar: 'جوارب' },
+        image: '/images/products/performance-socks-black-white.webp',
+      },
       { slug: 'balls', name: { en: 'Balls', ar: 'كرات' }, image: releaseArt.accessories.src },
       { slug: 'hats', name: { en: 'Hats', ar: 'قبعات' }, image: releaseArt.accessories.src },
       { slug: 'towels', name: { en: 'Towels', ar: 'مناشف' }, image: releaseArt.accessories.src },
-      { slug: 'sleeves-and-armbands', name: { en: 'Sleeves & Armbands', ar: 'أكمام وأربطة الذراع' }, image: releaseArt.accessories.src },
-      { slug: 'other', name: { en: 'More accessories', ar: 'إكسسوارات أخرى' }, image: releaseArt.accessories.src },
+      {
+        slug: 'sleeves-and-armbands',
+        name: { en: 'Sleeves & Armbands', ar: 'أكمام وأربطة الذراع' },
+        image: releaseArt.accessories.src,
+      },
+      {
+        slug: 'other',
+        name: { en: 'More accessories', ar: 'إكسسوارات أخرى' },
+        image: releaseArt.accessories.src,
+      },
     ],
   },
 ];

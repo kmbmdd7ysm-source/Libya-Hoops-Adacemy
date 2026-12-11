@@ -1,23 +1,48 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { upsertProfile } from '../src/services/sync/cloudState';
 import { readFileSync } from 'node:fs';
 
 const read = (file) => readFileSync(file, 'utf8');
 
 describe('final profile photo and quality corrections', () => {
-  it('shows an immediate iOS photo preview and persists the avatar on every device', () => {
+  it('shows an immediate photo preview and saves the chosen avatar', () => {
     const account = read('src/pages/AccountPage.jsx');
-    const cloud = read('src/services/sync/cloudState.js');
     expect(account).toContain('src={photoPreview || profile.avatarUrl}');
     expect(account).toContain('accept="image/*"');
     expect(account).toContain('URL.createObjectURL(file)');
     expect(account).toContain('data.saveProfile(nextProfile)');
-    expect(account).toContain("auth.updateMetadata({ avatar_url: avatarUrl })");
-    expect(cloud).toContain("Object.hasOwn(profile,'avatarUrl')");
+    expect(account).toContain('auth.updateMetadata({ avatar_url: avatarUrl })');
+  });
+
+  it.each([
+    ['sets a chosen avatar', { avatarUrl: '/avatar.webp' }, { avatar_url: '/avatar.webp' }],
+    ['clears a removed avatar', { avatarUrl: '' }, { avatar_url: null }],
+    [
+      'preserves the existing avatar on unrelated edits',
+      { firstName: 'Test' },
+      { first_name: 'Test' },
+    ],
+  ])('%s in the central profile request', async (_label, profile, expected) => {
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({}));
+    try {
+      await upsertProfile('customer-42', profile);
+      expect(request).toHaveBeenCalledTimes(1);
+      const [url, options] = request.mock.calls[0];
+      expect(url).toBe('/api/customer?action=profile');
+      expect(options).toMatchObject({
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-LHA-Customer-Id': 'customer-42' },
+      });
+      expect(JSON.parse(options.body)).toEqual(expected);
+    } finally {
+      request.mockRestore();
+    }
   });
 
   it('removes the avatar from both profile storage and auth metadata', () => {
     const account = read('src/pages/AccountPage.jsx');
-    expect(account).toContain("auth.updateMetadata({ avatar_url: null })");
+    expect(account).toContain('auth.updateMetadata({ avatar_url: null })');
     expect(account).toMatch(/avatarUrl: '',\s*avatar_url: null/);
   });
 

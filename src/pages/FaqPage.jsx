@@ -57,10 +57,19 @@ export default function FaqPage() {
                 <Accordion
                   items={cat.items.map((item) => ({
                     title: pick(item.q),
-                    content: <>
-                      <p>{pick(item.a)}</p>
-                      {destinations[cat.key] && <Link className="inline-link faq-answer-link" to={destinations[cat.key][0]}>{pick(destinations[cat.key][1])}</Link>}
-                    </>,
+                    content: (
+                      <>
+                        <p>{pick(item.a)}</p>
+                        {destinations[cat.key] && (
+                          <Link
+                            className="inline-link faq-answer-link"
+                            to={destinations[cat.key][0]}
+                          >
+                            {pick(destinations[cat.key][1])}
+                          </Link>
+                        )}
+                      </>
+                    ),
                   }))}
                 />
               </div>

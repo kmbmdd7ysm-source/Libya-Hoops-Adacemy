@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('homepage, currency persistence, RTL, deep links and 404', async ({ page }) => {
-  await expect(page.getByRole('heading',{level:1,name:/built to.*hoop/i})).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /built to.*hoop/i })).toBeVisible();
   const settings = await openHeaderSettings(page);
   const currency = settings.getByRole('combobox', { name: /currency|عملة/i });
   await currency.selectOption('LYD');
@@ -211,10 +211,9 @@ test.describe('final mobile hardening', () => {
     await search.fill('refund');
     await expect(page.getByRole('button', { name: /Returns & Exchanges/i })).toBeVisible();
     await page.getByRole('button', { name: /Returns & Exchanges/i }).click();
-    await expect(page.locator('#help-returns').getByRole('link', { name: 'Refund Policy' })).toHaveAttribute(
-      'href',
-      '/refund-policy',
-    );
+    await expect(
+      page.locator('#help-returns').getByRole('link', { name: 'Refund Policy' }),
+    ).toHaveAttribute('href', '/refund-policy');
   });
 
   test('guest order detail requires email verification', async ({ page }) => {
@@ -304,15 +303,24 @@ test.describe('mandatory production mobile flows', () => {
     await expect(page.locator('.filter-group-list')).toBeVisible();
     await page.getByRole('button', { name: /Size|المقاس/i }).click();
     await page.locator('.sheet-option-grid button').first().click();
-    await expect(page.locator('.sheet-option-grid button').first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.sheet-option-grid button').first()).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await page.getByRole('button', { name: /Back|رجوع/i }).click();
     await page.getByRole('button', { name: /Colou?r|اللون/i }).click();
     await page.locator('.sheet-color-list button').first().click();
-    await expect(page.locator('.sheet-color-list button').first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.sheet-color-list button').first()).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await page.getByRole('button', { name: /Back|رجوع/i }).click();
     await page.getByRole('button', { name: /Price Range|نطاق السعر/i }).click();
     await page.locator('.sheet-radio-list button').nth(1).click();
-    await expect(page.locator('.sheet-radio-list button').nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.sheet-radio-list button').nth(1)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await page.getByRole('button', { name: /Back|رجوع/i }).click();
     await page.getByRole('button', { name: /Availability|التوفر/i }).click();
     await page.locator('.sheet-toggle-list input[type="checkbox"]').first().check();
@@ -343,7 +351,9 @@ test.describe('mandatory production mobile flows', () => {
     const row = await page.getByTestId('purchase-actions').boundingBox();
     expect(addBox.width + favoriteBox.width).toBeGreaterThan(row.width * 0.9);
     expect(addBox.x + addBox.width).toBeLessThanOrEqual(favoriteBox.x + 1);
-    expect(Math.min(addBox.height, favoriteBox.height, favoriteBox.width)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(addBox.height, favoriteBox.height, favoriteBox.width)).toBeGreaterThanOrEqual(
+      44,
+    );
     await expect(page.locator('.favorite-product')).toHaveAttribute('aria-pressed');
     await expect(page.locator('.compare-product')).toBeVisible();
 

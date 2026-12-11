@@ -48,9 +48,10 @@ export function normalizeOrder(order = {}) {
   const rawItems = order.items ?? order.order_items ?? order.items_snapshot;
   const items = Array.isArray(rawItems)
     ? rawItems.map((item) => {
-        const quantity = order.source === 'center-vision' && Number(item.quantity) > 0
-          ? Number(item.quantity)
-          : Math.max(1, Math.trunc(safeNumber(item.quantity) || 1));
+        const quantity =
+          order.source === 'center-vision' && Number(item.quantity) > 0
+            ? Number(item.quantity)
+            : Math.max(1, Math.trunc(safeNumber(item.quantity) || 1));
         const unitPrice = Math.max(0, safeNumber(item.unitPrice ?? item.unit_price ?? item.price));
         const displayUnitPrice = Math.max(
           0,
@@ -191,10 +192,15 @@ export function writeLocalOrders(orders) {
 }
 
 export async function getMyOrders(userId) {
-  if (!userId) return { state:'success',orders:[],source:'none',error:null };
-  const rows = await customerRequest('orders',{userId});
+  if (!userId) return { state: 'success', orders: [], source: 'none', error: null };
+  const rows = await customerRequest('orders', { userId });
   if (!Array.isArray(rows)) throw new Error('order_history_unavailable');
-  return { state:'success',orders:rows.map(row=>normalizeCentralOrder(row)),source:'center-vision',error:null };
+  return {
+    state: 'success',
+    orders: rows.map((row) => normalizeCentralOrder(row)),
+    source: 'center-vision',
+    error: null,
+  };
 }
 
 async function lookupCenterVisionOrder(orderNumber, email) {
@@ -213,10 +219,10 @@ async function lookupCenterVisionOrder(orderNumber, email) {
   const payload = text ? JSON.parse(text) : null;
   const row = payload?.order;
   if (row?.publicId !== orderNumber) throw new Error('center_vision_lookup_invalid');
-  return normalizeCentralOrder(row,email);
+  return normalizeCentralOrder(row, email);
 }
 
-function normalizeCentralOrder(row,email = undefined) {
+function normalizeCentralOrder(row, email = undefined) {
   return normalizeOrder({
     id: row.publicId,
     orderNumber: row.publicId,
@@ -259,13 +265,18 @@ export async function lookupGuestOrder(orderNumber, email) {
   if (/^LH-ORD-/i.test(number)) {
     try {
       const order = await lookupCenterVisionOrder(number, normalizedEmail);
-      return { state: order ? 'success' : 'not-found', order, source: 'center-vision', error: null };
+      return {
+        state: order ? 'success' : 'not-found',
+        order,
+        source: 'center-vision',
+        error: null,
+      };
     } catch (error) {
       return { state: 'error', order: null, source: 'center-vision', error };
     }
   }
 
-  return { state:'not-found', order:null, source:'none', error:null };
+  return { state: 'not-found', order: null, source: 'none', error: null };
 }
 
 export async function getOrderDetails({ orderNumber, userId, email }) {
@@ -282,7 +293,7 @@ export async function getOrderDetails({ orderNumber, userId, email }) {
   }
   if (userId) {
     const result = await getMyOrders(userId);
-    const order = result.orders.find(item => item.orderNumber === number);
+    const order = result.orders.find((item) => item.orderNumber === number);
     if (order) return { ...result, order };
     if (lookup?.state === 'error') return lookup;
     return { ...result, state: 'not-found', order: null };

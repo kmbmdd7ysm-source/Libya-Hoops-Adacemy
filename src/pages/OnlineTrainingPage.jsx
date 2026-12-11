@@ -24,7 +24,9 @@ export default function OnlineTrainingPage() {
     ? requestedDuration
     : 'all';
 
-  const readyPrograms = onlineTraining.filter((program) => program.available !== false).map(program => withTrainingOffer(program, offers));
+  const readyPrograms = onlineTraining
+    .filter((program) => program.available !== false)
+    .map((program) => withTrainingOffer(program, offers));
   const upcomingPrograms = onlineTraining.filter((program) => program.available === false);
   const filteredPrograms = readyPrograms.filter((program) =>
     matchesTraining(program, goal, duration),
@@ -47,7 +49,11 @@ export default function OnlineTrainingPage() {
   return (
     <>
       <Seo title={t.training.title} description={t.training.sub} path="/online-training" />
-      <PageHero title={t.training.title} image="/images/training/full-body-strength.webp" position="center 42%" />
+      <PageHero
+        title={t.training.title}
+        image="/images/training/full-body-strength.webp"
+        position="center 42%"
+      />
       <div className="container">
         <Breadcrumbs items={[{ label: t.training.title }]} />
       </div>
@@ -118,7 +124,9 @@ export default function OnlineTrainingPage() {
             </div>
           </div>
 
-          {readyPrograms.length > 0 && !isPaymentsConfigured(paymentMethods) && <TrainingPaymentNotice />}
+          {readyPrograms.length > 0 && !isPaymentsConfigured(paymentMethods) && (
+            <TrainingPaymentNotice />
+          )}
           {filteredPrograms.length > 0 ? (
             <div className="card-grid card-grid--3 training-discovery-grid">
               {filteredPrograms.map((program, index) => (

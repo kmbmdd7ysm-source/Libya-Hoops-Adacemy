@@ -60,7 +60,9 @@ export default function CartLine({ item, onNavigate }) {
         {item.type === 'training' && <span className="cart-line-type">{t.cart.digital}</span>}
         {item.type === 'event' && <span className="cart-line-type">{t.cart.event}</span>}
       </div>
-      <bdi className="cart-line-price">{formatMoney(convert(item.price) * item.quantity, currency, lang)}</bdi>
+      <bdi className="cart-line-price">
+        {formatMoney(convert(item.price) * item.quantity, currency, lang)}
+      </bdi>
       <div className="cart-line-controls">
         {item.type === 'product' ? (
           <QuantitySelector

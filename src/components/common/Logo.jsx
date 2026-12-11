@@ -12,7 +12,8 @@ export default function Logo({
   ...rest
 }) {
   const src = brandAsset(variant, colorMode);
-  const intrinsic = variant === 'horizontal' ? { width: 720, height: 200 } : { width: 415, height: 482 };
+  const intrinsic =
+    variant === 'horizontal' ? { width: 720, height: 200 } : { width: 415, height: 482 };
   const style = { width: width || size, height: height || 'auto' };
   return (
     <img

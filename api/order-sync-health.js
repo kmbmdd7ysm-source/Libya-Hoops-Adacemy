@@ -3,7 +3,7 @@ const clean = (value) => String(value ?? '').trim();
 async function checkCenterVision() {
   const base = clean(
     process.env.CENTER_VISION_API_BASE_URL ||
-    'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
+      'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api',
   ).replace(/\/$/, '');
   try {
     const response = await fetch(`${base}/v1/health/ready`, {

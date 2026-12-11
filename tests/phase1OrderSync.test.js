@@ -12,9 +12,7 @@ describe('phase 1 order synchronization invariants', () => {
     expect(notification).toContain("centerVision: 'synced'");
     expect(notification).toContain("error: 'order_sync_failed'");
     expect(notification).toContain("stage = 'center_vision'");
-    expect(checkout).toContain(
-      'Your order could not be fully confirmed.',
-    );
+    expect(checkout).toContain('Your order could not be fully confirmed.');
   });
 
   it('sends SKU lines to Center Vision and persists its canonical order ID', () => {
@@ -84,9 +82,8 @@ describe('phase 1 order synchronization invariants', () => {
     const page = read('src/pages/ProductPage.jsx');
     expect(proxy).toContain('/v1/public/store/inventory?siteKey=LHA');
     const inventory = read('src/hooks/useCatalogInventory.js');
-    expect(inventory).toContain("publicInventory(raw)");
+    expect(inventory).toContain('publicInventory(raw)');
     expect(inventory).toContain('authoritativeStock[variant.sku] ?? 0');
     expect(page).toContain('maxStock: effectiveStock(matchedVariant)');
   });
-
 });

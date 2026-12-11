@@ -32,9 +32,10 @@ describe('production deployment hotfixes', () => {
     expect(commerce).toContain("rateStatus === 'fallback'");
   });
 
-  it('uses the central account service for signup and login',()=>{
-    const auth=read('src/context/AuthContext.jsx');
-    expect(auth).toContain("perform('register'");expect(auth).toContain("perform('login'");
+  it('uses the central account service for signup and login', () => {
+    const auth = read('src/context/AuthContext.jsx');
+    expect(auth).toContain("perform('register'");
+    expect(auth).toContain("perform('login'");
     expect(auth).not.toContain('LOCAL_ACCOUNTS_KEY');
   });
 
@@ -58,10 +59,12 @@ it('portals mobile filter and sort sheets to document.body and removes off-scree
 
 it('sends the reply address and retries an order only through its persistence endpoint', async () => {
   vi.useFakeTimers();
-  const transport = vi.fn(async()=>new Response('',{status:503}));
-  vi.stubGlobal('fetch',transport);
+  const transport = vi.fn(async () => new Response('', { status: 503 }));
+  vi.stubGlobal('fetch', transport);
   try {
-    const pending = expect(sendFormspree({formType:'order',email:'qa@lha.example'})).rejects.toThrow();
+    const pending = expect(
+      sendFormspree({ formType: 'order', email: 'qa@lha.example' }),
+    ).rejects.toThrow();
     await vi.runAllTimersAsync();
     await pending;
     expect(transport).toHaveBeenCalledTimes(3);
@@ -69,7 +72,10 @@ it('sends the reply address and retries an order only through its persistence en
       expect(url).toBe('/api/order-notification');
       expect(JSON.parse(request.body)._replyto).toBe('qa@lha.example');
     }
-  } finally {vi.unstubAllGlobals();vi.useRealTimers();}
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
 });
 
 it('hard-locks English and Arabic layouts to the viewport without horizontal page movement', () => {

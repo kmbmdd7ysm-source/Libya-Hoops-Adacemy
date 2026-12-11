@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { getMyOrders } from '../src/services/orders';
 import { readFileSync } from 'node:fs';
 
 const read = (file) => readFileSync(file, 'utf8');
@@ -10,9 +11,26 @@ describe('final cross-device order, total, and refresh fixes', () => {
     expect(card).not.toContain('{order.total.toFixed(2)} {order.displayCurrency}');
   });
 
-  it('reads order history from the central customer session',()=>{
-    const orders=read('src/services/orders.js');
-    expect(orders).toContain("customerRequest('orders',{userId})");expect(orders).not.toContain('getSupabase');
+  it('reads order history from the central customer session', async () => {
+    const order = { publicId: 'LH-ORD-0000042', currencyCode: 'USD', total: '24.00' };
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json([order]));
+    try {
+      await expect(getMyOrders('customer-42')).resolves.toMatchObject({
+        source: 'center-vision',
+        orders: [{ orderNumber: order.publicId, currency: 'USD', total: 24 }],
+      });
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledWith(
+        '/api/customer?action=orders',
+        expect.objectContaining({
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: expect.objectContaining({ 'X-LHA-Customer-Id': 'customer-42' }),
+        }),
+      );
+    } finally {
+      request.mockRestore();
+    }
   });
 
   it('keeps API routes excluded while routing SPA refreshes to the application root', () => {
@@ -34,9 +52,7 @@ describe('final cross-device order, total, and refresh fixes', () => {
     expect(notification).toContain("centerVision: 'synced'");
     expect(notification).toContain("error: 'order_sync_failed'");
     expect(notification).toContain("stage = 'center_vision'");
-    expect(checkout).toContain(
-      'Your order could not be fully confirmed.',
-    );
+    expect(checkout).toContain('Your order could not be fully confirmed.');
   });
 
   it('uses Center Vision as the order synchronization readiness authority', () => {

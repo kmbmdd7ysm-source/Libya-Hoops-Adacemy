@@ -7,6 +7,7 @@ export default function handler(req, res) {
   }
   const country = req.headers['x-vercel-ip-country'];
   return res.status(200).json({
-    country: typeof country === 'string' && /^[a-z]{2}$/i.test(country) ? country.toUpperCase() : '',
+    country:
+      typeof country === 'string' && /^[a-z]{2}$/i.test(country) ? country.toUpperCase() : '',
   });
 }

@@ -20,7 +20,10 @@ export default function CoachCard({ coach }) {
       </Link>
       <div className="coach-card-body">
         <h3 className="coach-card-name">
-          <Link to={to} className="coach-card-link academy-card-title-link">{pick(coach.name)}<Icon name="arrow" size={19} /></Link>
+          <Link to={to} className="coach-card-link academy-card-title-link">
+            {pick(coach.name)}
+            <Icon name="arrow" size={19} />
+          </Link>
         </h3>
         <p className="coach-card-role">{pick(coach.role)}</p>
       </div>

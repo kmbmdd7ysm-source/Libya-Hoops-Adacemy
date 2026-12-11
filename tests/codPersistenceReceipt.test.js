@@ -33,7 +33,10 @@ describe('authoritative Academy order receipt', () => {
       'different canonical IDs',
       JSON.stringify({ ...accepted, centerVisionOrderPublicId: 'LHA-OTHER' }),
     ],
-    ['non-canonical order number', JSON.stringify({ ...accepted, orderNumber:'other',centerVisionOrderPublicId:'other' })],
+    [
+      'non-canonical order number',
+      JSON.stringify({ ...accepted, orderNumber: 'other', centerVisionOrderPublicId: 'other' }),
+    ],
     ['not persisted', JSON.stringify({ ...accepted, centerVision: 'pending' })],
   ])('keeps %s unconfirmed and retries with the same key', async (_label, body) => {
     vi.useFakeTimers();
@@ -70,6 +73,8 @@ describe('authoritative Academy order receipt', () => {
       'fetch',
       vi.fn(async () => Response.json({ ok: true })),
     );
-    await expect(sendFormspree({ formType: 'contact', email: order.email })).rejects.toThrow('inquiry_persistence_not_confirmed');
+    await expect(sendFormspree({ formType: 'contact', email: order.email })).rejects.toThrow(
+      'inquiry_persistence_not_confirmed',
+    );
   });
 });

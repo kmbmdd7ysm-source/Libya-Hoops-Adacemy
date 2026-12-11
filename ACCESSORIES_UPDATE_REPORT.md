@@ -7,6 +7,7 @@
 - Kept the existing catalog and site structure unchanged.
 
 Validation completed:
+
 - `npm run validate:data`: passed with 0 errors and 0 warnings.
 - `npm run validate:media`: passed with 0 errors and 0 warnings.
 - Full Vite build could not run in this environment because project dependencies are not installed (`vite: not found`).

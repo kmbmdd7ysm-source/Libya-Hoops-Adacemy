@@ -270,7 +270,12 @@ export default function HelpPage() {
             <p className="help-result-count" role="status">
               {pick({
                 en: filtered.length === 1 ? '1 topic' : `${filtered.length} topics`,
-                ar: filtered.length === 1 ? 'موضوع واحد' : filtered.length === 2 ? 'موضوعان' : `${filtered.length} مواضيع`,
+                ar:
+                  filtered.length === 1
+                    ? 'موضوع واحد'
+                    : filtered.length === 2
+                      ? 'موضوعان'
+                      : `${filtered.length} مواضيع`,
               })}
             </p>
           )}

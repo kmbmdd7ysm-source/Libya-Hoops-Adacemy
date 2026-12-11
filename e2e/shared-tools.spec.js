@@ -178,7 +178,7 @@ test.describe('touch and slow-loading states', () => {
       await page.locator('.gallery-open').tap();
       const stage = page.locator('.lightbox-stage');
       const image = stage.locator('img');
-      await image.evaluate(img => img.decode());
+      await image.evaluate((img) => img.decode());
       await page.evaluate(() => document.fonts.ready);
       await expect(stage).toBeInViewport();
       const before = await image.getAttribute('src');

@@ -4,12 +4,14 @@
 **Status:** COMPLETE within Phase 4 scope; production deployment independently confirmed READY.
 
 ## Design and content rules
+
 - Academy-first storytelling; black, white and grayscale UI only.
 - Use the academy's **existing** project media, not invented imagery or fabricated player/coach achievements.
 - Equal English and Arabic content, readable RTL, touch-first responsive design.
 - Existing product availability, prices, inventory and checkout integrations left unchanged.
 
 ## Delivered
+
 1. **Hero upgrade** in `src/components/experience/CinematicHero.jsx`: existing official poster and video remain; three clear pathways to `/programs`, `/online-training` and `/shop`. Users can pause/resume the background video via an accessible control. Reduced-motion / data-saver settings retain the static-poster fallback.
 2. **Three editorial entry paths** in `src/pages/HomePage.jsx`: On-Court Training, Train Anywhere and Carry the Culture. Each has grounded bilingual copy, a verified local image, accessible link text and a direct route. Empty marketing metrics (such as generic 360-degree stats) are removed.
 3. **Simplified homepage sections** in `src/pages/HomeDeferredContent.jsx`: in-person programs → actually available digital plans → gear → academy philosophy → contact/academy join CTA. Existing source data is used without invented prices, dates or coach profiles.
@@ -18,6 +20,7 @@
 6. Maintained intersection-based deferred loading for below-fold content and the existing high-priority static hero poster.
 
 ## Source assets verified
+
 - `/media/hero/lha-hero-poster.webp`
 - `/media/hero/lha-hero-poster-mobile.webp`
 - `/media/hero/lha-hero.mp4`
@@ -26,6 +29,7 @@
 - `/images/categories/clothing-hero-player.webp`
 
 ## Sandbox quality gates
+
 - `npm ci`: PASS.
 - Data validation, commerce validation, media validation and SEO validation: PASS.
 - ESLint and TypeScript: PASS.
@@ -36,14 +40,17 @@
 - New files formatted via Prettier in QA sandbox and matching source was committed back to the branch.
 
 ## Not covered by Phase 4
+
 - No assertion that original video shows a particular BAL training scene; it is the existing media file, not new sourced imagery.
 - No complete payment, profile-address synchronization or full 1,600+ accessibility/visual suite claim. Remaining stage-1 QA debt is preserved.
 - Training document content and sale rights = Stage 5. Full checkout/account cloud integration = Stages 6–8. Events/coaches details = Stage 7.
 
 ## Next step
+
 Merge tested branch `lha-phase4-home-20261018` to `main`; independently verify Vercel production READY, then mark this stage delivered in the master handoff and proceed to Stage 5.
 
 ## Production release, after final merchandising correction
+
 - First homepage redesign merged from branch `lha-phase4-home-20261018` to `main` (commit `928472dc62fe87ad9bf2636d9a04ec60974d7a9e`), deployed Production READY.
 - Live homepage smoke discovered that all eight featured items in source data were not yet available for sale. That meant the first hero store shelf promoted only `Coming Soon` stock.
 - **Corrected without altering SKU, stock or prices:** homepage now filters its merchandising sources to products with `available !== false`, no `comingSoon`, `availability === 'in-stock'`, and verified positive price. Picks ready featured items first, otherwise ready new arrivals, otherwise any ready products. No change to catalogue selection elsewhere.

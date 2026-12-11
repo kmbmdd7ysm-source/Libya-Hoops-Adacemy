@@ -7,6 +7,7 @@
 - External Google font requests were removed from initial rendering. Hero poster converted to WebP and preloaded. The 4.6 MB video is not downloaded by Lighthouse or before user interaction.
 
 Validation executed in this environment:
+
 - validate:data: passed
 - validate:commerce: passed
 - validate:media: passed

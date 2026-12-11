@@ -25,20 +25,29 @@ function Tracking({ auth }) {
   const [ordersState, load] = useOrderHistory(auth.user?.id);
 
   const request = useRef(0);
-  useEffect(() => () => { request.current += 1; }, []);
+  useEffect(
+    () => () => {
+      request.current += 1;
+    },
+    [],
+  );
   const missingNumber = lookup.state === 'invalid' && !orderNumber.trim();
   const missingEmail = lookup.state === 'invalid' && !validEmail(email);
   function editField(setter, value) {
     request.current += 1;
     setter(value);
-    setLookup((previous) => previous.state === 'invalid' ? previous : { state: 'idle', order: null, error: null });
+    setLookup((previous) =>
+      previous.state === 'invalid' ? previous : { state: 'idle', order: null, error: null },
+    );
   }
 
   const submit = async (event) => {
     event.preventDefault();
     const attempt = ++request.current;
     if (!orderNumber.trim() || !validEmail(email)) {
-      event.currentTarget.elements.namedItem(!orderNumber.trim() ? 'orderNumber' : 'email')?.focus();
+      event.currentTarget.elements
+        .namedItem(!orderNumber.trim() ? 'orderNumber' : 'email')
+        ?.focus();
       setLookup({ state: 'invalid', order: null, error: null });
       return;
     }
@@ -65,7 +74,9 @@ function Tracking({ auth }) {
         path="/order-tracking"
         noindex
       />
-      <header className="container checkout-heading tracking-heading"><h1>{t.orderTracking.title}</h1></header>
+      <header className="container checkout-heading tracking-heading">
+        <h1>{t.orderTracking.title}</h1>
+      </header>
       <section className="tracking-section">
         <div className="container narrow order-destination">
           {auth.user && (
@@ -112,11 +123,13 @@ function Tracking({ auth }) {
                       <OrderCard key={order.id} order={order} />
                     ))}
                   </div>
-                ) : ordersState.state === 'success' && (
-                  <div className="notice notice--muted">
-                    <p>{pick({ en: 'No orders yet.', ar: 'لا توجد طلبات حتى الآن.' })}</p>
-                    <Link to="/shop">{pick({ en: 'Start shopping', ar: 'ابدأ التسوق' })}</Link>
-                  </div>
+                ) : (
+                  ordersState.state === 'success' && (
+                    <div className="notice notice--muted">
+                      <p>{pick({ en: 'No orders yet.', ar: 'لا توجد طلبات حتى الآن.' })}</p>
+                      <Link to="/shop">{pick({ en: 'Start shopping', ar: 'ابدأ التسوق' })}</Link>
+                    </div>
+                  )
                 ))}
             </section>
           )}
@@ -134,23 +147,41 @@ function Tracking({ auth }) {
               <label className="field">
                 <span>{t.orderTracking.orderNumber}</span>
                 <input
-                  name="orderNumber" dir="ltr" autoCapitalize="characters" spellCheck={false} aria-invalid={missingNumber} aria-describedby={missingNumber ? 'track-number-error' : undefined} value={orderNumber}
+                  name="orderNumber"
+                  dir="ltr"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-invalid={missingNumber}
+                  aria-describedby={missingNumber ? 'track-number-error' : undefined}
+                  value={orderNumber}
                   onChange={(event) => editField(setOrderNumber, event.target.value)}
                   autoComplete="off"
                   required
                 />
-                {missingNumber && <span id="track-number-error" className="form-error">{pick({ en: 'Enter your order number.', ar: 'اكتب رقم طلبك.' })}</span>}
+                {missingNumber && (
+                  <span id="track-number-error" className="form-error">
+                    {pick({ en: 'Enter your order number.', ar: 'اكتب رقم طلبك.' })}
+                  </span>
+                )}
               </label>
               <label className="field">
                 <span>{t.orderTracking.email}</span>
                 <input
                   type="email"
-                  name="email" dir="ltr" aria-invalid={missingEmail} aria-describedby={missingEmail ? 'track-email-error' : undefined} value={email}
+                  name="email"
+                  dir="ltr"
+                  aria-invalid={missingEmail}
+                  aria-describedby={missingEmail ? 'track-email-error' : undefined}
+                  value={email}
                   onChange={(event) => editField(setEmail, event.target.value)}
                   autoComplete="email"
                   required
                 />
-                {missingEmail && <span id="track-email-error" className="form-error">{t.contact.invalidEmail}</span>}
+                {missingEmail && (
+                  <span id="track-email-error" className="form-error">
+                    {t.contact.invalidEmail}
+                  </span>
+                )}
               </label>
               <button
                 type="submit"
@@ -180,7 +211,10 @@ function Tracking({ auth }) {
             )}
           </section>
           <p className="tracking-support">
-            {t.orderTracking.note} <Link to="/contact?type=order" state={{ orderNumber: orderNumber.trim() }}>{t.orderTracking.contact}</Link>
+            {t.orderTracking.note}{' '}
+            <Link to="/contact?type=order" state={{ orderNumber: orderNumber.trim() }}>
+              {t.orderTracking.contact}
+            </Link>
           </p>
         </div>
       </section>

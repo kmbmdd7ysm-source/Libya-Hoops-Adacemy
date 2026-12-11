@@ -21,7 +21,7 @@ function reducer(state, action) {
     case 'ADD': {
       const item = action.item;
       if (item.type === 'event' && isEventRegistrationId(item.registrationId)) {
-        return normalizeEventLines([...state, {...item, updatedAt:new Date().toISOString()}]);
+        return normalizeEventLines([...state, { ...item, updatedAt: new Date().toISOString() }]);
       }
       if (item.type === 'training') {
         const isSamePlan = (line) => line.type === 'training' && line.id === item.id;
@@ -73,8 +73,8 @@ function reducer(state, action) {
     case 'CLEAR':
       return [];
     case 'REMOVE_PURCHASED': {
-      const purchased = new Map(action.lines.map(line => [line.key, line.quantity]));
-      return state.flatMap(line => {
+      const purchased = new Map(action.lines.map((line) => [line.key, line.quantity]));
+      return state.flatMap((line) => {
         if (!purchased.has(line.key)) return [line];
         const remaining = line.quantity - purchased.get(line.key);
         return remaining > 0 ? [{ ...line, quantity: remaining }] : [];
@@ -133,56 +133,68 @@ export function CartProvider({ children }) {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [scope, show]);
-  const dispatch = useCallback((action) => {
-    const owner = activeScope.current;
-    const reportAddition = action.type === 'ADD' ? captureActivity('add_to_cart') : null;
-    function commit() {
-      if (activeScope.current !== owner) return;
-      const stored = !owner && !unsaved.current
-        ? readScoped(STORAGE_KEYS.cart, null, current.current)
-        : current.current;
-      const previous = Array.isArray(stored) ? stored : current.current;
-      const next = normalizeEventLines(reducer(previous, action));
-      unsaved.current = !writeScoped(STORAGE_KEYS.cart, owner, next);
-      show(next);
-      if (reportAddition) {
-        const item = action.item;
-        const prior = previous.find(line =>
-          item.type === 'event' && isEventRegistrationId(item.registrationId)
-            ? line.type === 'event' && line.registrationId === item.registrationId
-            : line.key === item.key,
-        );
-        const added = next.find(line => line.key === item.key);
-        if (added && added.quantity > (prior?.quantity ?? 0)) reportAddition();
+  const dispatch = useCallback(
+    (action) => {
+      const owner = activeScope.current;
+      const reportAddition = action.type === 'ADD' ? captureActivity('add_to_cart') : null;
+      function commit() {
+        if (activeScope.current !== owner) return;
+        const stored =
+          !owner && !unsaved.current
+            ? readScoped(STORAGE_KEYS.cart, null, current.current)
+            : current.current;
+        const previous = Array.isArray(stored) ? stored : current.current;
+        const next = normalizeEventLines(reducer(previous, action));
+        unsaved.current = !writeScoped(STORAGE_KEYS.cart, owner, next);
+        show(next);
+        if (reportAddition) {
+          const item = action.item;
+          const prior = previous.find((line) =>
+            item.type === 'event' && isEventRegistrationId(item.registrationId)
+              ? line.type === 'event' && line.registrationId === item.registrationId
+              : line.key === item.key,
+          );
+          const added = next.find((line) => line.key === item.key);
+          if (added && added.quantity > (prior?.quantity ?? 0)) reportAddition();
+        }
+        if (!owner) channel.current?.post('cart', next, { scope: 'guest' });
       }
-      if (!owner) channel.current?.post('cart', next, { scope: 'guest' });
-    }
-    if (!owner && globalThis.navigator?.locks?.request) {
-      let entered = false;
-      return navigator.locks.request('lha-guest-cart', () => {
-        entered = true;
-        commit();
-      }).catch((error) => {
-        if (entered) throw error;
-        commit();
-      });
-    }
-    commit();
-  }, [show]);
+      if (!owner && globalThis.navigator?.locks?.request) {
+        let entered = false;
+        return navigator.locks
+          .request('lha-guest-cart', () => {
+            entered = true;
+            commit();
+          })
+          .catch((error) => {
+            if (entered) throw error;
+            commit();
+          });
+      }
+      commit();
+    },
+    [show],
+  );
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-  const addItem = useCallback((item, { openDrawer = true } = {}) => {
-      dispatch({ type: 'ADD', item });
-      if (openDrawer) setDrawerOpen(true);
-    }, [dispatch]),
+  const addItem = useCallback(
+      (item, { openDrawer = true } = {}) => {
+        dispatch({ type: 'ADD', item });
+        if (openDrawer) setDrawerOpen(true);
+      },
+      [dispatch],
+    ),
     updateQuantity = useCallback(
       (key, quantity) => dispatch({ type: 'UPDATE_QTY', key, quantity }),
       [dispatch],
     ),
     removeItem = useCallback((key) => dispatch({ type: 'REMOVE', key }), [dispatch]),
     clearCart = useCallback(() => dispatch({ type: 'CLEAR' }), [dispatch]),
-    removePurchased = useCallback(lines => {
-      if (activeScope.current === scope) return dispatch({ type: 'REMOVE_PURCHASED', lines });
-    }, [scope, dispatch]),
+    removePurchased = useCallback(
+      (lines) => {
+        if (activeScope.current === scope) return dispatch({ type: 'REMOVE_PURCHASED', lines });
+      },
+      [scope, dispatch],
+    ),
     replaceItems = useCallback((next) => dispatch({ type: 'REPLACE', items: next }), [dispatch]);
   const subtotal = useMemo(
       () => items.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0),

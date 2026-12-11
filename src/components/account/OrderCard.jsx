@@ -12,7 +12,9 @@ export default function OrderCard({ order, compact = false }) {
     <article className={`order-card${compact ? ' order-card--compact' : ''}`}>
       <div className="order-card-head">
         <div>
-          <h3><bdi>{order.orderNumber}</bdi></h3>
+          <h3>
+            <bdi>{order.orderNumber}</bdi>
+          </h3>
           <time dateTime={order.createdAt}>
             {new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', { dateStyle: 'medium' }).format(
               new Date(order.createdAt),
@@ -45,7 +47,9 @@ export default function OrderCard({ order, compact = false }) {
         <div>
           <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
           <dd>
-            <bdi>{(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}</bdi>
+            <bdi>
+              {(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}
+            </bdi>
           </dd>
         </div>
       </dl>
@@ -59,8 +63,13 @@ export default function OrderCard({ order, compact = false }) {
           ))}
         </ul>
       )}
-      <Link className="order-card-link" to={`/order-tracking/${encodeURIComponent(order.orderNumber)}`}>
-        {pick({ en: 'View order', ar: 'عرض الطلب' })}<span className="sr-only"> {order.orderNumber}</span><Icon name="arrow" size={18} />
+      <Link
+        className="order-card-link"
+        to={`/order-tracking/${encodeURIComponent(order.orderNumber)}`}
+      >
+        {pick({ en: 'View order', ar: 'عرض الطلب' })}
+        <span className="sr-only"> {order.orderNumber}</span>
+        <Icon name="arrow" size={18} />
       </Link>
     </article>
   );

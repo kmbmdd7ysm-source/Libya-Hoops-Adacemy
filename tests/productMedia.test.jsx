@@ -24,10 +24,10 @@ describe('product media integrity', () => {
 
   it('resolves supplied photography for each published product or declares missing media', () => {
     for (const product of products) {
-      if (product.image) expect(existsSync('public'+product.image)).toBe(true);
+      if (product.image) expect(existsSync('public' + product.image)).toBe(true);
       else expect(product.mediaStatus).toBe('missing');
       for (const color of product.colors) {
-        if (color.image) expect(existsSync('public'+color.image)).toBe(true);
+        if (color.image) expect(existsSync('public' + color.image)).toBe(true);
       }
     }
   });
@@ -35,12 +35,18 @@ describe('product media integrity', () => {
 
 describe('SmartImage fallback', () => {
   it('tries the original photo after an optimized file fails, then provides an accessible fallback', () => {
-    render(<LanguageProvider><SmartImage src="/images/programs/camps.webp" alt="Camp" /></LanguageProvider>);
-    expect(screen.getByRole('img', {name:'Camp'}).getAttribute('src')).toContain('/camps.opt.webp');
-    fireEvent.error(screen.getByRole('img', {name:'Camp'}));
-    expect(screen.getByRole('img', {name:'Camp'}).getAttribute('src')).toContain('/camps.webp');
-    fireEvent.error(screen.getByRole('img', {name:'Camp'}));
-    expect(screen.getByRole('img', {name:'Camp'})).toHaveTextContent('Image unavailable');
+    render(
+      <LanguageProvider>
+        <SmartImage src="/images/programs/camps.webp" alt="Camp" />
+      </LanguageProvider>,
+    );
+    expect(screen.getByRole('img', { name: 'Camp' }).getAttribute('src')).toContain(
+      '/camps.opt.webp',
+    );
+    fireEvent.error(screen.getByRole('img', { name: 'Camp' }));
+    expect(screen.getByRole('img', { name: 'Camp' }).getAttribute('src')).toContain('/camps.webp');
+    fireEvent.error(screen.getByRole('img', { name: 'Camp' }));
+    expect(screen.getByRole('img', { name: 'Camp' })).toHaveTextContent('Image unavailable');
   });
   it('renders an accessible branded missing-media state rather than unrelated imagery', () => {
     render(

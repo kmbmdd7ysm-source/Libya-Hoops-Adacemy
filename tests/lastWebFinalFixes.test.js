@@ -18,12 +18,19 @@ describe('LASTWEB final fixes', () => {
     expect(css).toContain("html[dir='rtl'] .contact-form .contact-consent");
   });
 
-  it('keeps guest checkout history private and accepts a central not-found result',async()=>{
-    const fetcher=vi.fn(async()=>new Response('',{status:404})); vi.stubGlobal('fetch',fetcher);
+  it('keeps guest checkout history private and accepts a central not-found result', async () => {
+    const fetcher = vi.fn(async () => new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', fetcher);
     try {
       expect((await getMyOrders(null)).orders).toEqual([]);
-      await expect(lookupGuestOrder('LH-ORD-0000012','buyer@example.com')).resolves.toMatchObject({state:'not-found',order:null,source:'center-vision'});
+      await expect(lookupGuestOrder('LH-ORD-0000012', 'buyer@example.com')).resolves.toMatchObject({
+        state: 'not-found',
+        order: null,
+        source: 'center-vision',
+      });
       expect(fetcher).toHaveBeenCalledTimes(1);
-    } finally { vi.unstubAllGlobals(); }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

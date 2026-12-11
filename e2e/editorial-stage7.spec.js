@@ -18,7 +18,9 @@ for (const locale of ['en', 'ar'])
       const failures = [];
       for (const [name, href, src] of routes) {
         await page.goto(href, { waitUntil: 'domcontentloaded' });
-        const hero = page.locator('.page-hero--media, .academy-hero, .release-hero, .story-cover').first();
+        const hero = page
+          .locator('.page-hero--media, .academy-hero, .release-hero, .story-cover')
+          .first();
         await expect(hero).toBeVisible();
         const img = hero.locator('img');
         expect(
@@ -87,32 +89,39 @@ test('first-time PWA activation never interrupts a visitor with an automatic rel
 });
 
 for (const lang of ['ar', 'en']) {
-  test('story, size tables and training enquiries keep their context · ' + lang, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 844 });
-    await page.addInitScript((value) => {
-      localStorage.setItem('lha-language', value);
-      localStorage.setItem('lha-cookie-consent', '{}');
-    }, lang);
-    await page.goto('/about');
-    await expect(page.locator('.story-cover h1')).toContainText(lang === 'ar' ? 'من ليبيا' : 'from Libya');
-    await page.locator('.story-practice a').click();
-    await expect(page).toHaveURL(/\/online-training$/);
-    await page.goto('/online-training/vert-code-elite');
-    await page.locator('.training-contact-link').click();
-    await expect(page.locator('.contact-form select').first()).toHaveValue('program');
-    await expect(page.locator('.contact-form select').nth(1)).toHaveValue('online/vert-code-elite');
-    await page.goto('/size-guide');
-    const picker = page.locator('.guide-picker select');
-    await expect(page.locator('.size-guide-block')).toHaveCount(1);
-    await picker.selectOption('shorts');
-    await picker.selectOption('all');
-    await expect(page.locator('.size-guide-block').nth(1)).toBeVisible();
-    await page.goBack();
-    await expect(picker).toHaveValue('shorts');
-    await expect(page.locator('.size-guide-block')).toHaveCount(1);
-    await page.goto('/faq#faq-sizing');
-    await page.locator('#faq-sizing button').click();
-    await page.locator('#faq-sizing a[href="/size-guide"]').click();
-    await expect(picker).toBeVisible();
-  });
+  test(
+    'story, size tables and training enquiries keep their context · ' + lang,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 844 });
+      await page.addInitScript((value) => {
+        localStorage.setItem('lha-language', value);
+        localStorage.setItem('lha-cookie-consent', '{}');
+      }, lang);
+      await page.goto('/about');
+      await expect(page.locator('.story-cover h1')).toContainText(
+        lang === 'ar' ? 'من ليبيا' : 'from Libya',
+      );
+      await page.locator('.story-practice a').click();
+      await expect(page).toHaveURL(/\/online-training$/);
+      await page.goto('/online-training/vert-code-elite');
+      await page.locator('.training-contact-link').click();
+      await expect(page.locator('.contact-form select').first()).toHaveValue('program');
+      await expect(page.locator('.contact-form select').nth(1)).toHaveValue(
+        'online/vert-code-elite',
+      );
+      await page.goto('/size-guide');
+      const picker = page.locator('.guide-picker select');
+      await expect(page.locator('.size-guide-block')).toHaveCount(1);
+      await picker.selectOption('shorts');
+      await picker.selectOption('all');
+      await expect(page.locator('.size-guide-block').nth(1)).toBeVisible();
+      await page.goBack();
+      await expect(picker).toHaveValue('shorts');
+      await expect(page.locator('.size-guide-block')).toHaveCount(1);
+      await page.goto('/faq#faq-sizing');
+      await page.locator('#faq-sizing button').click();
+      await page.locator('#faq-sizing a[href="/size-guide"]').click();
+      await expect(picker).toBeVisible();
+    },
+  );
 }

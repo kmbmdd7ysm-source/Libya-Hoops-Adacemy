@@ -6,23 +6,45 @@ const CENTER_VISION_API = (
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
 ).replace(/\/$/, '');
 
-const TYPES = new Set(['general', 'program', 'event', 'order', 'coaching', 'partnership', 'sponsorship', 'media']);
-const clean = (value, max) => typeof value === 'string' ? value.replace(/\0/g, '').trim().slice(0, max) : '';
+const TYPES = new Set([
+  'general',
+  'program',
+  'event',
+  'order',
+  'coaching',
+  'partnership',
+  'sponsorship',
+  'media',
+]);
+const clean = (value, max) =>
+  typeof value === 'string' ? value.replace(/\0/g, '').trim().slice(0, max) : '';
 
 export function buildInquiry(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
-  if (payload.form_type === 'order' || payload.formType === 'order' || payload.syncPayload != null) return null;
+  if (payload.form_type === 'order' || payload.formType === 'order' || payload.syncPayload != null)
+    return null;
   const email = inquiryEmail(payload.email);
   if (!email) return null;
   const newsletter = payload.source === 'newsletter';
   if (newsletter && payload.consent !== true && payload.consent !== 'true') return null;
-  const inquiryType = newsletter ? 'newsletter_subscription' : clean(payload.inquiryType || payload.request_type || 'general', 80).toLowerCase();
+  const inquiryType = newsletter
+    ? 'newsletter_subscription'
+    : clean(payload.inquiryType || payload.request_type || 'general', 80).toLowerCase();
   if (!newsletter && !TYPES.has(inquiryType)) return null;
   const attemptId = payload.attemptId;
-  if (attemptId !== undefined && (newsletter || typeof attemptId !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[48][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId))) return null;
-  const fullName = newsletter ? 'Newsletter subscriber' : clean(payload.fullName || payload.name, 160);
-  const message = newsletter ? 'Newsletter subscription with explicit consent.' : clean(payload.message || payload.details, 5000);
+  if (
+    attemptId !== undefined &&
+    (newsletter ||
+      typeof attemptId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[48][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId))
+  )
+    return null;
+  const fullName = newsletter
+    ? 'Newsletter subscriber'
+    : clean(payload.fullName || payload.name, 160);
+  const message = newsletter
+    ? 'Newsletter subscription with explicit consent.'
+    : clean(payload.message || payload.details, 5000);
   if (!fullName || !message) return null;
   return {
     siteKey: 'LHA',
@@ -37,7 +59,11 @@ export function buildInquiry(payload) {
     metadata: {
       source: 'libyahoopsacademy.com',
       category: newsletter ? 'newsletter' : 'contact',
-      ...inquiryCatalogReference(inquiryType, clean(payload.program,120), clean(payload.event,120)),
+      ...inquiryCatalogReference(
+        inquiryType,
+        clean(payload.program, 120),
+        clean(payload.event, 120),
+      ),
       ...(newsletter ? { consent: true, consentRecordedAt: new Date().toISOString() } : {}),
       subject: clean(payload.subject || payload._subject, 180) || null,
       country: clean(payload.country, 80) || null,
@@ -56,17 +82,23 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: 'method_not_allowed' });
   }
   const headers = req.headers || {};
-  if (headers['sec-fetch-site'] === 'cross-site' ||
-      (headers.origin && headers.origin !== 'https://' + headers.host)) {
+  if (
+    headers['sec-fetch-site'] === 'cross-site' ||
+    (headers.origin && headers.origin !== 'https://' + headers.host)
+  ) {
     return res.status(403).json({ ok: false, error: 'invalid_origin' });
   }
-  if ((headers.origin || headers['content-type']) &&
-      !/^application\/json(?:\s*;|$)/i.test(headers['content-type'] || '')) {
+  if (
+    (headers.origin || headers['content-type']) &&
+    !/^application\/json(?:\s*;|$)/i.test(headers['content-type'] || '')
+  ) {
     return res.status(415).json({ ok: false, error: 'json_required' });
   }
   const payload = req.body;
-  if (Number(req.headers?.['content-length'] || 0) > 32000 ||
-      (payload && Buffer.byteLength(JSON.stringify(payload)) > 32000)) {
+  if (
+    Number(req.headers?.['content-length'] || 0) > 32000 ||
+    (payload && Buffer.byteLength(JSON.stringify(payload)) > 32000)
+  ) {
     return res.status(413).json({ ok: false, error: 'request_too_large' });
   }
   const inquiry = buildInquiry(payload);
@@ -79,9 +111,18 @@ export default async function handler(req, res) {
       signal: AbortSignal.timeout(15000),
       redirect: 'error',
     });
-    if (!upstream.ok) return res.status([409, 429].includes(upstream.status) ? upstream.status : 502).json({ ok: false, error: 'inquiry_delivery_failed' });
+    if (!upstream.ok)
+      return res
+        .status([409, 429].includes(upstream.status) ? upstream.status : 502)
+        .json({ ok: false, error: 'inquiry_delivery_failed' });
     const receipt = await upstream.json();
-    if (!receipt || (inquiry.attemptId && receipt.attemptId !== inquiry.attemptId) || (inquiry.inquiryType === 'newsletter_subscription' && receipt.accepted !== true) || typeof receipt.publicId !== 'string' || !/^INQ-\d{7,}$/.test(receipt.publicId)) {
+    if (
+      !receipt ||
+      (inquiry.attemptId && receipt.attemptId !== inquiry.attemptId) ||
+      (inquiry.inquiryType === 'newsletter_subscription' && receipt.accepted !== true) ||
+      typeof receipt.publicId !== 'string' ||
+      !/^INQ-\d{7,}$/.test(receipt.publicId)
+    ) {
       return res.status(502).json({ ok: false, error: 'inquiry_persistence_unconfirmed' });
     }
     return res.status(200).json({
@@ -89,8 +130,12 @@ export default async function handler(req, res) {
       provider: 'center-vision',
       centerVision: 'synced',
       inquiryPublicId: receipt.publicId,
-      ...(inquiry.attemptId ? {attemptId: inquiry.attemptId} : {}),
-      inbox: typeof receipt.inboxThreadPublicId === 'string' && /^COMM-\d{8,}$/.test(receipt.inboxThreadPublicId) ? 'routed' : 'pending',
+      ...(inquiry.attemptId ? { attemptId: inquiry.attemptId } : {}),
+      inbox:
+        typeof receipt.inboxThreadPublicId === 'string' &&
+        /^COMM-\d{8,}$/.test(receipt.inboxThreadPublicId)
+          ? 'routed'
+          : 'pending',
     });
   } catch {
     return res.status(502).json({ ok: false, error: 'inquiry_delivery_failed' });

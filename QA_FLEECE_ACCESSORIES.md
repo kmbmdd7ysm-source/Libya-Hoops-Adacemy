@@ -1,6 +1,7 @@
 # Fleece Set and Accessories Taxonomy QA
 
 ## Implemented
+
 - Added one bilingual LHA Premium Fleece Set product.
 - Added Black, Light Grey, and Cream colour variants.
 - Added XS–XXL inventory variants (18 total).
@@ -10,6 +11,7 @@
 - Added automated catalogue/navigation regression tests.
 
 ## Checks completed in this workspace
+
 - ES module catalogue import succeeded.
 - Product lookup, 3 colours, 6 sizes, and 18 variants verified.
 - Every new Accessories route verified in category data, mega menu, and footer.

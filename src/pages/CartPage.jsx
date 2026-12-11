@@ -74,9 +74,7 @@ export default function CartPage() {
                 </div>
                 <div className="summary-row muted">
                   <span>{t.cart.shipping}</span>
-                  <span>
-                    {quote.shippingLabel}
-                  </span>
+                  <span>{quote.shippingLabel}</span>
                 </div>
                 <div className="summary-row total">
                   <span>{t.cart.total}</span>

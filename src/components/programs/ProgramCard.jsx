@@ -8,7 +8,12 @@ export default function ProgramCard({ program, eager = false }) {
   const to = `/programs/${program.slug}`;
   return (
     <article className="program-card court-program-card" data-catalog-entry={program.id}>
-      <Link to={to} className="program-card-media" data-catalog-link="photo" aria-label={pick(program.name)}>
+      <Link
+        to={to}
+        className="program-card-media"
+        data-catalog-link="photo"
+        aria-label={pick(program.name)}
+      >
         <SmartImage
           src={program.image}
           alt={pick(program.name)}
@@ -21,7 +26,14 @@ export default function ProgramCard({ program, eager = false }) {
       </Link>
       <div className="program-card-body">
         <h3 className="program-card-title">
-          <Link to={to} className="program-card-link academy-card-title-link" data-catalog-link="name">{pick(program.name)}<Icon name="arrow" size={19} /></Link>
+          <Link
+            to={to}
+            className="program-card-link academy-card-title-link"
+            data-catalog-link="name"
+          >
+            {pick(program.name)}
+            <Icon name="arrow" size={19} />
+          </Link>
         </h3>
         <p className="program-card-sub">{pick(program.summary)}</p>
         <ul className="program-card-tags">

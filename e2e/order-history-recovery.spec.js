@@ -3,26 +3,46 @@ import { expect, test } from '@playwright/test';
 
 for (const lang of ['ar', 'en']) {
   for (const width of [390, 1440]) {
-    test(`order history, receipt and verification recovery · ${lang} · ${width}`, async ({ page, baseURL }) => {
+    test(`order history, receipt and verification recovery · ${lang} · ${width}`, async ({
+      page,
+      baseURL,
+    }) => {
       await page.setViewportSize({ width, height: 850 });
-      await page.addInitScript(locale => {
+      await page.addInitScript((locale) => {
         localStorage.setItem('lha-language', locale);
         localStorage.setItem('lha-cookie-consent', '{}');
       }, lang);
-      const orders = Array.from({length:7}, (_,index)=>({
-        publicId: 'LH-ORD-'+String(index+1).padStart(7,'0'), currencyCode:'USD', orderDate:'2026-12-09T12:00:00Z',
-        subtotal:40,total:40,shippingTotal:0,status:'CONFIRMED',paymentStatus:'PENDING',fulfillmentStatus:'UNFULFILLED',
-        lines:[{sku:'LHA-TEE-WIN-WH-XL',description:'LHA Win Tee',quantity:2,unitPrice:20,lineTotal:40}],
+      const orders = Array.from({ length: 7 }, (_, index) => ({
+        publicId: 'LH-ORD-' + String(index + 1).padStart(7, '0'),
+        currencyCode: 'USD',
+        orderDate: '2026-12-09T12:00:00Z',
+        subtotal: 40,
+        total: 40,
+        shippingTotal: 0,
+        status: 'CONFIRMED',
+        paymentStatus: 'PENDING',
+        fulfillmentStatus: 'UNFULFILLED',
+        lines: [
+          {
+            sku: 'LHA-TEE-WIN-WH-XL',
+            description: 'LHA Win Tee',
+            quantity: 2,
+            unitPrice: 20,
+            lineTotal: 40,
+          },
+        ],
       }));
-      await page.route('**/api/**', route=>route.fulfill({json:{}}));
-      const session = await centralAccount(page,baseURL,{orders});
+      await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
+      const session = await centralAccount(page, baseURL, { orders });
       await page.goto('/account?section=orders');
       await expect(page.locator('.order-card')).toHaveCount(5);
       await page.locator('.orders-list > button').click();
       await expect(page.locator('.order-card')).toHaveCount(7);
       await page.locator('.order-card-link').last().click();
       await expect(page.locator('.order-detail-items .cart-variant')).toContainText('XL');
-      await expect(page.locator('.order-detail-items .cart-variant')).toContainText(lang === 'ar' ? 'أبيض' : 'White');
+      await expect(page.locator('.order-detail-items .cart-variant')).toContainText(
+        lang === 'ar' ? 'أبيض' : 'White',
+      );
       const number = await page.locator('.order-detail-head h2').innerText();
       await page.locator('.receipt-page > .link-btn').click();
       await expect(page.locator('[name=orderNumber]')).toHaveValue(number);
@@ -38,10 +58,14 @@ for (const lang of ['ar', 'en']) {
       await page.locator('.receipt-recovery .link-btn').click();
       await expect(field).toBeFocused();
       await expect(field).toHaveValue('guest@example.invalid');
-      await page.route('**/api/center-vision-order-lookup', route => route.fulfill({ status: 503, json: {} }));
+      await page.route('**/api/center-vision-order-lookup', (route) =>
+        route.fulfill({ status: 503, json: {} }),
+      );
       await submit.click();
       await expect(page.locator('.receipt-recovery .btn-secondary')).toBeVisible();
-      await page.route('**/api/center-vision-order-lookup', route => route.fulfill({ status: 404, json: {} }));
+      await page.route('**/api/center-vision-order-lookup', (route) =>
+        route.fulfill({ status: 404, json: {} }),
+      );
       await page.locator('.receipt-recovery .btn-secondary').click();
       await expect(page.locator('.receipt-recovery .link-btn')).toBeVisible();
       await expect(page.locator('.receipt-recovery .btn-secondary')).toHaveCount(0);

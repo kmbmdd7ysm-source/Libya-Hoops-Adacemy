@@ -113,13 +113,16 @@ export default function Filters({ currency, filters, onChange, onClear }) {
       </fieldset>
 
       <fieldset className="filter-group">
-        <legend>{t.shop.priceRange} <bdi>({currency})</bdi></legend>
+        <legend>
+          {t.shop.priceRange} <bdi>({currency})</bdi>
+        </legend>
         <div className="price-range">
           <label>
             <span className="sr-only">{t.shop.min}</span>
             <input
               type="number"
-              inputMode="decimal" step="any"
+              inputMode="decimal"
+              step="any"
               min="0"
               placeholder={t.shop.min}
               value={filters.priceMin}
@@ -131,7 +134,8 @@ export default function Filters({ currency, filters, onChange, onClear }) {
             <span className="sr-only">{t.shop.max}</span>
             <input
               type="number"
-              inputMode="decimal" step="any"
+              inputMode="decimal"
+              step="any"
               min="0"
               placeholder={t.shop.max}
               value={filters.priceMax}

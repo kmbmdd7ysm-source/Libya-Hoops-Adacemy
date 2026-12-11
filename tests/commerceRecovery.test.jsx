@@ -141,16 +141,28 @@ it.each([
     });
 });
 
-it('keeps a pending country during offline, lock and retry transitions',async()=>{
-  const status=vi.fn();const client=createPreferenceSync('reconnect-final',status);
-  const connection=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
-  client.stage({preferredCountry:'LY'});await client.sync();
-  expect(status).toHaveBeenLastCalledWith('offline');expect(updateCommercePreferences).not.toHaveBeenCalled();
+it('keeps a pending country during offline, lock and retry transitions', async () => {
+  const status = vi.fn();
+  const client = createPreferenceSync('reconnect-final', status);
+  const connection = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  client.stage({ preferredCountry: 'LY' });
+  await client.sync();
+  expect(status).toHaveBeenLastCalledWith('offline');
+  expect(updateCommercePreferences).not.toHaveBeenCalled();
   connection.mockReturnValue(true);
-  updateCommercePreferences.mockImplementationOnce(async()=>{connection.mockReturnValue(false);throw Error('connection lost')});
-  await expect(client.sync()).rejects.toThrow();expect(status).toHaveBeenLastCalledWith('offline');
-  expect(client.pending()).toEqual({preferredCountry:'LY'});
-  connection.mockReturnValue(true);await client.sync();expect(client.pending()).toEqual({});
-  client.close();client.stage({preferredCountry:'US'});await client.sync();expect(client.pending()).toEqual({});
+  updateCommercePreferences.mockImplementationOnce(async () => {
+    connection.mockReturnValue(false);
+    throw Error('connection lost');
+  });
+  await expect(client.sync()).rejects.toThrow();
+  expect(status).toHaveBeenLastCalledWith('offline');
+  expect(client.pending()).toEqual({ preferredCountry: 'LY' });
+  connection.mockReturnValue(true);
+  await client.sync();
+  expect(client.pending()).toEqual({});
+  client.close();
+  client.stage({ preferredCountry: 'US' });
+  await client.sync();
+  expect(client.pending()).toEqual({});
   connection.mockRestore();
 });

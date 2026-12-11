@@ -29,7 +29,7 @@ export const safeRemove = (key) => {
 };
 export const scopeKey = (base, userId) => `${base}:${userId ? `user:${userId}` : GUEST}`;
 export function watchGuestLists(bases, receive) {
-  const byKey = new Map(bases.map(base => [scopeKey(base, null), base]));
+  const byKey = new Map(bases.map((base) => [scopeKey(base, null), base]));
   function onStorage(event) {
     if (event.storageArea && event.storageArea !== globalThis.localStorage) return;
     if (event.key === null) {
@@ -63,7 +63,9 @@ export function createChannel(name, onMessage) {
     try {
       bc = new BroadcastChannel(name);
       bc.onmessage = (e) => dispatch(e.data);
-    } catch { /* Cross-tab storage events remain available on supported browsers. */ }
+    } catch {
+      /* Cross-tab storage events remain available on supported browsers. */
+    }
   }
   const storageListener = (e) => {
     if (e.key !== `__bc__:${name}` || !e.newValue) return;
@@ -84,7 +86,11 @@ export function createChannel(name, onMessage) {
         ...extra,
       };
       seen.add(msg.messageId);
-      try { bc?.postMessage(msg); } catch { /* Continue with the storage event. */ }
+      try {
+        bc?.postMessage(msg);
+      } catch {
+        /* Continue with the storage event. */
+      }
       try {
         localStorage.setItem(`__bc__:${name}`, JSON.stringify(msg));
         localStorage.removeItem(`__bc__:${name}`);

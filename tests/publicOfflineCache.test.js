@@ -67,7 +67,7 @@ it('only stores public successful documents and preserves other applications’ 
     '/unknown',
   ]) {
     expect(await w.request(path)).toBe(response);
-    expect(w.fetch.mock.lastCall[1]).toEqual({cache:'no-store'});
+    expect(w.fetch.mock.lastCall[1]).toEqual({ cache: 'no-store' });
   }
   expect(await w.request('/shop?color=red')).toBe(response);
   expect(w.cache.put).toHaveBeenCalledTimes(1);
@@ -89,7 +89,7 @@ it('bypasses range and authenticated requests and serves online content if the c
     w = worker(res);
   expect(await w.request('/media/photo.webp', 'cors', { range: 'bytes=0-1' })).toBeUndefined();
   expect(await w.request('/shop', 'navigate', { authorization: 'fixture' })).toBe(res);
-  expect(w.fetch.mock.lastCall[1]).toEqual({cache:'no-store'});
+  expect(w.fetch.mock.lastCall[1]).toEqual({ cache: 'no-store' });
   w.cache.put.mockRejectedValue(new Error('quota'));
   expect(await w.request('/shop')).toBe(res);
 });

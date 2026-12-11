@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { customerRequest } = vi.hoisted(() => ({customerRequest:vi.fn()}));
-vi.mock('../src/services/customer', () => ({customerRequest}));
+const { customerRequest } = vi.hoisted(() => ({ customerRequest: vi.fn() }));
+vi.mock('../src/services/customer', () => ({ customerRequest }));
 import * as cloud from '../src/services/sync/cloudState';
 import {
   clearPendingCommercePreference,
@@ -87,9 +87,15 @@ describe('critical defensive edge branches', () => {
     expect(writePendingCommercePreference('u', {})).toBe(true);
   });
 
-  it('propagates central read and write failures while leaving guest state local',async()=>{
+  it('propagates central read and write failures while leaving guest state local', async () => {
     await expect(cloud.fetchCommercePreferences(null)).resolves.toBeNull();
     customerRequest.mockRejectedValue(new Error('denied'));
-    for (const request of [()=>cloud.fetchCloudState('u'),()=>cloud.fetchProfile('u'),()=>cloud.upsertProfile('u',{}),()=>cloud.updateCommercePreferences('u',{})]) await expect(request()).rejects.toThrow('denied');
+    for (const request of [
+      () => cloud.fetchCloudState('u'),
+      () => cloud.fetchProfile('u'),
+      () => cloud.upsertProfile('u', {}),
+      () => cloud.updateCommercePreferences('u', {}),
+    ])
+      await expect(request()).rejects.toThrow('denied');
   });
 });
