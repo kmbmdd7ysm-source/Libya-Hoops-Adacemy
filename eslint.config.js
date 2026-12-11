@@ -11,12 +11,24 @@ export default [
       'node_modules/**',
       'reports/**',
       'coverage/**',
-      'public/sw.js',
       'scripts/generated/**',
     ],
   },
   {
-    files: ['src/**/*.{js,jsx}', 'tests/**/*.{js,mjs}'],
+    files: ['api/**/*.js', 'server/**/*.js', 'scripts/**/*.{js,mjs}', 'e2e/**/*.js', 'public/sw.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser, ...globals.serviceworker },
+    },
+    rules: {
+      ...js.configs.recommended.rules,
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'no-empty': ['error', { allowEmptyCatch: true }],
+    },
+  },
+  {
+    files: ['src/**/*.{js,jsx}', 'tests/**/*.{js,jsx,mjs}'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
