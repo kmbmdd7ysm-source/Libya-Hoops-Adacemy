@@ -129,7 +129,7 @@ for (const lang of ['ar', 'en']) {
         await page.locator('.checkout-entry .btn-primary').click();
         const trigger = page.locator('#checkout-country');
         const search = page.locator('.country-combobox__search input');
-        const options = page.getByRole('option');
+        const options = page.locator('.country-combobox__list').getByRole('option');
         const country = page.locator('input[name=country]');
 
         await trigger.click();
