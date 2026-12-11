@@ -71,6 +71,13 @@ test('a guest receipt expires at its original deadline across reload and a pendi
   await page.reload();
   await expect(page.locator('.order-detail')).toContainText(order.publicId);
   expect(await deadline()).toBe(original);
+  // Move close to expiry before holding the request. A transport timeout is
+  // shorter than the verification window and would cancel the simulated reply.
+  const lastPoll = page.waitForResponse('**/api/center-vision-order-lookup');
+  const untilLastPoll = original - (await page.evaluate(() => Date.now())) - 8000;
+  await page.clock.fastForward(untilLastPoll);
+  await lastPoll;
+
   let release;
   const held = new Promise((resolve) => {
     release = resolve;
