@@ -159,7 +159,7 @@ for (const lang of ['ar', 'en']) {
     const sent = [];
     await page.route('**/api/formspree', (route) => {
       sent.push(route.request().postDataJSON());
-      return route.fulfill({ json: {ok:true,provider:'center-vision',centerVision:'synced',inquiryPublicId:'INQ-0000001',inbox:'routed'} });
+      return route.fulfill({ json: {ok:true,provider:'center-vision',centerVision:'synced',inquiryPublicId:'INQ-0000001',inbox:'routed',attemptId:sent.at(-1).attemptId} });
     });
     await page.goto('/contact?type=order');
     const form = page.locator('.contact-form');

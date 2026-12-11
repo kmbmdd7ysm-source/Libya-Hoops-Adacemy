@@ -1,3 +1,4 @@
+import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import inquiry from '../api/formspree';
 import { retryPendingFormspree } from '../src/services/formspree';
@@ -154,23 +155,23 @@ describe('receipts and tracking carried between routes', () => {
 });
 
 it('does not turn a saved checkout attempt into a general contact or remove it using an inquiry receipt', async () => {
+  vi.stubGlobal('crypto', webcrypto);
   const queuedOrder = { id: 'older-cod', body: { form_type: 'order', syncPayload: {}, email } };
   const contact = {
     id: 'enquiry',
     body: { name: 'Test', email, message: 'Q', inquiryType: 'order' },
   };
   localStorage.setItem('lha-formspree-retry-v3', JSON.stringify([queuedOrder, contact]));
-  const fetch = mockReply({
-    ok: true,
-    provider: 'center-vision',
-    centerVision: 'synced',
-    inquiryPublicId: 'INQ-0000009',
-  });
+  const fetch = vi.fn(async (_url, options) => Response.json({
+    ok: true, provider: 'center-vision', centerVision: 'synced',
+    inquiryPublicId: 'INQ-0000009', attemptId: JSON.parse(options.body).attemptId,
+  }));
+  vi.stubGlobal('fetch', fetch);
   try {
     const results = await Promise.all([retryPendingFormspree(), retryPendingFormspree()]);
     expect(results[0]).toEqual({ sent: 1, remaining: 1 });
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual(contact.body);
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ ...contact.body, attemptId:expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(JSON.parse(localStorage.getItem('lha-formspree-retry-v3'))).toEqual([queuedOrder]);
     const res = response();
     await inquiry(

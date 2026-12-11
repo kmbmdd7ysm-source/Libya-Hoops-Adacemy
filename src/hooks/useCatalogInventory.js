@@ -1,3 +1,4 @@
+import { publicInventory } from '../utils/publicInventory';
 import { useSyncExternalStore } from 'react';
 
 let snapshot = null;
@@ -16,19 +17,19 @@ async function refresh() {
       signal: controller.signal,
       redirect: 'error',
     });
-    if (!response.ok) return;
-    const data = await response.json();
+    // A rejected central inventory must not enable catalog quantities on a cold start.
+    if (!response.ok && response.status !== 502) return;
+    const raw = await response.json();
     if (controller.signal.aborted) return;
-    if (data.authority !== 'center-vision') {
-      snapshot = null;
-    } else {
-      if (!Array.isArray(data.variants)) return;
-      snapshot = Object.fromEntries(
-        data.variants
-          .filter((v) => typeof v?.sku === 'string' && Number.isFinite(v.available))
-          .map((v) => [v.sku, Math.max(0, Math.trunc(v.available))]),
-      );
-    }
+    const data = response.ok ? publicInventory(raw) : null;
+    if (data) {
+      snapshot = data.authority === 'center-vision'
+        ? Object.fromEntries(data.variants.map(row => [row.sku, row.available]))
+        : null;
+    } else if (snapshot === null &&
+        (raw?.authority === 'center-vision' || raw?.error === 'invalid_inventory_response')) {
+      snapshot = {};
+    } else return;
     listeners.forEach((notify) => notify());
   } catch {
     // A temporary outage keeps the most recent inventory for this visit.

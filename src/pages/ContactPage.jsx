@@ -9,7 +9,7 @@ import Breadcrumbs from '../components/common/Breadcrumbs';
 import { onlineTraining } from '../data/onlineTraining';
 import { enabledPrograms } from '../data/programs';
 import { upcomingEvents } from '../data/events';
-import { sendFormspree } from '../services/formspree';
+import { sendContactInquiry } from '../services/formspree';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TYPE_KEYS = [
@@ -84,7 +84,7 @@ export default function ContactPage() {
       submittedAt: new Date().toISOString(),
     };
     try {
-      const receipt = await sendFormspree(
+      const receipt = await sendContactInquiry(
         payload,
         `LHA contact: ${form.subject || form.inquiryType}`,
       );

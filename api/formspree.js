@@ -18,11 +18,15 @@ export function buildInquiry(payload) {
   if (newsletter && payload.consent !== true && payload.consent !== 'true') return null;
   const inquiryType = newsletter ? 'newsletter_subscription' : clean(payload.inquiryType || payload.request_type || 'general', 80).toLowerCase();
   if (!newsletter && !TYPES.has(inquiryType)) return null;
+  const attemptId = payload.attemptId;
+  if (attemptId !== undefined && (newsletter || typeof attemptId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[48][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId))) return null;
   const fullName = newsletter ? 'Newsletter subscriber' : clean(payload.fullName || payload.name, 160);
   const message = newsletter ? 'Newsletter subscription with explicit consent.' : clean(payload.message || payload.details, 5000);
   if (!fullName || !message) return null;
   return {
     siteKey: 'LHA',
+    ...(attemptId ? { attemptId: attemptId.toLowerCase() } : {}),
     inquiryType,
     fullName,
     email,
@@ -51,6 +55,15 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ ok: false, error: 'method_not_allowed' });
   }
+  const headers = req.headers || {};
+  if (headers['sec-fetch-site'] === 'cross-site' ||
+      (headers.origin && headers.origin !== 'https://' + headers.host)) {
+    return res.status(403).json({ ok: false, error: 'invalid_origin' });
+  }
+  if ((headers.origin || headers['content-type']) &&
+      !/^application\/json(?:\s*;|$)/i.test(headers['content-type'] || '')) {
+    return res.status(415).json({ ok: false, error: 'json_required' });
+  }
   const payload = req.body;
   if (Number(req.headers?.['content-length'] || 0) > 32000 ||
       (payload && Buffer.byteLength(JSON.stringify(payload)) > 32000)) {
@@ -66,9 +79,9 @@ export default async function handler(req, res) {
       signal: AbortSignal.timeout(15000),
       redirect: 'error',
     });
-    if (!upstream.ok) return res.status(upstream.status === 429 ? 429 : 502).json({ ok: false, error: 'inquiry_delivery_failed' });
+    if (!upstream.ok) return res.status([409, 429].includes(upstream.status) ? upstream.status : 502).json({ ok: false, error: 'inquiry_delivery_failed' });
     const receipt = await upstream.json();
-    if (!receipt || (inquiry.inquiryType === 'newsletter_subscription' && receipt.accepted !== true) || typeof receipt.publicId !== 'string' || !/^INQ-\d{7,}$/.test(receipt.publicId)) {
+    if (!receipt || (inquiry.attemptId && receipt.attemptId !== inquiry.attemptId) || (inquiry.inquiryType === 'newsletter_subscription' && receipt.accepted !== true) || typeof receipt.publicId !== 'string' || !/^INQ-\d{7,}$/.test(receipt.publicId)) {
       return res.status(502).json({ ok: false, error: 'inquiry_persistence_unconfirmed' });
     }
     return res.status(200).json({
@@ -76,6 +89,7 @@ export default async function handler(req, res) {
       provider: 'center-vision',
       centerVision: 'synced',
       inquiryPublicId: receipt.publicId,
+      ...(inquiry.attemptId ? {attemptId: inquiry.attemptId} : {}),
       inbox: typeof receipt.inboxThreadPublicId === 'string' && /^COMM-\d{8,}$/.test(receipt.inboxThreadPublicId) ? 'routed' : 'pending',
     });
   } catch {

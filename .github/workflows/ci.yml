@@ -1,5 +1,8 @@
 name: Libya Hoops Academy CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -13,8 +16,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -26,6 +29,8 @@ jobs:
         run: npm run typecheck
       - name: Unit and integration tests
         run: npx vitest run --pool=vmForks --maxWorkers=2 --configLoader=runner
+      - name: Critical path coverage
+        run: npm run coverage:critical
       - name: Data and commerce validation
         run: |
           npm run validate:data
@@ -40,8 +45,8 @@ jobs:
             echo "A server configuration value reached the browser bundle"
             exit 1
           fi
-      - name: Production dependency audit
-        run: npm run audit:production -- --audit-level=high
+      - name: Dependency audit including build and test tools
+        run: npm audit --audit-level=low
       - name: Browser account, state synchronization and checkout recovery
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
@@ -51,4 +56,4 @@ jobs:
             if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
             sleep 1
           done
-          npx playwright test e2e/storefront-activity.spec.js e2e/checkout-delivery.spec.js e2e/central-customer.spec.js e2e/customer-state-sync.spec.js e2e/checkout-retry-scope.spec.js e2e/order-read-recovery.spec.js e2e/cod-persistence-receipt.spec.js e2e/offline-cache-policy.spec.js e2e/verified-customer-routes.spec.js --project=desktop-chromium --project=mobile-chromium --workers=2
+          npx playwright test e2e/contact-recovery.spec.js e2e/storefront-activity.spec.js e2e/checkout-delivery.spec.js e2e/central-customer.spec.js e2e/customer-state-sync.spec.js e2e/checkout-retry-scope.spec.js e2e/order-read-recovery.spec.js e2e/cod-persistence-receipt.spec.js e2e/offline-cache-policy.spec.js e2e/verified-customer-routes.spec.js --project=desktop-chromium --project=mobile-chromium --workers=2
