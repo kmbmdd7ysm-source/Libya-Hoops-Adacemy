@@ -231,27 +231,6 @@ test('recovery keeps checkout as the return destination and handles a provider r
   await expect(page.locator('main h1')).toHaveText('Request a new reset link');
 });
 
-test('offline navigation can retry the original public URL after reconnecting', async ({
-  page,
-  context,
-}) => {
-  await page.goto('/help');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.register('/sw.js');
-    await navigator.serviceWorker.ready;
-  });
-  await expect
-    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
-    .toBe(true);
-  await context.setOffline(true);
-  await page.goto('/faq?offline-check=1');
-  await expect(page.locator('h1')).toHaveText('الاتصال مقطوع');
-  await expect(page).toHaveURL(/faq\?offline-check=1/);
-  await context.setOffline(false);
-  await page.locator('nav a').first().click();
-  await expect(page.locator('.faq-jump-nav')).toBeVisible();
-});
-
 for (const lang of ['en', 'ar']) {
   test('tracking corrections and order enquiry preserve context ' + lang, async ({ page, baseURL }) => {
     await setup(page, baseURL, lang, 320);

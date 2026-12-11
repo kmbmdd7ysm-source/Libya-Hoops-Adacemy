@@ -41,13 +41,13 @@ self.addEventListener('activate', event => event.waitUntil((async()=>{
 
 self.addEventListener('fetch', event => {
   const r = event.request, u = new URL(r.url);
-  if (r.method !== 'GET' || u.origin !== location.origin) return;
+  if (r.method !== 'GET' || u.origin !== location.origin || r.cache === 'no-store') return;
   if (PRIVATE.test(u.href) || r.headers.has('authorization') || (r.mode === 'navigate' && !PUBLIC_PAGE.test(u.pathname))) {
     // Bypass the browser's HTTP cache as well as the worker's CacheStorage.
     event.respondWith(fetch(r, { cache: 'no-store' }));
     return;
   }
-  if (r.headers.has('range') || r.cache === 'no-store') return;
+  if (r.headers.has('range')) return;
   if (r.mode === 'navigate' && PUBLIC_PAGE.test(u.pathname)) {
     event.respondWith((async()=>{
       const ctrl = new AbortController();

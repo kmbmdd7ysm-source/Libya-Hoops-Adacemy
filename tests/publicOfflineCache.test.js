@@ -27,11 +27,11 @@ function worker(reply) {
     setTimeout,
     clearTimeout,
   });
-  async function request(path, mode = 'navigate', headers = {}) {
+  async function request(path, mode = 'navigate', headers = {}, cache = 'default') {
     const waits = [];
     let response;
     listeners.fetch({
-      request: { url: origin + path, method: 'GET', mode, headers: new Headers(headers) },
+      request: { url: origin + path, method: 'GET', mode, cache, headers: new Headers(headers) },
       waitUntil: (p) => waits.push(p),
       respondWith: (p) => {
         response = p;
@@ -92,4 +92,11 @@ it('bypasses range and authenticated requests and serves online content if the c
   expect(w.fetch.mock.lastCall[1]).toEqual({cache:'no-store'});
   w.cache.put.mockRejectedValue(new Error('quota'));
   expect(await w.request('/shop')).toBe(res);
+});
+
+it('leaves an explicitly network-only customer read with the browser', async () => {
+  const w = worker(new Response('fixture'));
+  expect(await w.request('/api/customer', 'cors', {}, 'no-store')).toBeUndefined();
+  expect(w.fetch).not.toHaveBeenCalled();
+  expect(w.cache.put).not.toHaveBeenCalled();
 });
