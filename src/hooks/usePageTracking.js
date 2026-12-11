@@ -1,18 +1,26 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCookies } from '../context/CookieContext';
-import { initAnalytics, trackPage } from '../utils/analytics';
+import { captureActivity, initAnalytics } from '../utils/analytics';
 
-let lastTrackedPath = '';
+export function useStorefrontView(name, identity) {
+  const { analyticsAllowed } = useCookies();
+  const previous = useRef(null);
+  useEffect(() => {
+    if (!analyticsAllowed || identity == null) {
+      previous.current = null;
+      return;
+    }
+    if (previous.current !== identity) {
+      previous.current = identity;
+      captureActivity(name)?.();
+    }
+  }, [analyticsAllowed, identity, name]);
+}
+
 export function usePageTracking() {
   const { pathname, search } = useLocation();
   const { analyticsAllowed } = useCookies();
-  useEffect(() => {
-    initAnalytics(analyticsAllowed);
-    const fullPath = pathname + search;
-    if (analyticsAllowed && lastTrackedPath !== fullPath) {
-      trackPage();
-      lastTrackedPath = fullPath;
-    }
-  }, [pathname, search, analyticsAllowed]);
+  useLayoutEffect(() => initAnalytics(analyticsAllowed), [analyticsAllowed]);
+  useStorefrontView('page_view', pathname + search);
 }

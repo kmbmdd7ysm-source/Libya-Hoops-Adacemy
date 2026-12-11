@@ -8,7 +8,6 @@ import { Link, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
 import { SITE } from '../config';
-import { trackEvent } from '../utils/analytics';
 import Seo from '../components/common/Seo';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import SmartImage from '../components/common/SmartImage';
@@ -99,11 +98,6 @@ export default function TrainingDetailPage() {
       href: trainingDetailPath(program, selectedOption?.id),
       purchaseOption: selectedOption?.id || null,
       quantity: 1,
-    });
-    trackEvent('add_to_cart', {
-      item_id: program.id,
-      item_name: pick(program.title),
-      value: activePrice,
     });
   };
 

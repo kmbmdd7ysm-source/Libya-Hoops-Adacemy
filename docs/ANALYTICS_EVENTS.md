@@ -1,7 +1,11 @@
-# Consent-gated analytics
+# Storefront event definitions
 
-All events use `src/utils/analytics.js`. Providers initialize only after analytics consent. Payloads remove keys containing password, address, email, phone, token, or secret; strings are truncated and email/phone patterns are masked.
+The Academy allowlist in `src/services/storefrontEvents.js` corresponds to the event names accepted by Center Vision. An event contributes to the Academy’s UTC daily count.
 
-Supported event families include page_view, product_view, gallery_open, media_zoom, video_play, video_complete, variant_select, add_to_cart, remove_from_cart, cart_quantity_changed, wishlist_add/remove, comparison_add/remove, search, filter, sort, recommendation_click, program_view, player_view, coach_view, event_view, newsletter_submit, language_changed, pwa events, authentication completion, profile_updated, sync_error, offline/online, and checkout_started.
-
-Clarity must be configured to mask all inputs and exclude account, authentication, address, password-reset, and checkout-sensitive routes. Consent withdrawal removes loaders and disables future events; provider deletion limitations must be handled in the provider dashboard.
+| Events | Counting rule |
+| --- | --- |
+| `page_view` | Each distinct path or query visited while consent is active. A fragment-only change keeps the same view. The URL stays in the browser. |
+| `view_item`, `begin_checkout` | Once per product view or nonempty checkout visit while consent is active, including when a cart finishes loading on the checkout page. |
+| `add_to_cart` | A committed addition that puts a new line in the cart or increases its quantity. A repeated event registration and a product already at its stock limit produce no addition. |
+| `comparison_add`, `comparison_remove` | A user action that changes the comparison list. Clearing a nonempty list counts as one removal action. Restoring a list from storage or Center Vision produces no activity. |
+| Other approved actions | Header and checkout navigation, country and currency choices, search, language selection, newsletter signup, social links and sharing. Repeated calls for the same event name within 350 milliseconds are coalesced. |
