@@ -11,9 +11,12 @@ async function checkCenterVision() {
       signal: AbortSignal.timeout(8000),
       redirect: 'error',
     });
-    return response.ok
-      ? { status: 'ready' }
-      : { status: 'failed', reason: `http_${response.status}` };
+    if (!response.ok) return { status: 'failed', reason: `http_${response.status}` };
+    const health = await response.json().catch(() => null);
+    if (health?.status !== 'ready' || health.database !== 'ok' || health.storage?.status !== 'ok') {
+      return { status: 'failed', reason: 'readiness_not_confirmed' };
+    }
+    return { status: 'ready' };
   } catch {
     return { status: 'failed', reason: 'unreachable' };
   }
@@ -29,5 +32,5 @@ export default async function handler(req, res) {
 
   const centerVision = await checkCenterVision();
   const ok = centerVision.status === 'ready';
-  return res.status(200).json({ ok, orderAuthority: 'center-vision', centerVision });
+  return res.status(ok ? 200 : 503).json({ ok, orderAuthority: 'center-vision', centerVision });
 }
