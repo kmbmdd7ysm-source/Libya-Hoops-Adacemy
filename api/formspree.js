@@ -1,4 +1,5 @@
 // Legacy route name retained for existing clients. Center Vision is the only destination.
+import { inquiryEmail } from '../server/inquiry-email.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -6,14 +7,12 @@ const CENTER_VISION_API = (
 
 const TYPES = new Set(['general', 'program', 'event', 'order', 'coaching', 'partnership', 'sponsorship', 'media']);
 const clean = (value, max) => typeof value === 'string' ? value.replace(/\0/g, '').trim().slice(0, max) : '';
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function buildInquiry(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
-  if (typeof payload.email !== 'string' || payload.email.trim().length > 240 || payload.email.includes('\0')) return null;
   if (payload.form_type === 'order' || payload.formType === 'order' || payload.syncPayload != null) return null;
-  const email = payload.email.trim().toLowerCase();
-  if (!emailPattern.test(email)) return null;
+  const email = inquiryEmail(payload.email);
+  if (!email) return null;
   const newsletter = payload.source === 'newsletter';
   if (newsletter && payload.consent !== true && payload.consent !== 'true') return null;
   const inquiryType = newsletter ? 'newsletter_subscription' : clean(payload.inquiryType || payload.request_type || 'general', 80).toLowerCase();

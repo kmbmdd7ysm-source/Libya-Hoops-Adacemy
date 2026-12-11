@@ -25,84 +25,175 @@ async function guestForm(page) {
   await form.locator('[type=checkbox]').check();
   return form;
 }
-test('two tabs share the pending order after the first receipt is lost, then a fresh identical purchase gets a new key', async ({
-  context,
+for (const recovery of ['updated quote', 'previous checkout version']) {
+  test(
+    'two tabs share a lost receipt after ' + recovery + ' and a subsequent purchase gets a new key',
+    async ({ context, page, baseURL }) => {
+      await context.addInitScript((item) => {
+        localStorage.setItem('lha-language', 'en');
+        localStorage.setItem('lha-cookie-consent', '{}');
+        localStorage.setItem('lha-checkout-country:guest', '"LY"');
+        if (localStorage.getItem('lha-cart:guest') === null)
+          localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
+      }, gear);
+      let available = false,
+        pairCount = 0,
+        releasePair;
+      const pair = new Promise((resolve) => {
+        releasePair = resolve;
+      });
+      const orders = new Map();
+      const keys = [];
+      let rate = 9;
+      const subtotals = [];
+      await context.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== new URL(baseURL).origin) return route.abort();
+        if (!url.pathname.startsWith('/api/')) return route.continue();
+        if (url.pathname === '/api/order-notification') {
+          const { idempotencyKey, accountScope } = JSON.parse(
+            route.request().postDataJSON().syncPayload,
+          );
+          expect(accountScope).toBe('guest');
+          keys.push(idempotencyKey);
+          subtotals.push(Number(route.request().postDataJSON().canonicalSubtotal));
+          const duplicate = orders.has(idempotencyKey);
+          const number =
+            orders.get(idempotencyKey) || 'LH-ORD-' + String(orders.size + 1).padStart(7, '0');
+          orders.set(idempotencyKey, number);
+          if (!available) return route.abort();
+          if (++pairCount === 2) releasePair();
+          await pair;
+          return route.fulfill({
+            json: {
+              ok: true,
+              provider: 'center-vision',
+              centerVision: 'synced',
+              orderNumber: number,
+              centerVisionOrderPublicId: number,
+              duplicate,
+            },
+          });
+        }
+        return route.fulfill({
+          json:
+            url.pathname === '/api/customer' ? { user: null } : { ok: true, usdToLydRate: rate },
+        });
+      });
+      const form = await guestForm(page);
+      await form.locator('[type=submit]').click();
+      await expect(form.getByRole('alert')).toContainText('could not be fully confirmed');
+      expect(keys).toHaveLength(3);
+      expect(orders.size).toBe(1);
+      if (recovery === 'previous checkout version') {
+        await page.evaluate(async () => {
+          // The previous site only stored the quote-keyed record. Keep it and
+          // remove the new index before loading checkout in two fresh tabs.
+          const db = await new Promise((resolve, reject) => {
+            const req = indexedDB.open('lha-checkout', 1);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction('attempts', 'readwrite');
+            const store = tx.objectStore('attempts');
+            const index = store.openKeyCursor();
+            index.onsuccess = () => {
+              const cursor = index.result;
+              if (!cursor) return;
+              if (String(cursor.key).includes(':cod:')) store.delete(cursor.key);
+              cursor.continue();
+            };
+            tx.oncomplete = resolve;
+            tx.onabort = () => reject(tx.error);
+          });
+          db.close();
+        });
+      } else {
+        rate = 12;
+        await page.evaluate(
+          (item) =>
+            localStorage.setItem('lha-cart:guest', JSON.stringify([{ ...item, price: 24 }])),
+          gear,
+        );
+      }
+      await page.close();
+      const second = await context.newPage(),
+        third = await context.newPage();
+      const forms = await Promise.all([guestForm(second), guestForm(third)]);
+      available = true;
+      await Promise.all(forms.map((f) => f.locator('[type=submit]').click()));
+      for (const tab of [second, third])
+        await expect(tab.locator('.order-confirmed')).toContainText('LH-ORD-0000001');
+      expect(new Set(keys).size).toBe(1);
+      expect(subtotals[0]).toBe(20);
+      expect(subtotals.at(-1)).toBe(recovery === 'updated quote' ? 24 : 20);
+      await expect
+        .poll(() => second.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest'))))
+        .toEqual([]);
+      await second.evaluate(
+        (item) => localStorage.setItem('lha-cart:guest', JSON.stringify([item])),
+        gear,
+      );
+      const next = await context.newPage();
+      const fresh = await guestForm(next);
+      await fresh.locator('[type=submit]').click();
+      await expect(next.locator('.order-confirmed')).toContainText('LH-ORD-0000002');
+      expect(orders.size).toBe(2);
+    },
+  );
+}
+test('a saved checkout in the same tab recovers its receipt after a quote change without IndexedDB', async ({
   page,
-  baseURL,
 }) => {
-  await context.addInitScript((item) => {
+  await page.addInitScript((item) => {
+    Object.defineProperty(window, 'indexedDB', { value: undefined });
     localStorage.setItem('lha-language', 'en');
     localStorage.setItem('lha-cookie-consent', '{}');
     localStorage.setItem('lha-checkout-country:guest', '"LY"');
     if (localStorage.getItem('lha-cart:guest') === null)
       localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
   }, gear);
-  let available = false,
-    pairCount = 0,
-    releasePair;
-  const pair = new Promise((resolve) => {
-    releasePair = resolve;
-  });
-  const orders = new Map();
-  const keys = [];
-  await context.route('**/*', async (route) => {
+  const requests = [];
+  let recover = false;
+  await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
-    if (url.origin !== new URL(baseURL).origin) return route.abort();
-    if (!url.pathname.startsWith('/api/')) return route.continue();
     if (url.pathname === '/api/order-notification') {
-      const { idempotencyKey, accountScope } = JSON.parse(
-        route.request().postDataJSON().syncPayload,
-      );
-      expect(accountScope).toBe('guest');
-      keys.push(idempotencyKey);
-      const duplicate = orders.has(idempotencyKey);
-      const number =
-        orders.get(idempotencyKey) || 'LH-ORD-' + String(orders.size + 1).padStart(7, '0');
-      orders.set(idempotencyKey, number);
-      if (!available) return route.abort();
-      if (++pairCount === 2) releasePair();
-      await pair;
+      requests.push(JSON.parse(route.request().postDataJSON().syncPayload).idempotencyKey);
+      if (!recover) return route.abort();
       return route.fulfill({
         json: {
           ok: true,
           provider: 'center-vision',
           centerVision: 'synced',
-          orderNumber: number,
-          centerVisionOrderPublicId: number,
-          duplicate,
+          orderNumber: 'LH-ORD-0000001',
+          centerVisionOrderPublicId: 'LH-ORD-0000001',
+          duplicate: true,
         },
       });
     }
     return route.fulfill({
-      json: url.pathname === '/api/customer' ? { user: null } : { ok: true, usdToLydRate: 9 },
+      json:
+        url.pathname === '/api/customer'
+          ? { user: null }
+          : { ok: true, usdToLydRate: recover ? 12 : 9 },
     });
   });
   const form = await guestForm(page);
   await form.locator('[type=submit]').click();
   await expect(form.getByRole('alert')).toContainText('could not be fully confirmed');
-  expect(keys).toHaveLength(3);
-  expect(orders.size).toBe(1);
-  await page.close();
-  const second = await context.newPage(),
-    third = await context.newPage();
-  const forms = await Promise.all([guestForm(second), guestForm(third)]);
-  available = true;
-  await Promise.all(forms.map((f) => f.locator('[type=submit]').click()));
-  for (const tab of [second, third])
-    await expect(tab.locator('.order-confirmed')).toContainText('LH-ORD-0000001');
-  expect(new Set(keys).size).toBe(1);
-  await expect
-    .poll(() => second.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest'))))
-    .toEqual([]);
-  await second.evaluate(
-    (item) => localStorage.setItem('lha-cart:guest', JSON.stringify([item])),
+  await page.evaluate(
+    (item) => localStorage.setItem('lha-cart:guest', JSON.stringify([{ ...item, price: 24 }])),
     gear,
   );
-  const next = await context.newPage();
-  const fresh = await guestForm(next);
-  await fresh.locator('[type=submit]').click();
-  await expect(next.locator('.order-confirmed')).toContainText('LH-ORD-0000002');
-  expect(orders.size).toBe(2);
+  recover = true;
+  await page.reload();
+  const retry = page.locator('.checkout-form');
+  await retry.locator('[type=checkbox]').check();
+  await retry.locator('[type=submit]').click();
+  await expect(page.locator('.order-confirmed')).toContainText('LH-ORD-0000001');
+  expect(requests).toHaveLength(4);
+  expect(new Set(requests).size).toBe(1);
 });
 test('the storefront and language selection stay usable when the browser denies persistent storage', async ({
   page,

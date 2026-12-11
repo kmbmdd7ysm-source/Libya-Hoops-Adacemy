@@ -21,6 +21,7 @@ import CheckoutSummary from '../components/checkout/CheckoutSummary';
 import useBagQuote from '../hooks/useBagQuote';
 import {
   checkoutAttempt,
+  cashOrderIdentity,
   completeCheckoutAttempt,
   clearCheckoutDraft,
   prepareCheckoutSignIn,
@@ -412,7 +413,8 @@ function CheckoutFlow() {
         customer: {...payload.customer, email:payload.customer.email.toLowerCase()},
         lines: [...previousRequest.lines].sort((a,b) => String(a[0]).localeCompare(String(b[0]),'en')),
       } : previousRequest;
-      const attempt = await checkoutAttempt(request, auth.user?.id, attemptRef.current, previousRequest);
+      const cashIntent = paymentMethod === 'cash' ? cashOrderIdentity(payload) : undefined;
+      const attempt = await checkoutAttempt(request, auth.user?.id, attemptRef.current, previousRequest, cashIntent);
       if (!mounted.current) return;
       attemptRef.current = attempt;
       if (paymentMethod === 'cash') {

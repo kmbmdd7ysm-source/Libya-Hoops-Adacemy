@@ -1,6 +1,7 @@
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
 import { SESSION, readCookie } from '../server/customer-cookie.js';
 import { storefrontEvents } from '../src/services/storefrontEvents.js';
+import { inquiryEmail } from '../server/inquiry-email.js';
 const base=(process.env.CENTER_VISION_API_BASE_URL || 'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api').replace(/\/$/,'');
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
@@ -14,8 +15,10 @@ export default async function handler(req,res) {
   if(action==='activity' && storefrontEvents.has(body.event)) {
     path='/v1/public/lha/activity';payload={event:body.event};
   } else if (action === 'newsletter' && body.consent === true) {
+    const email = inquiryEmail(body.email);
+    if (!email) return res.status(400).json({ok:false});
     path='/v1/public/lha/newsletter';
-    payload={email:body.email.trim().toLowerCase(),consent:true,locale:body.locale === 'ar'?'ar':'en'};
+    payload={email,consent:true,locale:body.locale === 'ar'?'ar':'en'};
   } else if (action === 'newsletter-action' && typeof body.id === 'string' && /^INQ-\d{7,}$/.test(body.id)
       && ['confirm','cancel'].includes(body.action) && typeof body.token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.token)) {
     path='/v1/public/lha/newsletter/action';

@@ -3,6 +3,27 @@ const CENTER_VISION_API = (
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
 ).replace(/\/$/, '');
 
+const publicPeriods = new Set(['standard', 'monthly', 'annual', 'one-month', 'three-months', 'six-months']);
+const validPrice = value => Number.isFinite(value) && value >= 0;
+
+function publicTrainingOffers(data) {
+  if (!Array.isArray(data?.offers)) throw new Error('invalid_training_catalog');
+  const seen = new Set();
+  return data.offers.map(offer => {
+    if (typeof offer?.publicId !== 'string' || !/^LHA-ONLINE-OT\d+$/.test(offer.publicId) ||
+        seen.has(offer.publicId) || offer.currency !== 'USD' || !validPrice(offer.price) ||
+        !offer.tiers || typeof offer.tiers !== 'object' || Array.isArray(offer.tiers)) {
+      throw new Error('invalid_training_offer');
+    }
+    seen.add(offer.publicId);
+    const periods = Object.entries(offer.tiers).filter(([name]) => publicPeriods.has(name));
+    if (!periods.length || periods.some(([, price]) => !validPrice(price))) {
+      throw new Error('invalid_training_periods');
+    }
+    return { publicId: offer.publicId, currency: offer.currency, price: offer.price, tiers: Object.fromEntries(periods) };
+  });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET') {
@@ -15,9 +36,8 @@ export default async function handler(req, res) {
         redirect:'error', headers:{accept:'application/json'}, signal:AbortSignal.timeout(7000),
       });
       if (!response.ok) throw Error('training_catalog_unavailable');
-      const data = await response.json();
-      if (!Array.isArray(data.offers)) throw Error('invalid_training_catalog');
-      return res.status(200).json({ offers:data.offers });
+      const offers = publicTrainingOffers(await response.json());
+      return res.status(200).json({ offers });
     }
     const upstream = await fetch(`${CENTER_VISION_API}/v1/public/store/lha/commerce-settings`, {
       headers: { Accept: 'application/json' },
