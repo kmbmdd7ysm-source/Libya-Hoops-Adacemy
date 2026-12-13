@@ -233,3 +233,45 @@ it('discards a mismatched saved scope but still recovers a legacy per-user key',
   sessionStorage.setItem(bobKey, JSON.stringify({ id: bob.id, signature: bob.signature }));
   expect((await checkoutAttempt(request, 'bob')).id).toBe(bob.id);
 });
+
+it('never transfers the guest bag to a later account when session storage cannot bind the first login', () => {
+  writeScoped('lha-cart', null, cart);
+  prepareCheckoutSignIn();
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+    throw new DOMException('Full', 'QuotaExceededError');
+  });
+  expect(readCheckoutCart('alice')).toEqual([]);
+  write.mockRestore();
+  expect(readCheckoutCart('bob')).toEqual([]);
+  expect(pendingCustomerEdits('bob').edits).toEqual([]);
+  expect(readScoped('lha-cart', null, [])).toEqual(cart);
+  expect(sessionStorage.getItem('lha-checkout-sign-in')).toBeNull();
+  expect(readCheckoutCart('alice')).toEqual(cart);
+  expect(readScoped('lha-cart', null, [])).toEqual([]);
+});
+
+it('keeps recent completion markers within their tab-local memory bound', async () => {
+  // Pure in-memory fixture IDs only, with no checkout, network or IndexedDB writes.
+  const completion = (id) =>
+    completeCheckoutAttempt(null, { scope: 'guest', signature: 'fixture', id });
+  for (let index = 0; index <= 250; index++) {
+    expect(await completion('fixture-' + index)).toBe(true);
+  }
+  expect(await completion('fixture-250')).toBe(false);
+  expect(await completion('fixture-1')).toBe(false);
+  expect(await completion('fixture-0')).toBe(true);
+});
+
+it('keeps a late answer linked to the original COD after a second purchase with the same cart', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  const intent = { sku: 'tee', quantity: 1 };
+  const attempt = (prior) => checkoutAttempt(request, 'alice', prior, undefined, intent);
+  const first = await attempt();
+  expect(await completeCheckoutAttempt('alice', first)).toBe(true);
+  const second = await attempt();
+  expect(second.id).not.toBe(first.id);
+  const late = await attempt(first);
+  expect(late.id).toBe(first.id);
+  expect(await completeCheckoutAttempt('alice', late)).toBe(false);
+  expect((await attempt()).id).toBe(second.id);
+});

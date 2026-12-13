@@ -59,7 +59,9 @@ export function clearCheckoutDraft(userId) {
   write(draftKey(userId), null);
 }
 const handoff = 'lha-checkout-sign-in';
+let pendingClaim;
 export function prepareCheckoutSignIn() {
+  pendingClaim = undefined;
   write(handoff, Date.now() + duration);
 }
 export function pendingGuestCart(userId) {
@@ -74,13 +76,19 @@ export function readCheckoutCart(userId) {
   const saved = readScoped(STORAGE_KEYS.cart, userId, []);
   const existing = readCartLines(saved);
   if (!userId) return existing;
-  const transfer = read(handoff);
+  const transfer = pendingClaim ?? read(handoff);
   const expires = transfer?.expires ?? transfer;
   if (!isCurrent(expires)) return existing;
   // A failed edit write leaves the guest bag intact. Only the login that
   // claimed it may retry the transfer, even if the account changes in this tab.
   if (typeof transfer === 'number') {
-    if (!write(handoff, { expires, userId })) return existing;
+    if (!write(handoff, { expires, userId })) {
+      // A quota error can leave the unscoped login marker readable. Retire
+      // that marker and let only the original login retry in this tab.
+      pendingClaim = { expires, userId };
+      write(handoff, null);
+      return existing;
+    }
   } else if (transfer.userId !== userId) return existing;
   const guest = readCartLines(readScoped(STORAGE_KEYS.cart, null, []));
   const merged = mergeCartSnapshots(guest, existing);
@@ -88,6 +96,7 @@ export function readCheckoutCart(userId) {
     writeScoped(STORAGE_KEYS.cart, userId, merged) &&
     rememberGuestTransfer(userId, existing, guest)
   ) {
+    pendingClaim = undefined;
     write(handoff, null);
     writeScoped(STORAGE_KEYS.cart, null, []);
     clearCheckoutDraft(null);

@@ -170,3 +170,23 @@ it('retains gateway recovery for a client without the retry header', async () =>
   expect(await (await pending).json()).toMatchObject({ orderNumber: receipt.publicId });
   expect(center).toHaveBeenCalledTimes(3);
 });
+
+it('preserves throttling even if the upstream body can no longer be cancelled', async () => {
+  const cancel = vi.fn().mockRejectedValue(new Error('Stream already closed'));
+  center.mockResolvedValueOnce({ status: 429, headers: new Headers(), body: { cancel } });
+  const response = await forward(order);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(response.status).toBe(429);
+  expect(response.headers.get('retry-after')).toBe('60');
+  expect(center).toHaveBeenCalledOnce();
+});
+
+it('recovers an unavailable upstream without a retry hint for legacy callers', async () => {
+  center
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json(receipt));
+  const pending = forward(order);
+  await vi.runAllTimersAsync();
+  expect(await (await pending).json()).toMatchObject({ orderNumber: receipt.publicId });
+  expect(center).toHaveBeenCalledTimes(2);
+});
