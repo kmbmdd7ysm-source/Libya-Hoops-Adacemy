@@ -1,8 +1,9 @@
 // Both the public lookup and the authenticated history return the same receipt fields.
-const decimal = (value) =>
-  (typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value))) &&
-  Number.isFinite(Number(value)) &&
-  Number(value) >= 0;
+// Validate the serialized values before rounding or coercion can hide a
+// malformed Prisma Decimal(20,4) amount or Decimal(12,3) line quantity.
+const decimal = (value, pattern) =>
+  (typeof value === 'number' || typeof value === 'string') && pattern.test(String(value));
+const amount = (value) => decimal(value, /^\d{1,16}(?:\.\d{1,4})?$/);
 
 const status = (value) => typeof value === 'string' && /^[a-z][a-z0-9_]*$/i.test(value);
 
@@ -30,7 +31,7 @@ export function publicOrderReceipt(row) {
     typeof row.currencyCode !== 'string' ||
     !/^[A-Z]{3}$/.test(row.currencyCode) ||
     !validOrderDate(row.orderDate) ||
-    ![row.subtotal, row.shippingTotal, row.total].every(decimal) ||
+    ![row.subtotal, row.shippingTotal, row.total].every(amount) ||
     !Array.isArray(row.lines)
   )
     return null;
@@ -41,10 +42,10 @@ export function publicOrderReceipt(row) {
       !line ||
       typeof line.description !== 'string' ||
       (line.sku != null && typeof line.sku !== 'string') ||
-      !decimal(line.quantity) ||
+      !decimal(line.quantity, /^\d{1,9}(?:\.\d{1,3})?$/) ||
       Number(line.quantity) <= 0 ||
-      !decimal(line.unitPrice) ||
-      !decimal(line.lineTotal)
+      !amount(line.unitPrice) ||
+      !amount(line.lineTotal)
     )
       return null;
     const { description, sku, quantity, unitPrice, lineTotal } = line;

@@ -5,6 +5,13 @@ import {
 } from '../src/utils/eventRegistration.js';
 import { publicOrderReceipt } from './order-receipt.js';
 
+// A single place is billed at the same Decimal(20,4) amount in all four fields.
+// Compare the validated decimals as strings so close amounts cannot round to a match.
+function canonicalAmount(value) {
+  const [whole, fraction = ''] = String(value).split('.');
+  return whole.replace(/^0+(?=\d)/, '') + '.' + fraction.replace(/0+$/, '');
+}
+
 export async function eventReceipt(base, result, email, signal) {
   if (!isEventRegistrationId(result?.registrationPublicId)) return null;
   const { registrationPublicId, status, price, currencyCode, orderPublicId } = result;
@@ -39,7 +46,12 @@ export async function eventReceipt(base, result, email, signal) {
     order.lines.length !== 1 ||
     Number(order.lines[0].quantity) !== 1 ||
     Number(order.shippingTotal) !== 0 ||
-    Number(order.total) <= 0
+    Number(order.total) <= 0 ||
+    new Set(
+      [order.total, order.subtotal, order.lines[0].unitPrice, order.lines[0].lineTotal].map(
+        canonicalAmount,
+      ),
+    ).size !== 1
   )
     return null;
   return {

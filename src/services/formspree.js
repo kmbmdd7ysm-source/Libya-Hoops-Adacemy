@@ -1,4 +1,5 @@
 import { contactAttempt, finishContactAttempt, queuedContactAttempt } from './contactAttempt';
+import { retryAfterMs } from '../utils/retryAfter';
 
 const stringifyValue = (value) => {
   if (value == null) return '';
@@ -32,26 +33,34 @@ async function retry(operation, attempts = 3) {
     } catch (error) {
       if (error.retryable === false) throw error;
       lastError = error;
-      if (index < attempts - 1) await wait(350 * 2 ** index);
+      if (index < attempts - 1) await wait(350 * 2 ** index + Math.floor(Math.random() * 150));
     }
   }
   throw lastError;
 }
 
 async function postJson(path, body) {
+  const isOrder = path === '/api/order-notification';
   const response = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...(isOrder ? { 'x-lha-order-retry': 'client' } : {}),
+    },
     body: JSON.stringify(body),
     credentials: 'same-origin',
     cache: 'no-store',
     redirect: 'error',
-    signal: AbortSignal.timeout(path === '/api/order-notification' ? 55000 : 18000),
+    signal: AbortSignal.timeout(isOrder ? 55000 : 18000),
   });
   const text = await response.text().catch(() => '');
   if (!response.ok) {
+    const delay = response.headers?.get('retry-after');
+    const busy = isOrder && (response.status === 429 || (response.status === 503 && delay));
     throw Object.assign(new Error(`${path}:${response.status}`), {
-      retryable: response.status >= 500 || response.status === 408,
+      retryable: !busy && (response.status >= 500 || response.status === 408),
+      ...(busy ? { retryAfterMs: retryAfterMs(delay) ?? 60000 } : {}),
     });
   }
   let result = {};
@@ -60,7 +69,7 @@ async function postJson(path, body) {
   } catch {
     result = {};
   }
-  if (path === '/api/order-notification' ? result?.ok === false : result?.ok !== true)
+  if (isOrder ? result?.ok === false : result?.ok !== true)
     throw new Error(`${path}:provider_rejected`);
   return result;
 }

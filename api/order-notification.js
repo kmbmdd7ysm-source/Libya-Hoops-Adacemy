@@ -1,5 +1,6 @@
 import { SESSION, readCookie } from '../server/customer-cookie.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
+import { retryAfterMs } from '../src/utils/retryAfter.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -10,6 +11,23 @@ class OrderRejected extends Error {
     super(reason);
     this.status = status;
   }
+}
+
+class OrderBusy extends Error {
+  constructor(status, retryAfter) {
+    super('order_busy');
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
+
+function checkBackpressure(response) {
+  if (response.status !== 429 && response.status !== 503) return;
+  const value = response.headers?.get('retry-after')?.trim();
+  if (response.status === 503 && !value) return;
+  // Never relay arbitrary header text or the provider's error body.
+  response.body?.cancel().catch(() => {});
+  throw new OrderBusy(response.status, Math.ceil((retryAfterMs(value) ?? 60000) / 1000));
 }
 
 const clean = (value) => String(value ?? '').trim();
@@ -47,7 +65,7 @@ function normalizeLines(syncPayload) {
   return Array.from(totals, ([sku, quantity]) => ({ sku, quantity }));
 }
 
-async function syncCenterVision(syncPayload, input, customerToken) {
+async function syncCenterVision(syncPayload, input, customerToken, clientRetries) {
   const idempotencyKey = clean(syncPayload?.idempotencyKey);
   const email = clean(syncPayload?.email).toLowerCase();
   const currencyCode = clean(
@@ -104,6 +122,7 @@ async function syncCenterVision(syncPayload, input, customerToken) {
         redirect: 'error',
         signal: AbortSignal.timeout(7000),
       });
+      checkBackpressure(session);
       if (session.status === 401 || session.status === 403) throw scopeChanged;
       if (!session.ok) throw new Error('customer_session_unavailable');
       if ((await session.json())?.id !== expected) throw scopeChanged;
@@ -138,6 +157,7 @@ async function syncCenterVision(syncPayload, input, customerToken) {
         signal: AbortSignal.timeout(15000),
         redirect: 'error',
       });
+      checkBackpressure(response);
       const text = await response.text().catch(() => '');
       if (response.status >= 400 && response.status < 500 && response.status !== 408) {
         throw new OrderRejected(response.status, 'center_vision_rejected_order');
@@ -148,7 +168,10 @@ async function syncCenterVision(syncPayload, input, customerToken) {
         throw new Error('center_vision_order_id_missing');
       return payload;
     } catch (error) {
-      if (error instanceof OrderRejected) throw error;
+      // A browser that owns recovery sends up to three requests with the same key.
+      // Only older callers without that contract need retries inside the gateway.
+      if (clientRetries || error instanceof OrderRejected || error instanceof OrderBusy)
+        throw error;
       lastError = error;
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 350 * 2 ** attempt));
     }
@@ -187,7 +210,12 @@ export default async function handler(req, res) {
 
   const stage = 'center_vision';
   try {
-    const centerVision = await syncCenterVision(syncPayload, input, readCookie(req, SESSION));
+    const centerVision = await syncCenterVision(
+      syncPayload,
+      input,
+      readCookie(req, SESSION),
+      headers['x-lha-order-retry'] === 'client',
+    );
     const canonicalOrderNumber = centerVision.publicId;
 
     return res.status(200).json({
@@ -202,6 +230,10 @@ export default async function handler(req, res) {
         : 'not_sent',
     });
   } catch (error) {
+    if (error instanceof OrderBusy) {
+      res.setHeader('Retry-After', String(error.retryAfter));
+      return res.status(error.status).json({ ok: false, error: 'order_busy', retryable: false });
+    }
     if (error instanceof OrderRejected) {
       return res
         .status(error.status)

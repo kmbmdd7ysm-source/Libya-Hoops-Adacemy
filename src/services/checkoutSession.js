@@ -21,8 +21,9 @@ function write(key, value) {
   try {
     if (value == null) sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    /* Storage can be unavailable in private browsing. */
+    return false;
   }
 }
 const draftKey = (userId) => 'lha-checkout-form:' + (userId || 'guest');
@@ -72,7 +73,15 @@ export function finishGuestCart(userId) {
 export function readCheckoutCart(userId) {
   const saved = readScoped(STORAGE_KEYS.cart, userId, []);
   const existing = readCartLines(saved);
-  if (!userId || !isCurrent(read(handoff))) return existing;
+  if (!userId) return existing;
+  const transfer = read(handoff);
+  const expires = transfer?.expires ?? transfer;
+  if (!isCurrent(expires)) return existing;
+  // A failed edit write leaves the guest bag intact. Only the login that
+  // claimed it may retry the transfer, even if the account changes in this tab.
+  if (typeof transfer === 'number') {
+    if (!write(handoff, { expires, userId })) return existing;
+  } else if (transfer.userId !== userId) return existing;
   const guest = readCartLines(readScoped(STORAGE_KEYS.cart, null, []));
   const merged = mergeCartSnapshots(guest, existing);
   if (
@@ -189,6 +198,10 @@ export function cashOrderIdentity({ customer, shipping, items }) {
   };
 }
 
+// Bounded, tab-local backup for a confirmation received during an IndexedDB
+// outage. Keep only random IDs, never the request, customer or cart.
+const completedAttempts = new Set();
+
 export async function checkoutAttempt(
   request,
   userId,
@@ -198,10 +211,14 @@ export async function checkoutAttempt(
 ) {
   const signature = await digest(request);
   const intent = cashIntent ? await digest(cashIntent) : undefined;
-  const key = 'lha-checkout-attempt:' + (userId || 'guest');
-  const last = prior || read(key);
+  const scope = userId || 'guest';
+  const key = 'lha-checkout-attempt:' + scope;
+  const last = prior?.scope === scope ? prior : read(key);
   const matches =
-    last &&
+    typeof last?.id === 'string' &&
+    last.id.trim() &&
+    (last.scope === undefined || last.scope === scope) &&
+    (last === prior || !completedAttempts.has(last.id)) &&
     (intent && last.intent
       ? last.intent === intent
       : last.signature === signature ||
@@ -216,8 +233,12 @@ export async function checkoutAttempt(
       (record, storedKey) => {
         const result = { signature: storedKey.slice(key.length + 1), id: candidate, intent };
         if (matches && candidate === record?.completed) return { result };
-        if (record?.active) return { result: { ...result, id: record.active } };
-        return { result, record: { active: candidate, completed: record?.completed } };
+        if (record?.active && !completedAttempts.has(record.active))
+          return { result: { ...result, id: record.active } };
+        return {
+          result,
+          record: { active: candidate, completed: record?.active || record?.completed },
+        };
       },
       {
         intentKey: intent ? key + ':cod:' + intent : undefined,
@@ -225,20 +246,38 @@ export async function checkoutAttempt(
       },
     );
   } catch {
-    attempt = { signature: recordKey.slice(key.length + 1), id: candidate, intent };
+    attempt = {
+      signature: recordKey.slice(key.length + 1),
+      id: candidate,
+      intent,
+      createdWithoutDb: !matches || last.createdWithoutDb === true,
+    };
   }
-  write(key, attempt);
-  return attempt;
+  const scoped = { ...attempt, scope };
+  write(key, scoped);
+  return scoped;
 }
 
 export async function completeCheckoutAttempt(userId, attempt) {
-  const key = 'lha-checkout-attempt:' + (userId || 'guest');
+  const scope = userId || 'guest';
+  if (attempt?.scope !== scope || !attempt.id) return false;
+  const key = 'lha-checkout-attempt:' + scope;
   let first;
   try {
     first = await updateAttempt(
       key + ':' + attempt.signature,
       (record) => {
-        if (record && record.active !== attempt.id) return { result: false };
+        if (record && record.active !== attempt.id) {
+          // A new attempt created without IndexedDB may find a completed
+          // predecessor when storage recovers. Never replace an active order.
+          if (
+            record.active ||
+            record.completed === attempt.id ||
+            !attempt.createdWithoutDb ||
+            read(key)?.id !== attempt.id
+          )
+            return { result: false };
+        }
         return { result: true, record: { completed: attempt.id } };
       },
       { intentKey: attempt.intent ? key + ':cod:' + attempt.intent : undefined, finishing: true },
@@ -246,6 +285,10 @@ export async function completeCheckoutAttempt(userId, attempt) {
   } catch {
     first = true;
   }
+  if (completedAttempts.has(attempt.id)) first = false;
+  completedAttempts.add(attempt.id);
+  if (completedAttempts.size > 250)
+    completedAttempts.delete(completedAttempts.values().next().value);
   if (read(key)?.id === attempt.id) write(key, null);
   return first;
 }

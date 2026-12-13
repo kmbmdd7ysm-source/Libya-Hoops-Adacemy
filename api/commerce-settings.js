@@ -47,6 +47,7 @@ function publicTrainingOffers(data) {
 const readOffers = sharePublicRead(
   () =>
     fetch(CENTER_VISION_API + '/v1/public/lha/training-offers', {
+      credentials: 'omit',
       redirect: 'error',
       cache: 'no-store',
       headers: { accept: 'application/json' },
@@ -59,6 +60,7 @@ const readOffers = sharePublicRead(
 const readSettings = sharePublicRead(
   () =>
     fetch(`${CENTER_VISION_API}/v1/public/store/lha/commerce-settings`, {
+      credentials: 'omit',
       headers: { Accept: 'application/json' },
       redirect: 'error',
       cache: 'no-store',

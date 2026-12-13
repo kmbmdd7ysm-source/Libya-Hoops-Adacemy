@@ -101,6 +101,34 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
     }
   }
 
+  async function withLock() {
+    let started = false;
+    try {
+      if (!navigator.locks?.request) return drain();
+      await navigator.locks.request('lha-customer-sync:' + uid, { signal }, () => {
+        started = true;
+        return drain();
+      });
+    } catch (error) {
+      // Private browsing can expose Web Locks yet deny acquisition. Central
+      // revisions still guard concurrent writes. Never replay a failed drain.
+      if (started) throw error;
+      if (!signal.aborted) return drain();
+    }
+  }
+
+  async function synchronize() {
+    try {
+      // sync() can be called again after drain returns but before the browser
+      // releases its lock. Keep the shared promise alive through that refresh.
+      do {
+        await withLock();
+      } while (refreshQueued && !signal.aborted);
+    } finally {
+      active = undefined;
+    }
+  }
+
   return {
     signal,
     stage(next) {
@@ -118,12 +146,7 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
       if (active) {
         refreshQueued = true;
       } else {
-        const work = navigator.locks?.request
-          ? navigator.locks.request('lha-customer-sync:' + uid, { signal }, drain)
-          : drain();
-        active = work.finally(() => {
-          active = undefined;
-        });
+        active = synchronize();
       }
       return active;
     },

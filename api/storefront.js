@@ -17,6 +17,7 @@ function paymentLine(item) {
     const id = eventPublicId(item.eventPublicId ?? item.id);
     if (
       !id ||
+      (item.id != null && (typeof item.id !== 'string' || !item.id.trim())) ||
       !isEventRegistrationId(item.registrationId) ||
       item.quantity !== 1 ||
       (item.type && item.type !== 'event') ||
@@ -32,9 +33,11 @@ function paymentLine(item) {
       quantity: 1,
     };
   }
+  const purchaseOption = item.purchaseOption?.id ?? item.purchaseOption;
   if (
     typeof item.id !== 'string' ||
     !item.id.trim() ||
+    (purchaseOption != null && (typeof purchaseOption !== 'string' || !purchaseOption.trim())) ||
     !Number.isSafeInteger(item.quantity) ||
     item.quantity < 1 ||
     item.quantity > 99 ||
@@ -45,7 +48,7 @@ function paymentLine(item) {
     id: item.id,
     sku: typeof item.sku === 'string' ? canonicalVariantSku(item.sku) : undefined,
     quantity: item.quantity,
-    purchaseOption: item.purchaseOption?.id || item.purchaseOption,
+    purchaseOption,
   };
 }
 
@@ -99,6 +102,8 @@ export default async function handler(req, res) {
     // Only payment instruments hosted by the merchant's processor may collect card details.
     // Center Vision receives product identifiers and contact details for central validation.
     if (
+      (body.idempotencyKey != null && typeof body.idempotencyKey !== 'string') ||
+      (body.customer?.email != null && typeof body.customer.email !== 'string') ||
       !Array.isArray(body.items) ||
       !body.items.length ||
       body.items.length > 25 ||
@@ -180,6 +185,7 @@ export default async function handler(req, res) {
     )
       return res.status(200).json({ ok: true, state: result.state });
     if (action === 'payment') {
+      if (typeof result?.checkoutUrl !== 'string') return res.status(502).json({ ok: false });
       const checkout = new URL(result.checkoutUrl);
       const merchantOrigins = (process.env.CENTER_VISION_CHECKOUT_ORIGINS || '')
         .split(',')

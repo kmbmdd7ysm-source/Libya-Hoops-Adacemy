@@ -1,3 +1,5 @@
+import { publicReadDelay } from '../src/utils/retryAfter.js';
+
 // Each reader is scoped to one fixed public GET in one warm server instance.
 // Never share cookies, customer data, arbitrary URLs or order operations.
 // Allow occasional bursts, then leave headroom for other Center Vision callers.
@@ -9,12 +11,6 @@ class Busy extends Error {
     super('public_read_busy');
     this.seconds = Math.max(1, Math.ceil(ms / 1000));
   }
-}
-
-function retryDelay(header) {
-  const value = header?.trim() ?? '';
-  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
-  return Number.isFinite(ms) && ms > 0 ? ms : 60000;
 }
 
 export function indicateBusy(res, error) {
@@ -37,12 +33,16 @@ export function sharePublicRead(request, parse) {
     nextSlot = Math.max(nextSlot, performance.now()) + INTERVAL_MS;
 
     const response = await request();
-    if (response.status === 429) {
-      const delay = retryDelay(response.headers.get('retry-after'));
-      pausedUntil = performance.now() + delay;
-      throw new Busy(delay);
+    if (!response.ok) {
+      // Release the connection without parsing or exposing upstream errors.
+      response.body?.cancel().catch(() => {});
+      const delay = publicReadDelay(response);
+      if (delay !== null) {
+        pausedUntil = performance.now() + delay;
+        throw new Busy(delay);
+      }
+      throw new Error('public_read_unavailable');
     }
-    if (!response.ok) throw new Error('public_read_unavailable');
     return parse(response);
   }
 

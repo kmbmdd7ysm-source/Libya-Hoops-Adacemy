@@ -23,6 +23,26 @@ const routes = {
   addresses: ['GET POST', 'data/addresses'],
   orders: ['GET', 'data/orders'],
 };
+
+// Keep the browser contract aligned with Center Vision's publicFields, even if
+// the identity service adds private attributes to a session response later.
+function publicCustomer(user) {
+  if (
+    typeof user?.id !== 'string' ||
+    !user.id.trim() ||
+    typeof user.email !== 'string' ||
+    !user.email.trim() ||
+    (user.emailVerifiedAt != null && typeof user.emailVerifiedAt !== 'string') ||
+    (user.profile != null && (typeof user.profile !== 'object' || Array.isArray(user.profile)))
+  )
+    return null;
+  const { id, email, emailVerifiedAt, profile } = user;
+  return { id, email, emailVerifiedAt, profile };
+}
+
+const validProof = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+const invalidResponse = (res) => res.status(502).json({ error: 'invalid_center_vision_response' });
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Cookie');
@@ -43,7 +63,6 @@ export default async function handler(req, res) {
   if (action === 'session' && (!token || pending))
     return res.status(200).json({ user: null, requiresPassword: Boolean(pending) });
   let body = req.body || {};
-  const cookies = [];
   if (Buffer.byteLength(JSON.stringify(body)) > (action === 'profile' ? 285000 : 90000))
     return res.status(413).json({ error: 'request_too_large' });
   const checkoutSignup =
@@ -98,44 +117,59 @@ export default async function handler(req, res) {
         orders.some((order) => !order) ||
         new Set(orders.map((order) => order.publicId)).size !== orders.length
       ) {
-        return res.status(502).json({ error: 'invalid_center_vision_response' });
+        return invalidResponse(res);
       }
       return res.status(200).json(orders);
     }
-    if (action === 'session') return res.status(200).json({ user: result });
-    if (action === 'register' && /^[A-Za-z0-9_-]{43}$/.test(result.binding || ''))
-      cookies.push(customerCookie(BINDING, result.binding, 1800));
-    if (action === 'redeem' && result.requiresPassword === true) {
-      if (!/^[A-Za-z0-9_-]{43}$/.test(body.token || '')) throw Error();
-      cookies.push(customerCookie(ACTION, body.token, 1800));
+    if (action === 'session') {
+      const user = publicCustomer(result);
+      return user ? res.status(200).json({ user }) : invalidResponse(res);
     }
-    if (
-      action === 'login' ||
-      action === 'password' ||
-      (action === 'redeem' && !result.requiresPassword)
-    ) {
-      const ttl = (Date.parse(result.expiresAt) - Date.now()) / 1000;
+    if (['register', 'resend', 'recover', 'change-email'].includes(action)) {
+      if (result?.accepted !== true) return invalidResponse(res);
+      if (action === 'register' && validProof(result.binding))
+        res.setHeader('Set-Cookie', [customerCookie(BINDING, result.binding, 1800)]);
+      return res.status(200).json({ accepted: true });
+    }
+    if (action === 'redeem' && result?.requiresPassword === true) {
+      if (!validProof(body.token)) return invalidResponse(res);
+      res.setHeader('Set-Cookie', [customerCookie(ACTION, body.token, 1800)]);
+      return res.status(200).json({ requiresPassword: true });
+    }
+    if (action === 'login' || action === 'password' || action === 'redeem') {
+      const user = publicCustomer(result?.user);
+      const ttl =
+        typeof result?.expiresAt === 'string'
+          ? (Date.parse(result.expiresAt) - Date.now()) / 1000
+          : NaN;
       if (
-        !/^lha_[A-Za-z0-9_-]{43}$/.test(result.token || '') ||
-        !result.user?.id ||
+        !user ||
+        (action === 'redeem' &&
+          result.requiresPassword !== undefined &&
+          result.requiresPassword !== false) ||
+        typeof result.token !== 'string' ||
+        !/^lha_[A-Za-z0-9_-]{43}$/.test(result.token) ||
         !Number.isFinite(ttl) ||
-        ttl <= 0
+        ttl < 1
       )
         throw Error();
-      cookies.push(
+      res.setHeader('Set-Cookie', [
         customerCookie(SESSION, result.token, Math.min(ttl, 604800)),
         customerCookie(ACTION, ''),
         customerCookie(BINDING, ''),
-      );
-      res.setHeader('Set-Cookie', cookies);
-      return res.status(200).json({ user: result.user });
+      ]);
+      return res.status(200).json({ user });
     }
-    if (action === 'logout' || action === 'logout-all' || action === 'delete-account')
-      cookies.push(...[SESSION, ACTION, BINDING].map((key) => customerCookie(key, '')));
-    if (cookies.length) res.setHeader('Set-Cookie', cookies);
-    return res
-      .status(200)
-      .json(action === 'register' ? { accepted: result.accepted === true } : result);
+    if (action === 'logout' || action === 'logout-all' || action === 'delete-account') {
+      const deletion = action === 'delete-account';
+      if (deletion && result?.deleted !== true) return invalidResponse(res);
+      res.setHeader(
+        'Set-Cookie',
+        [SESSION, ACTION, BINDING].map((key) => customerCookie(key, '')),
+      );
+      return res.status(200).json(deletion ? { deleted: true } : {});
+    }
+    return res.status(200).json(result);
   } catch {
     return res.status(503).json({ error: 'account_service_unavailable' });
   }

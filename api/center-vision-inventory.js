@@ -8,6 +8,7 @@ const CENTER_VISION_API = (
 const readInventory = sharePublicRead(
   () =>
     fetch(`${CENTER_VISION_API}/v1/public/store/inventory?siteKey=LHA`, {
+      credentials: 'omit',
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(12000),
       cache: 'no-store',

@@ -33,11 +33,11 @@ export default async function handler(req, res) {
       body: JSON.stringify({ orderNumber, email }),
       signal: AbortSignal.timeout(12000),
       redirect: 'error',
+      cache: 'no-store',
     });
-    const text = await response.text().catch(() => '');
     if (response.status === 404) return json(res, 404, { ok: false, error: 'order_not_found' });
     if (!response.ok) return json(res, 503, { ok: false, error: 'center_vision_unavailable' });
-    const order = publicOrderReceipt(text ? JSON.parse(text) : null);
+    const order = publicOrderReceipt(await response.json().catch(() => null));
     if (!order || order.publicId !== orderNumber)
       return json(res, 502, { ok: false, error: 'invalid_center_vision_response' });
     return json(res, 200, { ok: true, order });

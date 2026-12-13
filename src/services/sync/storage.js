@@ -85,7 +85,8 @@ export function createChannel(name, onMessage) {
         payload,
         ...extra,
       };
-      seen.add(msg.messageId);
+      // dispatch already ignores our tab. Keep the bounded deduplication
+      // window for incoming messages only, including long write-only sessions.
       try {
         bc?.postMessage(msg);
       } catch {
