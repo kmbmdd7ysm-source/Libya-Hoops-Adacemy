@@ -21,23 +21,27 @@ export function retainFiles(destination, output) {
   return files.length;
 }
 
+// A busy PR can have several client commits before a single production release.
+// Bound the extra work to the last two merged client changes on the same lineage.
+export function retainedRevisions(history, merged) {
+  const revisions = new Set([...history.slice(1, 3), ...merged.slice(0, 2)]);
+  revisions.delete(history[0]);
+  revisions.delete('');
+  return [...revisions];
+}
+
 export async function retainClient(destination = resolve('dist')) {
   const git = (...args) => execFileSync('git', args, { maxBuffer: 16 * 1024 * 1024 });
   // Build-only commits do not rotate the previous generation out of service.
-  const history = git(
-    'rev-list',
-    '--first-parent',
-    '--max-count=3',
-    'HEAD',
-    '--',
-    'src',
-    'index.html',
-  )
-    .toString()
-    .trim()
-    .split('\n');
+  const recent = (...options) =>
+    git('rev-list', '--first-parent', ...options, 'HEAD', '--', 'src', 'index.html')
+      .toString()
+      .trim()
+      .split('\n');
+  const history = recent('--max-count=3');
+  const merged = recent('--merges', '--max-count=2');
   let count = 0;
-  for (const previous of history.slice(1)) {
+  for (const previous of retainedRevisions(history, merged)) {
     count += await retainRevision(git, previous, destination);
   }
   return count;
