@@ -12,10 +12,6 @@ class OrderRejected extends Error {
   }
 }
 
-const safe = (value, max = 12000) =>
-  String(value ?? '')
-    .replace(/\0/g, '')
-    .slice(0, max);
 const clean = (value) => String(value ?? '').trim();
 
 function parseObject(value) {
@@ -33,19 +29,22 @@ function normalizeLines(syncPayload) {
   if (!Array.isArray(syncPayload?.items) || !syncPayload.items.length) {
     throw new OrderRejected(400, 'order_lines_missing');
   }
-  return syncPayload.items.map((item) => {
+  const totals = new Map();
+  for (const item of syncPayload.items) {
     const sku = canonicalVariantSku(clean(item?.sku).toUpperCase());
-    const quantity = Number(item?.quantity);
+    const units = item?.quantity;
+    const quantity = typeof units === 'string' && /^\d+$/.test(units) ? Number(units) : units;
     if (
       !/^[A-Z0-9][A-Z0-9._:-]{0,79}$/.test(sku) ||
       !Number.isInteger(quantity) ||
       quantity < 1 ||
-      quantity > 99
+      quantity + (totals.get(sku) || 0) > 99
     ) {
       throw new OrderRejected(400, 'invalid_order_line');
     }
-    return { sku, quantity };
-  });
+    totals.set(sku, (totals.get(sku) || 0) + quantity);
+  }
+  return Array.from(totals, ([sku, quantity]) => ({ sku, quantity }));
 }
 
 async function syncCenterVision(syncPayload, input, customerToken) {
@@ -170,8 +169,15 @@ export default async function handler(req, res) {
     return res.status(413).json({ ok: false, error: 'request_too_large' });
   }
 
-  if (readCookie(req, SESSION) && req.headers.origin !== 'https://' + req.headers.host) {
+  const headers = req.headers || {};
+  if (
+    headers['sec-fetch-site'] === 'cross-site' ||
+    ((readCookie(req, SESSION) || headers.origin) && headers.origin !== 'https://' + headers.host)
+  ) {
     return res.status(403).json({ ok: false, error: 'invalid_origin' });
+  }
+  if (headers['content-type'] && !/^application\/json(?:\s*;|$)/i.test(headers['content-type'])) {
+    return res.status(415).json({ ok: false, error: 'json_required' });
   }
   const input = req.body && typeof req.body === 'object' ? req.body : {};
   const syncPayload = parseObject(input.syncPayload);
@@ -201,7 +207,8 @@ export default async function handler(req, res) {
         .status(error.status)
         .json({ ok: false, error: 'order_rejected', retryable: false });
     }
-    const detail = safe(error?.message || error, 500);
+    // JSON parsers can include part of the response in an exception message.
+    const detail = error?.name === 'TimeoutError' ? 'timeout' : 'confirmation_unavailable';
     console.error('LHA_ORDER_SYNC_FAILED', { stage, detail });
     return res.status(502).json({
       ok: false,

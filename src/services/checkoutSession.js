@@ -6,6 +6,10 @@ import { canonicalVariantSku } from '../utils/variantSku';
 import { readCartLines } from '../utils/cartLines';
 
 const duration = 30 * 60 * 1000;
+function isCurrent(expires) {
+  const now = Date.now();
+  return Number.isFinite(expires) && expires > now && expires <= now + duration;
+}
 function read(key) {
   try {
     return JSON.parse(sessionStorage.getItem(key));
@@ -42,7 +46,7 @@ function checkoutForm(value) {
 export function readCheckoutDraft(userId) {
   const saved = read(draftKey(userId));
   const form = checkoutForm(saved?.form);
-  if (form && Number.isFinite(saved.expires) && saved.expires > Date.now()) return form;
+  if (form && isCurrent(saved.expires)) return form;
   write(draftKey(userId), null);
   return null;
 }
@@ -59,7 +63,7 @@ export function prepareCheckoutSignIn() {
 }
 export function pendingGuestCart(userId) {
   const entry = read('lha-cart-handoff:' + userId);
-  return entry?.expires > Date.now() ? readCartLines(entry.cart) : [];
+  return isCurrent(entry?.expires) ? readCartLines(entry.cart) : [];
 }
 export function finishGuestCart(userId) {
   write('lha-cart-handoff:' + userId, null);
@@ -68,7 +72,7 @@ export function finishGuestCart(userId) {
 export function readCheckoutCart(userId) {
   const saved = readScoped(STORAGE_KEYS.cart, userId, []);
   const existing = readCartLines(saved);
-  if (!userId || !(read(handoff) > Date.now())) return existing;
+  if (!userId || !isCurrent(read(handoff))) return existing;
   const guest = readCartLines(readScoped(STORAGE_KEYS.cart, null, []));
   const merged = mergeCartSnapshots(guest, existing);
   if (
@@ -89,8 +93,21 @@ async function updateAttempt(key, update, { intentKey, finishing = false, priorI
   const db = await new Promise((resolve, reject) => {
     const open = indexedDB.open('lha-checkout', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('attempts');
-    open.onsuccess = () => resolve(open.result);
-    open.onerror = () => reject(open.error);
+    // Another tab can hold the previous database version open indefinitely.
+    // Fall back to the same tab's attempt and close any late connection.
+    let abandoned = false;
+    const unavailable = () => {
+      abandoned = true;
+      clearTimeout(timer);
+      reject(new Error('checkout_storage_unavailable'));
+    };
+    const timer = setTimeout(unavailable, 4000);
+    open.onblocked = open.onerror = unavailable;
+    open.onsuccess = () => {
+      clearTimeout(timer);
+      if (abandoned) open.result.close();
+      else resolve(open.result);
+    };
   });
   try {
     return await new Promise((resolve, reject) => {

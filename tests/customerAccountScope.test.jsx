@@ -152,3 +152,100 @@ it('keeps a guest favorite saved by another tab when a recent-product render hap
   expect(readScoped('lha-wishlist', null, [])).toEqual(fromOtherTab);
   expect(customer.recentlyViewed).toContain('academy-ball');
 });
+let sequence = 0;
+const notify = (channel, scope, type, payload = []) =>
+  window.dispatchEvent(
+    new StorageEvent('storage', {
+      key: '__bc__:lha-' + channel,
+      newValue: JSON.stringify({
+        type,
+        scope,
+        payload,
+        messageId: String(++sequence),
+        originTabId: 'second-tab',
+      }),
+    }),
+  );
+it('reflects guest lists across tabs, handles a damaged record and clears personalization', async () => {
+  auth.user = null;
+  render(tree());
+  const emit = (base, value) => {
+    writeScoped(base, null, value);
+    window.dispatchEvent(new StorageEvent('storage', { key: base + ':guest' }));
+  };
+  act(() => {
+    emit('lha-wishlist', ['tee']);
+    emit('lha-recently-viewed', ['shorts']);
+    emit('lha-compare', ['one', 'two', 'three', 'four', 'five']);
+  });
+  expect(customer.hasWishlist('tee')).toBe(true);
+  expect(customer.recentlyViewed).toEqual(['shorts']);
+  expect(comparison.has('one')).toBe(true);
+  expect(comparison.count).toBe(4);
+  act(() => {
+    notify('compare', 'guest', 'compare');
+    notify('user-data', 'guest', 'recent');
+    notify('user-data', 'guest', 'wishlist');
+    notify('user-data', 'alice', 'wishlist');
+    emit('lha-compare', 'invalid');
+  });
+  expect(comparison.count).toBe(4);
+  act(() => customer.toggleWishlist('tee'));
+  expect(customer.wishlist).toEqual([]);
+  await act(async () => {
+    await customer.saveProfile({ display_name: 'Guest' });
+    await customer.retrySync();
+  });
+  expect(customer.profile.display_name).toBe('Guest');
+  act(() => {
+    customer.toggleWishlist('shirt');
+    customer.clearPersonalization();
+    customer.clearNotices();
+  });
+  expect(customer.wishlist).toEqual([]);
+  expect(customer.recentlyViewed).toEqual([]);
+  expect(fetchProfile).not.toHaveBeenCalled();
+});
+it('coordinates account change messages, recovery and local identity cleanup', async () => {
+  auth.signOut = vi.fn();
+  render(tree());
+  await waitFor(() => expect(customer.status).toBe('synced'));
+  act(() => window.dispatchEvent(new Event('offline')));
+  expect(customer.status).toBe('offline');
+  const reads = fetchCloudState.mock.calls.length;
+  await act(async () => window.dispatchEvent(new Event('online')));
+  await waitFor(() => expect(customer.status).toBe('synced'));
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  await act(async () => notify('user-data', 'alice', 'account-committed'));
+  expect(fetchCloudState.mock.calls.length).toBeGreaterThanOrEqual(reads + 3);
+  upsertProfile.mockResolvedValueOnce({ marketing_consent: false });
+  await act(async () => {
+    await customer.saveProfile({ marketingConsent: true });
+  });
+  expect(customer.profile.marketingConsent).toBe(false);
+  act(() => notify('user-data', 'alice', 'auth-signout'));
+  expect(auth.signOut).toHaveBeenCalledTimes(1);
+  act(() => customer.clearAuthenticatedState());
+  expect(customer.profile).toEqual({});
+  expect(bag.count).toBe(0);
+  expect(comparison.count).toBe(0);
+});
+it('retains unsent edits after a failed initial read and retries on later activity', async () => {
+  const offline = new Error('offline');
+  fetchCloudState.mockRejectedValue(offline);
+  fetchProfile.mockRejectedValue(offline);
+  render(tree());
+  await waitFor(() => expect(customer.status).toBe('error'));
+  act(() => {
+    customer.recordViewed('item');
+    customer.recordViewed('item');
+  });
+  expect(customer.recentlyViewed).toEqual(['item']);
+  await waitFor(() => expect(fetchCloudState).toHaveBeenCalledTimes(2), { timeout: 2500 });
+  await act(async () => notify('user-data', 'alice', 'account-committed'));
+  await act(async () => window.dispatchEvent(new Event('online')));
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  expect(fetchCloudState.mock.calls.length).toBeGreaterThanOrEqual(5);
+  expect(pendingCustomerEdits('alice').edits.length).toBeGreaterThan(0);
+  expect(customer.status).toBe('error');
+});

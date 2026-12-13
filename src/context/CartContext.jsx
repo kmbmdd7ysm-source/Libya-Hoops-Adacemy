@@ -14,10 +14,12 @@ import { useAuth } from './AuthContext';
 import { readScoped, writeScoped, scopeKey, createChannel } from '../services/sync/storage';
 import { cartRequiresPhysicalShipping } from '../utils/fulfillment';
 import { readCheckoutCart } from '../services/checkoutSession';
-import { readCartLines } from '../utils/cartLines';
+import { readCartLines, validCartLine } from '../utils/cartLines';
 import { normalizeEventLines, isEventRegistrationId } from '../utils/eventRegistration';
 const CartContext = createContext(null);
-const quantityLimit = (line) => Math.min(line.maxStock ?? 99, 99);
+const quantityLimit = (line) =>
+  line.type === 'training' || line.type === 'event' ? 1 : Math.min(line.maxStock ?? 99, 99);
+const positiveQuantity = (value) => Number.isSafeInteger(value) && value > 0;
 function reducer(state, action) {
   switch (action.type) {
     case 'ADD': {
@@ -64,6 +66,7 @@ function reducer(state, action) {
       ];
     }
     case 'UPDATE_QTY':
+      if (!positiveQuantity(action.quantity)) break;
       return state.map((i) =>
         i.key !== action.key
           ? i
@@ -78,7 +81,11 @@ function reducer(state, action) {
     case 'CLEAR':
       return [];
     case 'REMOVE_PURCHASED': {
-      const purchased = new Map(action.lines.map((line) => [line.key, line.quantity]));
+      const purchased = new Map();
+      for (const line of action.lines) {
+        if (positiveQuantity(line?.quantity))
+          purchased.set(line.key, (purchased.get(line.key) || 0) + line.quantity);
+      }
       return state.flatMap((line) => {
         if (!purchased.has(line.key)) return [line];
         const remaining = line.quantity - purchased.get(line.key);
@@ -86,10 +93,9 @@ function reducer(state, action) {
       });
     }
     case 'REPLACE':
-      return Array.isArray(action.items) ? action.items : state;
-    default:
-      return state;
+      return readCartLines(action.items);
   }
+  return state;
 }
 export function CartProvider({ children }) {
   const auth = useAuth(),
@@ -98,6 +104,14 @@ export function CartProvider({ children }) {
     [hydratedFor, setHydratedFor] = useState(undefined),
     [drawerOpen, setDrawerOpen] = useState(false);
   const activeScope = useRef(scope);
+  const generation = useRef(0);
+  // A queued Web Lock can outlive a guest → member → guest transition.
+  useLayoutEffect(
+    () => () => {
+      generation.current++;
+    },
+    [scope],
+  );
   const current = useRef([]);
   const channel = useRef(null);
   const unsaved = useRef(false);
@@ -142,15 +156,18 @@ export function CartProvider({ children }) {
   const dispatch = useCallback(
     (action) => {
       const owner = activeScope.current;
+      const started = generation.current;
       const reportAddition = action.type === 'ADD' ? captureActivity('add_to_cart') : null;
       function commit() {
-        if (activeScope.current !== owner) return;
+        if (generation.current !== started || activeScope.current !== owner) return;
         const stored =
           !owner && !unsaved.current
             ? readScoped(STORAGE_KEYS.cart, null, current.current)
             : current.current;
         const previous = stored === current.current ? current.current : readCartLines(stored);
         const next = normalizeEventLines(reducer(previous, action));
+        if (next === previous) return;
+        if (!next.every(validCartLine)) return;
         unsaved.current = !writeScoped(STORAGE_KEYS.cart, owner, next);
         show(next);
         if (reportAddition) {
@@ -184,7 +201,10 @@ export function CartProvider({ children }) {
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const addItem = useCallback(
       (item, { openDrawer = true } = {}) => {
-        dispatch({ type: 'ADD', item });
+        if (!positiveQuantity(item?.quantity) || quantityLimit(item) < 1) return;
+        const quantity = Math.min(item.quantity, quantityLimit(item));
+        if (!validCartLine({ ...item, quantity })) return;
+        dispatch({ type: 'ADD', item: { ...item, quantity } });
         if (openDrawer) setDrawerOpen(true);
       },
       [dispatch],

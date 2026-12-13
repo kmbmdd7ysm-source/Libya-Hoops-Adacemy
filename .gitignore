@@ -6,3 +6,10 @@ dist
 .DS_Store
 *.log
 .vercel
+
+# Generated coverage reports and browser traces
+/coverage/
+/coverage-critical/
+/reports/coverage-critical-summary.md
+/reports/webkit*/
+/reports/playwright*/

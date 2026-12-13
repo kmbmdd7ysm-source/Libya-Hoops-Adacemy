@@ -25,15 +25,15 @@ const sessionUser = (user) =>
       }
     : null;
 let callback;
-async function bootstrap() {
-  const token = new URLSearchParams(window.location.hash.slice(1)).get('account_action');
+export async function bootstrap(location = window.location) {
+  const token = new URLSearchParams(location.hash.slice(1)).get('account_action');
   if (!token) return customerRequest('session');
   if (!callback || callback.token !== token) {
     callback = {
       token,
       promise: customerRequest('redeem', { body: { token } })
         .then((result) => {
-          const url = new URL(window.location.href);
+          const url = new URL(location.href);
           url.hash = '';
           if (result.requiresPassword) url.searchParams.set('mode', 'reset-password');
           else {
@@ -41,11 +41,11 @@ async function bootstrap() {
               prepareCheckoutSignIn();
             url.searchParams.set('verified', '1');
           }
-          window.location.replace(url.pathname + url.search);
+          location.replace(url.pathname + url.search);
           return result;
         })
         .finally(() => {
-          callback = null;
+          if (callback?.token === token) callback = null;
         }),
     };
   }
@@ -57,6 +57,8 @@ export function AuthProvider({ children }) {
   const [sessionConfirmed, setSessionConfirmed] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const sessionRevision = useRef(0);
+  const changeRevision = useRef(0);
+  const sessionWrites = useRef(Promise.resolve());
   useLayoutEffect(() => {
     if (!loading) selectTrackingScope(user?.id);
   }, [loading, user?.id]);
@@ -105,8 +107,23 @@ export function AuthProvider({ children }) {
   }, [loading, sessionConfirmed, refresh, user]);
   const api = useMemo(() => {
     const perform = async (action, body, expectedUser) => {
+      const changesSession = [
+        'login',
+        'password',
+        'redeem',
+        'logout',
+        'logout-all',
+        'delete-account',
+      ].includes(action);
+      const change = changesSession ? ++changeRevision.current : changeRevision.current;
       try {
-        const result = await customerRequest(action, { body, userId: expectedUser });
+        const send = () => customerRequest(action, { body, userId: expectedUser });
+        // Keep Set-Cookie responses in user-action order too, even on slow links.
+        const request = changesSession ? sessionWrites.current.then(send) : send();
+        if (changesSession) sessionWrites.current = request.catch(() => {});
+        const result = await request;
+        // A prior sign-in cannot resurrect a session after a newer sign-out.
+        if (changesSession && change !== changeRevision.current) throw new Error('Account changed');
         let next = null;
         if (result.user) {
           ++sessionRevision.current;

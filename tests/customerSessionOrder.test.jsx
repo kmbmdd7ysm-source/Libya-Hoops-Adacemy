@@ -1,6 +1,6 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { AuthProvider, useAuth } from '../src/context/AuthContext';
+import { AuthProvider, useAuth, bootstrap } from '../src/context/AuthContext';
 import { customerRequest } from '../src/services/customer';
 vi.mock('../src/services/customer', () => ({ customerRequest: vi.fn() }));
 let auth;
@@ -57,4 +57,114 @@ it('keeps a successful sign-in when an older bootstrap read finishes afterward',
   });
   expect(auth.loading).toBe(false);
   expect(auth.user.id).toBe('second');
+});
+it('serializes session cookies when a sign-out follows an unfinished sign-in', async () => {
+  customerRequest.mockResolvedValueOnce({ user: null });
+  render(
+    <AuthProvider>
+      <Current />
+    </AuthProvider>,
+  );
+  await waitFor(() => expect(auth.loading).toBe(false));
+  const delayed = deferred();
+  customerRequest.mockReturnValueOnce(delayed.promise).mockResolvedValueOnce({});
+  await act(async () => {
+    const first = auth.signIn('user@example.invalid', 'test');
+    const last = auth.signOut('global');
+    await Promise.resolve();
+    expect(customerRequest.mock.calls.map(([action]) => action)).toEqual(['session', 'login']);
+    delayed.resolve({ user: user('first') });
+    expect((await first).error.message).toBe('Account changed');
+    expect((await last).error).toBeNull();
+  });
+  expect(customerRequest.mock.lastCall[0]).toBe('logout-all');
+  expect(auth.user).toBeNull();
+});
+it('recovers from an unavailable bootstrap and submits account changes using the active id', async () => {
+  customerRequest
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ user: user('active') })
+    .mockResolvedValue({});
+  render(
+    <AuthProvider>
+      <Current />
+    </AuthProvider>,
+  );
+  await waitFor(() => expect(auth.loading).toBe(false));
+  expect(auth.sessionConfirmed).toBe(false);
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  expect(auth.user.id).toBe('active');
+  await act(async () => {
+    await auth.signUp('new@example.invalid', 'fixture', { fullName: 'New Member' }, '/checkout');
+    await auth.resendVerification('new@example.invalid', '/checkout');
+    await auth.reset('new@example.invalid');
+    await auth.updatePassword('fixture');
+    await auth.updateEmail('updated@example.invalid');
+  });
+  expect(customerRequest.mock.calls.slice(2).map(([action]) => action)).toEqual([
+    'register',
+    'resend',
+    'recover',
+    'password',
+    'change-email',
+  ]);
+  expect(customerRequest.mock.calls.at(-2)[1].userId).toBe('active');
+  expect(customerRequest.mock.lastCall[1].userId).toBe('active');
+});
+it.each([
+  [true, '/account?returnTo=%2Fcheckout&mode=reset-password'],
+  [false, '/account?returnTo=%2Fcheckout&verified=1'],
+])(
+  'clears a one-time account action before redirect, reset=%s',
+  async (requiresPassword, target) => {
+    const replace = vi.fn();
+    const location = new URL(
+      'https://academy.example/account?returnTo=%2Fcheckout#account_action=fixture',
+    );
+    sessionStorage.clear();
+    try {
+      customerRequest.mockResolvedValueOnce({
+        requiresPassword,
+        user: requiresPassword ? null : user('confirmed'),
+      });
+      const targetLocation = { hash: location.hash, href: location.href, replace };
+      await Promise.all([bootstrap(targetLocation), bootstrap(targetLocation)]);
+      expect(replace).toHaveBeenCalledWith(target);
+      expect(customerRequest).toHaveBeenCalledTimes(1);
+      expect(customerRequest.mock.calls[0][0]).toBe('redeem');
+      expect(Boolean(sessionStorage.getItem('lha-checkout-sign-in'))).toBe(!requiresPassword);
+      if (requiresPassword) {
+        customerRequest.mockResolvedValueOnce({ requiresPassword: true, user: null });
+        render(
+          <AuthProvider>
+            <Current />
+          </AuthProvider>,
+        );
+        await waitFor(() => expect(auth.recovering).toBe(true));
+        customerRequest.mockResolvedValueOnce({ user: user('new') });
+        await act(async () => {
+          await auth.updatePassword('new password');
+        });
+        expect(customerRequest.mock.lastCall[0]).toBe('redeem');
+        expect(auth.recovering).toBe(false);
+      }
+    } finally {
+      sessionStorage.clear();
+    }
+  },
+);
+it('preserves a confirmed session during transient network failures', async () => {
+  customerRequest
+    .mockResolvedValueOnce({ user: user('stable') })
+    .mockRejectedValue(new Error('offline'));
+  render(
+    <AuthProvider>
+      <Current />
+    </AuthProvider>,
+  );
+  await waitFor(() => expect(auth.user?.id).toBe('stable'));
+  await act(async () => window.dispatchEvent(new Event('online')));
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  expect(customerRequest).toHaveBeenCalledTimes(3);
+  expect(auth.user.id).toBe('stable');
 });

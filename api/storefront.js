@@ -32,6 +32,15 @@ function paymentLine(item) {
       quantity: 1,
     };
   }
+  if (
+    typeof item.id !== 'string' ||
+    !item.id.trim() ||
+    !Number.isSafeInteger(item.quantity) ||
+    item.quantity < 1 ||
+    item.quantity > 99 ||
+    (item.type === 'training' && item.quantity !== 1)
+  )
+    return null;
   return {
     id: item.id,
     sku: typeof item.sku === 'string' ? canonicalVariantSku(item.sku) : undefined,
@@ -98,10 +107,19 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false });
     path = '/v1/public/store/lha/payment-session';
     const lines = body.items.map(paymentLine);
+    const quantities = new Map();
+    for (const line of lines) {
+      if (!line) return res.status(400).json({ ok: false });
+      if (!line.sku) continue;
+      const key = line.sku.toUpperCase();
+      const count = (quantities.get(key) || 0) + line.quantity;
+      if (count > 99) return res.status(400).json({ ok: false });
+      quantities.set(key, count);
+    }
     const registrations = lines
       .filter((line) => line?.registrationId)
       .map((line) => line.registrationId);
-    if (lines.some((line) => !line) || new Set(registrations).size !== registrations.length)
+    if (new Set(registrations).size !== registrations.length)
       return res.status(400).json({ ok: false });
     payload = { idempotencyKey: body.idempotencyKey, email: body.customer?.email, items: lines };
   } else if (action === 'event') {

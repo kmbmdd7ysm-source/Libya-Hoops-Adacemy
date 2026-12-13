@@ -170,6 +170,7 @@ test.describe('touch and slow-loading states', () => {
   test.use({ hasTouch: true, serviceWorkers: 'block' });
   for (const lang of ['ar', 'en']) {
     test(`touch gallery, footer settings and empty results · ${lang}`, async ({
+      browserName,
       page,
       baseURL,
     }) => {
@@ -186,16 +187,48 @@ test.describe('touch and slow-loading states', () => {
       const startX = box.x + box.width * (ar ? 0.2 : 0.8);
       const endX = box.x + box.width * (ar ? 0.8 : 0.2);
       const y = box.y + box.height / 2;
-      const session = await page.context().newCDPSession(page);
-      const touch = (type, x) =>
-        session.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
-        });
+      // Chromium accepts native touch input via CDP. WebKit has no CDP
+      // session, so exercise the same gesture handlers with DOM touch lists.
+      const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+      const touch = async (type, x = endX) => {
+        if (session)
+          return session.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+          });
+        await stage.evaluate(
+          (el, { type, x, y }) => {
+            const point = {
+              identifier: 1,
+              target: el,
+              clientX: x,
+              clientY: y,
+              pageX: x + scrollX,
+              pageY: y + scrollY,
+              screenX: x,
+              screenY: y,
+            };
+            const active = type === 'touchEnd' ? [] : [point];
+            const event = new Event(type.toLowerCase(), {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+            });
+            Object.assign(event, {
+              touches: active,
+              targetTouches: active,
+              changedTouches: [point],
+            });
+            el.dispatchEvent(event);
+          },
+          { type, x, y },
+        );
+      };
       await touch('touchStart', startX);
       await touch('touchMove', (startX + endX) / 2);
       await touch('touchMove', endX);
       await touch('touchEnd');
+      await session?.detach();
       await expect(image).not.toHaveAttribute('src', before);
       await page.locator('.lightbox-close').tap();
       await page.locator('.deferred-footer').scrollIntoViewIfNeeded();

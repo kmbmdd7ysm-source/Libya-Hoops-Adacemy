@@ -15,6 +15,7 @@ export function useCommerceSetting(view, parse, empty) {
         controller.abort();
         if (request === controller) setValue(empty);
       }, 10000);
+      controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
       fetch('/api/commerce-settings?view=' + view, {
         credentials: 'same-origin',
         redirect: 'error',

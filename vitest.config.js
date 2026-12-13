@@ -8,14 +8,13 @@ export default defineConfig({
     setupFiles: ['./tests/setup.js'],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'json', 'html'],
+      reporter: ['text', 'json', 'json-summary', 'html'],
       include: [
-        'src/services/sync/**',
-        'src/services/account/**',
-        'src/services/money.js',
-        'src/services/commercePreferences.js',
+        'src/{services,hooks,context,utils}/**/*.{js,jsx}',
+        'api/**/*.js',
+        'server/**/*.{js,mjs}',
       ],
-      thresholds: { lines: 70, functions: 65, branches: 50, statements: 65 },
+      thresholds: { lines: 100, functions: 100, branches: 92, statements: 97 },
     },
   },
 });

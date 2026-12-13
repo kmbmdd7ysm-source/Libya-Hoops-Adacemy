@@ -10,6 +10,7 @@ import { AuthProvider } from './context/AuthContext';
 import { UserDataProvider } from './context/UserDataContext';
 import { CommerceProvider } from './context/CommerceContext';
 import App from './App';
+import { registerPwa } from './utils/registerPwa';
 import './styles/global.css';
 import './styles/premium.css';
 import './styles/account-sync.css';
@@ -59,11 +60,9 @@ if (typeof window !== 'undefined') {
     clearTimeout(backgroundTimer);
     window.removeEventListener('pointerdown', startBackgroundTasks);
     window.removeEventListener('keydown', startBackgroundTasks);
-    Promise.all([import('./utils/registerPwa'), import('./services/formspree')])
-      .then(([pwa, formspree]) => {
-        pwa.registerPwa();
-        return formspree.retryPendingFormspree();
-      })
+    registerPwa();
+    import('./services/formspree')
+      .then(({ retryPendingFormspree }) => retryPendingFormspree())
       .catch(() => {});
   };
 

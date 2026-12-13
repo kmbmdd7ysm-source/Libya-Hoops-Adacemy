@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "lint:fix": "eslint src tests api server scripts e2e public/sw.js --fix",
     "test:watch": "vitest",
-    "coverage": "vitest run --coverage",
+    "coverage": "vitest run --coverage --pool=vmForks --maxWorkers=2 --configLoader=runner",
     "analyze": "node scripts/analyze.mjs",
     "validate:brand": "node scripts/validate-brand.mjs",
     "validate:media": "node scripts/validate-media.mjs",
