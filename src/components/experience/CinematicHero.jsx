@@ -15,8 +15,26 @@ export default function CinematicHero() {
     const film = video.current;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const connection = navigator.connection;
-    let visible = true;
+    // Restored tabs may open below the hero. Wait for the first visibility
+    // sample before requesting the film, and let the selected poster paint first.
+    let visible = !('IntersectionObserver' in window);
+    let disposed = false;
+    let frame = null;
     let finished = false;
+    const play = () => {
+      frame = null;
+      if (
+        disposed ||
+        !visible ||
+        document.hidden ||
+        motion.matches ||
+        connection?.saveData ||
+        finished
+      )
+        return;
+      if (!film.getAttribute('src')) film.src = '/media/hero/lha-hero.mp4#t=0,4.5';
+      film.play().catch(() => {});
+    };
     const update = () => {
       if (motion.matches || connection?.saveData) {
         film.pause();
@@ -27,8 +45,7 @@ export default function CinematicHero() {
         film.pause();
         return;
       }
-      if (!film.getAttribute('src')) film.src = '/media/hero/lha-hero.mp4#t=0,4.5';
-      film.play().catch(() => {});
+      if (frame === null && film.paused) frame = requestAnimationFrame(play);
     };
     const stopAtEnd = () => {
       if (film.currentTime >= 4.45 || film.ended) {
@@ -50,6 +67,8 @@ export default function CinematicHero() {
     film.addEventListener('timeupdate', stopAtEnd);
     update();
     return () => {
+      disposed = true;
+      if (frame !== null) cancelAnimationFrame(frame);
       observer?.disconnect();
       motion.removeEventListener('change', update);
       connection?.removeEventListener('change', update);

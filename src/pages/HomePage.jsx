@@ -84,6 +84,7 @@ export default function HomePage() {
                   src={path.image}
                   alt=""
                   loading="lazy"
+                  fetchpriority="low"
                   decoding="async"
                   width="800"
                   height="1000"
@@ -117,6 +118,7 @@ export default function HomePage() {
                 width="1312"
                 height="820"
                 loading="lazy"
+                fetchpriority="low"
                 decoding="async"
               />
               <span className="home-v2-gear-tile-shade" aria-hidden="true" />
@@ -135,6 +137,7 @@ export default function HomePage() {
                 width="1312"
                 height="820"
                 loading="lazy"
+                fetchpriority="low"
                 decoding="async"
               />
               <span className="home-v2-gear-tile-shade" aria-hidden="true" />

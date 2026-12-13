@@ -26,6 +26,12 @@ export function mergeRecent(local = [], cloud = [], now = Date.now()) {
     .filter((x) => now - stamp(x) <= RECENT_RETENTION_MS)
     .slice(0, MAX_RECENT);
 }
+// Old snapshots can contain decimal strings. Normalize before addition so a
+// malformed entry cannot make the next quantity fractional, negative or NaN.
+function wholeUnits(value) {
+  const units = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(units) && units > 0 ? units : 1;
+}
 export function mergeCart(local = [], cloud = [], catalogById) {
   const map = new Map(),
     notices = [];
@@ -38,7 +44,9 @@ export function mergeCart(local = [], cloud = [], catalogById) {
       continue;
     }
     const currentPrice = product?.price ?? raw.price;
-    const max = Math.max(1, Number(product?.stock ?? raw.maxStock ?? 999));
+    const single = raw.type === 'event' || raw.type === 'training';
+    const max = single ? 1 : Math.min(99, wholeUnits(product?.stock ?? raw.maxStock ?? 99));
+    const quantity = wholeUnits(raw.quantity);
     const next = {
       ...raw,
       price: currentPrice,
@@ -51,13 +59,13 @@ export function mergeCart(local = [], cloud = [], catalogById) {
     if (!prev)
       map.set(raw.key, {
         ...next,
-        quantity: Math.min(max, Math.max(1, Number(raw.quantity) || 1)),
+        quantity: Math.min(max, quantity),
       });
     else
       map.set(raw.key, {
         ...prev,
         ...next,
-        quantity: Math.min(max, (Number(prev.quantity) || 1) + (Number(raw.quantity) || 1)),
+        quantity: Math.min(max, prev.quantity + quantity),
         updatedAt: new Date(Math.max(stamp(prev), stamp(next), Date.now())).toISOString(),
       });
   }
