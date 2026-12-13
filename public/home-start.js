@@ -5,8 +5,10 @@
   const template = document.getElementById('home-first-visit');
   const root = document.getElementById('root');
   if (!sheet || !template || !root) return;
-  sheet.media = 'all';
+  // A still-loading blocking sheet can stall WebKit's animation frames.
+  // Keep the exact first-view rules active until the full sheet arrives.
   function complete() {
+    sheet.media = 'all';
     document.getElementById('home-first')?.remove();
   }
   if (sheet.sheet) complete();
@@ -58,5 +60,6 @@
     root.removeAttribute('data-home-start');
   } finally {
     template.remove();
+    if (!root.hasAttribute('data-home-start')) sheet.media = 'all';
   }
 })();
