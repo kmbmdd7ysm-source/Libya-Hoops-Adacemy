@@ -1,9 +1,9 @@
 // Only cache public Academy documents and packaged assets.
-const VERSION = 'lha-v9-public-cache';
+const VERSION = 'lha-v10-public-cache';
 const STATIC = VERSION + '-static', MEDIA = VERSION + '-media', PAGES = VERSION + '-pages';
 const CORE = ['/', '/offline', '/offline-fallback.html', '/favicon.svg', '/site.webmanifest',
   '/brand/lha-mark-black.png', '/brand/lha-mark-white.png', '/brand/lha-wordmark-black.svg',
-  '/brand/lha-wordmark-white.svg', '/media/hero/lha-hero-poster.webp', '/media/hero/lha-hero-poster-mobile.webp'];
+  '/brand/lha-wordmark-white.svg'];
 const PRIVATE=/\/api(?:\/|\?|$)|\/auth\b|\/account\b|\/checkout\b|\/order-tracking\b|\/(?:orders|cart|favorites|compare)\b/i;
 const PUBLIC_PAGE = /^\/(?:$|(?:about|faq|help|size-guide|offline|cookies|terms|privacy-policy|refund-policy|shipping-returns)\/?$|(?:products|shop|programs|events|online-training|coaches)(?:\/[\w-]+){0,2}\/?$)/i;
 
@@ -44,7 +44,16 @@ self.addEventListener('fetch', event => {
   if (r.method !== 'GET' || u.origin !== location.origin || r.cache === 'no-store') return;
   if (PRIVATE.test(u.href) || r.headers.has('authorization') || (r.mode === 'navigate' && !PUBLIC_PAGE.test(u.pathname))) {
     // Bypass the browser's HTTP cache as well as the worker's CacheStorage.
-    event.respondWith(fetch(r, { cache: 'no-store' }));
+    event.respondWith((async () => {
+      const response = await fetch(r, { cache: 'no-store' });
+      // A navigation can also reach WebKit's page cache. Enforce the policy
+      // on the document itself if the origin omitted it.
+      if (r.mode !== 'navigate' || !response.ok || response.redirected ||
+          /\bno-store\b/i.test(response.headers.get('cache-control') || '')) return response;
+      const policy = new Headers(response.headers);
+      policy.set('Cache-Control', 'private, no-store');
+      return new Response(response.body, {status: response.status, statusText: response.statusText, headers: policy});
+    })());
     return;
   }
   if (r.headers.has('range')) return;

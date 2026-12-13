@@ -20,7 +20,9 @@ export function validCartLine(line) {
     text(line.id) &&
     Number.isSafeInteger(line.quantity) &&
     line.quantity > 0 &&
+    (line.type !== 'product' || line.quantity <= 99) &&
     validAmount(line.price) &&
+    Number.isSafeInteger(Math.round(Number(line.price ?? 0) * 100) * line.quantity) &&
     validAmount(line.maxStock, true) &&
     optionalText(line.image) &&
     optionalText(line.href) &&

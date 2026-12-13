@@ -72,21 +72,45 @@ export function CommerceProvider({ children }) {
       return undefined;
     }
 
-    let active = true;
-    setRateStatus('loading');
-    fetchUsdToLydRate()
-      .then((rate) => {
-        if (!active) return;
+    let current;
+    async function refreshRate() {
+      current?.abort();
+      const request = new AbortController();
+      current = request;
+      const timer = setTimeout(() => {
+        if (current === request) {
+          current = null;
+          setRateStatus('fallback');
+        }
+        request.abort();
+      }, 8000);
+      request.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+      try {
+        const rate = await fetchUsdToLydRate(request.signal);
+        if (current !== request || request.signal.aborted) return;
         setUsdToLydRate(rate);
         setRateStatus('ready');
-      })
-      .catch(() => {
-        if (!active) return;
-        setUsdToLydRate(SAFE_USD_TO_LYD_FALLBACK);
-        setRateStatus('fallback');
-      });
+      } catch {
+        // Keep the last confirmed rate during a temporary service outage.
+        if (current === request) setRateStatus('fallback');
+      } finally {
+        clearTimeout(timer);
+        if (current === request) current = null;
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refreshRate();
+    };
+    setRateStatus('loading');
+    void refreshRate();
+    window.addEventListener('online', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
-      active = false;
+      const previous = current;
+      current = null;
+      previous?.abort();
+      window.removeEventListener('online', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [currency, userId, countryCode]);
 
@@ -119,7 +143,9 @@ export function CommerceProvider({ children }) {
     }
     explicitCurrency.current = Boolean(edits.preferredCurrency);
     explicitCountry.current = Boolean(edits.preferredCountry);
+    let profileRevision = 0;
     async function refresh() {
+      const revision = ++profileRevision;
       if (sync.signal.aborted) return;
       if (!navigator.onLine) {
         setPreferenceStatus('offline');
@@ -127,8 +153,9 @@ export function CommerceProvider({ children }) {
       }
       try {
         if (Object.keys(sync.pending()).length) await sync.sync();
+        if (sync.signal.aborted || revision !== profileRevision) return;
         const profile = await fetchProfile(userId, sync.signal);
-        if (sync.signal.aborted) return;
+        if (sync.signal.aborted || revision !== profileRevision) return;
         const cloudCurrency = validProfileCurrency(profile),
           cloudCountry = validProfileCountry(profile);
         if (cloudCurrency && !explicitCurrency.current) {
@@ -141,7 +168,8 @@ export function CommerceProvider({ children }) {
         }
         if (!Object.keys(sync.pending()).length) setPreferenceStatus('synced');
       } catch {
-        if (!sync.signal.aborted) setPreferenceStatus(navigator.onLine ? 'error' : 'offline');
+        if (!sync.signal.aborted && revision === profileRevision)
+          setPreferenceStatus(navigator.onLine ? 'error' : 'offline');
       }
     }
     setPreferenceStatus('syncing');

@@ -2,6 +2,11 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 
+// Let <picture> select its source before WebKit sees the desktop fallback.
+function attachPoster(image) {
+  if (image) image.src = '/media/hero/lha-hero-poster.webp';
+}
+
 export default function CinematicHero() {
   const { pick } = useLanguage();
   const video = useRef(null);
@@ -64,11 +69,11 @@ export default function CinematicHero() {
           <source media="(max-width: 767px)" srcSet="/media/hero/lha-hero-poster-mobile.webp" />
           <img
             className="hero-poster"
-            src="/media/hero/lha-hero-poster.webp"
+            ref={attachPoster}
             alt=""
             width="1940"
             height="1024"
-            fetchPriority="high"
+            fetchpriority="high"
             decoding="async"
           />
         </picture>

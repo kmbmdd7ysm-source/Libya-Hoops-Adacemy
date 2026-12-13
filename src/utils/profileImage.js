@@ -21,7 +21,8 @@ const PROFILE_IMAGE_TARGET_BYTES = 180 * 1024;
 export async function validateProfileImage(file) {
   if (!file || !String(file.type || '').startsWith('image/'))
     return { valid: false, reason: 'type' };
-  if (file.size > PROFILE_IMAGE_MAX_BYTES) return { valid: false, reason: 'size' };
+  if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > PROFILE_IMAGE_MAX_BYTES)
+    return { valid: false, reason: 'size' };
   // iOS may expose a selected photo as HEIC/HEIF even when Safari can decode it.
   // Signature validation remains strict for the three web-native formats.
   if (!PROFILE_IMAGE_TYPES.includes(file.type)) return { valid: true };
@@ -66,9 +67,18 @@ async function loadDrawable(file) {
   return loadImageElement(file);
 }
 
-function approximateDataUrlBytes(dataUrl) {
-  const payload = String(dataUrl).split(',')[1] || '';
-  return Math.ceil((payload.length * 3) / 4);
+function encodedImageSize(dataUrl) {
+  const prefix = 'data:image/jpeg;base64,';
+  const payload = dataUrl?.startsWith(prefix) ? dataUrl.slice(prefix.length) : '';
+  if (
+    !payload.startsWith('/9j/') ||
+    payload.length % 4 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(payload)
+  ) {
+    throw new Error('invalid_profile_image');
+  }
+  const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+  return (payload.length * 3) / 4 - padding;
 }
 
 function renderDataUrl(source, maxSide, quality) {
@@ -90,20 +100,21 @@ function renderDataUrl(source, maxSide, quality) {
 export async function createProfileImageDataUrl(file, maxSide = 256, quality = 0.76) {
   const source = await loadDrawable(file);
   try {
-    // Keep the image small enough for fast cross-device profile synchronization and
-    // Supabase auth metadata while retaining a sharp avatar on high-density screens.
+    if (![source.width, source.height].every((n) => Number.isSafeInteger(n) && n > 0)) {
+      throw new Error('invalid_profile_image');
+    }
+    // Leave space for the other Center Vision profile fields after base64 encoding.
     const attempts = [
       [maxSide, quality],
       [240, 0.7],
       [224, 0.64],
       [192, 0.58],
     ];
-    let last = '';
     for (const [side, nextQuality] of attempts) {
-      last = renderDataUrl(source, Math.min(maxSide, side), nextQuality);
-      if (approximateDataUrlBytes(last) <= PROFILE_IMAGE_TARGET_BYTES) return last;
+      const encoded = renderDataUrl(source, Math.min(maxSide, side), nextQuality);
+      if (encodedImageSize(encoded) <= PROFILE_IMAGE_TARGET_BYTES) return encoded;
     }
-    return last;
+    throw new Error('profile_image_too_large');
   } finally {
     source.close?.();
   }

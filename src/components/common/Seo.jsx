@@ -9,7 +9,7 @@ export default function Seo({
   path = '/',
   image = SITE.defaultOg,
   type = 'website',
-  noindex = false,
+  noindex = ['/account', '/favorites', '/compare', '/orders'].includes(path),
   jsonLd = [],
 }) {
   const { lang } = useLanguage();

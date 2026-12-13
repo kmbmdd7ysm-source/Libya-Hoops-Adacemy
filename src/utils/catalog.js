@@ -77,7 +77,7 @@ export function catalogCards(products, filters, sort, pick, stock, filterPrice =
       if (isUpcoming(a) !== isUpcoming(b)) return Number(isUpcoming(a)) - Number(isUpcoming(b));
       return (sort === 'price-asc' ? 1 : -1) * (a.price - b.price);
     }
-    if (sort === 'newest') return Number(b.newArrival) - Number(a.newArrival);
+    if (sort === 'newest') return Number(Boolean(b.newArrival)) - Number(Boolean(a.newArrival));
     return (sort === 'name-desc' ? -1 : 1) * pick(a.name).localeCompare(pick(b.name));
   });
 }

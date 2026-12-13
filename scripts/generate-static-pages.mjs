@@ -56,10 +56,20 @@ function render(route) {
   const desc = esc(route.description || '');
   let html = template;
   if (route.path !== '/') {
-    html = html.replace(/<link\b[^>]*\bhref="\/media\/hero\/lha-hero-poster\.webp"[^>]*>/gi, '');
+    html = html.replace(
+      /<link\b[^>]*\bhref="\/media\/hero\/lha-hero-poster(?:-mobile)?\.webp"[^>]*>/gi,
+      '',
+    );
   }
   if (image !== OG) {
     html = html.replace(/<meta\s+property="og:image:(?:type|width|height)"[^>]*>/gi, '');
+  }
+
+  if (route.noindex) {
+    html = html.replace(
+      /<meta name="robots"[^>]*>/i,
+      '<meta name="robots" content="noindex, nofollow">',
+    );
   }
 
   // <title>
@@ -167,11 +177,13 @@ const routes = [
   },
   {
     path: '/order-tracking',
+    noindex: true,
     title: 'Order Tracking',
     description: 'Look up the status of your order.',
   },
   {
     path: '/orders',
+    noindex: true,
     title: 'Orders',
     description: 'Review recent orders from your Libya Hoops Academy account.',
   },
@@ -244,6 +256,21 @@ for (const e of publishedEvents())
     image: e.coverImage,
     type: 'article',
   });
+
+// Serve an empty, route-specific shell on a direct visit. No account data,
+// search terms or homepage media hints belong in these static documents.
+for (const [path, title] of [
+  ['/account', 'Account'],
+  ['/cart', 'Shopping Bag'],
+  ['/checkout', 'Checkout'],
+  ['/checkout/success', 'Checkout'],
+  ['/checkout/cancelled', 'Checkout'],
+  ['/compare', 'Compare products'],
+  ['/favorites', 'Favorites'],
+  ['/search', 'Search'],
+]) {
+  routes.push({ path, title, description: title, noindex: true });
+}
 
 let count = 0;
 for (const route of routes) {
