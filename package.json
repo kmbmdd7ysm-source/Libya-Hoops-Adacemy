@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "validate:data": "node scripts/validate-data.mjs",
-    "build": "npm run validate:data && vite build && node scripts/generate-static-pages.mjs",
+    "build": "npm run validate:data && vite build && node scripts/generate-static-pages.mjs && node scripts/retain-client.mjs",
     "preview": "vite preview",
     "audit:production": "npm audit --omit=dev",
     "test": "vitest run --pool=vmForks --maxWorkers=4 --reporter=default --configLoader=runner",
