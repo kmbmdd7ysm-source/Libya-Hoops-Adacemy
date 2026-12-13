@@ -1,7 +1,7 @@
 import { eventPublicId, isEventRegistrationId } from '../src/utils/eventRegistration.js';
 import { eventReceipt } from '../server/event-registration.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
-import { SESSION, readCookie } from '../server/customer-cookie.js';
+import { ACTION, SESSION, readCookie } from '../server/customer-cookie.js';
 import { storefrontEvents } from '../src/services/storefrontEvents.js';
 import { inquiryEmail } from '../server/inquiry-email.js';
 const base = (
@@ -20,8 +20,10 @@ function paymentLine(item) {
       (item.id != null && (typeof item.id !== 'string' || !item.id.trim())) ||
       !isEventRegistrationId(item.registrationId) ||
       item.quantity !== 1 ||
-      (item.type && item.type !== 'event') ||
-      (item.fulfillmentType && item.fulfillmentType !== 'event_registration')
+      item.sku != null ||
+      item.purchaseOption != null ||
+      (item.type != null && item.type !== 'event') ||
+      (item.fulfillmentType != null && item.fulfillmentType !== 'event_registration')
     )
       return null;
     return {
@@ -34,6 +36,9 @@ function paymentLine(item) {
     };
   }
   const purchaseOption = item.purchaseOption?.id ?? item.purchaseOption;
+  const sku =
+    typeof item.sku === 'string' ? canonicalVariantSku(item.sku.toUpperCase()) : undefined;
+  const training = item.type === 'training' || item.fulfillmentType === 'digital_training';
   if (
     typeof item.id !== 'string' ||
     !item.id.trim() ||
@@ -41,12 +46,18 @@ function paymentLine(item) {
     !Number.isSafeInteger(item.quantity) ||
     item.quantity < 1 ||
     item.quantity > 99 ||
-    (item.type === 'training' && item.quantity !== 1)
+    (item.sku != null && typeof item.sku !== 'string') ||
+    (sku && !/^[A-Z0-9][A-Z0-9._:-]{0,79}$/.test(sku)) ||
+    (item.type === 'product' && !sku) ||
+    (item.type != null && !['product', 'training'].includes(item.type)) ||
+    (item.fulfillmentType != null &&
+      item.fulfillmentType !== (training ? 'digital_training' : 'physical')) ||
+    (training && (item.quantity !== 1 || item.type === 'product' || sku))
   )
     return null;
   return {
     id: item.id,
-    sku: typeof item.sku === 'string' ? canonicalVariantSku(item.sku) : undefined,
+    sku,
     quantity: item.quantity,
     purchaseOption,
   };
@@ -99,11 +110,13 @@ export default async function handler(req, res) {
     path = '/v1/public/lha/newsletter/action';
     payload = { id: body.id, action: body.action, token: body.token };
   } else if (action === 'payment') {
+    const email = inquiryEmail(body.customer?.email);
     // Only payment instruments hosted by the merchant's processor may collect card details.
     // Center Vision receives product identifiers and contact details for central validation.
     if (
-      (body.idempotencyKey != null && typeof body.idempotencyKey !== 'string') ||
-      (body.customer?.email != null && typeof body.customer.email !== 'string') ||
+      (body.idempotencyKey != null &&
+        (typeof body.idempotencyKey !== 'string' || !body.idempotencyKey.trim())) ||
+      (body.customer?.email != null && !email) ||
       !Array.isArray(body.items) ||
       !body.items.length ||
       body.items.length > 25 ||
@@ -111,22 +124,29 @@ export default async function handler(req, res) {
     )
       return res.status(400).json({ ok: false });
     path = '/v1/public/store/lha/payment-session';
-    const lines = body.items.map(paymentLine);
+    const lines = [];
     const quantities = new Map();
-    for (const line of lines) {
+    const programs = new Set();
+    const registrations = new Set();
+    for (const item of body.items) {
+      const line = paymentLine(item);
       if (!line) return res.status(400).json({ ok: false });
-      if (!line.sku) continue;
-      const key = line.sku.toUpperCase();
-      const count = (quantities.get(key) || 0) + line.quantity;
-      if (count > 99) return res.status(400).json({ ok: false });
-      quantities.set(key, count);
+      if (line.registrationId) {
+        if (registrations.has(line.registrationId)) return res.status(400).json({ ok: false });
+        registrations.add(line.registrationId);
+      } else if (item.type === 'training' || item.fulfillmentType === 'digital_training') {
+        // One plan per program, even when older bags contain several duration keys.
+        const key = line.id.trim().toLowerCase();
+        if (programs.has(key)) return res.status(400).json({ ok: false });
+        programs.add(key);
+      } else if (line.sku) {
+        const count = (quantities.get(line.sku) || 0) + line.quantity;
+        if (count > 99) return res.status(400).json({ ok: false });
+        quantities.set(line.sku, count);
+      }
+      lines.push(line);
     }
-    const registrations = lines
-      .filter((line) => line?.registrationId)
-      .map((line) => line.registrationId);
-    if (new Set(registrations).size !== registrations.length)
-      return res.status(400).json({ ok: false });
-    payload = { idempotencyKey: body.idempotencyKey, email: body.customer?.email, items: lines };
+    payload = { idempotencyKey: body.idempotencyKey, email: email ?? undefined, items: lines };
   } else if (action === 'event') {
     const id = eventPublicId(body.id);
     const email = inquiryEmail(body.email);
@@ -155,6 +175,8 @@ export default async function handler(req, res) {
     const scoped = action === 'payment' || action === 'event';
     const token = scoped ? readCookie(req, SESSION) : '';
     if (scoped) {
+      if (readCookie(req, ACTION) && (token || body.accountScope !== 'guest'))
+        return res.status(409).json({ ok: false });
       const status = await checkScope(base, body.accountScope, token, signal);
       if (status !== 200) return res.status(status).json({ ok: false });
     }

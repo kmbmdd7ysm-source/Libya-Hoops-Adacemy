@@ -1,0 +1,305 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import customer from '../api/customer';
+import { customerRequest } from '../src/services/customer';
+import { ACTION, SESSION } from '../server/customer-cookie';
+
+const transport = vi.fn();
+const token = 'lha_' + 'z'.repeat(43);
+const proof = 'r'.repeat(43);
+const active = SESSION + '=' + token;
+const recovering = active + '; ' + ACTION + '=' + proof;
+const user = { id: 'buyer', email: 'buyer@example.test' };
+const issued = { user, token, expiresAt: '2099-01-01T00:00:00Z' };
+const defer = () => {
+  let resolve;
+  const promise = new Promise((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+};
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', transport.mockReset());
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+async function send(action, body, cookie = active, headers = {}) {
+  const response = {
+    headers: {},
+    setHeader(k, v) {
+      this.headers[k] = v;
+    },
+    status(code) {
+      this.code = code;
+      return this;
+    },
+    json(data) {
+      this.data = data;
+    },
+  };
+  await customer(
+    {
+      method: body === undefined ? 'GET' : 'POST',
+      query: { action },
+      headers: {
+        host: 'shop.test',
+        origin: 'https://shop.test',
+        'content-type': 'application/json',
+        cookie,
+        ...headers,
+      },
+      body,
+    },
+    response,
+  );
+  return response;
+}
+
+it.each([
+  ['profile'],
+  ['addresses'],
+  ['orders'],
+  ['state'],
+  ['password', {}],
+  ['change-email', {}],
+  ['delete-account', {}],
+])('blocks %s from a previous session while password recovery is pending', async (action, body) => {
+  transport.mockResolvedValue(Response.json({}));
+  const result = await send(action, body, recovering);
+  expect(result.code).toBe(401);
+  expect(transport).not.toHaveBeenCalled();
+});
+it('keeps a pending recovery proof after a different expired link', async () => {
+  transport.mockResolvedValue(new Response(null, { status: 400 }));
+  const result = await send('redeem', { token: 'w'.repeat(43) }, recovering);
+  expect(result.headers['Set-Cookie']).toBeUndefined();
+  expect(result.code).toBe(400);
+});
+it('retains the recovery proof on a rejected UTF-8 password and permits correction', async () => {
+  transport.mockResolvedValueOnce(Response.json(issued));
+  const failed = await send('redeem', { password: 'ش'.repeat(37) }, recovering);
+  expect(failed.code).toBe(400);
+  expect(failed.headers['Set-Cookie']).toBeUndefined();
+  expect(transport).not.toHaveBeenCalled();
+  const next = await send('redeem', { password: 'ش'.repeat(36) }, recovering);
+  expect(next.code).toBe(200);
+  expect(JSON.parse(transport.mock.lastCall[1].body).token).toBe(proof);
+  expect(next.headers['Set-Cookie'][1]).toContain('Max-Age=0');
+});
+it.each([
+  ['login', {}, issued],
+  ['register', {}, { accepted: true }],
+  ['recover', {}, { accepted: true }],
+  ['redeem', { token: proof }, issued],
+  ['status', undefined, { available: true, authority: 'center-vision' }],
+])('sends no prior session token to %s', async (action, body, response) => {
+  transport.mockResolvedValue(Response.json(response));
+  expect((await send(action, body)).code).toBe(200);
+  expect(transport.mock.lastCall[1].headers.authorization).toBeUndefined();
+});
+it('still permits logout when a recovery proof is active', async () => {
+  transport.mockResolvedValue(new Response(null, { status: 204 }));
+  const result = await send('logout', {}, recovering);
+  expect(result.headers['Set-Cookie']).toHaveLength(3);
+  expect(transport.mock.lastCall[1].headers.authorization).toBe('Bearer ' + token);
+});
+it.each(['session', 'profile', 'login'])(
+  'limits %s profile data to the storefront contract',
+  async (action) => {
+    const profile = {
+      display_name: 'Fixture',
+      preferred_categories: ['training'],
+      marketing_consent: false,
+      preferred_currency: 'LYD',
+      avatar_url: null,
+    };
+    const privateProfile = { ...profile, passwordHash: 'private', internal: { token } };
+    const account = { ...user, profile: privateProfile };
+    transport.mockResolvedValue(
+      Response.json(
+        action === 'session'
+          ? account
+          : action === 'login'
+            ? { ...issued, user: account }
+            : privateProfile,
+      ),
+    );
+    const result = await send(action, action === 'login' ? {} : undefined);
+    expect(result.data).toEqual(action === 'profile' ? profile : { user: { ...user, profile } });
+  },
+);
+it.each([
+  ['profile', { preferred_colors: 'blue' }],
+  ['profile', { display_name: { token } }],
+  ['profile', { marketing_consent: 'false' }],
+  ['session', { ...user, profile: { preferred_categories: [{ token }] } }],
+  ['state', { version: -1 }],
+  ['state', { version: 4, cart: {} }],
+  ['addresses', [{}]],
+  ['status', { available: true, authority: 'foreign' }],
+])('rejects malformed %s acknowledgements', async (action, response) => {
+  transport.mockResolvedValue(Response.json(response));
+  const result = await send(action);
+  expect(result.code).toBe(502);
+  expect(result.headers['Set-Cookie']).toBeUndefined();
+});
+it('rejects an unrelated identity before setting a new cookie', async () => {
+  transport.mockResolvedValue(Response.json(issued));
+  expect(
+    (await send('login', { email: 'unrelated@example.test' })).headers['Set-Cookie'],
+  ).toBeUndefined();
+  transport.mockResolvedValue(Response.json(issued));
+  expect(
+    (await send('password', {}, active, { 'x-lha-customer-id': 'another' })).headers['Set-Cookie'],
+  ).toBeUndefined();
+});
+it('emits only the active state and confirmed revision, stripping unrelated account fields', async () => {
+  const state = { cart: [], compare: [], wishlist: [], recentlyViewed: [], version: 3 };
+  transport.mockResolvedValueOnce(Response.json({ ...state, token }));
+  expect((await send('state')).data).toEqual(state);
+  transport.mockResolvedValueOnce(Response.json({ ...state, token }));
+  expect((await send('state', state)).data).toEqual({ version: 3 });
+});
+it('keeps empty initial state and rejects a write acknowledged for another revision', async () => {
+  transport.mockResolvedValueOnce(Response.json({ version: 0 }));
+  expect((await send('state')).data).toEqual({ version: 0 });
+  transport.mockResolvedValueOnce(Response.json({ version: 2 }));
+  expect((await send('state', { version: 1 })).code).toBe(502);
+});
+it('keeps address receipts free of unrelated account metadata', async () => {
+  const row = {
+    id: 'a',
+    first_name: 'Fixture',
+    is_default: true,
+    updated_at: '2026-01-01',
+    address_line_1: 'Example',
+  };
+  transport.mockResolvedValueOnce(Response.json([{ ...row, token }]));
+  expect((await send('addresses')).data).toEqual([row]);
+  transport.mockResolvedValueOnce(Response.json({ ...row, token }));
+  expect((await send('addresses', { op: 'save', id: row.id })).data).toEqual(row);
+});
+
+it('does not deliver stale private data after the reader aborts during response decoding', async () => {
+  const controller = new AbortController();
+  transport.mockResolvedValue({
+    ok: true,
+    json: async () => {
+      controller.abort();
+      return { private: true };
+    },
+  });
+  await expect(
+    customerRequest('profile', { userId: 'a', signal: controller.signal }),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+});
+it('does not send an already aborted customer write', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await expect(
+    customerRequest('profile', { userId: 'a', body: {}, signal: controller.signal }),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  expect(transport).not.toHaveBeenCalled();
+});
+it.each(['logout', 'logout-all'])(
+  'binds %s to the newest confirmed account after a stale session response',
+  async (action) => {
+    const stale = defer();
+    transport
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValueOnce(Response.json({ user }))
+      .mockResolvedValueOnce(Response.json({}));
+    const read = customerRequest('session');
+    await customerRequest('login', { body: {} });
+    stale.resolve(Response.json({ user: { id: 'former' } }));
+    await read;
+    await customerRequest(action, { body: {} });
+    expect(transport.mock.lastCall[1].headers['X-LHA-Customer-Id']).toBe('buyer');
+  },
+);
+it('lets concurrent session checks share a lock and waits for them before a cookie-changing login', async () => {
+  const request = vi.fn((_key, _options, fn) => fn());
+  vi.stubGlobal('navigator', { locks: { request } });
+  transport
+    .mockResolvedValueOnce(Response.json({ user }))
+    .mockResolvedValueOnce(Response.json({ user }));
+  await customerRequest('session');
+  await customerRequest('login', { body: {} });
+  expect(request.mock.calls.map(([key, opt]) => [key, opt.mode])).toEqual([
+    ['lha-customer-session', 'shared'],
+    ['lha-customer-session', 'exclusive'],
+  ]);
+});
+it('falls back once if the browser denies a session lock and never repeats a failed write', async () => {
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(new DOMException('Denied', 'SecurityError'))
+    .mockImplementationOnce((_key, _options, fn) => fn());
+  vi.stubGlobal('navigator', { locks: { request } });
+  transport
+    .mockResolvedValueOnce(Response.json({ user }))
+    .mockRejectedValueOnce(new Error('offline'));
+  await customerRequest('session');
+  await expect(customerRequest('login', { body: {} })).rejects.toThrow('offline');
+  expect(transport).toHaveBeenCalledTimes(2);
+});
+
+it('keeps HTTP auth outcome even when upstream cancellation fails', async () => {
+  const cancel = vi.fn().mockRejectedValue(new Error('broken stream'));
+  transport.mockResolvedValue({ ok: false, status: 401, body: { cancel } });
+  expect((await send('orders')).code).toBe(401);
+  expect(cancel).toHaveBeenCalledOnce();
+});
+it('keeps checkout return in the dedicated header on registration', async () => {
+  transport.mockResolvedValueOnce(Response.json({ accepted: true }));
+  expect((await send('register', { email: user.email, returnTo: '/checkout' })).code).toBe(200);
+  expect(transport.mock.lastCall[1].headers['x-lha-checkout-return']).toBe('1');
+  expect(JSON.parse(transport.mock.lastCall[1].body)).toEqual({ email: user.email });
+});
+it('rejects malformed address snapshots', async () => {
+  transport.mockResolvedValueOnce(Response.json({}));
+  expect((await send('addresses')).code).toBe(502);
+});
+it('rejects data from a private account after a completed login switch', async () => {
+  const gate = defer();
+  transport
+    .mockResolvedValueOnce(Response.json({ user }))
+    .mockReturnValueOnce(gate.promise)
+    .mockResolvedValueOnce(Response.json({ user: { id: 'other' } }));
+  await customerRequest('session');
+  const read = customerRequest('profile', { userId: user.id });
+  await customerRequest('login', { body: {} });
+  gate.resolve(Response.json({ display_name: 'old' }));
+  await expect(read).rejects.toMatchObject({ status: 409 });
+});
+
+function legacyAbortController() {
+  class LegacyController extends AbortController {
+    constructor() {
+      super();
+      Object.defineProperty(this.signal, 'throwIfAborted', { value: undefined });
+    }
+  }
+  vi.stubGlobal('AbortController', LegacyController);
+}
+
+it('loads a valid session in WebViews without AbortSignal.throwIfAborted', async () => {
+  legacyAbortController();
+  transport.mockResolvedValueOnce(Response.json({ user }));
+  await expect(customerRequest('session')).resolves.toEqual({ user });
+  expect(transport).toHaveBeenCalledOnce();
+});
+
+it('still rejects an expired account response without AbortSignal.throwIfAborted', async () => {
+  legacyAbortController();
+  vi.useFakeTimers();
+  const gate = defer();
+  transport.mockResolvedValueOnce({ ok: true, json: () => gate.promise });
+  const read = customerRequest('profile', { userId: user.id });
+  vi.advanceTimersByTime(18000);
+  gate.resolve({ first_name: 'Old' });
+  await expect(read).rejects.toMatchObject({ name: 'AbortError' });
+  expect(transport).toHaveBeenCalledOnce();
+});

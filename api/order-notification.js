@@ -1,4 +1,5 @@
-import { SESSION, readCookie } from '../server/customer-cookie.js';
+import { ACTION, SESSION, readCookie } from '../server/customer-cookie.js';
+import { inquiryEmail } from '../server/inquiry-email.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
 import { retryAfterMs } from '../src/utils/retryAfter.js';
 const CENTER_VISION_API = (
@@ -30,7 +31,82 @@ function checkBackpressure(response) {
   throw new OrderBusy(response.status, Math.ceil((retryAfterMs(value) ?? 60000) / 1000));
 }
 
-const clean = (value) => String(value ?? '').trim();
+const clean = (value) => (typeof value === 'string' ? value.trim() : '');
+
+// PostgreSQL Decimal(20,4). Use exact arithmetic, including above Number.MAX_SAFE_INTEGER.
+function amount(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const text = String(value);
+  if (!/^\d{1,16}(?:\.\d{1,4})?$/.test(text)) return null;
+  const [units, fraction = ''] = text.split('.');
+  return BigInt(units + fraction.padEnd(4, '0'));
+}
+
+function quote(value) {
+  if (amount(value) !== null) return String(value);
+  // Legacy carts sum JS numbers. Only remove floating-point residue, never
+  // turn a price outside the accepted precision into a different quote.
+  if (['number', 'string'].includes(typeof value) && /^\d{1,9}\.\d{5,24}$/.test(String(value))) {
+    const n = Number(value);
+    const precise = n.toFixed(4);
+    if (Math.abs(n - Number(precise)) <= Math.min(1e-8, 4 * Number.EPSILON * n)) return precise;
+  }
+  throw new OrderRejected(400, 'invalid_checkout_quote');
+}
+
+function verifyConfirmation(payload, subtotalQuote, shippingQuote) {
+  if (typeof payload?.publicId !== 'string' || !/^LH-ORD-\d{7,}$/.test(payload.publicId))
+    throw new Error('center_vision_order_id_missing');
+  if (
+    (payload.ok !== undefined && payload.ok !== true) ||
+    (payload.duplicate !== undefined && typeof payload.duplicate !== 'boolean') ||
+    (payload.currencyCode !== undefined && payload.currencyCode !== 'USD') ||
+    (payload.status !== undefined &&
+      !['CONFIRMED', 'PROCESSING', 'COMPLETED', 'CANCELLED'].includes(payload.status)) ||
+    (payload.paymentStatus !== undefined &&
+      !['UNPAID', 'PARTIALLY_PAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(
+        payload.paymentStatus,
+      )) ||
+    (payload.fulfillmentStatus !== undefined &&
+      !['UNFULFILLED', 'PARTIAL', 'FULFILLED', 'ON_HOLD', 'CANCELLED'].includes(
+        payload.fulfillmentStatus,
+      ))
+  )
+    throw new Error('order_state_unconfirmed');
+  // Preserve legacy ID-only acknowledgements. A detailed receipt must balance
+  // even if its original prices differ from a later cart during recovery.
+  const inactive =
+    payload.status === 'CANCELLED' ||
+    payload.fulfillmentStatus === 'CANCELLED' ||
+    payload.paymentStatus === 'REFUNDED';
+  if (
+    !inactive &&
+    !['subtotal', 'shippingTotal', 'total'].some((key) => Object.hasOwn(payload, key))
+  )
+    return;
+  const subtotal = amount(payload.subtotal);
+  const shipping = amount(payload.shippingTotal);
+  if (
+    subtotal === null ||
+    shipping === null ||
+    subtotal + shipping !== amount(payload.total) ||
+    (!payload.duplicate &&
+      ((subtotalQuote !== undefined && subtotal !== amount(subtotalQuote)) ||
+        shipping !== amount(shippingQuote)))
+  )
+    throw new Error('order_totals_unconfirmed');
+  // Only a complete, consistent recovery of a terminal order can retire its key.
+  // Never authorize another purchase on an ambiguous transport failure.
+  if (inactive) {
+    const recovered =
+      payload.duplicate === true &&
+      payload.status &&
+      payload.paymentStatus &&
+      payload.fulfillmentStatus &&
+      payload.currencyCode === 'USD';
+    throw new OrderRejected(409, recovered ? 'inactive_order' : 'order_rejected');
+  }
+}
 
 function parseObject(value) {
   if (value && typeof value === 'object' && !Array.isArray(value)) return value;
@@ -67,13 +143,13 @@ function normalizeLines(syncPayload) {
 
 async function syncCenterVision(syncPayload, input, customerToken, clientRetries) {
   const idempotencyKey = clean(syncPayload?.idempotencyKey);
-  const email = clean(syncPayload?.email).toLowerCase();
+  const email = inquiryEmail(syncPayload.email);
   const currencyCode = clean(
     syncPayload?.currency || input.canonicalCurrency || 'USD',
   ).toUpperCase();
   const fullName = clean(input.customerName || input.name || 'LHA customer');
   const phone = clean(input.customerPhone);
-  const shippingAddress = parseObject(syncPayload?.shipping) || {};
+  const shippingAddress = { ...parseObject(syncPayload.shipping) };
   const lines = normalizeLines(syncPayload);
   // COD sync is currently a physical-goods SKU endpoint. Never mislabel a
   // digital training subscription or event as a shippable paid order.
@@ -96,7 +172,27 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
   const deliveryCountry = clean(
     shippingAddress.country || shippingAddress.countryCode,
   ).toUpperCase();
-  if (deliveryCountry !== 'LY') throw new OrderRejected(400, 'unsupported_cod_country');
+  if (
+    deliveryCountry !== 'LY' ||
+    (shippingAddress.countryCode != null &&
+      clean(shippingAddress.countryCode).toUpperCase() !== 'LY') ||
+    [
+      'firstName',
+      'lastName',
+      'address',
+      'line1',
+      'city',
+      'postal',
+      'apartment',
+      'state',
+      'phone',
+      'locale',
+    ].some((key) => shippingAddress[key] != null && typeof shippingAddress[key] !== 'string')
+  )
+    throw new OrderRejected(400, 'unsupported_cod_country');
+  shippingAddress.country = deliveryCountry;
+  if (!fullName || (input.customerPhone != null && typeof input.customerPhone !== 'string'))
+    throw new OrderRejected(400, 'invalid_contact');
 
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -104,9 +200,17 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
     )
   )
     throw new OrderRejected(400, 'invalid_idempotency_key');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  if (!email || (input.customerEmail != null && inquiryEmail(input.customerEmail) !== email))
     throw new OrderRejected(400, 'invalid_customer_email');
-  if (!/^[A-Z]{3}$/.test(currencyCode)) throw new OrderRejected(400, 'invalid_currency');
+  if (
+    currencyCode !== 'USD' ||
+    (input.canonicalCurrency != null &&
+      clean(input.canonicalCurrency).toUpperCase() !== currencyCode)
+  )
+    throw new OrderRejected(400, 'invalid_currency');
+  const subtotalQuote =
+    input.canonicalSubtotal == null ? undefined : quote(input.canonicalSubtotal);
+  const shippingQuote = quote(input.canonicalShippingTotal ?? '0');
 
   // Bind the retry to the checkout owner even when another tab changes the cookie.
   // Older clients have no explicit scope and retain the original server checks.
@@ -146,11 +250,9 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
           locale: clean(shippingAddress.locale || input.language || 'en').toLowerCase(),
           currencyCode,
           idempotencyKey,
-          sourceOrderNumber: clean(input.orderNumber) || undefined,
-          shippingTotal: clean(input.canonicalShippingTotal || '0'),
-          ...(input.canonicalSubtotal != null
-            ? { expectedSubtotal: clean(input.canonicalSubtotal) }
-            : {}),
+          sourceOrderNumber: clean(input.orderNumber),
+          shippingTotal: shippingQuote,
+          expectedSubtotal: subtotalQuote,
           shippingAddress,
           lines,
         }),
@@ -162,10 +264,10 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
       if (response.status >= 400 && response.status < 500 && response.status !== 408) {
         throw new OrderRejected(response.status, 'center_vision_rejected_order');
       }
-      if (!response.ok) throw new Error(`center_vision_${response.status}`);
+      if (!response.ok || response.status === 202)
+        throw new Error(`center_vision_${response.status}`);
       const payload = text ? JSON.parse(text) : {};
-      if (typeof payload?.publicId !== 'string' || !/^LH-ORD-\d{7,}$/.test(payload.publicId))
-        throw new Error('center_vision_order_id_missing');
+      verifyConfirmation(payload, subtotalQuote, shippingQuote);
       return payload;
     } catch (error) {
       // A browser that owns recovery sends up to three requests with the same key.
@@ -204,16 +306,19 @@ export default async function handler(req, res) {
   }
   const input = req.body && typeof req.body === 'object' ? req.body : {};
   const syncPayload = parseObject(input.syncPayload);
-  if (!input.orderNumber || !input.message || !syncPayload) {
+  if (!clean(input.orderNumber) || !clean(input.message) || !syncPayload) {
     return res.status(400).json({ ok: false, error: 'missing_order_sync_payload' });
   }
 
+  const token = readCookie(req, SESSION);
+  if (readCookie(req, ACTION) && (token || syncPayload.accountScope !== 'guest'))
+    return res.status(409).json({ ok: false, error: 'order_rejected', retryable: false });
   const stage = 'center_vision';
   try {
     const centerVision = await syncCenterVision(
       syncPayload,
       input,
-      readCookie(req, SESSION),
+      token,
       headers['x-lha-order-retry'] === 'client',
     );
     const canonicalOrderNumber = centerVision.publicId;
@@ -235,6 +340,13 @@ export default async function handler(req, res) {
       return res.status(error.status).json({ ok: false, error: 'order_busy', retryable: false });
     }
     if (error instanceof OrderRejected) {
+      if (error.message === 'inactive_order')
+        return res.status(409).json({
+          ok: false,
+          error: 'inactive_order',
+          retryable: false,
+          retiredAttempt: clean(syncPayload.idempotencyKey),
+        });
       return res
         .status(error.status)
         .json({ ok: false, error: 'order_rejected', retryable: false });

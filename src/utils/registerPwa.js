@@ -1,10 +1,12 @@
 const listeners = new Set();
 let registration = null,
   deferredPrompt = null;
+let registering = false;
+let listening = false;
 export const onPwaEvent = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 const emit = (type, detail = {}) => listeners.forEach((fn) => fn({ type, ...detail }));
-export function registerPwa() {
-  if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
+
+function listenForInstall() {
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
@@ -14,30 +16,57 @@ export function registerPwa() {
     deferredPrompt = null;
     emit('installed');
   });
-  navigator.serviceWorker
-    .register('/sw.js', { scope: '/' })
-    .then((reg) => {
-      registration = reg;
-      if (reg.waiting) emit('update-ready', { registration: reg });
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing;
-        w?.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller)
-            emit('update-ready', { registration: reg });
-        });
-      });
-      navigator.serviceWorker.addEventListener('controllerchange', () =>
-        emit('controller-changed'),
-      );
-    })
-    .catch((e) => console.warn('PWA registration failed', e));
+  listening = true;
 }
+
+async function registerWorker() {
+  try {
+    // The serviceWorker property itself can throw if storage is restricted.
+    const workers = navigator.serviceWorker;
+    if (!workers?.register) return;
+    registering = true;
+    if (!listening) listenForInstall();
+    const reg = await workers.register('/sw.js', { scope: '/' });
+    registration = reg;
+    const observed = new WeakSet();
+    const watchInstalling = () => {
+      const worker = reg.installing;
+      if (!worker || observed.has(worker)) return;
+      observed.add(worker);
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && workers.controller)
+          emit('update-ready', { registration: reg });
+      });
+    };
+    reg.addEventListener('updatefound', watchInstalling);
+    // updatefound can fire before register() resolves.
+    watchInstalling();
+    workers.addEventListener('controllerchange', () => emit('controller-changed'));
+    if (reg.waiting) emit('update-ready', { registration: reg });
+  } catch (error) {
+    console.warn('PWA registration failed', error);
+  } finally {
+    registering = false;
+  }
+}
+
+export function registerPwa() {
+  if (import.meta.env.DEV || registering || registration) return;
+  void registerWorker();
+}
+
 export async function promptInstall() {
-  if (!deferredPrompt) return false;
-  await deferredPrompt.prompt();
-  const { outcome } = await deferredPrompt.userChoice;
+  const current = deferredPrompt;
+  if (!current) return false;
+  // One browser event grants a single prompt. A later event has its own lifetime.
   deferredPrompt = null;
-  return outcome === 'accepted';
+  try {
+    await current.prompt();
+    const { outcome } = await current.userChoice;
+    return outcome === 'accepted';
+  } catch {
+    return false;
+  }
 }
 export function applyPwaUpdate() {
   const w = registration?.waiting;

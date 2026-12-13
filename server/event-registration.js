@@ -44,8 +44,10 @@ export async function eventReceipt(base, result, email, signal) {
     !['CONFIRMED', 'PROCESSING'].includes(order.status) ||
     order.paymentStatus !== 'UNPAID' ||
     order.lines.length !== 1 ||
+    order.lines[0].sku != null ||
     Number(order.lines[0].quantity) !== 1 ||
     Number(order.shippingTotal) !== 0 ||
+    !validEventPrice(order.total) ||
     Number(order.total) <= 0 ||
     new Set(
       [order.total, order.subtotal, order.lines[0].unitPrice, order.lines[0].lineTotal].map(

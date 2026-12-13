@@ -219,3 +219,50 @@ test('the storefront and language selection stay usable when the browser denies 
   expect(await page.locator('html').getAttribute('lang')).toBe('en');
   expect(errors).toEqual([]);
 });
+
+test('only another explicit submission can replace a centrally cancelled purchase', async ({
+  page,
+}) => {
+  await page.addInitScript((item) => {
+    localStorage.setItem('lha-language', 'en');
+    localStorage.setItem('lha-cookie-consent', '{}');
+    localStorage.setItem('lha-checkout-country:guest', '"LY"');
+    localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
+  }, gear);
+  const keys = [];
+  await page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== '/api/order-notification')
+      return route.fulfill({
+        json: url.pathname === '/api/customer' ? { user: null } : { ok: true, usdToLydRate: 9 },
+      });
+    const id = JSON.parse(route.request().postDataJSON().syncPayload).idempotencyKey;
+    keys.push(id);
+    if (keys.length === 1)
+      return route.fulfill({
+        status: 409,
+        json: { ok: false, error: 'inactive_order', retryable: false, retiredAttempt: id },
+      });
+    return route.fulfill({
+      json: {
+        ok: true,
+        provider: 'center-vision',
+        centerVision: 'synced',
+        orderNumber: 'LH-ORD-0000002',
+        centerVisionOrderPublicId: 'LH-ORD-0000002',
+        duplicate: false,
+      },
+    });
+  });
+  const form = await guestForm(page);
+  await form.locator('[type=submit]').click();
+  await expect(form.getByRole('alert')).toContainText('could not be fully confirmed');
+  expect(keys).toHaveLength(1);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest')).length)).toBe(
+    1,
+  );
+  await form.locator('[type=submit]').click();
+  await expect(page.locator('.order-confirmed')).toContainText('LH-ORD-0000002');
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).not.toBe(keys[1]);
+});

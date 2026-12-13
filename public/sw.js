@@ -7,17 +7,41 @@ const CORE = ['/', '/offline', '/offline-fallback.html', '/favicon.svg', '/site.
 const PRIVATE=/\/api(?:\/|\?|$)|\/auth\b|\/account\b|\/checkout\b|\/order-tracking\b|\/(?:orders|cart|favorites|compare)\b/i;
 const PUBLIC_PAGE = /^\/(?:$|(?:about|faq|help|size-guide|offline|cookies|terms|privacy-policy|refund-policy|shipping-returns)\/?$|(?:products|shop|programs|events|online-training|coaches)(?:\/[\w-]+){0,2}\/?$)/i;
 
-function cacheable(response) {
-  return response.status === 200 && !response.redirected &&
+let publicEpoch = 0;
+let staticWrites = 0;
+// Leave room for the current bundle and the retained client generations.
+const MAX_STATIC_ASSETS = 480;
+
+function cacheable(response, path) {
+  // SPA rewrites can return HTML with status 200 for a missing lazy chunk.
+  // Neither these responses nor JSON errors may become permanent asset hits.
+  const documentAsAsset = /\.(?:js|css|png|jpe?g|webp|avif|svg|woff2?)$/i.test(path) &&
+    /^(?:text\/html|application\/(?:xhtml\+xml|(?:problem\+)?json))\b/i.test(response.headers.get('content-type') || '');
+  return !documentAsAsset && response.status === 200 && !response.redirected &&
     !/\b(?:no-store|private|no-cache)\b/i.test(response.headers.get('cache-control') || '') &&
     !response.headers.get('vary')?.split(',').some(value => ['*','authorization','cookie'].includes(value.trim().toLowerCase()));
 }
 
-async function store(name, request, response, maximum) {
-  if (!cacheable(response)) return;
+async function trimStatic(cache) {
+  const assets = (await cache.keys()).filter(key => !CORE.includes(new URL(key.url).pathname));
+  const excess = assets.length - MAX_STATIC_ASSETS;
+  if (excess > 0) await Promise.all(assets.slice(0, excess).map(key => cache.delete(key)));
+}
+
+async function store(name, request, response, maximum, epoch) {
+  if (epoch !== publicEpoch || response.status >= 500) return;
   try {
     const cache = await caches.open(name);
+    if (epoch !== publicEpoch) return;
+    if (!cacheable(response, new URL(request.url).pathname)) {
+      // A withdrawn page or a newly private response supersedes the old copy.
+      if (response.ok || response.redirected || [401,403,404,410].includes(response.status))
+        await cache.delete(request);
+      return;
+    }
     await cache.put(request,response);
+    // Amortize key enumeration across a burst of new, hashed chunks.
+    if (name === STATIC && ++staticWrites % 32 === 0) await trimStatic(cache);
     if (maximum) {
       const keys = await cache.keys();
       await Promise.all(keys.slice(0,Math.max(0,keys.length-maximum)).map(key=>cache.delete(key)));
@@ -27,9 +51,12 @@ async function store(name, request, response, maximum) {
 
 async function match(name, request) {
   try {
-    const hit = await (await caches.open(name)).match(request);
+    const cache = await caches.open(name);
+    const hit = await cache.match(request);
     // Older workers populated the install cache without checking response policy.
-    return hit && cacheable(hit) ? hit : undefined;
+    if (!hit) return undefined;
+    if (cacheable(hit, new URL(request.url ?? request, location.origin).pathname)) return hit;
+    await cache.delete(request);
   }
   catch { return undefined; }
 }
@@ -43,17 +70,22 @@ async function installPublicCore() {
   }));
   // Keep the previous worker if the fallback cannot be safely served offline.
   const fallback = assets.find(asset => asset.path === '/offline-fallback.html');
-  if (!cacheable(fallback.response)) throw new Error('Offline fallback is not public');
-  await Promise.all(assets.filter(asset => cacheable(asset.response))
+  if (!cacheable(fallback.response, fallback.path)) throw new Error('Offline fallback is not public');
+  await Promise.all(assets.filter(asset => asset !== fallback && cacheable(asset.response, asset.path))
     .map(({ path, response }) => cache.put(path, response)));
+  // Preserve the last working fallback if any other write failed (e.g. quota).
+  await cache.put(fallback.path, fallback.response);
 }
 
 self.addEventListener('install', event => event.waitUntil(installPublicCore()));
 self.addEventListener('activate', event => event.waitUntil((async()=>{
-  for (const name of await caches.keys()) {
-    if (/^lha-v\d+[-\w]*-(?:static|media|pages)$/.test(name) && ![STATIC,MEDIA,PAGES].includes(name))
-      await caches.delete(name);
-  }
+  try {
+    for (const name of await caches.keys()) {
+      if (/^lha-v\d+[-\w]*-(?:static|media|pages)$/.test(name) && ![STATIC,MEDIA,PAGES].includes(name))
+        await caches.delete(name);
+    }
+    await trimStatic(await caches.open(STATIC));
+  } catch { /* Cleanup failures must not prevent activation. */ }
   await self.clients.claim();
 })()));
 
@@ -75,13 +107,14 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (r.headers.has('range')) return;
+  const epoch = publicEpoch;
   if (r.mode === 'navigate' && PUBLIC_PAGE.test(u.pathname)) {
     event.respondWith((async()=>{
       const ctrl = new AbortController();
       const timer = setTimeout(()=>ctrl.abort(),4500);
       try {
         const response = await fetch(r,{signal:ctrl.signal, ...(u.search ? {cache:'no-store'} : {})});
-        if (!u.search) event.waitUntil(store(PAGES,r,response.clone(),24));
+        if (!u.search) event.waitUntil(store(PAGES,r,response.clone(),24,epoch));
         return response;
       } catch {
         return (!u.search && await match(PAGES,r)) || await match(STATIC,'/offline-fallback.html') || Response.error();
@@ -96,15 +129,20 @@ self.addEventListener('fetch', event => {
   event.respondWith((async()=>{
     const hit = await match(name,r);
     if (hit && !media) return hit;
-    const refresh = fetch(r).then(async response=>{
-      await store(name,r,response.clone(),media ? 160 : 0);
-      return response;
-    });
-    event.waitUntil(refresh.then(()=>{},()=>{}));
+    const refresh = fetch(r);
+    // Clone before returning the stream. Persisting it must not delay a lazy
+    // script or stylesheet, even when storage or cleanup is slow.
+    event.waitUntil(refresh.then(
+      response => store(name,r,response.clone(),media ? 160 : 0,epoch),
+      () => {},
+    ));
     return hit || await refresh;
   })());
 });
 self.addEventListener('message', event => {
-  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
-  if (event.data?.type === 'CLEAR_SAFE_CACHES') event.waitUntil(Promise.all([caches.delete(MEDIA),caches.delete(PAGES)]));
+  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
+  if (event.data?.type === 'CLEAR_SAFE_CACHES') {
+    publicEpoch++;
+    event.waitUntil(Promise.all([caches.delete(MEDIA),caches.delete(PAGES)]));
+  }
 });

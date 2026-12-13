@@ -55,8 +55,19 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         if (old?.base) next = reconcileCustomerEdits(old.base, old.payload, next);
         else if (old && !remote.version) next = { ...next, ...old.payload };
         if (guest.length) next.cart = mergeCartSnapshots(guest, next.cart);
-        for (const edit of batch.edits)
+        for (const edit of batch.edits) {
+          // The edit journal stores paired, partial lists. A damaged or
+          // missing list must not be interpreted as an intentional deletion.
+          if (
+            !validState({ ...edit.base, version: 0 }) ||
+            !validState({ ...edit.payload, version: 0 }) ||
+            customerLists.some(
+              (field) => Object.hasOwn(edit.base, field) !== Object.hasOwn(edit.payload, field),
+            )
+          )
+            throw new Error('Invalid customer state');
           next = reconcileCustomerEdits(edit.base, edit.payload, next);
+        }
         if (Array.isArray(next.cart)) next.cart = normalizeEventLines(next.cart);
         if (!validState({ ...next, version: remote.version }))
           throw new Error('Invalid customer state');

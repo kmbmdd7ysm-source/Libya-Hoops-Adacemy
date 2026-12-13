@@ -55,13 +55,14 @@ export function presentOrderStatus(kind, value, lang = 'en') {
   const normalized = String(value || '')
     .trim()
     .toLowerCase();
-  const item = STATUS_MAP[kind]?.[normalized];
+  const group = Object.hasOwn(STATUS_MAP, kind) && STATUS_MAP[kind];
+  const item = group && Object.hasOwn(group, normalized) && group[normalized];
   if (item)
     return {
       value: normalized,
-      label: item[lang] || item.en,
+      label: lang === 'ar' ? item.ar : item.en,
       category: item.category,
-      accessibleLabel: item[lang] || item.en,
+      accessibleLabel: lang === 'ar' ? item.ar : item.en,
       known: true,
     };
   return {
