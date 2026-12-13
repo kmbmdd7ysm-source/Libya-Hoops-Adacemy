@@ -1,5 +1,5 @@
 // An open tab can request a lazy chunk for the first time after a deployment.
-// Keep one preceding client generation under its own immutable names. The
+// Keep two preceding client generations under their immutable names. The
 // active HTML, worker, server code and media always come from today's build.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ export async function retainClient(destination = resolve('dist')) {
   const history = git(
     'rev-list',
     '--first-parent',
-    '--max-count=2',
+    '--max-count=3',
     'HEAD',
     '--',
     'src',
@@ -36,7 +36,14 @@ export async function retainClient(destination = resolve('dist')) {
     .toString()
     .trim()
     .split('\n');
-  const previous = history[1];
+  let count = 0;
+  for (const previous of history.slice(1)) {
+    count += await retainRevision(git, previous, destination);
+  }
+  return count;
+}
+
+async function retainRevision(git, previous, destination) {
   if (
     !previous ||
     /^(?!100(?:644|755) blob )/m.test(
