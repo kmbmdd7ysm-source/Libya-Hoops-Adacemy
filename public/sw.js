@@ -26,11 +26,29 @@ async function store(name, request, response, maximum) {
 }
 
 async function match(name, request) {
-  try { return await (await caches.open(name)).match(request); }
+  try {
+    const hit = await (await caches.open(name)).match(request);
+    // Older workers populated the install cache without checking response policy.
+    return hit && cacheable(hit) ? hit : undefined;
+  }
   catch { return undefined; }
 }
 
-self.addEventListener('install', event => event.waitUntil(caches.open(STATIC).then(cache=>cache.addAll(CORE))));
+async function installPublicCore() {
+  const cache = await caches.open(STATIC);
+  const assets = await Promise.all(CORE.map(async path => {
+    const response = await fetch(path, { credentials: 'omit', cache: 'no-store', redirect: 'error' });
+    if (!response.ok) throw new Error('Offline asset unavailable');
+    return { path, response };
+  }));
+  // Keep the previous worker if the fallback cannot be safely served offline.
+  const fallback = assets.find(asset => asset.path === '/offline-fallback.html');
+  if (!cacheable(fallback.response)) throw new Error('Offline fallback is not public');
+  await Promise.all(assets.filter(asset => cacheable(asset.response))
+    .map(({ path, response }) => cache.put(path, response)));
+}
+
+self.addEventListener('install', event => event.waitUntil(installPublicCore()));
 self.addEventListener('activate', event => event.waitUntil((async()=>{
   for (const name of await caches.keys()) {
     if (/^lha-v\d+[-\w]*-(?:static|media|pages)$/.test(name) && ![STATIC,MEDIA,PAGES].includes(name))
