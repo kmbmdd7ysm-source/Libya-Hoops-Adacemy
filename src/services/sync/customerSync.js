@@ -6,11 +6,26 @@ import {
   acknowledgeCustomerEdits,
 } from './customerEdits';
 import { normalizeEventLines } from '../../utils/eventRegistration';
+import { validCartLine } from '../../utils/cartLines';
 import { mergeCartSnapshots } from './protocol';
 import { pendingGuestCart, finishGuestCart } from '../checkoutSession';
 
 const differs = (a, b) =>
   customerLists.some((field) => !sameCustomerList(field, a[field], b[field]));
+
+function validReference(item) {
+  const id = typeof item === 'string' ? item : item?.id;
+  return typeof id === 'string' && id.trim().length > 0;
+}
+
+function validState(state) {
+  if (!Number.isSafeInteger(state?.version) || state.version < 0) return false;
+  return customerLists.every((field) => {
+    const list = state[field];
+    if (state.version === 0 && list === undefined) return true;
+    return Array.isArray(list) && list.every(field === 'cart' ? validCartLine : validReference);
+  });
+}
 
 // A coordinator belongs to one mounted account. The server's revision is the
 // authority even when another tab or device writes during a slow request.
@@ -20,20 +35,18 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
   let view = initial;
   let importingLocal = true;
   let active;
+  let refreshQueued = false;
 
   async function drain() {
     status('syncing');
     try {
       let conflicts = 0;
       while (!signal.aborted) {
+        refreshQueued = false;
         const batch = pendingCustomerEdits(uid);
         const remote = await fetchCloudState(uid, signal);
         if (signal.aborted) return;
-        if (
-          !Number.isSafeInteger(remote?.version) ||
-          remote.version < 0 ||
-          (remote.version > 0 && customerLists.some((field) => !Array.isArray(remote[field])))
-        ) {
+        if (!validState(remote)) {
           throw new Error('Invalid customer state');
         }
         const guest = pendingGuestCart(uid);
@@ -45,6 +58,8 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         for (const edit of batch.edits)
           next = reconcileCustomerEdits(edit.base, edit.payload, next);
         if (Array.isArray(next.cart)) next.cart = normalizeEventLines(next.cart);
+        if (!validState({ ...next, version: remote.version }))
+          throw new Error('Invalid customer state');
         const changed = differs(remote, next);
         if (changed) {
           try {
@@ -70,6 +85,8 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
           }
           continue;
         }
+        // Another tab can commit a revision while the previous read is pending.
+        if (refreshQueued) continue;
         if (differs(view, next)) {
           view = next;
           apply(next);
@@ -98,7 +115,9 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         status('offline');
         return Promise.resolve();
       }
-      if (!active) {
+      if (active) {
+        refreshQueued = true;
+      } else {
         const work = navigator.locks?.request
           ? navigator.locks.request('lha-customer-sync:' + uid, { signal }, drain)
           : drain();

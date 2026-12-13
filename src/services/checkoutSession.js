@@ -3,6 +3,7 @@ import { readScoped, writeScoped } from './sync/storage';
 import { rememberGuestTransfer } from './sync/customerEdits';
 import { STORAGE_KEYS } from '../config';
 import { canonicalVariantSku } from '../utils/variantSku';
+import { readCartLines } from '../utils/cartLines';
 
 const duration = 30 * 60 * 1000;
 function read(key) {
@@ -58,7 +59,7 @@ export function prepareCheckoutSignIn() {
 }
 export function pendingGuestCart(userId) {
   const entry = read('lha-cart-handoff:' + userId);
-  return entry?.expires > Date.now() && Array.isArray(entry.cart) ? entry.cart : [];
+  return entry?.expires > Date.now() ? readCartLines(entry.cart) : [];
 }
 export function finishGuestCart(userId) {
   write('lha-cart-handoff:' + userId, null);
@@ -66,10 +67,9 @@ export function finishGuestCart(userId) {
 
 export function readCheckoutCart(userId) {
   const saved = readScoped(STORAGE_KEYS.cart, userId, []);
-  const existing = Array.isArray(saved) ? saved : [];
+  const existing = readCartLines(saved);
   if (!userId || !(read(handoff) > Date.now())) return existing;
-  const guest = readScoped(STORAGE_KEYS.cart, null, []);
-  if (!Array.isArray(guest)) return existing;
+  const guest = readCartLines(readScoped(STORAGE_KEYS.cart, null, []));
   const merged = mergeCartSnapshots(guest, existing);
   if (
     writeScoped(STORAGE_KEYS.cart, userId, merged) &&

@@ -7,7 +7,8 @@ let request;
 const listeners = new Set();
 
 async function refresh() {
-  if (request || document.visibilityState === 'hidden') return;
+  if (document.visibilityState === 'hidden') return;
+  request?.abort();
   const controller = new AbortController();
   request = controller;
   const timer = setTimeout(() => controller.abort(), 15000);

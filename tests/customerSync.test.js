@@ -250,3 +250,71 @@ it('does not acknowledge a previous owner after the central write resolves or re
     expect(client.status).not.toHaveBeenCalledWith('synced');
   }
 });
+
+it('refreshes after an account change notification arrives during an older read', async () => {
+  const client = mount();
+  const gate = deferred();
+  fetchCloudState.mockReturnValueOnce(gate.promise);
+  const pending = client.sync();
+  central = snapshot({ version: 2, wishlist: ['other-tab'] });
+  expect(client.sync()).toBe(pending);
+  gate.resolve(snapshot({ version: 1 }));
+  await pending;
+  expect(fetchCloudState).toHaveBeenCalledTimes(2);
+  expect(client.apply).toHaveBeenLastCalledWith(central);
+  expect(upsertCloudState).not.toHaveBeenCalled();
+});
+
+it.each([
+  { cart: [null] },
+  { cart: [{ ...line(), quantity: 0 }] },
+  { cart: [{ ...line(), image: {} }] },
+  { wishlist: [null] },
+  { recentlyViewed: [{ id: {} }] },
+  { compare: [42] },
+])('keeps pending edits until a complete account snapshot arrives (%j)', async (invalid) => {
+  const client = mount();
+  client.stage(snapshot({ wishlist: ['local'] }));
+  fetchCloudState.mockResolvedValueOnce({ ...central, ...invalid });
+  await expect(client.sync()).rejects.toThrow('Invalid customer state');
+  expect(upsertCloudState).not.toHaveBeenCalled();
+  expect(client.apply).not.toHaveBeenCalled();
+  expect(pendingCustomerEdits('one').edits).toHaveLength(1);
+  await client.sync();
+  expect(central.wishlist).toEqual(['local']);
+});
+
+it('keeps a malformed queued snapshot from overwriting the first central revision', async () => {
+  central = { version: 0 };
+  enqueueMutation('one', { id: 'interrupted', type: 'state', payload: { cart: [null] } });
+  const client = mount();
+  await expect(client.sync()).rejects.toThrow('Invalid customer state');
+  expect(upsertCloudState).not.toHaveBeenCalled();
+  expect(queueRead('one').map((entry) => entry.id)).toEqual(['interrupted']);
+});
+
+it('imports local state once when the new account only returns its version', async () => {
+  central = { version: 0 };
+  const client = mount(snapshot({ wishlist: ['tee'] }));
+  await client.sync();
+  await client.sync();
+  expect(central.wishlist).toEqual(['tee']);
+  expect(upsertCloudState).toHaveBeenCalledTimes(1);
+});
+
+it('rejects a bad revision and accepts a later valid snapshot under a browser lock', async () => {
+  const request = vi.fn((_key, _options, run) => run());
+  const previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+  try {
+    const client = mount();
+    fetchCloudState.mockResolvedValueOnce({ version: -1 });
+    await expect(client.sync()).rejects.toThrow('Invalid customer state');
+    await client.sync();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(client.status).toHaveBeenLastCalledWith('synced');
+  } finally {
+    if (previous) Object.defineProperty(navigator, 'locks', previous);
+    else delete navigator.locks;
+  }
+});
