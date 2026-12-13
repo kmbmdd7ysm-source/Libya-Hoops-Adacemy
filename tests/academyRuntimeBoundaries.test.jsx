@@ -169,3 +169,18 @@ it('stops an order if the customer session changes between checkout and retry', 
   expect((await submit('customer-one', true)).body.orderNumber).toBe('LH-ORD-0000002');
   expect(fetch.mock.calls[2][1].headers.authorization).toBe('Bearer ' + token);
 });
+
+it('does not overwrite a newer language preference on mount and saves explicit changes immediately', () => {
+  const write = vi.spyOn(Storage.prototype, 'setItem');
+  render(
+    <LanguageProvider>
+      <Current />
+    </LanguageProvider>,
+  );
+  expect(write.mock.calls.filter(([k]) => k === 'lha-language')).toHaveLength(0);
+  act(() => {
+    language.setLang('ar');
+    expect(localStorage.getItem('lha-language')).toBe('ar');
+  });
+  expect(document.documentElement.dir).toBe('rtl');
+});

@@ -1,15 +1,8 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
-import { LanguageProvider } from './context/LanguageContext';
-import { CookieProvider } from './context/CookieContext';
-import { CartProvider } from './context/CartContext';
-import { CompareProvider } from './context/CompareContext';
-import { AuthProvider } from './context/AuthContext';
-import { UserDataProvider } from './context/UserDataContext';
-import { CommerceProvider } from './context/CommerceContext';
-import App from './App';
+import Academy from './Academy';
 import { registerPwa } from './utils/registerPwa';
 import './styles/global.css';
 import './styles/premium.css';
@@ -27,29 +20,35 @@ import './styles/selected-storefront.css';
 import './styles/shared-tools.css';
 import './styles/academy-training.css';
 
-createRoot(document.getElementById('root')).render(
+const application = (
   <StrictMode>
     <HelmetProvider>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <LanguageProvider>
-          <CookieProvider>
-            <AuthProvider>
-              <CommerceProvider>
-                <CompareProvider>
-                  <CartProvider>
-                    <UserDataProvider>
-                      <App />
-                    </UserDataProvider>
-                  </CartProvider>
-                </CompareProvider>
-              </CommerceProvider>
-            </AuthProvider>
-          </CookieProvider>
-        </LanguageProvider>
+        <Academy />
       </BrowserRouter>
     </HelmetProvider>
-  </StrictMode>,
+  </StrictMode>
 );
+
+const root = document.getElementById('root');
+const sheet = document.getElementById('home-sheet');
+// Ordinary navigation, saved state and a missing home initializer all use
+// the regular client render. Never hydrate leftover or unrelated markup.
+if (root.hasAttribute('data-home-start')) {
+  root.removeAttribute('data-home-start');
+  hydrateRoot(root, application);
+} else {
+  if (sheet) {
+    sheet.media = 'all';
+    document.getElementById('home-first-visit')?.remove();
+    if (sheet.sheet) document.getElementById('home-first')?.remove();
+    else
+      sheet.addEventListener('load', () => document.getElementById('home-first')?.remove(), {
+        once: true,
+      });
+  }
+  createRoot(root).render(application);
+}
 
 if (typeof window !== 'undefined') {
   let backgroundStarted = false;

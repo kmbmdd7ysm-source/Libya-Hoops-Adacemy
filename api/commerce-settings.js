@@ -1,3 +1,4 @@
+import { sharePublicRead } from '../server/public-read.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -43,6 +44,51 @@ function publicTrainingOffers(data) {
   });
 }
 
+const readOffers = sharePublicRead(async () => {
+  const response = await fetch(CENTER_VISION_API + '/v1/public/lha/training-offers', {
+    redirect: 'error',
+    cache: 'no-store',
+    headers: { accept: 'application/json' },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!response.ok) throw Error('training_catalog_unavailable');
+  return publicTrainingOffers(await response.json());
+});
+const readSettings = sharePublicRead(async () => {
+  const upstream = await fetch(`${CENTER_VISION_API}/v1/public/store/lha/commerce-settings`, {
+    headers: { Accept: 'application/json' },
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!upstream.ok) throw new Error('settings_unavailable');
+  const settings = await upstream.json();
+  if (
+    settings?.currency !== 'USD' ||
+    settings.shippingCountry !== 'LY' ||
+    typeof settings.usdToLydRate !== 'number' ||
+    !Number.isFinite(settings.usdToLydRate) ||
+    settings.usdToLydRate <= 0 ||
+    settings.shippingLyd !== 20 ||
+    settings.freeShippingThresholdUsd !== 70
+  )
+    throw new Error('settings_invalid');
+
+  const codes = Array.isArray(settings.paymentMethods) ? settings.paymentMethods : [];
+  return {
+    usdToLydRate: settings.usdToLydRate,
+    methods: [
+      ...new Set(
+        codes.filter((code) =>
+          ['cash_on_delivery', 'libyan_card', 'international_card', 'digital_wallet'].includes(
+            code,
+          ),
+        ),
+      ),
+    ],
+  };
+});
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET') {
@@ -51,41 +97,12 @@ export default async function handler(req, res) {
   }
   try {
     if (req.query?.view === 'training-offers') {
-      const response = await fetch(CENTER_VISION_API + '/v1/public/lha/training-offers', {
-        redirect: 'error',
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(7000),
-      });
-      if (!response.ok) throw Error('training_catalog_unavailable');
-      const offers = publicTrainingOffers(await response.json());
+      const offers = await readOffers();
       return res.status(200).json({ offers });
     }
-    const upstream = await fetch(`${CENTER_VISION_API}/v1/public/store/lha/commerce-settings`, {
-      headers: { Accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!upstream.ok) throw new Error('settings_unavailable');
-    const settings = await upstream.json();
-    if (
-      settings?.currency !== 'USD' ||
-      settings.shippingCountry !== 'LY' ||
-      typeof settings.usdToLydRate !== 'number' ||
-      !Number.isFinite(settings.usdToLydRate) ||
-      settings.usdToLydRate <= 0 ||
-      settings.shippingLyd !== 20 ||
-      settings.freeShippingThresholdUsd !== 70
-    )
-      throw new Error('settings_invalid');
+    const settings = await readSettings();
     if (req.query?.view === 'payment-methods') {
-      const methods = Array.isArray(settings.paymentMethods) ? settings.paymentMethods : [];
-      return res.status(200).json({
-        methods: methods.filter((code) =>
-          ['cash_on_delivery', 'libyan_card', 'international_card', 'digital_wallet'].includes(
-            code,
-          ),
-        ),
-      });
+      return res.status(200).json({ methods: settings.methods });
     }
     return res.status(200).json({ ok: true, usdToLydRate: settings.usdToLydRate });
   } catch {
