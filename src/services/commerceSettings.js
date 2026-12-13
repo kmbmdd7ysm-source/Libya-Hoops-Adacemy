@@ -1,15 +1,22 @@
 export function validateUsdToLydRate(value) {
+  if (
+    typeof value !== 'number' &&
+    !(typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()))
+  ) {
+    throw new Error('invalid_exchange_rate');
+  }
   const rate = Number(value);
   if (!Number.isFinite(rate) || rate <= 0) throw new Error('invalid_exchange_rate');
   return rate;
 }
 
-export async function fetchUsdToLydRate() {
+export async function fetchUsdToLydRate(signal = undefined) {
   const response = await fetch('/api/commerce-settings', {
     credentials: 'same-origin',
     cache: 'no-store',
     headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(8000),
+    signal: signal ?? AbortSignal.timeout(8000),
+    redirect: 'error',
   });
   if (!response.ok) throw new Error('commerce_settings_unavailable');
   const data = await response.json();

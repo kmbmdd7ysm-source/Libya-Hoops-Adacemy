@@ -68,7 +68,7 @@ export default function CinematicHero() {
             alt=""
             width="1940"
             height="1024"
-            fetchPriority="high"
+            fetchpriority="high"
             decoding="async"
           />
         </picture>

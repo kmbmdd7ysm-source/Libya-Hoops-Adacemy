@@ -6,7 +6,12 @@ const MAX_BACKOFF_MS = 30 * 1000;
 
 export const queueKey = (userId) => `${PREFIX}:${userId || 'guest'}`;
 
-export const queueRead = (userId) => safeRead(queueKey(userId), []);
+export function queueRead(userId) {
+  const saved = safeRead(queueKey(userId), []);
+  return Array.isArray(saved)
+    ? saved.filter((item) => typeof item?.id === 'string' && item.id.trim().length > 0)
+    : [];
+}
 
 export function queueClear(userId) {
   return safeRemove(queueKey(userId));

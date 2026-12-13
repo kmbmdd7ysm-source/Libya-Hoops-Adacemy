@@ -18,7 +18,7 @@ export default function PageHero({ title, description, image, position, children
           width="1312"
           height="816"
           loading="eager"
-          fetchPriority="high"
+          fetchpriority="high"
           decoding="async"
           style={{ objectPosition: position }}
         />

@@ -49,10 +49,9 @@ export function rememberGuestTransfer(uid, existing, guest) {
 }
 
 export function pendingCustomerEdits(uid) {
-  const oldQueue = queueRead(uid);
-  const legacy = Array.isArray(oldQueue)
-    ? oldQueue.filter((row) => row?.type === 'state' && row.userId === uid && row.payload)
-    : [];
+  const legacy = queueRead(uid).filter(
+    (row) => row.type === 'state' && row.userId === uid && row.payload,
+  );
   const entries = new Map();
   const start = prefix(uid);
   try {

@@ -25,7 +25,7 @@ export default function Logo({
       height={intrinsic.height}
       style={style}
       loading={priority ? 'eager' : 'lazy'}
-      fetchPriority={priority ? 'high' : undefined}
+      fetchpriority={priority ? 'high' : undefined}
       decoding="async"
       {...rest}
     />

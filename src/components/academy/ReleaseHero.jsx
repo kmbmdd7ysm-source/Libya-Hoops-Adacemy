@@ -28,7 +28,7 @@ export default function ReleaseHero({
           width="1312"
           height="816"
           alt=""
-          fetchPriority="high"
+          fetchpriority="high"
           loading="eager"
           decoding="async"
           onLoad={(event) => {

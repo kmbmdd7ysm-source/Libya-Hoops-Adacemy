@@ -98,11 +98,11 @@ export function AuthProvider({ children }) {
     };
   }, [confirmSession, refresh]);
   useEffect(() => {
-    if (loading || sessionConfirmed) return;
+    if (loading || (sessionConfirmed && !user)) return;
     const retry = () => refresh().catch(() => {});
     window.addEventListener('online', retry);
     return () => window.removeEventListener('online', retry);
-  }, [loading, sessionConfirmed, refresh]);
+  }, [loading, sessionConfirmed, refresh, user]);
   const api = useMemo(() => {
     const perform = async (action, body, expectedUser) => {
       try {
