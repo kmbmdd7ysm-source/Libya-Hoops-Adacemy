@@ -2,6 +2,8 @@ import { build } from 'vite';
 import { visualizer } from 'rollup-plugin-visualizer';
 await build({
   build: {
+    // Inspect the bundle in memory. Preserve the prerendered deployment in dist.
+    write: false,
     rollupOptions: {
       plugins: [
         visualizer({
