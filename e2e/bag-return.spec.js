@@ -240,3 +240,35 @@ test('two guest tabs receive the stored lists even without channel notifications
   });
   await expect(recent.locator(`a[href^="${nextProduct}"]`).first()).toBeVisible();
 });
+
+for (const lang of ['en', 'ar']) {
+  test(
+    'bag recovers valid items and tracks storage removal across tabs in ' + lang,
+    async ({ page, context, baseURL }) => {
+      await setup(page, baseURL, lang);
+      const second = await context.newPage();
+      try {
+        await second.goto('/cart');
+        await second.evaluate(
+          (line) =>
+            localStorage.setItem(
+              'lha-cart:guest',
+              JSON.stringify([null, { ...line, quantity: '1' }]),
+            ),
+          item,
+        );
+        await page.goto('/cart');
+        const rows = page.locator('.cart-list .cart-line');
+        await expect(rows).toHaveCount(1);
+        await expect(rows.locator('.cart-line-name')).toHaveText(item.name[lang]);
+        await rows.locator('.qty-selector button').last().click();
+        await expect(rows.locator('.qty-selector span')).toHaveText('2');
+        await second.evaluate(() => localStorage.removeItem('lha-cart:guest'));
+        await expect(rows).toHaveCount(0);
+        await expect(page.locator('main .empty-state')).toBeVisible();
+      } finally {
+        await second.close();
+      }
+    },
+  );
+}

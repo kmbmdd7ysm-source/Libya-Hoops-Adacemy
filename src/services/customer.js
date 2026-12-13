@@ -20,12 +20,15 @@ export async function customerRequest(action, options = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
-    const result = await response.json();
-    if (!response.ok)
-      throw Object.assign(new Error(result.error || 'Account service unavailable'), {
+    if (!response.ok) {
+      // A proxy can return an empty or HTML error page. Account views still
+      // need the HTTP status to discard stale private data on session changes.
+      const result = await response.json().catch(() => null);
+      throw Object.assign(new Error(result?.error || 'Account service unavailable'), {
         status: response.status,
       });
-    return result;
+    }
+    return await response.json();
   } finally {
     clearTimeout(deadline);
     signal?.removeEventListener('abort', abort);

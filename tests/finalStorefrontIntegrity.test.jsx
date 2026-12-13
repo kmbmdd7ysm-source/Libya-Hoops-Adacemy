@@ -207,3 +207,29 @@ it('keeps stock at zero when the initial central inventory is rejected and recov
   expect(result.current).toEqual({ A: 2 });
   unmount();
 });
+
+it('refreshes inventory immediately on reconnect even during a stalled read', async () => {
+  let resolveOld;
+  const old = new Promise((resolve) => {
+    resolveOld = resolve;
+  });
+  const stock = (available) =>
+    Response.json({ authority: 'center-vision', variants: [{ sku: 'shirt', available }] });
+  const transport = vi.fn().mockReturnValueOnce(old).mockResolvedValueOnce(stock(0));
+  vi.stubGlobal('fetch', transport);
+  const { result, unmount } = renderHook(() => useCatalogInventory(true));
+  try {
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(transport.mock.calls[0][1].signal.aborted).toBe(true);
+    expect(result.current).toEqual({ shirt: 0 });
+    await act(async () => {
+      resolveOld(stock(5));
+    });
+    expect(result.current).toEqual({ shirt: 0 });
+  } finally {
+    unmount();
+  }
+});

@@ -14,12 +14,17 @@ import { useAuth } from './AuthContext';
 import { readScoped, writeScoped, scopeKey, createChannel } from '../services/sync/storage';
 import { cartRequiresPhysicalShipping } from '../utils/fulfillment';
 import { readCheckoutCart } from '../services/checkoutSession';
+import { readCartLines } from '../utils/cartLines';
 import { normalizeEventLines, isEventRegistrationId } from '../utils/eventRegistration';
 const CartContext = createContext(null);
+const quantityLimit = (line) => Math.min(line.maxStock ?? 99, 99);
 function reducer(state, action) {
   switch (action.type) {
     case 'ADD': {
-      const item = action.item;
+      const item =
+        action.item.type === 'product' && action.item.maxStock > 99
+          ? { ...action.item, maxStock: 99 }
+          : action.item;
       if (item.type === 'event' && isEventRegistrationId(item.registrationId)) {
         return normalizeEventLines([...state, { ...item, updatedAt: new Date().toISOString() }]);
       }
@@ -41,9 +46,10 @@ function reducer(state, action) {
             ? i
             : {
                 ...i,
+                ...item,
                 quantity:
-                  i.type === 'product'
-                    ? Math.min(i.quantity + item.quantity, i.maxStock ?? Infinity)
+                  item.type === 'product'
+                    ? Math.min(i.quantity + item.quantity, quantityLimit(item))
                     : 1,
                 updatedAt: new Date().toISOString(),
               },
@@ -52,8 +58,7 @@ function reducer(state, action) {
         ...state,
         {
           ...item,
-          quantity:
-            item.type === 'product' ? Math.min(item.quantity, item.maxStock ?? Infinity) : 1,
+          quantity: item.type === 'product' ? Math.min(item.quantity, quantityLimit(item)) : 1,
           updatedAt: new Date().toISOString(),
         },
       ];
@@ -64,7 +69,7 @@ function reducer(state, action) {
           ? i
           : {
               ...i,
-              quantity: Math.max(1, Math.min(action.quantity, i.maxStock ?? Infinity)),
+              quantity: Math.max(1, Math.min(action.quantity, quantityLimit(i))),
               updatedAt: new Date().toISOString(),
             },
       );
@@ -112,10 +117,11 @@ export function CartProvider({ children }) {
     function refresh(fallback = current.current) {
       if (activeScope.current || unsaved.current) return;
       const next = readScoped(STORAGE_KEYS.cart, null, fallback);
-      if (Array.isArray(next)) show(next);
+      show(readCartLines(next));
     }
     function onStorage(event) {
-      if (event.key === scopeKey(STORAGE_KEYS.cart, null)) refresh();
+      if (event.storageArea && event.storageArea !== globalThis.localStorage) return;
+      if (event.key === null || event.key === scopeKey(STORAGE_KEYS.cart, null)) refresh([]);
     }
     function onVisible() {
       if (document.visibilityState === 'visible') refresh();
@@ -143,7 +149,7 @@ export function CartProvider({ children }) {
           !owner && !unsaved.current
             ? readScoped(STORAGE_KEYS.cart, null, current.current)
             : current.current;
-        const previous = Array.isArray(stored) ? stored : current.current;
+        const previous = stored === current.current ? current.current : readCartLines(stored);
         const next = normalizeEventLines(reducer(previous, action));
         unsaved.current = !writeScoped(STORAGE_KEYS.cart, owner, next);
         show(next);
