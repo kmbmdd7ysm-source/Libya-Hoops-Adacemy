@@ -4,10 +4,17 @@ import { publishedEvents } from '../src/data/events.js';
 import { eventPublicId } from '../src/utils/eventRegistration.js';
 
 const programIds = new Map([
-  ...enabledPrograms().map((p) => [p.slug, 'LHA-PROGRAM-' + p.id.toUpperCase()]),
+  ...enabledPrograms().map(
+    /** @returns {[string, string]} */ (p) => [p.slug, 'LHA-PROGRAM-' + p.id.toUpperCase()],
+  ),
   ...onlineTraining
     .filter((p) => p.available !== false)
-    .map((p) => ['online/' + p.slug, 'LHA-ONLINE-' + p.id.toUpperCase()]),
+    .map(
+      /** @returns {[string, string]} */ (p) => [
+        'online/' + p.slug,
+        'LHA-ONLINE-' + p.id.toUpperCase(),
+      ],
+    ),
 ]);
 
 export function inquiryCatalogReference(type, program, event) {

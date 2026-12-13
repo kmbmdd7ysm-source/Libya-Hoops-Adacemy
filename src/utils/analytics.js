@@ -31,6 +31,13 @@ export function captureActivity(name) {
   };
 }
 
+/**
+ * Legacy callers may pass a second argument. Never collect its contents.
+ * @overload
+ * @param {string} name
+ * @param {Record<string, unknown>} [ignoredMetadata]
+ * @returns {void}
+ */
 export function trackEvent(name) {
   const send = captureActivity(name);
   if (!send) return;

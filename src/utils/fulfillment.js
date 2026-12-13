@@ -6,7 +6,8 @@ export const FULFILLMENT_TYPES = Object.freeze({
 
 export function getCartItemFulfillmentType(item) {
   const explicit = String(item?.fulfillmentType || item?.fulfillment_type || '').toLowerCase();
-  if (Object.values(FULFILLMENT_TYPES).includes(explicit)) return explicit;
+  if (/** @type {readonly string[]} */ (Object.values(FULFILLMENT_TYPES)).includes(explicit))
+    return explicit;
   if (item?.type === 'product') return FULFILLMENT_TYPES.PHYSICAL;
   if (item?.type === 'training') return FULFILLMENT_TYPES.DIGITAL_TRAINING;
   if (item?.type === 'event') return FULFILLMENT_TYPES.EVENT_REGISTRATION;

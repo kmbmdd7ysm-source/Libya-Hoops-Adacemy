@@ -1,6 +1,11 @@
 import { trackEvent } from './analytics';
 
 // Share the public route and validated catalog choices only.
+/**
+ * @param {string} origin
+ * @param {{pathname: string}} location
+ * @param {{color?: string, size?: string}} [choice]
+ */
 export function publicShareUrl(origin, location, { color, size } = {}) {
   const url = new URL(origin);
   url.pathname = location.pathname;

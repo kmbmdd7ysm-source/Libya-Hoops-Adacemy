@@ -73,4 +73,5 @@ export function applyPwaUpdate() {
   if (w) w.postMessage({ type: 'SKIP_WAITING' });
 }
 export const isStandalone = () =>
-  matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  matchMedia('(display-mode: standalone)').matches ||
+  /** @type {Navigator & {standalone?: boolean}} */ (navigator).standalone === true;
