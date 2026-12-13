@@ -54,6 +54,7 @@ it('only stores public successful documents and preserves other applications’ 
   const w = worker(response);
   expect(await w.request('/shop')).toBe(response);
   expect(w.cache.put).toHaveBeenCalledTimes(1);
+  w.fetch.mockImplementation(async () => response.clone());
   for (const path of [
     '/account',
     '/cart',
@@ -66,9 +67,12 @@ it('only stores public successful documents and preserves other applications’ 
     '/api/customer',
     '/unknown',
   ]) {
-    expect(await w.request(path)).toBe(response);
+    const result = await w.request(path);
+    expect(result.headers.get('cache-control')).toBe('private, no-store');
+    expect(await result.text()).toBe('public');
     expect(w.fetch.mock.lastCall[1]).toEqual({ cache: 'no-store' });
   }
+  w.fetch.mockResolvedValue(response);
   expect(await w.request('/shop?color=red')).toBe(response);
   expect(w.cache.put).toHaveBeenCalledTimes(1);
   await w.activate();
@@ -88,7 +92,8 @@ it('bypasses range and authenticated requests and serves online content if the c
   const res = new Response('public'),
     w = worker(res);
   expect(await w.request('/media/photo.webp', 'cors', { range: 'bytes=0-1' })).toBeUndefined();
-  expect(await w.request('/shop', 'navigate', { authorization: 'fixture' })).toBe(res);
+  const secured = await w.request('/shop', 'navigate', { authorization: 'fixture' });
+  expect(secured.headers.get('cache-control')).toBe('private, no-store');
   expect(w.fetch.mock.lastCall[1]).toEqual({ cache: 'no-store' });
   w.cache.put.mockRejectedValue(new Error('quota'));
   expect(await w.request('/shop')).toBe(res);
@@ -99,4 +104,19 @@ it('leaves an explicitly network-only customer read with the browser', async () 
   expect(await w.request('/api/customer', 'cors', {}, 'no-store')).toBeUndefined();
   expect(w.fetch).not.toHaveBeenCalled();
   expect(w.cache.put).not.toHaveBeenCalled();
+});
+
+it('keeps existing network-only responses and redirects intact', async () => {
+  const res = new Response('sensitive', { headers: { 'Cache-Control': 'private, no-store' } });
+  const w = worker(res);
+  expect(await w.request('/account')).toBe(res);
+  expect(await w.request('/api/customer', 'cors')).toBe(res);
+  const redirect = Response.redirect('https://academy.example/account');
+  expect(await worker(redirect).request('/checkout')).toBe(redirect);
+  expect(w.cache.put).not.toHaveBeenCalled();
+});
+it('does not fetch both homepage posters while installing the offline worker', () => {
+  const core = source.match(/const CORE = (\[[^;]+\]);/)[1];
+  expect(core).toContain('/offline-fallback.html');
+  expect(core).not.toContain('lha-hero-poster');
 });

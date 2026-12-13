@@ -5,30 +5,7 @@ import path from 'node:path';
 
 test.use({ serviceWorkers: 'allow' });
 
-test('offline navigation can retry the original public URL after reconnecting', async ({
-  page,
-  context,
-}) => {
-  await page.goto('/help');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.register('/sw.js');
-    await navigator.serviceWorker.ready;
-  });
-  await expect
-    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
-    .toBe(true);
-  await context.setOffline(true);
-  await page.goto('/faq?offline-check=1');
-  await expect(page.locator('h1')).toHaveText('الاتصال مقطوع');
-  await expect(page).toHaveURL(/faq\?offline-check=1/);
-  await context.setOffline(false);
-  await page.locator('nav a').first().click();
-  await expect(page.locator('.faq-jump-nav')).toBeVisible();
-});
-
-test('an installed worker reads the current account over HTTP and serves only public content after disconnection', async ({
-  page,
-}) => {
+async function openStore() {
   const root = path.resolve('dist');
   const session = {
     id: 'local-test-account',
@@ -36,7 +13,8 @@ test('an installed worker reads the current account over HTTP and serves only pu
     emailVerifiedAt: '2026-01-01',
     profile: {},
   };
-  let reads = 0;
+  let reads = 0,
+    disconnected = false;
   const mime = {
     '.js': 'text/javascript',
     '.css': 'text/css',
@@ -48,6 +26,7 @@ test('an installed worker reads the current account over HTTP and serves only pu
     '.woff2': 'font/woff2',
   };
   const server = createServer(async (req, res) => {
+    if (disconnected) return req.socket.destroy();
     try {
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname.startsWith('/api/')) {
@@ -96,6 +75,54 @@ test('an installed worker reads the current account over HTTP and serves only pu
       server.close(done);
       server.closeAllConnections();
     });
+  return {
+    origin,
+    reads: () => reads,
+    disconnect: (value) => {
+      disconnected = value;
+    },
+    stop: async () => {
+      if (server.listening) await stop();
+    },
+  };
+}
+
+test('offline navigation can retry the original public URL after reconnecting', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  const { origin, disconnect, stop } = await openStore();
+  try {
+    await page.goto(origin + '/help');
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+    });
+    await expect
+      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+      .toBe(true);
+    // WebKit's emulated offline mode interrupts navigation before the
+    // service worker runs. Drop the connection at the server in every engine.
+    disconnect(true);
+    if (browserName !== 'webkit') await context.setOffline(true);
+    await page.goto(origin + '/faq?offline-check=1');
+    await expect(page.locator('h1')).toHaveText('الاتصال مقطوع');
+    await expect(page).toHaveURL(/faq\?offline-check=1/);
+    disconnect(false);
+    if (browserName !== 'webkit') await context.setOffline(false);
+    await page.locator('nav a').first().click();
+    await expect(page.locator('.faq-jump-nav')).toBeVisible();
+    await expect(page).toHaveURL(origin + '/faq?offline-check=1');
+  } finally {
+    await stop();
+  }
+});
+
+test('an installed worker reads the current account over HTTP and serves only public content after disconnection', async ({
+  page,
+}) => {
+  const { origin, reads, stop } = await openStore();
   try {
     await page.goto(origin);
     await page.locator('.site-header').waitFor();
@@ -104,10 +131,10 @@ test('an installed worker reads the current account over HTTP and serves only pu
       .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30000 })
       .toBe(true);
     await page.goto(origin + '/help');
-    const before = reads;
+    const before = reads();
     await page.goto(origin + '/account');
     await expect(page.locator('.account-section-picker select')).toBeAttached();
-    expect(reads).toBeGreaterThan(before);
+    expect(reads()).toBeGreaterThan(before);
     await page.goto(origin + '/favorites');
     await page.goto(origin + '/help?lang=en');
     const saved = await page.evaluate(async () => {
@@ -139,6 +166,6 @@ test('an installed worker reads the current account over HTTP and serves only pu
       .catch(() => null);
     expect(privatePage?.ok() || false).toBe(false);
   } finally {
-    if (server.listening) await stop();
+    await stop();
   }
 });
