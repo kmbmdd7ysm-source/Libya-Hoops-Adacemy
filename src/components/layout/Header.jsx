@@ -47,7 +47,30 @@ export default function Header() {
     setMobileShopOpen(false);
   }, [location.pathname]);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    let compact = false;
+    let previous;
+    const onScroll = () => {
+      const top = Math.max(0, window.scrollY);
+      const next = top > 8;
+      if (next === compact) {
+        previous = undefined;
+        return;
+      }
+      // Scroll anchoring can move the viewport by exactly the header's height
+      // change. Don't treat that correction as a scroll back across the threshold.
+      const height = document.querySelector('.site-header')?.getBoundingClientRect().height ?? 0;
+      if (
+        top > 0 &&
+        previous &&
+        height !== previous.height &&
+        Math.abs(top - previous.top - (height - previous.height)) <= 1
+      ) {
+        return;
+      }
+      previous = { top, height };
+      compact = next;
+      setScrolled(next);
+    };
     onScroll();
     addEventListener('scroll', onScroll, { passive: true });
     return () => removeEventListener('scroll', onScroll);

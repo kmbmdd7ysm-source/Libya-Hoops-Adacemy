@@ -46,6 +46,21 @@ for (const lang of ['ar', 'en']) {
         await editor.locator('#address-' + name).fill(value);
       await editor.locator('.btn-primary').click();
       const remove = page.locator('.address-card button[aria-haspopup=dialog]');
+      await expect(remove).toBeVisible();
+      // A layout adjustment after saving can repeatedly flip the sticky header.
+      // Observe frames without adding a sleep or bypassing click actionability.
+      const changes = await page.locator('.site-header').evaluate(async (header) => {
+        let last = header.classList.contains('scrolled');
+        let flips = 0;
+        for (let n = 0; n < 16; n++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const current = header.classList.contains('scrolled');
+          if (current !== last) flips++;
+          last = current;
+        }
+        return flips;
+      });
+      expect(changes).toBeLessThan(5);
       const dialog = page.locator('.modal[role=dialog]');
       await remove.click();
       await expect(dialog).toContainText('Fixture street');
