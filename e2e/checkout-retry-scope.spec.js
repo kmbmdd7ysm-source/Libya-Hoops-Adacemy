@@ -9,6 +9,26 @@ const gear = {
   price: 20,
   quantity: 1,
 };
+// The read-only lookup has no notification envelope and cannot create a
+// missing order. Keep it unavailable here to exercise the explicit manual
+// retry and original-key guarantees independently of automatic recovery.
+function unavailableReceipt(route, lookups, expectedKey) {
+  const input = route.request().postDataJSON();
+  expect(input).not.toHaveProperty('orderNumber');
+  expect(input).not.toHaveProperty('message');
+  expect(input.syncPayload).toMatchObject({
+    accountScope: 'guest',
+    idempotencyKey: expectedKey,
+    email: 'fixture@example.invalid',
+    items: [{ sku: gear.sku, quantity: 1 }],
+  });
+  lookups.push(input.syncPayload.idempotencyKey);
+  return route.fulfill({
+    status: 404,
+    json: { ok: false, error: 'order_rejected', retryable: false },
+  });
+}
+
 async function guestForm(page) {
   await page.goto('/checkout');
   const guest = page.getByRole('button', { name: 'Checkout as Guest' });
@@ -42,6 +62,7 @@ for (const recovery of ['updated quote', 'previous checkout version']) {
       const pair = new Promise((resolve) => {
         releasePair = resolve;
       });
+      const lookups = [];
       const orders = new Map();
       const keys = [];
       let rate = 9;
@@ -51,6 +72,9 @@ for (const recovery of ['updated quote', 'previous checkout version']) {
         if (url.origin !== new URL(baseURL).origin) return route.abort();
         if (!url.pathname.startsWith('/api/')) return route.continue();
         if (url.pathname === '/api/order-notification') {
+          if (url.searchParams.get('action') === 'recover')
+            return unavailableReceipt(route, lookups, keys[0]);
+          expect(url.searchParams.has('action')).toBe(false);
           const { idempotencyKey, accountScope } = JSON.parse(
             route.request().postDataJSON().syncPayload,
           );
@@ -88,7 +112,11 @@ for (const recovery of ['updated quote', 'previous checkout version']) {
       if (recovery === 'previous checkout version') {
         await page.evaluate(async () => {
           // The previous site only stored the quote-keyed record. Keep it and
-          // remove the new index before loading checkout in two fresh tabs.
+          // remove the new index and post-upgrade mirrors before loading
+          // checkout in two fresh tabs. No new fallback may mask a regression.
+          localStorage.removeItem('lha-cash-pending:guest');
+          for (const key of Object.keys(localStorage))
+            if (key.startsWith('lha-checkout-shared:guest:')) localStorage.removeItem(key);
           const db = await new Promise((resolve, reject) => {
             const req = indexedDB.open('lha-checkout', 1);
             req.onsuccess = () => resolve(req.result);
@@ -121,16 +149,23 @@ for (const recovery of ['updated quote', 'previous checkout version']) {
       const second = await context.newPage(),
         third = await context.newPage();
       const forms = await Promise.all([guestForm(second), guestForm(third)]);
+      if (recovery === 'updated quote') await expect.poll(() => lookups.length).toBe(2);
+      else expect(lookups).toEqual([]);
+      expect(keys).toHaveLength(3);
       available = true;
       await Promise.all(forms.map((f) => f.locator('[type=submit]').click()));
       for (const tab of [second, third])
         await expect(tab.locator('.order-confirmed')).toContainText('LH-ORD-0000001');
+      expect(keys).toHaveLength(5);
       expect(new Set(keys).size).toBe(1);
       expect(subtotals[0]).toBe(20);
       expect(subtotals.at(-1)).toBe(recovery === 'updated quote' ? 24 : 20);
       await expect
         .poll(() => second.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest'))))
         .toEqual([]);
+      await expect
+        .poll(() => second.evaluate(() => localStorage.getItem('lha-cash-pending:guest')))
+        .toBeNull();
       await second.evaluate(
         (item) => localStorage.setItem('lha-cart:guest', JSON.stringify([item])),
         gear,
@@ -155,10 +190,14 @@ test('a saved checkout in the same tab recovers its receipt after a quote change
       localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
   }, gear);
   const requests = [];
+  const lookups = [];
   let recover = false;
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/order-notification') {
+      if (url.searchParams.get('action') === 'recover')
+        return unavailableReceipt(route, lookups, requests[0]);
+      expect(url.searchParams.has('action')).toBe(false);
       requests.push(JSON.parse(route.request().postDataJSON().syncPayload).idempotencyKey);
       if (!recover) return route.abort();
       return route.fulfill({
@@ -188,6 +227,8 @@ test('a saved checkout in the same tab recovers its receipt after a quote change
   );
   recover = true;
   await page.reload();
+  await expect.poll(() => lookups).toEqual([requests[0]]);
+  expect(requests).toHaveLength(3);
   const retry = page.locator('.checkout-form');
   await retry.locator('[type=checkbox]').check();
   await retry.locator('[type=submit]').click();

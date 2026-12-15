@@ -101,11 +101,16 @@ test('configured training checkout reports a provider failure and lets the custo
   page,
 }) => {
   await configuredPayment(page);
+  // A guest still needs a confirmed session before payment can start.
+  await page.route('**/api/customer?action=session', (route) =>
+    route.fulfill({ json: { user: null } }),
+  );
   await seed(page, 'en', [training]);
   let attempts = 0;
   await page.route('**/api/storefront?action=payment', async (route) => {
     attempts++;
     expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON().accountScope).toBe('guest');
     expect(route.request().postDataJSON().items[0]).toMatchObject({
       id: training.id,
       purchaseOption: 'three-months',

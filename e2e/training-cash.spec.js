@@ -200,11 +200,24 @@ test('Libyan training cash uses the chosen central tier, collects an address and
   expect(fixture.orders).toHaveLength(0);
   await details(form);
   fixture.accept = false;
+  // A 429 without Retry-After gets a bounded 60 s local pause. Control the
+  // wall clock so the test checks both sides of that boundary without sleeping.
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(new Date(now));
   await submit.click();
   await expect(form.getByRole('alert')).toContainText('could not be fully confirmed');
   expect(await bag(page)).toHaveLength(1);
   expect(fixture.activity).not.toContain('order_confirmed');
   fixture.accept = true;
+  expect(fixture.orders).toHaveLength(1);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cash-pause:guest')))).toBe(
+    now + 60000,
+  );
+  await page.clock.setFixedTime(new Date(now + 59999));
+  await submit.click();
+  expect(fixture.orders).toHaveLength(1);
+  await expect(page.locator('.order-confirmed')).toHaveCount(0);
+  await page.clock.setFixedTime(new Date(now + 60000));
   await submit.click();
   await expect(page.locator('.order-confirmed')).toContainText('LH-ORD-0000123');
   expect(fixture.orders).toHaveLength(2);

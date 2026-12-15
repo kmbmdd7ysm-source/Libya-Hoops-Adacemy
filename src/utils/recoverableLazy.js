@@ -8,11 +8,22 @@ function unavailable(error) {
   );
 }
 
+// WebKit and Firefox can retain a rejected module key for the lifetime of the
+// document. Only accept a single literal import of a hashed sibling in our own
+// emitted loader. Never take a path from an error, the DOM or the current URL.
+export function retryAsset(source) {
+  const literals = [...source.matchAll(/\bimport\(\s*(['"])(\.\/[\w-]+-[\w-]{8}\.js)\1\s*\)/g)];
+  if (literals.length !== 1 || source.match(/\bimport\s*\(/g)?.length !== 1) return null;
+  return literals[0][2];
+}
+
 // Keep the normal React.lazy/Suspense path. If a download failed, React would
 // otherwise retain that rejection for the lifetime of the tab. Recover only
 // the requested module, without reloading the document, providers or forms.
 export function recoverableLazy(load, Fallback = null) {
   let recovered;
+  let retryPath;
+  let attempt = 0;
   function Recovery(props) {
     const [component, setComponent] = useState(() => recovered);
     const [failure, setFailure] = useState(null);
@@ -24,7 +35,9 @@ export function recoverableLazy(load, Fallback = null) {
         if (pending || !navigator.onLine) return;
         pending = true;
         try {
-          const module = await load();
+          const module = retryPath
+            ? await import(/* @vite-ignore */ `${retryPath}?lha_retry=${++attempt}`)
+            : await load();
           recovered = module.default;
           if (mounted) setComponent(() => recovered);
         } catch (error) {
@@ -57,6 +70,12 @@ export function recoverableLazy(load, Fallback = null) {
       return await load();
     } catch (error) {
       if (!unavailable(error)) throw error;
+      if (
+        !/unable to preload css/i.test(error.message) &&
+        new URL(import.meta.url).origin === window.location.origin
+      ) {
+        retryPath = retryAsset(Function.prototype.toString.call(load));
+      }
       return { default: Recovery };
     }
   });

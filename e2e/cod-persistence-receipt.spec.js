@@ -15,7 +15,7 @@ async function guestCheckout(scope) {
   await inventoryFixture(scope, [tee]);
 }
 
-async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
+async function openGuestTracker(page, baseURL, { previousOwner, capture } = {}) {
   const gear = {
     key: 'product:p014:white-XL',
     type: 'product',
@@ -51,7 +51,15 @@ async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   await page.route('**/api/order-notification', async (route) => {
     const normalized = route.request().postDataJSON();
     submitted.push(JSON.parse(normalized.syncPayload));
-    if (authoritative) return route.fulfill({ json: receipt });
+    if (authoritative) {
+      if (capture)
+        capture.saved = await page.evaluate(() => ({
+          draft: sessionStorage.getItem('lha-checkout-form:guest'),
+          attempts: sessionStorage.getItem('lha-checkout-attempt:guest'),
+          journal: JSON.parse(localStorage.getItem('lha-cash-pending:guest')),
+        }));
+      return route.fulfill({ json: receipt });
+    }
     if (submitted.length === 1) {
       return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' });
     }
@@ -136,6 +144,7 @@ async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   await tracker.click();
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
   expect(trackedOrder).toEqual({ orderNumber: receipt.orderNumber, email: 'fixture@lha.example' });
+  if (capture) capture.submitted = submitted;
   return receipt;
 }
 
@@ -256,3 +265,41 @@ for (const storageOnly of [false, true]) {
     },
   );
 }
+
+test('a restored guest journal after durable debit is verified on an empty checkout before retirement', async ({
+  page,
+  baseURL,
+}) => {
+  const capture = {};
+  const receipt = await openGuestTracker(page, baseURL, { capture });
+  const { saved, submitted } = capture;
+  expect(saved.journal).toHaveLength(1);
+  expect(saved.journal[0].attempt.id).toBe(submitted[3].idempotencyKey);
+  const recovery = [];
+  await page.route('**/api/order-notification?action=recover', (route) => {
+    recovery.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...receipt, duplicate: true } });
+  });
+  await page.evaluate(
+    ({ saved, number }) => {
+      saved.journal[0].number = number;
+      localStorage.setItem('lha-cash-pending:guest', JSON.stringify(saved.journal));
+      sessionStorage.setItem('lha-checkout-form:guest', saved.draft);
+      sessionStorage.setItem('lha-checkout-attempt:guest', saved.attempts);
+    },
+    { saved, number: receipt.orderNumber },
+  );
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest')))).toEqual([]);
+  await page.goto('/checkout');
+  await expect(page.locator('.order-confirmed')).toContainText(receipt.orderNumber);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('lha-cash-pending:guest')))
+    .toBe(null);
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('lha-checkout-form:guest')))
+    .toBe(null);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest')))).toEqual([]);
+  expect(recovery).toHaveLength(1);
+  expect(recovery[0].syncPayload.idempotencyKey).toBe(submitted[3].idempotencyKey);
+  expect(submitted).toHaveLength(4);
+});

@@ -91,6 +91,9 @@ test('switching the training duration before a configured checkout replaces the 
   page,
 }) => {
   await configuredPayment(page);
+  await page.route('**/api/customer?action=session', (route) =>
+    route.fulfill({ json: { user: null } }),
+  );
   await page.goto('/online-training/bodyweight-work?plan=three-months');
   await dismissCookie(page);
   await page.locator('.purchase-primary').click();
@@ -113,7 +116,9 @@ test('switching the training duration before a configured checkout replaces the 
   );
   const request = page.waitForRequest('**/api/storefront?action=payment');
   await page.locator('.checkout-form button[type="submit"]').click();
-  expect((await request).postDataJSON().items).toMatchObject([
+  const payment = (await request).postDataJSON();
+  expect(payment.accountScope).toBe('guest');
+  expect(payment.items).toMatchObject([
     { id: 'ot12', purchaseOption: 'six-months', unitPrice: 65, quantity: 1 },
   ]);
   await expect(page.locator('.checkout-form [role="alert"]')).toContainText('not confirmed');

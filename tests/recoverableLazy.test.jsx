@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Component, Suspense } from 'react';
-import { recoverableLazy } from '../src/utils/recoverableLazy';
+import { recoverableLazy, retryAsset } from '../src/utils/recoverableLazy';
 
 const unreachable = new TypeError(
   'Failed to fetch dynamically imported module: /assets/example.js',
@@ -20,6 +20,7 @@ const mount = (Panel) =>
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -121,4 +122,58 @@ it('does not render a late module on another page and reuses it after a delibera
   mount(Panel);
   expect(screen.getByText('restored')).toBeVisible();
   expect(load).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ['()=>preload(()=>import("./CartDrawer-a1B2c3D4.js"), deps)', './CartDrawer-a1B2c3D4.js'],
+  ["()=>import( './HomePage-f_B2-3D4.js' )", './HomePage-f_B2-3D4.js'],
+  ['()=>import("/assets/Foo-12345678.js")', null],
+  ['()=>import("../Foo-12345678.js")', null],
+  ['()=>import("https://example.invalid/Foo-12345678.js")', null],
+  ['()=>import("./Foo-12345678.js?extra")', null],
+  ['()=>import("./Foo.js")', null],
+  ['()=>import("./Foo-12345678.js" + suffix)', null],
+  ['()=>cond?import("./Foo-12345678.js"):import(elsewhere)', null],
+  ['()=>cond?import("./Foo-12345678.js"):import("./Bar-12345678.js")', null],
+  ['[native code]', null],
+])('pins retries to a single compiled hashed sibling in %s', (source, expected) => {
+  expect(retryAsset(source)).toBe(expected);
+});
+
+it('retries only the key in the trusted loader even when the network error names another URL', async () => {
+  vi.useFakeTimers();
+  const load = vi
+    .fn()
+    .mockRejectedValue(
+      new TypeError(
+        'Failed to fetch dynamically imported module: https://example.invalid/Different-deadbeef.js',
+      ),
+    );
+  const native = Function.prototype.toString;
+  vi.spyOn(Function.prototype, 'toString').mockImplementation(function () {
+    return this === load ? '()=>import("./Fixture-1b2c3d4E.js")' : native.call(this);
+  });
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      get origin() {
+        return window.location.origin;
+      }
+    },
+  );
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const Panel = recoverableLazy(load, fallback);
+  await act(async () => {
+    mount(Panel);
+  });
+  expect(screen.getByText('temporarily unavailable')).toBeVisible();
+  // The deliberately absent local fixture makes the attempted URL observable.
+  // Cross-engine browser tests verify a successful download of the real asset.
+  await expect(async () => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+      await vi.dynamicImportSettled();
+    });
+  }).rejects.toThrow(/Fixture-1b2c3d4E\.js\?lha_retry=1/);
+  expect(load).toHaveBeenCalledOnce();
 });
