@@ -20,15 +20,20 @@ import { trainingDetailPath, trainingOption, trainingSelection } from '../data/t
 import NotFoundPage from './NotFoundPage';
 import PurchaseActions from '../components/shop/PurchaseActions';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
-import { isPaymentsConfigured, usePaymentMethods } from '../utils/payments';
+import { isCashTrainingPlan } from '../utils/commerceGuard';
+import {
+  hostedPaymentMethod,
+  isTrainingCashConfigured,
+  usePaymentSettings,
+} from '../utils/payments';
 import { useWishlist } from '../hooks/useWishlist';
 
 export default function TrainingDetailPage() {
   const offers = useTrainingOffers();
-  const paymentMethods = usePaymentMethods();
+  const payment = usePaymentSettings();
   const { slug } = useParams();
   const { t, pick, lang } = useLanguage();
-  const { convert, currency } = useCommerce();
+  const { convert, currency, countryCode } = useCommerce();
   const userId = useAuth()?.user?.id;
   const { addItem } = useCart();
   const wishlist = useWishlist();
@@ -44,7 +49,6 @@ export default function TrainingDetailPage() {
   if (!program) return <NotFoundPage />;
 
   const comingSoon = program.available === false;
-  const paymentsConfigured = program.centralOffer === true && isPaymentsConfigured(paymentMethods);
   const selectedOption = trainingOption(program, selectedOptionId);
   const {
     price: activePrice,
@@ -53,6 +57,11 @@ export default function TrainingDetailPage() {
     sessions,
     resources,
   } = trainingSelection(program, selectedOption);
+  const paymentsConfigured =
+    program.centralOffer === true &&
+    (Boolean(hostedPaymentMethod(payment.methods, countryCode, currency)) ||
+      (isTrainingCashConfigured(payment, countryCode) &&
+        isCashTrainingPlan(program.id, selectedOption?.id, activePrice, offers)));
   const toggleFavorite = () => {
     if (!wishlist.has(program.id))
       writeScoped(`lha.training-plan.${program.id}`, userId, selectedOption?.id || null);

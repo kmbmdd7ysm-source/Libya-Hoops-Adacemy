@@ -9,9 +9,11 @@ import {
   useState,
 } from 'react';
 import { STORAGE_KEYS } from '../config';
+import { captureActivity } from '../utils/analytics';
 import { useAuth } from './AuthContext';
 import { useCart } from './CartContext';
 import { useCompare } from './CompareContext';
+import { useShoppingScope } from './useShoppingScope';
 import {
   readScoped,
   writeScoped,
@@ -42,7 +44,8 @@ export function UserDataProvider({ children }) {
     cart = useCart(),
     compare = useCompare(),
     uid = auth.user?.id || null;
-  const [wishlist, setWishlist] = useState([]),
+  const isCurrent = useShoppingScope(uid);
+  const [wishlist, renderWishlist] = useState([]),
     [recent, setRecent] = useState([]),
     [profile, setProfile] = useState({}),
     [status, setStatus] = useState('local'),
@@ -51,6 +54,12 @@ export function UserDataProvider({ children }) {
     skipRender = useRef(),
     channel = useRef(null),
     saveTimer = useRef();
+  // Reflect batched toggles immediately, without side effects in a React updater.
+  const currentWishlist = useRef(wishlist);
+  const setWishlist = useCallback((next) => {
+    currentWishlist.current = next;
+    renderWishlist(next);
+  }, []);
   const snapshot = useMemo(
     () => ({ cart: cart.items, wishlist, compare: compare.ids, recentlyViewed: recent }),
     [cart.items, wishlist, compare.ids, recent],
@@ -63,7 +72,7 @@ export function UserDataProvider({ children }) {
       setWishlist(refs(state.wishlist));
       setRecent(refs(state.recentlyViewed).slice(0, MAX_RECENT));
     },
-    [cart.replaceItems, compare.replace],
+    [cart.replaceItems, compare.replace, setWishlist],
   );
 
   const reloadProfile = useCallback(async (scope) => {
@@ -107,7 +116,7 @@ export function UserDataProvider({ children }) {
       scope.sync?.close();
       active.current = null;
     };
-  }, [uid, auth.loading, apply, reloadProfile]);
+  }, [uid, auth.loading, apply, reloadProfile, setWishlist]);
 
   useEffect(() => {
     function receiveGuestList(base, fallback = []) {
@@ -138,7 +147,7 @@ export function UserDataProvider({ children }) {
       if (unwatch) unwatch();
       channel.current?.close();
     };
-  }, [uid]);
+  }, [uid, setWishlist]);
 
   useLayoutEffect(() => {
     const scope = active.current;
@@ -207,28 +216,35 @@ export function UserDataProvider({ children }) {
   }, [uid, retrySync]);
 
   const toggleWishlist = useCallback(
-      (id) =>
-        setWishlist((s) =>
-          s.some((x) => x.id === id)
-            ? s.filter((x) => x.id !== id)
-            : [{ id, updatedAt: new Date().toISOString() }, ...s],
-        ),
-      [],
+      (id) => {
+        if (!isCurrent() || typeof id !== 'string' || !id.trim()) return;
+        const list = currentWishlist.current;
+        const remove = list.some((entry) => entry.id === id);
+        setWishlist(
+          remove
+            ? list.filter((entry) => entry.id !== id)
+            : [{ id, updatedAt: new Date().toISOString() }, ...list],
+        );
+        captureActivity(remove ? 'wishlist_remove' : 'wishlist_add')?.();
+      },
+      [isCurrent, setWishlist],
     ),
     recordViewed = useCallback(
-      (id) =>
+      (id) => {
+        if (!isCurrent() || typeof id !== 'string' || !id.trim()) return;
         setRecent((s) =>
           [{ id, viewedAt: new Date().toISOString() }, ...s.filter((x) => x.id !== id)].slice(
             0,
             MAX_RECENT,
           ),
-        ),
-      [],
+        );
+      },
+      [isCurrent],
     ),
     saveProfile = useCallback(
       async (patch) => {
         const scope = active.current;
-        if (!scope || scope.uid !== uid) throw new Error('Account changed');
+        if (!scope || scope.uid !== uid || !isCurrent()) throw new Error('Account changed');
         if (!uid) {
           setProfile((current) => ({ ...current, ...patch }));
           return patch;
@@ -249,13 +265,17 @@ export function UserDataProvider({ children }) {
         scope.profileWrites = request.catch(() => {});
         return request;
       },
-      [uid],
+      [uid, isCurrent],
     ),
     clearPersonalization = useCallback(() => {
+      if (!isCurrent()) return;
       setRecent([]);
+      const hadFavorites = currentWishlist.current.length > 0;
       setWishlist([]);
-    }, []),
+      if (hadFavorites) captureActivity('wishlist_cleared')?.();
+    }, [isCurrent, setWishlist]),
     clearAuthenticatedState = useCallback(() => {
+      if (!isCurrent()) return;
       if (uid) clearUserScope(BASES, uid);
       setProfile({});
       setWishlist([]);
@@ -263,7 +283,7 @@ export function UserDataProvider({ children }) {
       cart.replaceItems([]);
       compare.replace([]);
       active.current?.sync?.close();
-    }, [uid, cart.replaceItems, compare.replace]);
+    }, [uid, isCurrent, cart.replaceItems, compare.replace, setWishlist]);
   return (
     <C.Provider
       value={useMemo(

@@ -82,6 +82,10 @@ const readSettings = sharePublicRead(
     const codes = Array.isArray(settings.paymentMethods) ? settings.paymentMethods : [];
     return {
       usdToLydRate: settings.usdToLydRate,
+      trainingCash:
+        codes.includes('cash_on_delivery') &&
+        Array.isArray(settings.trainingCashCountries) &&
+        settings.trainingCashCountries.includes('LY'),
       methods: [
         ...new Set(
           codes.filter((code) =>
@@ -108,7 +112,10 @@ export default async function handler(req, res) {
     }
     const settings = await readSettings();
     if (req.query?.view === 'payment-methods') {
-      return res.status(200).json({ methods: settings.methods });
+      return res.status(200).json({
+        methods: settings.methods,
+        ...(settings.trainingCash ? { trainingCashCountries: ['LY'] } : {}),
+      });
     }
     return res.status(200).json({ ok: true, usdToLydRate: settings.usdToLydRate });
   } catch (error) {

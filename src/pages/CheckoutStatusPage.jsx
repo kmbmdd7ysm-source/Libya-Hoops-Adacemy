@@ -1,18 +1,55 @@
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { watchHostedCheckout } from '../services/hostedCheckout';
 import Seo from '../components/common/Seo';
 import Icon from '../components/icons/Icon';
 
 export default function CheckoutStatusPage({ status }) {
   const { t, pick } = useLanguage();
-  const { items } = useCart();
+  const { items, hydratedFor, removePurchased } = useCart();
+  const { user, loading, sessionConfirmed, recovering } = useAuth();
+  const userId = user?.id;
+  const navigate = useNavigate();
+  const [verifying, setVerifying] = useState(false);
   const hasBag = items.length > 0;
   const [params] = useSearchParams();
   const copy = t.checkoutStatus;
   const ref = params.get('ref')?.trim() || '';
   const orderNumber = /^(?:LH-ORD-[A-Z0-9-]+|LHA[A-Z0-9-]+)$/i.test(ref) ? ref : '';
-  const cancelled = status === 'cancelled';
+  useEffect(() => {
+    setVerifying(false);
+    if (loading || !sessionConfirmed || recovering || hydratedFor !== (userId || null)) return;
+    const stop = watchHostedCheckout({
+      order: orderNumber,
+      userId,
+      removePurchased,
+      onResult(state) {
+        setVerifying(false);
+        if (state === 'cancelled' || state === 'expired') {
+          if (status !== 'cancelled')
+            navigate('/checkout/cancelled?ref=' + orderNumber, { replace: true });
+        } else {
+          navigate('/order-tracking/' + orderNumber, { replace: true });
+        }
+      },
+    });
+    if (stop) setVerifying(true);
+    return stop;
+  }, [
+    userId,
+    loading,
+    sessionConfirmed,
+    recovering,
+    hydratedFor,
+    orderNumber,
+    removePurchased,
+    navigate,
+    status,
+  ]);
+  const cancelled = status === 'cancelled' && !verifying;
   const hasReference = Boolean(params.get('ref')?.trim() || params.get('session_id')?.trim());
   const title = cancelled
     ? copy.cancelledTitle

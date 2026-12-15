@@ -9,6 +9,13 @@ export async function checkCenterRoutes() {
   const orderNumber = 'LH-ORD-0000001';
   const idempotencyKey = '00000000-0000-4000-8000-000000000001';
   const item = { sku: 'TEST-SKU', quantity: 1, id: 'test' };
+  const course = {
+    type: 'training',
+    fulfillmentType: 'digital_training',
+    quantity: 1,
+    purchaseOption: 'one-month',
+    unitPrice: 15,
+  };
   const cases = [
     ['customer', '/lha/customer/status', { action: 'status' }],
     ['customer', '/lha/customer/data/state', { action: 'state' }],
@@ -54,12 +61,62 @@ export async function checkCenterRoutes() {
       { action: 'payment' },
       { idempotencyKey, customer: { email }, items: [item] },
     ],
+    [
+      'order-notification',
+      '/public/store/lha/cod-order',
+      {},
+      {
+        paymentMethod: 'Cash on Delivery',
+        orderNumber,
+        customerName: fullName,
+        message: 'test',
+        canonicalSubtotal: 15,
+        canonicalShippingTotal: 0,
+        currency: 'LYD',
+        total: 135,
+        syncPayload: {
+          accountScope: 'guest',
+          email,
+          idempotencyKey,
+          shipping: { country: 'LY', city: 'Tripoli', line1: 'Fixture' },
+          items: [{ ...course, productId: 'ot12' }],
+        },
+      },
+    ],
+    [
+      'storefront',
+      '/public/store/lha/payment-session',
+      { action: 'payment' },
+      {
+        idempotencyKey,
+        accountScope: 'guest',
+        customer: { email, name: fullName, phone: '' },
+        items: [{ ...course, id: 'ot12' }],
+        method: 'libyan_card',
+        currency: 'USD',
+        displayCurrency: 'USD',
+        country: 'LY',
+        locale: 'ar',
+        shipping: null,
+        shippingTotal: 0,
+        expectedSubtotal: 15,
+        quotedTotal: 15,
+      },
+    ],
+    [
+      'storefront',
+      '/public/store/lha/payment-status',
+      { action: 'payment-status' },
+      { accountScope: 'guest', orderNumber },
+    ],
   ];
+  const originalOrigins = process.env.CENTER_VISION_CHECKOUT_ORIGINS;
   const originalFetch = globalThis.fetch;
   const originalBase = process.env.CENTER_VISION_API_BASE_URL;
   const calls = [];
   try {
     process.env.CENTER_VISION_API_BASE_URL = base;
+    process.env.CENTER_VISION_CHECKOUT_ORIGINS = 'https://bank.example.invalid';
     globalThis.fetch = async (url, options) => {
       calls.push([
         String(url),
@@ -76,6 +133,9 @@ export async function checkCenterRoutes() {
       const { default: handler } = await import('../api/' + name + '.js');
       const method = body ? 'POST' : 'GET';
       const headers = {
+        ...(query?.action === 'payment-status'
+          ? { cookie: '__Host-lha-pay-' + orderNumber + '=' + 't'.repeat(43) }
+          : {}),
         origin: 'https://shop.example.invalid',
         host: 'shop.example.invalid',
         'content-type': 'application/json',
@@ -112,6 +172,8 @@ export async function checkCenterRoutes() {
     }
   } finally {
     globalThis.fetch = originalFetch;
+    if (originalOrigins === undefined) delete process.env.CENTER_VISION_CHECKOUT_ORIGINS;
+    else process.env.CENTER_VISION_CHECKOUT_ORIGINS = originalOrigins;
     if (originalBase === undefined) delete process.env.CENTER_VISION_API_BASE_URL;
     else process.env.CENTER_VISION_API_BASE_URL = originalBase;
   }

@@ -3,9 +3,13 @@ import { publicReadRecovery } from '../utils/retryAfter';
 
 // Public settings must recover after reconnection and stop authorizing purchases
 // when the upstream no longer confirms them.
-export function useCommerceSetting(view, parse, empty) {
+export function useCommerceSetting(view, parse, empty, enabled = true) {
   const [value, setValue] = useState(empty);
   useEffect(() => {
+    if (!enabled) {
+      setValue(empty);
+      return;
+    }
     let request;
     let offline = navigator.onLine === false;
     const recovery = publicReadRecovery(() => refresh(true));
@@ -65,6 +69,6 @@ export function useCommerceSetting(view, parse, empty) {
       request?.abort();
       request = null;
     };
-  }, [view, parse, empty]);
-  return value;
+  }, [view, parse, empty, enabled]);
+  return enabled ? value : empty;
 }

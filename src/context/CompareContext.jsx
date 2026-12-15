@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { captureActivity } from '../utils/analytics';
 import { useAuth } from './AuthContext';
+import { useShoppingScope } from './useShoppingScope';
 import { STORAGE_KEYS } from '../config';
 import { readScoped, writeScoped, createChannel, watchGuestLists } from '../services/sync/storage';
 const CompareContext = createContext(null),
@@ -22,10 +23,16 @@ export function CompareProvider({ children }) {
     received = useRef(null),
     ready = useRef(false),
     channel = useRef(null);
-  const show = useCallback((next) => {
-    current.current = next;
-    setIds(next);
-  }, []);
+  const isCurrent = useShoppingScope(scope);
+  const show = useCallback(
+    (next) => {
+      if (!isCurrent()) return false;
+      current.current = next;
+      setIds(next);
+      return true;
+    },
+    [isCurrent],
+  );
   useEffect(() => {
     if (auth.loading) return;
     const saved = readScoped(STORAGE_KEYS.compare, scope, []);
@@ -37,7 +44,7 @@ export function CompareProvider({ children }) {
   useEffect(() => {
     channel.current?.close();
     function receiveGuestCompare(_base, fallback = []) {
-      if (scope) return;
+      if (scope || !isCurrent()) return;
       const stored = readScoped(STORAGE_KEYS.compare, null, fallback);
       if (!Array.isArray(stored)) return;
       const next = stored.slice(0, MAX);
@@ -58,7 +65,7 @@ export function CompareProvider({ children }) {
       if (unwatch) unwatch();
       channel.current?.close();
     };
-  }, [scope, show]);
+  }, [scope, show, isCurrent]);
   useEffect(() => {
     if (received.current === ids) {
       ready.current = true;
@@ -71,27 +78,28 @@ export function CompareProvider({ children }) {
   const remove = useCallback(
     (id) => {
       if (!current.current.includes(id)) return;
-      show(current.current.filter((item) => item !== id));
-      captureActivity('comparison_remove')?.();
+      if (show(current.current.filter((item) => item !== id)))
+        captureActivity('comparison_remove')?.();
     },
     [show],
   );
   const toggle = useCallback(
     (id) => {
+      if (typeof id !== 'string' || !id.trim()) return;
       if (current.current.includes(id)) return remove(id);
       if (current.current.length >= MAX) return;
-      show([...current.current, id]);
-      captureActivity('comparison_add')?.();
+      if (show([...current.current, id])) captureActivity('comparison_add')?.();
     },
     [remove, show],
   );
   const clear = useCallback(() => {
     if (!current.current.length) return;
-    show([]);
-    captureActivity('comparison_remove')?.();
+    if (show([])) captureActivity('comparison_remove')?.();
   }, [show]);
   const replace = useCallback(
-    (next) => show(Array.isArray(next) ? next.slice(0, MAX) : []),
+    (next) => {
+      show(Array.isArray(next) ? next.slice(0, MAX) : []);
+    },
     [show],
   );
   return (

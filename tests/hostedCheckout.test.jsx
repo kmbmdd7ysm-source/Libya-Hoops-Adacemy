@@ -1,0 +1,333 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
+import { rememberHostedCheckout, watchHostedCheckout } from '../src/services/hostedCheckout.js';
+import { completeCheckoutAttempt, retireInactiveOrder } from '../src/services/checkoutSession.js';
+import CheckoutStatusPage from '../src/pages/CheckoutStatusPage.jsx';
+import { initAnalytics, revokeAnalyticsConsent } from '../src/utils/analytics.js';
+
+vi.mock('../src/services/checkoutSession.js', () => ({
+  completeCheckoutAttempt: vi.fn(),
+  retireInactiveOrder: vi.fn(),
+}));
+vi.mock('../src/context/AuthContext.jsx', () => ({
+  useAuth: () => ({ sessionConfirmed: true, ...auth }),
+}));
+vi.mock('../src/context/CartContext.jsx', () => ({
+  useCart: () => ({ hydratedFor: null, items, removePurchased, ...bag }),
+}));
+vi.mock('../src/context/LanguageContext.jsx', () => ({
+  useLanguage: () => ({
+    pick: (value) => value.en,
+    t: {
+      checkoutStatus: {
+        pendingTitle: 'Pending',
+        cancelledTitle: 'Cancelled',
+        unverifiedTitle: 'Unverified',
+      },
+      orderTracking: {},
+    },
+  }),
+}));
+vi.mock('../src/components/common/Seo.jsx', () => ({ default: () => null }));
+
+const order = 'LH-ORD-0000037';
+const scope = 'guest';
+const key = 'lha-hosted-checkout:guest:' + order;
+const email = 'guest@example.invalid';
+const attempt = {
+  scope,
+  signature: 'f'.repeat(64),
+  id: '1592d7d5-b95d-4434-858d-123456789abc',
+};
+const items = [{ key: 'ot12:one-month', quantity: 1, name: 'Private' }];
+const session = {
+  sessionId: order,
+  url: 'https://merchant.example/private',
+  amount: 15,
+  currency: 'USD',
+  email,
+};
+const paid = {
+  ok: true,
+  orderNumber: order,
+  status: 'paid',
+  currencyCode: 'USD',
+  amountMinor: 1500,
+};
+const transport = vi.fn();
+let auth, bag;
+const removePurchased = vi.fn();
+const onResult = vi.fn();
+const watch = (args = {}) => watchHostedCheckout({ order, removePurchased, onResult, ...args });
+const store = () => rememberHostedCheckout(session, attempt, items);
+
+beforeEach(() => {
+  auth = {};
+  bag = {};
+  vi.stubGlobal('fetch', transport.mockReset());
+  completeCheckoutAttempt.mockReset().mockResolvedValue(true);
+  retireInactiveOrder.mockReset().mockResolvedValue(undefined);
+  removePurchased.mockReset();
+  onResult.mockReset();
+  sessionStorage.clear();
+});
+afterEach(() => {
+  revokeAnalyticsConsent();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it('keeps only an order, scope, opaque attempt, quote and the purchased keys and quantities', () => {
+  expect(store()).toBe(true);
+  const record = JSON.parse(sessionStorage.getItem(key));
+  expect(record).toEqual({
+    order,
+    attempt: { ...attempt, createdWithoutDb: false },
+    reportable: false,
+    amountMinor: 1500,
+    expires: expect.any(Number),
+    lines: [{ key: items[0].key, quantity: 1 }],
+  });
+  expect(rememberHostedCheckout({ ...session, currency: 'LYD' }, attempt, items)).toBe(false);
+  expect(rememberHostedCheckout({ ...session, sessionId: null }, attempt, items)).toBe(false);
+  expect(rememberHostedCheckout(session, attempt, [{ ...items[0], quantity: 0 }])).toBe(false);
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+    throw Error('full');
+  });
+  expect(store()).toBe(false);
+});
+it('ignores bare returns, a changed account, another order and corrupt, expired or blocked storage', () => {
+  expect(watch()).toBeUndefined();
+  store();
+  expect(watch({ userId: 'member' })).toBeUndefined();
+  expect(watch({ order: 'LH-ORD-0000038' })).toBeUndefined();
+  const original = JSON.parse(sessionStorage.getItem(key));
+  for (const value of [
+    'bad',
+    JSON.stringify({ ...original, expires: 0 }),
+    JSON.stringify({ ...original, lines: [{}] }),
+  ]) {
+    sessionStorage.setItem(key, value);
+    expect(watch()).toBeUndefined();
+  }
+  expect(transport).not.toHaveBeenCalled();
+  expect(removePurchased).not.toHaveBeenCalled();
+});
+
+it('checks only the opaque order reference and account scope and retires a paid basket exactly once', async () => {
+  store();
+  transport.mockResolvedValueOnce(Response.json(paid));
+  const stop = watch();
+  await waitFor(() => expect(onResult).toHaveBeenCalledWith('paid'));
+  stop();
+  expect(transport).toHaveBeenCalledWith(
+    '/api/storefront?action=payment-status',
+    expect.objectContaining({
+      cache: 'no-store',
+      redirect: 'error',
+      method: 'POST',
+      credentials: 'same-origin',
+      body: JSON.stringify({ orderNumber: order, accountScope: scope }),
+    }),
+  );
+  expect(completeCheckoutAttempt).toHaveBeenCalledWith(undefined, expect.objectContaining(attempt));
+  expect(removePurchased).toHaveBeenCalledWith([{ key: items[0].key, quantity: 1 }]);
+  expect(watch()).toBeUndefined();
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+it('does not consume another tab’s additions if this purchase already completed', async () => {
+  const userId = 'member';
+  rememberHostedCheckout(session, { ...attempt, scope: userId }, items);
+  transport.mockResolvedValueOnce(Response.json(paid));
+  completeCheckoutAttempt.mockResolvedValueOnce(false);
+  const stop = watch({ userId });
+  await waitFor(() => expect(onResult).toHaveBeenCalledWith('paid'));
+  stop();
+  expect(completeCheckoutAttempt).toHaveBeenCalledWith(
+    userId,
+    expect.objectContaining({ scope: userId }),
+  );
+  expect(removePurchased).not.toHaveBeenCalled();
+});
+
+it.each([
+  [true, true, false, true, 1],
+  [false, true, false, true, 0],
+  [true, false, false, true, 0],
+  [true, true, true, true, 0],
+  [true, true, false, false, 0],
+])(
+  'reports a paid order once under continuous consent on submit and return %#',
+  async (reportable, returning, revoke, first, count) => {
+    rememberHostedCheckout({ ...session, reportable }, attempt, items);
+    initAnalytics(returning);
+    completeCheckoutAttempt.mockResolvedValueOnce(first);
+    transport
+      .mockResolvedValueOnce(Response.json(paid))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const stop = watch();
+    if (revoke) revokeAnalyticsConsent();
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith('paid'));
+    stop();
+    expect(transport).toHaveBeenCalledTimes(1 + count);
+    if (count)
+      expect(transport).toHaveBeenLastCalledWith(
+        '/api/storefront?action=activity',
+        expect.objectContaining({
+          body: JSON.stringify({ event: 'order_confirmed' }),
+          credentials: 'omit',
+        }),
+      );
+  },
+);
+
+it('keeps the bag and suppresses stale navigation when the owner leaves during local commit', async () => {
+  vi.useFakeTimers();
+  store();
+  transport.mockResolvedValueOnce(Response.json(paid));
+  let stop;
+  completeCheckoutAttempt.mockImplementationOnce(async () => {
+    stop();
+    return true;
+  });
+  stop = watch();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(completeCheckoutAttempt).toHaveBeenCalledTimes(1);
+  expect(onResult).not.toHaveBeenCalled();
+  expect(removePurchased).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem(key)).not.toBeNull();
+});
+
+it.each(['cancelled', 'expired', 'refunded', 'partially_refunded'])(
+  'preserves the bag for %s',
+  async (status) => {
+    store();
+    transport.mockResolvedValueOnce(Response.json({ ...paid, status }));
+    const stop = watch();
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(status));
+    stop();
+    expect(removePurchased).not.toHaveBeenCalled();
+    expect(completeCheckoutAttempt).not.toHaveBeenCalled();
+    if (status !== 'partially_refunded')
+      expect(retireInactiveOrder).toHaveBeenCalledWith(scope, attempt.id);
+  },
+);
+
+it('refuses an uncertain return and retains the original identity across reloads', async () => {
+  vi.useFakeTimers();
+  store();
+  const original = sessionStorage.getItem(key);
+  for (const patch of [
+    { ok: false },
+    { amountMinor: 1501 },
+    { currencyCode: 'LYD' },
+    { orderNumber: 'LH-ORD-0000001' },
+    { status: 'unknown' },
+  ]) {
+    transport.mockResolvedValueOnce(Response.json({ ...paid, ...patch }));
+    const stop = watch();
+    await vi.advanceTimersByTimeAsync(1);
+    stop();
+  }
+  transport
+    .mockRejectedValueOnce(Error('offline'))
+    .mockResolvedValueOnce(new Response(null, { status: 429 }));
+  for (let i = 0; i < 2; i++) {
+    const stop = watch();
+    await vi.advanceTimersByTimeAsync(60000);
+    stop();
+  }
+  expect(sessionStorage.getItem(key)).toBe(original);
+  expect(transport).toHaveBeenCalledTimes(7);
+  expect(onResult).not.toHaveBeenCalled();
+  expect(completeCheckoutAttempt).not.toHaveBeenCalled();
+  expect(retireInactiveOrder).not.toHaveBeenCalled();
+});
+
+it('bounds verification of a pending payment and aborts queued and in-flight work on unmount', async () => {
+  vi.useFakeTimers();
+  store();
+  transport.mockImplementation(async () => Response.json({ ...paid, status: 'pending' }));
+  const stop = watch();
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(transport).toHaveBeenCalledTimes(5);
+  stop();
+  const stopEarly = watch();
+  await vi.advanceTimersByTimeAsync(1);
+  stopEarly();
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(transport).toHaveBeenCalledTimes(6);
+  transport.mockResolvedValueOnce(Response.json(paid));
+  watch()();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(onResult).not.toHaveBeenCalled();
+  expect(completeCheckoutAttempt).not.toHaveBeenCalled();
+});
+
+function Tracker() {
+  return <h1>{useParams().number}</h1>;
+}
+
+function renderReturn(page, ref = order) {
+  return render(
+    <MemoryRouter initialEntries={['/checkout/' + page + '?ref=' + ref]}>
+      <Routes>
+        <Route path="/checkout/success" element={<CheckoutStatusPage status="success" />} />
+        <Route path="/checkout/cancelled" element={<CheckoutStatusPage status="cancelled" />} />
+        <Route path="/order-tracking/:number" element={<Tracker />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+it('routes a delayed settlement to the existing tracker, even after a cancelled redirect', async () => {
+  vi.useFakeTimers();
+  store();
+  transport
+    .mockResolvedValueOnce(Response.json({ ...paid, status: 'pending' }))
+    .mockResolvedValueOnce(Response.json(paid));
+  renderReturn('cancelled');
+  expect(screen.getByRole('heading')).toHaveTextContent('Pending');
+  expect(removePurchased).not.toHaveBeenCalled();
+  await act(async () => vi.advanceTimersByTimeAsync(2100));
+  expect(screen.getByRole('heading')).toHaveTextContent(order);
+  expect(removePurchased).toHaveBeenCalledTimes(1);
+});
+it('shows the existing cancellation path on a centrally expired success return', async () => {
+  store();
+  transport.mockResolvedValueOnce(Response.json({ ...paid, status: 'expired' }));
+  renderReturn('success');
+  await waitFor(() => expect(screen.getByRole('heading')).toHaveTextContent('Cancelled'));
+  expect(removePurchased).not.toHaveBeenCalled();
+});
+it('does not treat a query reference on its own as proof of a purchase', () => {
+  renderReturn('success');
+  expect(screen.getByRole('heading')).toHaveTextContent('Pending');
+  expect(transport).not.toHaveBeenCalled();
+  expect(removePurchased).not.toHaveBeenCalled();
+});
+it('keeps a return without an order unverified', () => {
+  renderReturn('success', '');
+  expect(screen.getByRole('heading')).toHaveTextContent('Unverified');
+  expect(transport).not.toHaveBeenCalled();
+});
+it('does not reconcile while an account switch is still resolving', () => {
+  store();
+  auth = { loading: true };
+  renderReturn('success');
+  expect(transport).not.toHaveBeenCalled();
+  expect(removePurchased).not.toHaveBeenCalled();
+});
+it('keeps the existing empty bag path after an independently verified cancellation', async () => {
+  store();
+  bag = { items: [] };
+  transport.mockResolvedValueOnce(Response.json({ ...paid, status: 'cancelled' }));
+  renderReturn('cancelled');
+  await waitFor(() => expect(screen.getByRole('heading')).toHaveTextContent('Cancelled'));
+  expect(screen.getByRole('link')).toHaveAttribute('href', '/shop');
+  expect(retireInactiveOrder).toHaveBeenCalledWith(scope, attempt.id);
+  expect(removePurchased).not.toHaveBeenCalled();
+});

@@ -13,8 +13,8 @@ function parseOffers(data) {
   }
   return offers;
 }
-export function useTrainingOffers() {
-  return useCommerceSetting('training-offers', parseOffers, null);
+export function useTrainingOffers(enabled = true) {
+  return useCommerceSetting('training-offers', parseOffers, null, enabled);
 }
 
 export function withTrainingOffer(program, offers) {

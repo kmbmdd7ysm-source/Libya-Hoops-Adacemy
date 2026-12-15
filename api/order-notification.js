@@ -1,5 +1,6 @@
 import { ACTION, SESSION, readCookie } from '../server/customer-cookie.js';
 import { inquiryEmail } from '../server/inquiry-email.js';
+import { trainingOrderLine } from '../src/utils/trainingLine.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
 import { retryAfterMs } from '../src/utils/retryAfter.js';
 const CENTER_VISION_API = (
@@ -54,10 +55,23 @@ function quote(value) {
   throw new OrderRejected(400, 'invalid_checkout_quote');
 }
 
-function verifyConfirmation(payload, subtotalQuote, shippingQuote) {
+function verifyConfirmation(payload, subtotalQuote, shippingQuote, hasTraining) {
   if (typeof payload?.publicId !== 'string' || !/^LH-ORD-\d{7,}$/.test(payload.publicId))
     throw new Error('center_vision_order_id_missing');
   if (
+    (hasTraining &&
+      (!payload.status ||
+        !payload.fulfillmentStatus ||
+        !payload.paymentStatus ||
+        payload.currencyCode !== 'USD' ||
+        payload.total == null ||
+        !amount(payload.subtotal) ||
+        typeof payload.duplicate !== 'boolean' ||
+        // Only a recovered order can have advanced past initial registration.
+        (!payload.duplicate &&
+          (payload.status !== 'CONFIRMED' ||
+            payload.paymentStatus !== 'UNPAID' ||
+            payload.fulfillmentStatus !== 'UNFULFILLED')))) ||
     (payload.ok !== undefined && payload.ok !== true) ||
     (payload.duplicate !== undefined && typeof payload.duplicate !== 'boolean') ||
     (payload.currencyCode !== undefined && payload.currencyCode !== 'USD') ||
@@ -123,12 +137,29 @@ function normalizeLines(syncPayload) {
   if (!Array.isArray(syncPayload?.items) || !syncPayload.items.length) {
     throw new OrderRejected(400, 'order_lines_missing');
   }
+  if (syncPayload.items.length > 25) throw new OrderRejected(400, 'invalid_cart_size');
   const totals = new Map();
+  const programs = new Map();
   for (const item of syncPayload.items) {
+    if (item?.type === 'training') {
+      const line = trainingOrderLine(item);
+      if (!line || programs.has(line.programPublicId))
+        throw new OrderRejected(400, 'invalid_training_line');
+      programs.set(line.programPublicId, line);
+      continue;
+    }
     const sku = canonicalVariantSku(clean(item?.sku).toUpperCase());
     const units = item?.quantity;
     const quantity = typeof units === 'string' && /^\d+$/.test(units) ? Number(units) : units;
     if (
+      (item?.type != null && item.type !== 'product') ||
+      (item?.fulfillmentType != null && item.fulfillmentType !== 'physical') ||
+      (item?.fulfillment_type != null && item.fulfillment_type !== 'physical') ||
+      item?.registrationId != null ||
+      item?.eventPublicId != null ||
+      item?.programPublicId != null ||
+      item?.purchaseOption != null ||
+      sku.startsWith('LHA-ONLINE-') ||
       !/^[A-Z0-9][A-Z0-9._:-]{0,79}$/.test(sku) ||
       !Number.isInteger(quantity) ||
       quantity < 1 ||
@@ -138,7 +169,11 @@ function normalizeLines(syncPayload) {
     }
     totals.set(sku, (totals.get(sku) || 0) + quantity);
   }
-  return Array.from(totals, ([sku, quantity]) => ({ sku, quantity }));
+  return {
+    lines: [...Array.from(totals, ([sku, quantity]) => ({ sku, quantity })), ...programs.values()],
+    hasTraining: programs.size > 0,
+    hasPhysical: totals.size > 0,
+  };
 }
 
 async function syncCenterVision(syncPayload, input, customerToken, clientRetries) {
@@ -150,19 +185,7 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
   const fullName = clean(input.customerName || input.name || 'LHA customer');
   const phone = clean(input.customerPhone);
   const shippingAddress = { ...parseObject(syncPayload.shipping) };
-  const lines = normalizeLines(syncPayload);
-  // COD sync is currently a physical-goods SKU endpoint. Never mislabel a
-  // digital training subscription or event as a shippable paid order.
-  if (
-    syncPayload.items.length > 25 ||
-    syncPayload.items.some(
-      (item) =>
-        (item?.type && item.type !== 'product') ||
-        (item?.fulfillmentType && item.fulfillmentType !== 'physical'),
-    )
-  ) {
-    throw new OrderRejected(400, 'unsupported_cod_fulfillment');
-  }
+  const { lines, hasTraining, hasPhysical } = normalizeLines(syncPayload);
   if (
     clean(input.paymentMethod).toLowerCase() !== 'cash on delivery' ||
     clean(syncPayload.paymentMethod || 'cash_on_delivery').toLowerCase() !== 'cash_on_delivery'
@@ -212,6 +235,23 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
     input.canonicalSubtotal == null ? undefined : quote(input.canonicalSubtotal);
   const shippingQuote = quote(input.canonicalShippingTotal ?? '0');
 
+  if (
+    hasTraining &&
+    (!amount(subtotalQuote) ||
+      input.canonicalShippingTotal == null ||
+      (!hasPhysical && amount(shippingQuote) !== 0n) ||
+      !clean(shippingAddress.city) ||
+      !clean(shippingAddress.line1 || shippingAddress.address) ||
+      !clean(input.customerName || input.name) ||
+      !clean(syncPayload.accountScope))
+  )
+    throw new OrderRejected(400, 'incomplete_training_checkout');
+
+  const expectedCashTotalLyd =
+    clean(input.currency).toUpperCase() === 'LYD' && input.total != null
+      ? quote(input.total)
+      : undefined;
+
   // Bind the retry to the checkout owner even when another tab changes the cookie.
   // Older clients have no explicit scope and retain the original server checks.
   const expected = syncPayload.accountScope;
@@ -253,6 +293,7 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
           sourceOrderNumber: clean(input.orderNumber),
           shippingTotal: shippingQuote,
           expectedSubtotal: subtotalQuote,
+          expectedCashTotalLyd,
           shippingAddress,
           lines,
         }),
@@ -267,7 +308,7 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
       if (!response.ok || response.status === 202)
         throw new Error(`center_vision_${response.status}`);
       const payload = text ? JSON.parse(text) : {};
-      verifyConfirmation(payload, subtotalQuote, shippingQuote);
+      verifyConfirmation(payload, subtotalQuote, shippingQuote, hasTraining);
       return payload;
     } catch (error) {
       // A browser that owns recovery sends up to three requests with the same key.

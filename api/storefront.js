@@ -4,6 +4,12 @@ import { canonicalVariantSku } from '../src/utils/variantSku.js';
 import { ACTION, SESSION, readCookie } from '../server/customer-cookie.js';
 import { storefrontEvents } from '../src/services/storefrontEvents.js';
 import { inquiryEmail } from '../server/inquiry-email.js';
+import {
+  hostedPayment,
+  hostedSession,
+  statusRequest,
+  statusReceipt,
+} from '../server/hosted-payment.js';
 const base = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -90,7 +96,7 @@ export default async function handler(req, res) {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     return res.status(400).json({ ok: false });
   if (Buffer.byteLength(JSON.stringify(body)) > 32000) return res.status(413).json({ ok: false });
-  let path, payload;
+  let path, payload, merchantOrigins;
   if (action === 'activity' && storefrontEvents.has(body.event)) {
     path = '/v1/public/lha/activity';
     payload = { event: body.event };
@@ -109,6 +115,10 @@ export default async function handler(req, res) {
   ) {
     path = '/v1/public/lha/newsletter/action';
     payload = { id: body.id, action: body.action, token: body.token };
+  } else if (action === 'payment-status') {
+    path = '/v1/public/store/lha/payment-status';
+    payload = statusRequest(req, body);
+    if (!payload) return res.status(403).json({ ok: false });
   } else if (action === 'payment') {
     const email = inquiryEmail(body.customer?.email);
     // Only payment instruments hosted by the merchant's processor may collect card details.
@@ -146,7 +156,26 @@ export default async function handler(req, res) {
       }
       lines.push(line);
     }
-    payload = { idempotencyKey: body.idempotencyKey, email: email ?? undefined, items: lines };
+    merchantOrigins = (process.env.CENTER_VISION_CHECKOUT_ORIGINS || '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(
+        (value) =>
+          URL.canParse(value) && new URL(value).origin === value && value.startsWith('https://'),
+      );
+    if (
+      ['method', 'expectedSubtotal', 'quotedTotal', 'shippingTotal'].some((key) =>
+        Object.hasOwn(body, key),
+      )
+    ) {
+      payload = hostedPayment(body, lines, email);
+      if (!payload) return res.status(400).json({ ok: false });
+      if (!merchantOrigins.length) return res.status(503).json({ ok: false });
+    } else {
+      // Retained clients may query the original identifiers-only contract. The
+      // current Center requires a complete quote before it can open a session.
+      payload = { idempotencyKey: body.idempotencyKey, email: email ?? undefined, items: lines };
+    }
   } else if (action === 'event') {
     const id = eventPublicId(body.id);
     const email = inquiryEmail(body.email);
@@ -172,7 +201,7 @@ export default async function handler(req, res) {
   } else return res.status(400).json({ ok: false });
   try {
     const signal = AbortSignal.timeout(12000);
-    const scoped = action === 'payment' || action === 'event';
+    const scoped = action === 'payment' || action === 'payment-status' || action === 'event';
     const token = scoped ? readCookie(req, SESSION) : '';
     if (scoped) {
       if (readCookie(req, ACTION) && (token || body.accountScope !== 'guest'))
@@ -192,6 +221,12 @@ export default async function handler(req, res) {
     });
     if (!upstream.ok)
       return res.status(upstream.status >= 500 ? 503 : upstream.status).json({ ok: false });
+    // A 202 acknowledges work still in progress, even if the body resembles a receipt.
+    if (
+      (action === 'payment-status' && upstream.status !== 200) ||
+      (action === 'payment' && payload.method && ![200, 201].includes(upstream.status))
+    )
+      return res.status(502).json({ ok: false });
     const result = await upstream.json();
     if (action === 'activity' && result.recorded === true) return res.status(204).end();
     if (
@@ -206,12 +241,14 @@ export default async function handler(req, res) {
       result.state === (body.action === 'confirm' ? 'ACTIVE' : 'WITHDRAWN')
     )
       return res.status(200).json({ ok: true, state: result.state });
+    if (action === 'payment-status') {
+      const receipt = statusReceipt(result, payload.orderNumber);
+      if (receipt) return res.status(200).json(receipt);
+      return res.status(502).json({ ok: false });
+    }
     if (action === 'payment') {
       if (typeof result?.checkoutUrl !== 'string') return res.status(502).json({ ok: false });
       const checkout = new URL(result.checkoutUrl);
-      const merchantOrigins = (process.env.CENTER_VISION_CHECKOUT_ORIGINS || '')
-        .split(',')
-        .map((value) => value.trim());
       if (
         checkout.protocol !== 'https:' ||
         checkout.username ||
@@ -220,6 +257,7 @@ export default async function handler(req, res) {
       ) {
         return res.status(502).json({ ok: false });
       }
+      if (payload.method) return hostedSession(res, result, checkout.href);
       return res.status(200).json({ ok: true, url: checkout.href });
     }
     if (action === 'event') {

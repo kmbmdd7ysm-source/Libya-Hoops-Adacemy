@@ -1,3 +1,4 @@
+import { isSupportedCountryCode } from '../data/countries';
 import { useCommerceSetting } from '../hooks/useCommerceSetting';
 
 const electronic = new Set(['libyan_card', 'international_card', 'digital_wallet']);
@@ -6,10 +7,38 @@ export function isPaymentsConfigured(methods = []) {
   return Array.isArray(methods) && methods.some((method) => electronic.has(method));
 }
 
-const noMethods = Object.freeze([]);
-const parseMethods = (data) => (Array.isArray(data?.methods) ? data.methods : noMethods);
+// Only advertise methods supported for the actual order country and currency.
+export function hostedPaymentMethod(methods, country, currency) {
+  if (
+    !isPaymentsConfigured(methods) ||
+    !isSupportedCountryCode(country) ||
+    country !== country.toUpperCase() ||
+    currency !== 'USD'
+  )
+    return null;
+  if (country === 'LY' && methods.includes('libyan_card')) return 'libyan_card';
+  return methods.includes('international_card') ? 'international_card' : null;
+}
+
+// The legacy cash method covers goods only. Training needs a separate
+// capability from Center Vision and must never authorize a card session.
+export function isTrainingCashConfigured(settings, countryCode) {
+  return (
+    countryCode === 'LY' &&
+    Array.isArray(settings?.methods) &&
+    settings.methods.includes('cash_on_delivery') &&
+    Array.isArray(settings.trainingCashCountries) &&
+    settings.trainingCashCountries.includes('LY')
+  );
+}
+
+const noSettings = Object.freeze({ methods: Object.freeze([]) });
+const parseSettings = (data) => (Array.isArray(data?.methods) ? data : noSettings);
+export function usePaymentSettings() {
+  return useCommerceSetting('payment-methods', parseSettings, noSettings);
+}
 export function usePaymentMethods() {
-  return useCommerceSetting('payment-methods', parseMethods, noMethods);
+  return usePaymentSettings().methods;
 }
 
 export async function createCheckoutSession(payload, methods = []) {
@@ -36,5 +65,5 @@ export async function createCheckoutSession(payload, methods = []) {
   }
   if (destination?.protocol !== 'https:' || destination.username || destination.password)
     throw Object.assign(new Error('Checkout unavailable'), { code: 'session_failed' });
-  return { url: data.url };
+  return { url: data.url, ...(data.sessionId ? { sessionId: data.sessionId } : {}) };
 }

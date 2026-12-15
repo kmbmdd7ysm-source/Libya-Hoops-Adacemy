@@ -2,6 +2,7 @@ import { mergeCartSnapshots } from './sync/protocol';
 import { readScoped, writeScoped } from './sync/storage';
 import { rememberGuestTransfer } from './sync/customerEdits';
 import { STORAGE_KEYS } from '../config';
+import { trainingOrderLine } from '../utils/trainingLine.js';
 import { canonicalVariantSku } from '../utils/variantSku';
 import { readCartLines } from '../utils/cartLines';
 
@@ -219,7 +220,11 @@ export function cashOrderIdentity({ customer, shipping, items }) {
   const text = (value) => String(value ?? '').trim();
   const quantities = new Map();
   for (const item of items) {
-    const sku = canonicalVariantSku(text(item.sku).toUpperCase());
+    const sku =
+      item.type === 'training'
+        ? trainingOrderLine({ ...item, productId: item.id ?? item.productId })?.sku
+        : canonicalVariantSku(text(item.sku).toUpperCase());
+    if (item.type === 'training' && !sku) throw new Error('invalid_training_identity');
     quantities.set(sku, (quantities.get(sku) || 0) + Number(item.quantity));
   }
   // The form joins both raw fields. Match the center's trimmed name parts
