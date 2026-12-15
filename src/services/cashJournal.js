@@ -70,6 +70,18 @@ export function purchaseMarker({ cartGeneration }) {
     : {};
 }
 
+// Keep only the opaque insertion IDs with the longer-lived claim. Key order
+// is deterministic even if the customer reorders the bag or changes locale.
+function lineOrder(items) {
+  return items.map((item) => item.key).sort();
+}
+export function cashGenerations(items) {
+  const keys = lineOrder(items);
+  const markers = [];
+  for (const item of items) markers[keys.indexOf(item.key)] = purchaseMarker(item).cartGeneration;
+  return markers;
+}
+
 export function rememberCashAttempt(
   attempt,
   items,
@@ -79,9 +91,15 @@ export function rememberCashAttempt(
   duplicate = undefined,
 ) {
   const { scope, id, signature, intent, createdWithoutDb } = attempt;
+  // An expired journal must never let a duplicate receipt adopt today's
+  // insertion. A legacy attempt without markers can debit legacy lines only.
+  const keys = lineOrder(items);
   const lines = items.map(
     ({ key, type, id, sku, quantity, purchaseOption, price, cartGeneration }) => ({
-      ...purchaseMarker({ cartGeneration }),
+      ...purchaseMarker({
+        cartGeneration:
+          duplicate === false ? cartGeneration : attempt.generations?.[keys.indexOf(key)],
+      }),
       key,
       type,
       quantity: Number(quantity),

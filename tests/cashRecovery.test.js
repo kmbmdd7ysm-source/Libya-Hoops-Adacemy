@@ -20,6 +20,7 @@ import {
   retireInactiveOrder,
 } from '../src/services/checkoutSession.js';
 import { rememberCashAttempt, readJournal } from '../src/services/cashJournal.js';
+import { deductPurchase } from '../src/services/sync/customerSnapshot.js';
 import {
   recoverCashAttempt,
   beginCashSubmission,
@@ -556,9 +557,16 @@ it('compares draft generations rather than contents before deferred deletion', (
   expect(readCheckoutDraft(null)).toBeNull();
 });
 it('keeps the original insertion on duplicate recovery, strips its marker from the gateway and handles a confirmed new insertion separately', async () => {
-  const pending = await attempt();
   const original = items.map((item) => ({ ...item, cartGeneration: 'first:1' }));
   const updated = items.map((item) => ({ ...item, cartGeneration: 'second-2' }));
+  const pending = await checkoutAttempt(
+    payload,
+    scope,
+    null,
+    null,
+    cashOrderIdentity(payload),
+    original,
+  );
   rememberCashAttempt(pending, original, 110, 0);
   rememberCashAttempt(pending, updated, 110, 0);
   const duplicate = rememberCashAttempt(pending, updated, 110, 0, number, true);
@@ -570,6 +578,62 @@ it('keeps the original insertion on duplicate recovery, strips its marker from t
     'second-2',
   );
   expect(readJournal(scope)[0].lines[0].cartGeneration).toBe('second-2');
+});
+
+it.each(['database', 'shared mirror', 'session'])(
+  'preserves a re-added line when an older duplicate outlives its journal via %s',
+  async (source) => {
+    if (source !== 'database') vi.stubGlobal('indexedDB', undefined);
+    const claim = (lines) =>
+      checkoutAttempt(payload, scope, null, null, cashOrderIdentity(payload), lines);
+    const original = [
+      { ...training, cartGeneration: 'original' },
+      { ...gear, cartGeneration: 'retained' },
+    ];
+    const pending = await claim(original);
+    rememberCashAttempt(pending, original, 110, 0);
+    if (source === 'session') {
+      for (let i = 0; i < 8; i++)
+        rememberCashAttempt({ ...pending, id: webcrypto.randomUUID() }, original, 110, 0);
+    } else {
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1800001);
+      sessionStorage.clear();
+    }
+    if (source !== 'shared mirror')
+      localStorage.removeItem('lha-checkout-shared:guest:' + pending.intent);
+    expect(readJournal(scope).some((row) => row.attempt.id === pending.id)).toBe(false);
+    const readded = { ...training, cartGeneration: 'new' };
+    const updated = [original[1], readded];
+    const retry = await claim(updated);
+    expect(retry.id).toBe(pending.id);
+    rememberCashAttempt(retry, updated, 110, 0);
+    const duplicate = rememberCashAttempt(retry, updated, 110, 0, number, true);
+    expect(duplicate.map((line) => line.cartGeneration)).toEqual(['retained', 'original']);
+    expect(deductPurchase(duplicate, updated)).toEqual([readded]);
+    const saved = await recover();
+    expect(deductPurchase(saved.lines, updated)).toEqual([readded]);
+    expect(transport.mock.calls[0][1].body).not.toContain('cartGeneration');
+    expect(transport.mock.calls[0][1].body).not.toContain('generations');
+    expect(
+      deductPurchase(rememberCashAttempt(retry, updated, 110, 0, number, false), updated),
+    ).toEqual([]);
+  },
+);
+
+it('never grants an unmarked legacy identity ownership of a newer insertion', async () => {
+  const pending = await attempt();
+  const updated = [{ ...training, cartGeneration: 'new' }, gear];
+  const retry = await checkoutAttempt(
+    payload,
+    scope,
+    null,
+    null,
+    cashOrderIdentity(payload),
+    updated,
+  );
+  expect(retry.id).toBe(pending.id);
+  const duplicate = rememberCashAttempt(retry, updated, 110, 0, number, true);
+  expect(deductPurchase(duplicate, updated)).toEqual([updated[0]]);
 });
 it('locks claim selection through both fallback publication and database recovery across tabs', async () => {
   const firstOpen = {};

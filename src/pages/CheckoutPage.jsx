@@ -591,6 +591,7 @@ function CheckoutFlow() {
         attemptRef.current,
         previousRequest,
         cashIntent,
+        cashIntent && items,
       );
       if (!ownsDraft(submittedDraft)) return;
       attemptRef.current = attempt;

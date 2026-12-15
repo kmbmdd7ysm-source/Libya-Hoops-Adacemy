@@ -6,7 +6,7 @@ import { trainingOrderLine } from '../utils/trainingLine.js';
 import { canonicalVariantSku } from '../utils/variantSku';
 import { readCartLines } from '../utils/cartLines';
 
-import { forgetCashAttempt } from './cashJournal';
+import { cashGenerations, forgetCashAttempt } from './cashJournal';
 export { hasPendingCashAttempt } from './cashJournal';
 
 const duration = 30 * 60 * 1000;
@@ -129,7 +129,7 @@ export function readCheckoutCart(userId) {
 }
 
 // Each read/write transaction serializes tabs on this origin. The record contains
-// only a request digest and random attempt IDs, never checkout form fields.
+// only request digests and opaque attempt/insertion IDs, never checkout form fields.
 /** @param {string} key @param {Function} update @param {{intentKey?: string, legacyIntentKey?: string, priorId?: string, finishing?: boolean}} [options] */
 async function updateAttempt(
   key,
@@ -345,12 +345,13 @@ function sharedAttempt(scope, intent, signature) {
   )
     return record;
 }
-function mirrorAttempt({ id, scope, signature, intent, createdWithoutDb = false }) {
+function mirrorAttempt({ id, scope, signature, intent, generations, createdWithoutDb = false }) {
   safeWrite(sharedKey(scope, intent, signature), {
     id,
     scope,
     signature,
     intent,
+    generations,
     createdWithoutDb,
     expires: Date.now() + sharedLifetime,
   });
@@ -388,11 +389,12 @@ function savedAttempts(key, scope) {
 }
 function persistAttempts(key, records) {
   const [latest, ...previous] = records;
-  const summary = ({ id, scope, signature, intent, createdWithoutDb }) => ({
+  const summary = ({ id, scope, signature, intent, generations, createdWithoutDb }) => ({
     id,
     scope,
     signature,
     intent,
+    generations,
     createdWithoutDb,
   });
   const value = latest ? { ...summary(latest), older: previous.slice(0, 7).map(summary) } : null;
@@ -409,6 +411,7 @@ export async function checkoutAttempt(
   prior,
   previousRequest = undefined,
   cashIntent = undefined,
+  cashItems = undefined,
 ) {
   const signature = await digest(request);
   const intent = cashIntent ? await digest(cashIntent) : undefined;
@@ -441,19 +444,29 @@ export async function checkoutAttempt(
     if (last && completedAttempts.has(last.id)) return last;
     const matches = Boolean(last);
     const candidate = matches ? last.id : crypto.randomUUID();
+    const generations = matches ? last.generations : cashItems && cashGenerations(cashItems);
     const recordKey = key + ':' + (matches && intent && last.intent ? last.signature : signature);
     let attempt;
     try {
       attempt = await updateAttempt(
         recordKey,
         (record, storedKey) => {
-          const result = { signature: storedKey.slice(key.length + 1), id: candidate, intent };
+          const result = {
+            signature: storedKey.slice(key.length + 1),
+            id: candidate,
+            intent,
+            generations,
+          };
           if (matches && candidate === record?.completed) return { result };
           if (validId(record?.active) && !completedAttempts.has(record.active))
-            return { result: { ...result, id: record.active } };
+            return { result: { ...result, id: record.active, generations: record.generations } };
           return {
             result,
-            record: { active: candidate, completed: record?.active || record?.completed },
+            record: {
+              active: candidate,
+              generations,
+              completed: record?.active || record?.completed,
+            },
           };
         },
         {
@@ -471,6 +484,7 @@ export async function checkoutAttempt(
       attempt = {
         signature: fallback?.signature ?? recordKey.slice(key.length + 1),
         id: fallback?.id ?? candidate,
+        generations: fallback ? fallback.generations : generations,
         intent,
         createdWithoutDb: !fallback || fallback.createdWithoutDb === true,
       };

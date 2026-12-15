@@ -13,6 +13,7 @@ import { captureActivity } from '../utils/analytics';
 import { useAuth } from './AuthContext';
 import { useShoppingScope } from './useShoppingScope';
 import {
+  guestDebits,
   readScoped,
   safeRemove,
   writeScoped,
@@ -46,13 +47,27 @@ import { pendingCustomerEdits, rememberPurchase } from '../services/sync/custome
 import { deductPurchase } from '../services/sync/customerSnapshot';
 import { mutationId } from '../services/sync/protocol';
 const CartContext = createContext(null);
-const cartIdentity = (cart) =>
-  cart.map(({ key, quantity, updatedAt, cartGeneration }) => [
+const validLegacyEntry = (entry) =>
+  Array.isArray(entry) &&
+  entry.length === 4 &&
+  typeof entry[0] === 'string' &&
+  entry[0].length > 0 &&
+  positiveQuantity(entry[1]) &&
+  (entry[2] === null || typeof entry[2] === 'string') &&
+  (entry[3] === null || typeof entry[3] === 'string');
+// Previous clients kept an array of pre-debit identities. Only purchased
+// lines can indicate a debit. An edit to a different item proves nothing.
+function legacyDebitChanged(prior, previous, lines) {
+  const target = ([key, , , generation]) =>
+    lines.some((line) => line.key === key && (line.cartGeneration ?? null) === generation);
+  const current = previous.map(({ key, quantity, updatedAt, cartGeneration }) => [
     key,
     quantity,
     updatedAt,
-    cartGeneration,
+    cartGeneration ?? null,
   ]);
+  return JSON.stringify(prior.filter(target)) !== JSON.stringify(current.filter(target));
+}
 // Only explicit shopper actions count. Checkout cleanup and synchronization
 // also change the bag, but do not represent manual removals or additions.
 const cartEvents = {
@@ -274,26 +289,38 @@ export function CartProvider({ children }) {
         )
           return;
         const pending = receipt && !scope ? 'lha-cart-cleanup-' + receipt : null;
+        const acknowledge = () => {
+          if (!writeScoped('lha-purchased', scope, [...receipts, receipt].slice(-128)))
+            return false;
+          if (pending) safeRemove(scopeKey(pending, null));
+          return true;
+        };
         if (pending) {
           if (stored === null) return false;
-          const before = cartIdentity(previous);
           const prior = readScoped(pending, null, null, false);
-          if (prior === false) return false;
-          // A crash between the cart write and receipt acknowledgement must
-          // not deduct the same purchase from a subsequent addition.
-          if (prior && JSON.stringify(prior) !== JSON.stringify(before)) {
-            if (writeScoped('lha-purchased', null, [...receipts, receipt].slice(-128)))
-              safeRemove(scopeKey(pending, null));
-            return;
-          }
-          if (!writeScoped(pending, null, before)) return false;
+          const debits = guestDebits();
+          if (
+            !debits ||
+            (prior !== null &&
+              prior !== true &&
+              (!Array.isArray(prior) || !prior.every(validLegacyEntry)))
+          )
+            return false;
+          // A preparation alone is never proof. If the entire bag was
+          // removed, any new insertion has a different cartGeneration.
+          if (
+            debits.includes(receipt) ||
+            (Array.isArray(prior) && legacyDebitChanged(prior, previous, action.lines))
+          )
+            return acknowledge();
+          if (!writeScoped(pending, null, true)) return false;
         }
         const next = normalizeEventLines(reducer(previous, action));
         if (next === previous && !receipt) return;
         if (!next.every(validCartLine)) return false;
         if (receipt && scope && !rememberPurchase(scope, receipt, action.lines, previous))
           return false;
-        const saved = stored !== null && writeScoped(STORAGE_KEYS.cart, scope, next);
+        const saved = stored !== null && writeScoped(STORAGE_KEYS.cart, scope, next, receipt);
         if (!scope) {
           if (saved) unsaved.current = [];
           else if (pending) {
@@ -302,15 +329,11 @@ export function CartProvider({ children }) {
           } else unsaved.current.push(action);
         }
         purchased.current = receipt && scope ? next : null;
-        if (
-          receipt &&
-          writeScoped('lha-purchased', scope, [...receipts, receipt].slice(-128)) &&
-          pending
-        )
-          safeRemove(scopeKey(pending, null));
+        const acknowledged = !receipt || acknowledge();
         show(next);
         if (report && changedCart(action, previous, next)) report();
         if (!scope && saved) channel.current?.post('cart', next, { scope: 'guest' });
+        if (pending && !acknowledged) return false;
       }
       if (!scope && globalThis.navigator?.locks?.request) {
         let entered = false;

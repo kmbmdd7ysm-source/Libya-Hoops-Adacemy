@@ -175,6 +175,118 @@ it('keeps a durable guest cleanup intent if the receipt write fails after subtra
   expect(readScoped('lha-purchased', null, [])).toEqual(['LH-ORD-2000001']);
 });
 
+it.each([true, false])(
+  'deducts after interruption before the cart commit despite edits elsewhere (legacy %s)',
+  async (legacy) => {
+    const number = 'LH-ORD-2013001';
+    const line = { ...shirt, cartGeneration: 'first' };
+    const second = { ...shirt, key: 'other', id: 'other' };
+    writeScoped('lha-cart', null, [line, second]);
+    writeScoped(
+      'lha-cart-cleanup-' + number,
+      null,
+      legacy
+        ? [
+            [line.key, 1, null, 'first'],
+            [second.key, 1, null, null],
+          ]
+        : true,
+    );
+    const view = start();
+    await waitFor(() => expect(view.current.cart.count).toBe(2));
+    act(() => view.current.cart.updateQuantity(second.key, 2));
+    await act(async () => {
+      expect(await view.current.cart.removePurchased([line], number)).not.toBe(false);
+    });
+    expect(view.current.cart.items).toEqual([
+      expect.objectContaining({ key: second.key, quantity: 2 }),
+    ]);
+    expect(readScoped('lha-purchased', null, [])).toEqual([number]);
+  },
+);
+
+it('honors an old partially applied guest debit without repeating it', async () => {
+  const number = 'LH-ORD-2013002';
+  writeScoped('lha-cart', null, [shirt]);
+  writeScoped('lha-cart-cleanup-' + number, null, [[shirt.key, 2, null, null]]);
+  const view = start();
+  await waitFor(() => expect(view.current.cart.count).toBe(1));
+  await act(async () => {
+    expect(await view.current.cart.removePurchased([shirt], number)).not.toBe(false);
+  });
+  expect(view.current.cart.items).toEqual([shirt]);
+  expect(readScoped('lha-purchased', null, [])).toEqual([number]);
+});
+
+it('refuses malformed legacy debit markers without changing the cart or acknowledging payment', async () => {
+  const number = 'LH-ORD-2013005';
+  writeScoped('lha-cart', null, [shirt]);
+  const view = start();
+  await waitFor(() => expect(view.current.cart.count).toBe(1));
+  for (const bad of [
+    null,
+    [],
+    [3, 1, null, null],
+    ['', 1, null, null],
+    ['x', 0, null, null],
+    ['x', 1, [], null],
+    ['x', 1, 'stamp', {}],
+  ]) {
+    writeScoped('lha-cart-cleanup-' + number, null, [bad]);
+    expect(await view.current.cart.removePurchased([shirt], number)).toBe(false);
+  }
+  expect(readScoped('lha-purchased', null, [])).toEqual([]);
+  expect(view.current.cart.items).toEqual([shirt]);
+});
+
+it('keeps the paired guest debit across an acknowledgement failure, further edits and remount', async () => {
+  const number = 'LH-ORD-2013003';
+  const second = { ...shirt, key: 'other', id: 'other' };
+  writeScoped('lha-cart', null, [second, { ...shirt, quantity: 3 }]);
+  const first = renderHook(useCart, { wrapper: Providers });
+  await waitFor(() => expect(first.result.current.count).toBe(4));
+  const set = Storage.prototype.setItem;
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+    if (key === 'lha-purchased:guest') throw Error('full');
+    return set.call(this, key, value);
+  });
+  await act(async () => {
+    expect(await first.result.current.removePurchased([shirt], number)).toBe(false);
+  });
+  expect(first.result.current.count).toBe(3);
+  act(() => {
+    first.result.current.removeItem(second.key);
+    first.result.current.addItem(shirt);
+  });
+  expect(first.result.current.items[0]).not.toHaveProperty('guestDebits');
+  expect(first.result.current.count).toBe(3);
+  first.unmount();
+  const restarted = start();
+  await waitFor(() => expect(restarted.current.cart.count).toBe(3));
+  expect(restarted.current.cart.rawItems[0]).not.toHaveProperty('guestDebits');
+  expect(await restarted.current.cart.removePurchased([shirt], number)).toBe(false);
+  full.mockRestore();
+  expect(await restarted.current.cart.removePurchased([shirt], number)).not.toBe(false);
+  expect(restarted.current.cart.count).toBe(3);
+  expect(readScoped('lha-purchased', null, [])).toEqual([number]);
+  act(() => restarted.current.cart.updateQuantity(shirt.key, 4));
+  expect(JSON.parse(localStorage.getItem('lha-cart:guest'))[0]).not.toHaveProperty('guestDebits');
+});
+
+it('defers a guest write if its paired proof is unreadable or more than 128 are still pending', () => {
+  const raw = (value) => localStorage.setItem('lha-cart:guest', JSON.stringify(value));
+  for (const value of [{}, [{ ...shirt, guestDebits: [123] }]]) {
+    raw(value);
+    expect(writeScoped('lha-cart', null, [shirt])).toBe(false);
+  }
+  const pending = Array.from({ length: 128 }, (_, index) => 'LH-ORD-' + (2014000 + index));
+  raw([{ ...shirt, guestDebits: pending }]);
+  expect(writeScoped('lha-cart', null, [shirt], 'LH-ORD-2015000')).toBe(false);
+  writeScoped('lha-purchased', null, {});
+  expect(writeScoped('lha-cart', null, [shirt])).toBe(false);
+  expect(JSON.parse(localStorage.getItem('lha-cart:guest'))[0].guestDebits).toEqual(pending);
+});
+
 it.each([false, true])(
   'does not consume a newly re-added guest variant for a replaced generation (legacy %s)',
   async (legacy) => {

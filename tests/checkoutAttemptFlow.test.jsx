@@ -50,13 +50,13 @@ const offers = new Map([
     },
   ],
 ]);
-let enabled, auth, mismatch, empty;
+let enabled, auth, mismatch, empty, cartItem;
 const removePurchased = vi.fn();
 const transport = vi.fn();
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../src/context/CartContext', () => ({
   useCart: () => ({
-    items: empty ? [] : [training],
+    items: empty ? [] : [cartItem],
     subtotal: 40,
     digitalOnly: true,
     hasPhysical: false,
@@ -99,6 +99,7 @@ beforeEach(() => {
   enabled = true;
   mismatch = false;
   empty = false;
+  cartItem = training;
   auth = { user: null, sessionConfirmed: true };
   saveCheckoutDraft(null, buyer);
 });
@@ -230,6 +231,35 @@ it('removes only an exactly matched inactive receipt on the original submission'
   await screen.findByRole('alert');
   expect(hasPendingCashAttempt('guest')).toBe(false);
   expect(removePurchased).not.toHaveBeenCalled();
+});
+it('keeps a re-added training plan after a lost response and a retry beyond journal expiry', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  transport
+    .mockRejectedValueOnce(new TypeError('lost confirmation'))
+    .mockResolvedValueOnce(Response.json({ ok: false }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ ...receipt, duplicate: true }));
+  cartItem = { ...training, cartGeneration: 'initial' };
+  const page = show();
+  submit();
+  await screen.findByRole('alert', {}, { timeout: 4000 });
+  const id = request(0).idempotencyKey;
+  expect(request(1).idempotencyKey).toBe(id);
+  page.unmount();
+  sessionStorage.clear();
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1800001);
+  expect(hasPendingCashAttempt('guest')).toBe(false);
+  cartItem = { ...training, cartGeneration: 'readded' };
+  saveCheckoutDraft(null, buyer);
+  show();
+  submit();
+  await screen.findByText(number);
+  expect(request(2).idempotencyKey).toBe(id);
+  expect(transport.mock.calls[2][1].body).not.toContain('readded');
+  expect(removePurchased).toHaveBeenCalledExactlyOnceWith(
+    [expect.objectContaining({ key: training.key, cartGeneration: 'initial' })],
+    number,
+  );
+  await waitFor(() => expect(hasPendingCashAttempt('guest')).toBe(false));
 });
 it('receives the local sender completion after the signed-in owner returns before the receipt arrives', async () => {
   auth.user = { id: 'buyer', email: buyer.email };

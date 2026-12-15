@@ -1,3 +1,4 @@
+import { isOrderNumber } from '../../utils/eventRegistration.js';
 const GUEST = 'guest';
 export const safeRead = (key, fallback, unavailable = fallback, damaged = unavailable) => {
   let raw;
@@ -45,12 +46,43 @@ export function watchGuestLists(bases, receive) {
   globalThis.addEventListener?.('storage', onStorage);
   return () => globalThis.removeEventListener?.('storage', onStorage);
 }
-export const readScoped = (base, userId, fallback, unavailable = fallback) =>
-  safeRead(scopeKey(base, userId), fallback, unavailable);
+const guestBag = scopeKey('lha-cart', null);
+// A nonempty guest bag carries the proof of its last unacknowledged debits
+// in the SAME localStorage write as the quantities. Keep the historical
+// array format. Never send this storage-only field to an account or UI.
+export const readScoped = (base, userId, fallback, unavailable = fallback) => {
+  const key = scopeKey(base, userId);
+  const value = safeRead(key, fallback, unavailable);
+  if (key === guestBag && value?.[0]?.guestDebits !== undefined) delete value[0].guestDebits;
+  return value;
+};
+export function guestDebits() {
+  const cart = safeRead(guestBag, [], null);
+  if (!Array.isArray(cart)) return null;
+  const ids = cart[0]?.guestDebits;
+  if (ids === undefined) return [];
+  return Array.isArray(ids) && ids.length <= 128 && ids.every(isOrderNumber) ? ids : null;
+}
 // A denied read must defer a guest write. A malformed saved list can be
 // replaced on the next explicit edit, preserving the visible in-memory list.
 export const readGuestList = (base) => safeRead(scopeKey(base, null), [], null, false);
-export const writeScoped = (base, userId, value) => safeWrite(scopeKey(base, userId), value);
+export const writeScoped = (base, userId, value, debit = undefined) => {
+  const key = scopeKey(base, userId);
+  if (key === guestBag && Array.isArray(value) && value.length) {
+    const previous = guestDebits();
+    if (!previous) return false;
+    if (previous.length || debit) {
+      const acknowledged = readScoped('lha-purchased', null, [], null);
+      if (!Array.isArray(acknowledged)) return false;
+      const pending = previous.filter((id) => !acknowledged.includes(id));
+      if (debit) pending.push(debit);
+      if (pending.length > 128) return false;
+      if (pending.length)
+        return safeWrite(key, [{ ...value[0], guestDebits: pending }, ...value.slice(1)]);
+    }
+  }
+  return safeWrite(key, value);
+};
 export const clearUserScope = (bases, userId) => {
   if (!userId) return;
   bases.forEach((base) => safeRemove(scopeKey(base, userId)));

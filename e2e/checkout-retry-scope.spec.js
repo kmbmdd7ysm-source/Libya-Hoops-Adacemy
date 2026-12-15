@@ -307,3 +307,83 @@ test('only another explicit submission can replace a centrally cancelled purchas
   expect(keys).toHaveLength(2);
   expect(keys[0]).not.toBe(keys[1]);
 });
+
+test('a guest re-entering their details after a browser restart reuses the lost cash order', async ({
+  playwright,
+  browserName,
+  baseURL,
+  launchOptions,
+}, testInfo) => {
+  const profile = testInfo.outputPath('isolated-guest');
+  const keys = [];
+  const lookups = [];
+  const origin = new URL(baseURL).origin;
+  const number = 'LH-ORD-0000019';
+  for (const restart of [false, true]) {
+    const context = await playwright[browserName].launchPersistentContext(profile, {
+      ...launchOptions,
+      baseURL,
+      serviceWorkers: 'block',
+    });
+    try {
+      if (!restart)
+        await context.addInitScript((item) => {
+          localStorage.setItem('lha-language', 'en');
+          localStorage.setItem('lha-cookie-consent', '{}');
+          localStorage.setItem('lha-checkout-country:guest', '"LY"');
+          localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
+        }, gear);
+      await context.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== origin) return route.abort();
+        if (!url.pathname.startsWith('/api/')) return route.continue();
+        if (url.pathname !== '/api/order-notification')
+          return route.fulfill({
+            json: url.pathname === '/api/customer' ? { user: null } : { ok: true, usdToLydRate: 9 },
+          });
+        if (url.searchParams.get('action') === 'recover')
+          return unavailableReceipt(route, lookups, keys[0]);
+        const data = JSON.parse(route.request().postDataJSON().syncPayload);
+        keys.push(data.idempotencyKey);
+        if (!restart) return route.abort();
+        expect(data.idempotencyKey).toBe(keys[0]);
+        return route.fulfill({
+          json: {
+            ok: true,
+            provider: 'center-vision',
+            centerVision: 'synced',
+            orderNumber: number,
+            centerVisionOrderPublicId: number,
+            duplicate: true,
+          },
+        });
+      });
+      const page = await context.newPage();
+      if (restart) {
+        await page.goto('/');
+        expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain(
+          'fixture@example.invalid',
+        );
+        expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
+          'fixture@example.invalid',
+        );
+      }
+      const form = await guestForm(page);
+      await form.locator('[type=submit]').click();
+      if (!restart) {
+        await expect(form.getByRole('alert')).toContainText('could not be fully confirmed');
+        expect(keys).toHaveLength(3);
+        expect(keys[0]).toBeTruthy();
+      } else {
+        await expect(page.locator('.order-confirmed')).toContainText(number);
+        await expect
+          .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest'))))
+          .toEqual([]);
+        expect(keys).toHaveLength(4);
+        expect(new Set(keys).size).toBe(1);
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
