@@ -72,6 +72,11 @@ for (const lang of ['ar', 'en']) {
       await expect(auth.locator('input[type=password]').last()).toBeFocused();
       await auth.locator('input[type=password]').last().fill('Testing-account-24');
       await auth.locator('button[type=submit]').click();
+      // The account picker is absent even before registration starts. Wait for
+      // the accepted signup before following the simulated verification link.
+      const verification = auth.locator('.account-verification-panel');
+      await expect(verification).toBeVisible();
+      await expect(verification).toContainText('fixture@lha.example');
       await expect(page.locator('.account-section-picker')).toHaveCount(0);
       await fixture.confirmFromEmail();
       await page.waitForURL(/verified=1|\/checkout$/);
