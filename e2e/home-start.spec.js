@@ -58,8 +58,10 @@ for (const width of [390, 1440]) {
           .toBe(false);
         if (width === 390) {
           await expect(page.locator('.mobile-menu.open')).toBeVisible();
+          await expect(page.locator('.mobile-menu-head button')).toBeFocused();
           await page.keyboard.press('Escape');
           await expect(page.locator('.mobile-menu.open')).toHaveCount(0);
+          await expect(page.locator('.mobile-more-action')).toBeFocused();
         } else {
           await expect(page.locator('.desktop-utilities select')).toHaveValue('LYD');
           await expect

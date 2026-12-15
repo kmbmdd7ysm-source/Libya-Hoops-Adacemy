@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { SITE } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
@@ -17,11 +17,33 @@ import { useDialogFocus } from '../../hooks/useDialogFocus';
 const SearchOverlay = lazy(() => import('./SearchOverlay'));
 
 export default function Header() {
-  const { t, pick, lang, setLang } = useLanguage();
   const { count, openDrawer } = useCart();
   const compare = useCompare();
   const wishlist = useWishlist();
   const auth = useAuth();
+  return (
+    <HeaderView
+      count={count}
+      openDrawer={openDrawer}
+      compareCount={compare.count}
+      wishlistCount={wishlist.ids.length}
+      user={auth.user}
+      signOut={auth.user ? auth.signOut : null}
+    />
+  );
+}
+
+// Hydration, account checks and background sync all update the contexts.
+// Render the navigation again only when a displayed value or action changes.
+const HeaderView = memo(function HeaderView({
+  count,
+  openDrawer,
+  compareCount,
+  wishlistCount,
+  user,
+  signOut,
+}) {
+  const { t, pick, lang, setLang } = useLanguage();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileShopOpen, setMobileShopOpen] = useState(false);
@@ -184,8 +206,8 @@ export default function Header() {
                 className="icon-btn"
                 to="/favorites"
                 aria-label={pick({
-                  en: `Favorites, ${wishlist.ids.length} items`,
-                  ar: `المفضلة، ${wishlist.ids.length}`,
+                  en: `Favorites, ${wishlistCount} items`,
+                  ar: `المفضلة، ${wishlistCount}`,
                 })}
               >
                 <Icon name="heart" />
@@ -193,12 +215,12 @@ export default function Header() {
               <Link
                 className="icon-btn"
                 to="/compare"
-                aria-label={`${pick({ en: 'Compare products', ar: 'مقارنة المنتجات' })}${compare.count ? `, ${compare.count}` : ''}`}
+                aria-label={`${pick({ en: 'Compare products', ar: 'مقارنة المنتجات' })}${compareCount ? `, ${compareCount}` : ''}`}
               >
                 <Icon name="compare" />
-                {compare.count > 0 && (
+                {compareCount > 0 && (
                   <span className="cart-count" aria-hidden="true">
-                    {compare.count}
+                    {compareCount}
                   </span>
                 )}
               </Link>
@@ -373,17 +395,17 @@ export default function Header() {
           )}
           <NavLink to="/favorites" onClick={close} className="mobile-link">
             {pick({ en: 'Favorites', ar: 'المفضلة' })}
-            {wishlist.ids.length > 0 && <bdi className="menu-count">{wishlist.ids.length}</bdi>}
+            {wishlistCount > 0 && <bdi className="menu-count">{wishlistCount}</bdi>}
           </NavLink>
           <NavLink to="/compare" onClick={close} className="mobile-link">
             {pick({ en: 'Compare', ar: 'المقارنة' })}
-            {compare.count > 0 && <bdi className="menu-count">{compare.count}</bdi>}
+            {compareCount > 0 && <bdi className="menu-count">{compareCount}</bdi>}
           </NavLink>
           <div className="mobile-menu-divider" aria-hidden="true" />
-          {auth.user ? (
+          {user ? (
             <div className="mobile-account-signed-in mobile-menu-integrated-account">
               <span className="mobile-account-identity">
-                {auth.user.user_metadata?.display_name || auth.user.email}
+                {user.user_metadata?.display_name || user.email}
               </span>
               <Link to="/account" onClick={close}>
                 {pick({ en: 'View Account', ar: 'عرض الحساب' })}
@@ -391,7 +413,7 @@ export default function Header() {
               <button
                 type="button"
                 onClick={async () => {
-                  await auth.signOut();
+                  await signOut();
                   close();
                 }}
               >
@@ -451,4 +473,4 @@ export default function Header() {
       )}
     </>
   );
-}
+});
