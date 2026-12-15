@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Helmet } from 'react-helmet-async';
 import { SITE } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
@@ -31,36 +32,45 @@ export default function Seo({
   const fullTitle =
     title?.includes(SITE.name) || title?.includes('ليبيا هوبس') ? title : `${title} | ${SITE.name}`;
   const schemas = (Array.isArray(jsonLd) ? jsonLd : [jsonLd]).filter(Boolean);
+  // Tie JSON-LD to the committed page. An interrupted Helmet render can otherwise
+  // leave an obsolete offer alongside its replacement after a quote arrives.
   return (
-    <Helmet htmlAttributes={{ lang, dir: lang === 'ar' ? 'rtl' : 'ltr' }}>
-      <title>{fullTitle}</title>
-      <meta name="description" content={description} />
-      <meta
-        name="robots"
-        content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'}
-      />
-      <link rel="canonical" href={canonical} />
-      <meta property="og:site_name" content={SITE.name} />
-      <meta property="og:type" content={type} />
-      <meta property="og:url" content={canonical} />
-      <meta property="og:title" content={fullTitle} />
-      <meta property="og:description" content={description} />
-      <meta property="og:image" content={absoluteImage} />
-      {artwork === SITE.defaultOg && <meta property="og:image:width" content="1200" />}
-      {artwork === SITE.defaultOg && <meta property="og:image:height" content="630" />}
-      {artwork === SITE.defaultOg && <meta property="og:image:type" content="image/png" />}
-      <meta property="og:locale" content={lang === 'ar' ? 'ar_AR' : 'en_US'} />
-      <meta property="og:locale:alternate" content={lang === 'ar' ? 'en_US' : 'ar_AR'} />
-      <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:title" content={fullTitle} />
-      <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={absoluteImage} />
-      {schemas.map((schema, i) => (
-        <script key={i} type="application/ld+json">
-          {JSON.stringify(schema)}
-        </script>
-      ))}
-    </Helmet>
+    <>
+      <Helmet htmlAttributes={{ lang, dir: lang === 'ar' ? 'rtl' : 'ltr' }}>
+        <title>{fullTitle}</title>
+        <meta name="description" content={description} />
+        <meta
+          name="robots"
+          content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'}
+        />
+        <link rel="canonical" href={canonical} />
+        <meta property="og:site_name" content={SITE.name} />
+        <meta property="og:type" content={type} />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:title" content={fullTitle} />
+        <meta property="og:description" content={description} />
+        <meta property="og:image" content={absoluteImage} />
+        {artwork === SITE.defaultOg && <meta property="og:image:width" content="1200" />}
+        {artwork === SITE.defaultOg && <meta property="og:image:height" content="630" />}
+        {artwork === SITE.defaultOg && <meta property="og:image:type" content="image/png" />}
+        <meta property="og:locale" content={lang === 'ar' ? 'ar_AR' : 'en_US'} />
+        <meta property="og:locale:alternate" content={lang === 'ar' ? 'en_US' : 'ar_AR'} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={fullTitle} />
+        <meta name="twitter:description" content={description} />
+        <meta name="twitter:image" content={absoluteImage} />
+      </Helmet>
+      {typeof document !== 'undefined' &&
+        schemas.length > 0 &&
+        createPortal(
+          schemas.map((schema, i) => (
+            <script key={i} type="application/ld+json">
+              {JSON.stringify(schema)}
+            </script>
+          )),
+          document.head,
+        )}
+    </>
   );
 }
 

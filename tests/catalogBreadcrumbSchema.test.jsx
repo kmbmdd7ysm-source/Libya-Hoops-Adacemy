@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -24,7 +24,8 @@ const scripts = 'script[type="application/ld+json"]';
 
 afterEach(() => {
   localStorage.removeItem(STORAGE_KEYS.language);
-  document.head.querySelectorAll(scripts).forEach((node) => node.remove());
+  cleanup();
+  expect(document.head.querySelectorAll(scripts)).toHaveLength(0);
 });
 
 for (const lang of ['en', 'ar']) {

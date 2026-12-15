@@ -145,12 +145,20 @@ test('a shorter central training window blocks unavailable plans on both payment
     cards: true,
     availablePeriods: ['one-month'],
   });
+  const availability = () =>
+    page.locator('head script[type="application/ld+json"]').evaluateAll((nodes) =>
+      nodes
+        .map((node) => JSON.parse(node.textContent))
+        .filter((data) => data['@type'] === 'Course')
+        .map((course) => course.offers.availability),
+    );
   await page.goto('/online-training/bodyweight-work?plan=three-months');
   await expect(page.locator('.training-active-price')).toContainText('42');
   await expect(page.locator('.purchase-primary')).toBeDisabled();
+  await expect.poll(availability).toEqual(['https://schema.org/OutOfStock']);
   await page.goto('/checkout');
-  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
   await expect(page.getByTestId('training-payment-unavailable')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Checkout as Guest' })).toHaveCount(0);
   await expect(page.locator('.checkout-form [type=submit]')).toHaveCount(0);
   expect(await bag(page)).toMatchObject([
     { id: plan.id, purchaseOption: 'three-months', price: 42 },
@@ -158,6 +166,7 @@ test('a shorter central training window blocks unavailable plans on both payment
   await page.goto('/online-training/bodyweight-work?plan=one-month');
   await expect(page.locator('.training-active-price')).toContainText('18');
   await expect(page.locator('.purchase-primary')).toBeEnabled();
+  await expect.poll(availability).toEqual(['https://schema.org/InStock']);
   expect(fixture.orders).toEqual([]);
   expect(fixture.payments).toEqual([]);
 });
