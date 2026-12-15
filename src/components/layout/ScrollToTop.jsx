@@ -15,6 +15,9 @@ export default function ScrollToTop() {
   }, []);
   useLayoutEffect(() => {
     const entries = positions.current;
+    // The prerendered home can already be scrolled when React arrives.
+    // Preserve that first position without changing later route restoration.
+    const initialHome = previousPath.current === null && pathname === '/' && navigation === 'POP';
     const changed = pathname !== previousPath.current;
     previousPath.current = pathname;
     const saved = navigation === 'POP' ? entries.get(key) : null;
@@ -44,7 +47,7 @@ export default function ScrollToTop() {
       });
     }
 
-    if (changed && !hash) {
+    if (changed && !hash && !initialHome) {
       window.scrollTo({ top: saved?.y || 0, behavior: 'instant' });
       if (saved?.y || saved?.card) {
         restoring = true;

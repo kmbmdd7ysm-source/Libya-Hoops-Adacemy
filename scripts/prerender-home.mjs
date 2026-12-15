@@ -61,6 +61,9 @@ function firstStyles(css, markup) {
   function used(selector) {
     if (!matches.has(selector)) {
       const base = selector
+        // A visitor can scroll or open either navigation menu while the
+        // full stylesheet is in flight. Keep those original state rules.
+        .replace(/\.(?:open|scrolled)(?![\w-])|\[aria-expanded=true\]/g, '')
         // The minifier can shorten ::after and ::before to CSS2 syntax.
         .replace(/::?(?:before|after|first-letter|first-line)\b/g, '')
         .replace(/::[\w-]+/g, '')
