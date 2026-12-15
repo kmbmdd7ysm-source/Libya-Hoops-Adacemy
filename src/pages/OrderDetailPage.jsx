@@ -5,7 +5,7 @@ import {
   forgetTrackingEmail,
 } from '../services/orderVerification';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { getOrderDetails } from '../services/orders';
@@ -18,6 +18,24 @@ export default function OrderDetailPage() {
   const { orderNumber: parameter = '' } = useParams();
   const orderNumber = parameter.trim().toUpperCase();
   const auth = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!orderNumber || auth.loading) return;
+    // A restored checkout receipt returns to this same tracker. Complete that
+    // replacement in the back action, before a reload can race the route.
+    const restoreReceipt = (event) => {
+      const receipt = event.state?.usr?.receipt;
+      if (
+        window.location.pathname === '/checkout' &&
+        receipt?.number === orderNumber &&
+        receipt.scope === (auth.user?.id || 'guest')
+      ) {
+        navigate('/order-tracking/' + encodeURIComponent(orderNumber), { replace: true });
+      }
+    };
+    window.addEventListener('popstate', restoreReceipt);
+    return () => window.removeEventListener('popstate', restoreReceipt);
+  }, [auth.loading, auth.user?.id, navigate, orderNumber]);
   return (
     <OrderDetail
       key={JSON.stringify([auth.user?.id, orderNumber])}
