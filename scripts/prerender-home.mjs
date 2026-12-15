@@ -33,6 +33,8 @@ async function renderHome() {
       define: {
         'process.env.NODE_ENV': '"production"',
         'import.meta.env.DEV': 'false',
+        // Lazy client modules are bundled but never fetched by the CJS renderer.
+        'import.meta.url': JSON.stringify(pathToFileURL(outfile).href),
         'navigator.onLine': 'true',
         matchMedia: 'screenQuery',
       },
