@@ -39,6 +39,7 @@ async function prepare(
     currency = 'USD',
     analytics = false,
     cards = false,
+    availablePeriods,
   } = {},
 ) {
   const origin = new URL(baseURL).origin;
@@ -86,6 +87,7 @@ async function prepare(
                 currency: 'USD',
                 price: 18,
                 tiers: { 'one-month': 18, 'three-months': 42, 'six-months': 67 },
+                availablePeriods,
               },
               { publicId: 'LHA-ONLINE-OT01', currency: 'USD', price: 15, tiers: { standard: 15 } },
             ],
@@ -133,6 +135,32 @@ async function details(form) {
 }
 
 const bag = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest')));
+
+test('a shorter central training window blocks unavailable plans on both payment paths', async ({
+  page,
+  baseURL,
+}) => {
+  const fixture = await prepare(page, baseURL, {
+    items: [plan],
+    cards: true,
+    availablePeriods: ['one-month'],
+  });
+  await page.goto('/online-training/bodyweight-work?plan=three-months');
+  await expect(page.locator('.training-active-price')).toContainText('42');
+  await expect(page.locator('.purchase-primary')).toBeDisabled();
+  await page.goto('/checkout');
+  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  await expect(page.getByTestId('training-payment-unavailable')).toBeVisible();
+  await expect(page.locator('.checkout-form [type=submit]')).toHaveCount(0);
+  expect(await bag(page)).toMatchObject([
+    { id: plan.id, purchaseOption: 'three-months', price: 42 },
+  ]);
+  await page.goto('/online-training/bodyweight-work?plan=one-month');
+  await expect(page.locator('.training-active-price')).toContainText('18');
+  await expect(page.locator('.purchase-primary')).toBeEnabled();
+  expect(fixture.orders).toEqual([]);
+  expect(fixture.payments).toEqual([]);
+});
 
 test('Libyan training cash uses the chosen central tier, collects an address and skips shipping', async ({
   page,
