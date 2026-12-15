@@ -1,9 +1,16 @@
 import { useLayoutEffect, useRef } from 'react';
 
+/** @typedef {HTMLElement | SVGElement} DialogTarget */
 const dialogs = [];
 let previousOverflow = '';
 const tabbable = 'a[href], button, input, select, textarea, summary, [tabindex]';
 
+/**
+ * @param {boolean} open
+ * @param {{current: HTMLElement | null}} panelRef
+ * @param {() => void} onClose
+ * @param {{initial?: string, trigger?: {current: HTMLElement | null} | null}} [options]
+ */
 export function useDialogFocus(open, panelRef, onClose, { initial, trigger } = {}) {
   const close = useRef(onClose);
   useLayoutEffect(() => {
@@ -13,14 +20,16 @@ export function useDialogFocus(open, panelRef, onClose, { initial, trigger } = {
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!open || !panel) return;
-    const opener = trigger?.current || document.activeElement;
+    const opener = trigger?.current || /** @type {DialogTarget | null} */ (document.activeElement);
     const openedAt = window.location.href;
     if (!dialogs.length) {
       previousOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
     }
     dialogs.push(panel);
-    (panel.querySelector(initial || tabbable) || panel).focus({ preventScroll: true });
+    /** @type {DialogTarget} */ (panel.querySelector(initial || tabbable) || panel).focus({
+      preventScroll: true,
+    });
 
     function onKey(event) {
       if (dialogs.at(-1) !== panel || event.defaultPrevented) return;
@@ -30,7 +39,9 @@ export function useDialogFocus(open, panelRef, onClose, { initial, trigger } = {
         return;
       }
       if (event.key !== 'Tab') return;
-      const targets = [...panel.querySelectorAll(tabbable)].filter(
+      const targets = [
+        .../** @type {NodeListOf<DialogTarget>} */ (panel.querySelectorAll(tabbable)),
+      ].filter(
         (node) =>
           node.tabIndex >= 0 &&
           !node.matches(':disabled') &&
@@ -43,7 +54,7 @@ export function useDialogFocus(open, panelRef, onClose, { initial, trigger } = {
       const active = document.activeElement;
       if (
         !first ||
-        !targets.includes(active) ||
+        !(/** @type {readonly Element[]} */ (targets).includes(active)) ||
         (event.shiftKey ? active === first : active === last)
       ) {
         event.preventDefault();

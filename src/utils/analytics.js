@@ -13,24 +13,37 @@ export function revokeAnalyticsConsent() {
   seen.clear();
 }
 
-// A queued cart change can finish after consent was withdrawn or granted again.
+// Each explicit action can report once, only under its original consent.
 export function captureActivity(name) {
   if (!consentSession || !storefrontEvents.has(name)) return;
   const session = consentSession;
+  let sent = false;
   return () => {
-    if (consentSession !== session) return;
-    void fetch('/api/storefront?action=activity', {
-      method: 'POST',
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ event: name }),
-      keepalive: true,
-      redirect: 'error',
-    }).catch(() => {});
+    if (sent || consentSession !== session) return;
+    sent = true;
+    try {
+      void fetch('/api/storefront?action=activity', {
+        method: 'POST',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: name }),
+        keepalive: true,
+        redirect: 'error',
+      }).catch(() => {});
+    } catch {
+      // A blocked transport must never interrupt the underlying operation.
+    }
   };
 }
 
+/**
+ * Legacy callers may pass a second argument. Never collect its contents.
+ * @overload
+ * @param {string} name
+ * @param {Record<string, unknown>} [ignoredMetadata]
+ * @returns {void}
+ */
 export function trackEvent(name) {
   const send = captureActivity(name);
   if (!send) return;

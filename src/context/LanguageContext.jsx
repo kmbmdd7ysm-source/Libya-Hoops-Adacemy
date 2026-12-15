@@ -12,7 +12,17 @@ export function LanguageProvider({ children }) {
       return 'en';
     }
   });
-  const setLang = useCallback((value) => setLangState(value === 'ar' ? 'ar' : 'en'), []);
+  // Mounting a tab must not overwrite a choice made by another tab.
+  // Persist only explicit selections, before a navigation can interrupt effects.
+  const setLang = useCallback((value) => {
+    const next = value === 'ar' ? 'ar' : 'en';
+    try {
+      localStorage.setItem(STORAGE_KEYS.language, next);
+    } catch {
+      // Use this session’s language.
+    }
+    setLangState(next);
+  }, []);
   const pick = useCallback(
     (value) =>
       typeof value === 'object' && value ? (value[lang] ?? value.en ?? '') : (value ?? ''),
@@ -20,11 +30,6 @@ export function LanguageProvider({ children }) {
   );
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.language, lang);
-    } catch {
-      /* Use this session’s language. */
-    }
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.body.dir = lang === 'ar' ? 'rtl' : 'ltr';

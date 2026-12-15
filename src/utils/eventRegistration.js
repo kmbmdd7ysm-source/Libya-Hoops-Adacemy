@@ -8,10 +8,11 @@ export const isEventRegistrationId = (value) =>
   typeof value === 'string' && /^LHA-EVR-\d{7,}$/.test(value);
 export const isOrderNumber = (value) => typeof value === 'string' && /^LH-ORD-\d{7,}$/.test(value);
 export function validEventPrice(value) {
+  // Match Center Vision Decimal(20,4) and the cart's safe minor-unit range.
   return (
-    (typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value))) &&
-    Number.isFinite(Number(value)) &&
-    Number(value) >= 0
+    (typeof value === 'number' || typeof value === 'string') &&
+    /^\d{1,16}(?:\.\d{1,4})?$/.test(String(value)) &&
+    Number.isSafeInteger(Math.round(Number(value) * 100))
   );
 }
 

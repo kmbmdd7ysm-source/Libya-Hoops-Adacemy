@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import Home from './pages/HomePage';
-import { Navigate, Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import Header from './components/layout/Header';
 import DeferredFooter from './components/layout/DeferredFooter';
 import CookieBanner from './components/layout/CookieBanner';
@@ -39,6 +39,15 @@ const Account = lazy(() => import('./pages/AccountPage'));
 const Offline = lazy(() => import('./pages/OfflinePage'));
 const Help = lazy(() => import('./pages/HelpPage'));
 
+function RouteLoader({ children }) {
+  // Home is already in the initial bundle. Hydrate it with the header so
+  // early consent, currency or session updates cannot replace the hero.
+  // Deferred home content owns its own boundary after the first render.
+  const { pathname } = useLocation();
+  if (pathname === '/') return children;
+  return <Suspense fallback={<LoadingScreen />}>{children}</Suspense>;
+}
+
 export default function App() {
   usePageTracking();
   return (
@@ -48,7 +57,7 @@ export default function App() {
       <Header />
       <main id="main-content">
         <RouteExperience>
-          <Suspense fallback={<LoadingScreen />}>
+          <RouteLoader>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/about" element={<About />} />
@@ -87,7 +96,7 @@ export default function App() {
               <Route path="/refund-policy" element={<Legal docKey="refund-policy" />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
-          </Suspense>
+          </RouteLoader>
         </RouteExperience>
       </main>
       <DeferredFooter />

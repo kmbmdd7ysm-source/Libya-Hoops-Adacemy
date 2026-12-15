@@ -46,10 +46,15 @@ export async function createEventRegistration(eventId, input, options = {}) {
     result?.ok !== true ||
     !isEventRegistrationId(result.registrationPublicId) ||
     !['CONFIRMED', 'PENDING', 'WAITLISTED'].includes(result.status) ||
+    (result.orderPublicId != null && !isOrderNumber(result.orderPublicId)) ||
+    (result.status === 'WAITLISTED' && result.orderPublicId != null) ||
+    (result.price != null && !validEventPrice(result.price)) ||
+    (result.currencyCode != null &&
+      (typeof result.currencyCode !== 'string' || !/^[A-Z]{3}$/.test(result.currencyCode))) ||
     (result.status === 'PENDING' &&
       (!isOrderNumber(result.orderPublicId) ||
         result.currencyCode !== 'USD' ||
-        !validEventPrice(result.price) ||
+        result.price == null ||
         Number(result.price) <= 0))
   )
     throw new Error('registration_service_unavailable');

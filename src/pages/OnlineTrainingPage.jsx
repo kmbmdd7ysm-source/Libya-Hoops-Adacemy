@@ -7,14 +7,21 @@ import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import TrainingCard from '../components/training/TrainingCard';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
-import { isPaymentsConfigured, usePaymentMethods } from '../utils/payments';
+import { useCommerce } from '../context/CommerceContext';
+import { isCashTrainingPlan } from '../utils/commerceGuard';
+import {
+  hostedPaymentMethod,
+  isTrainingCashConfigured,
+  usePaymentSettings,
+} from '../utils/payments';
 import EmptyState from '../components/common/EmptyState';
 import { onlineTraining, suppliedTrainingPrograms } from '../data/onlineTraining';
 import { durationFilters, matchesTraining, trainingGoals } from '../data/trainingDiscovery';
 
 export default function OnlineTrainingPage() {
   const offers = useTrainingOffers();
-  const paymentMethods = usePaymentMethods();
+  const payment = usePaymentSettings();
+  const { countryCode, currency } = useCommerce();
   const { t, pick } = useLanguage();
   const [params, setParams] = useCatalogParams();
   const requestedGoal = params.get('goal');
@@ -27,6 +34,13 @@ export default function OnlineTrainingPage() {
   const readyPrograms = onlineTraining
     .filter((program) => program.available !== false)
     .map((program) => withTrainingOffer(program, offers));
+  const paymentsConfigured =
+    hostedPaymentMethod(payment.methods, countryCode, currency) ||
+    (isTrainingCashConfigured(payment, countryCode) &&
+      readyPrograms.some((program) => {
+        const option = program.purchaseOptions?.[0];
+        return isCashTrainingPlan(program.id, option?.id, option?.price ?? program.price, offers);
+      }));
   const upcomingPrograms = onlineTraining.filter((program) => program.available === false);
   const filteredPrograms = readyPrograms.filter((program) =>
     matchesTraining(program, goal, duration),
@@ -124,9 +138,7 @@ export default function OnlineTrainingPage() {
             </div>
           </div>
 
-          {readyPrograms.length > 0 && !isPaymentsConfigured(paymentMethods) && (
-            <TrainingPaymentNotice />
-          )}
+          {readyPrograms.length > 0 && !paymentsConfigured && <TrainingPaymentNotice />}
           {filteredPrograms.length > 0 ? (
             <div className="card-grid card-grid--3 training-discovery-grid">
               {filteredPrograms.map((program, index) => (

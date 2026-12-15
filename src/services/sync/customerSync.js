@@ -55,8 +55,19 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         if (old?.base) next = reconcileCustomerEdits(old.base, old.payload, next);
         else if (old && !remote.version) next = { ...next, ...old.payload };
         if (guest.length) next.cart = mergeCartSnapshots(guest, next.cart);
-        for (const edit of batch.edits)
+        for (const edit of batch.edits) {
+          // The edit journal stores paired, partial lists. A damaged or
+          // missing list must not be interpreted as an intentional deletion.
+          if (
+            !validState({ ...edit.base, version: 0 }) ||
+            !validState({ ...edit.payload, version: 0 }) ||
+            customerLists.some(
+              (field) => Object.hasOwn(edit.base, field) !== Object.hasOwn(edit.payload, field),
+            )
+          )
+            throw new Error('Invalid customer state');
           next = reconcileCustomerEdits(edit.base, edit.payload, next);
+        }
         if (Array.isArray(next.cart)) next.cart = normalizeEventLines(next.cart);
         if (!validState({ ...next, version: remote.version }))
           throw new Error('Invalid customer state');
@@ -101,6 +112,34 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
     }
   }
 
+  async function withLock() {
+    let started = false;
+    try {
+      if (!navigator.locks?.request) return drain();
+      await navigator.locks.request('lha-customer-sync:' + uid, { signal }, () => {
+        started = true;
+        return drain();
+      });
+    } catch (error) {
+      // Private browsing can expose Web Locks yet deny acquisition. Central
+      // revisions still guard concurrent writes. Never replay a failed drain.
+      if (started) throw error;
+      if (!signal.aborted) return drain();
+    }
+  }
+
+  async function synchronize() {
+    try {
+      // sync() can be called again after drain returns but before the browser
+      // releases its lock. Keep the shared promise alive through that refresh.
+      do {
+        await withLock();
+      } while (refreshQueued && !signal.aborted);
+    } finally {
+      active = undefined;
+    }
+  }
+
   return {
     signal,
     stage(next) {
@@ -118,12 +157,7 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
       if (active) {
         refreshQueued = true;
       } else {
-        const work = navigator.locks?.request
-          ? navigator.locks.request('lha-customer-sync:' + uid, { signal }, drain)
-          : drain();
-        active = work.finally(() => {
-          active = undefined;
-        });
+        active = synchronize();
       }
       return active;
     },

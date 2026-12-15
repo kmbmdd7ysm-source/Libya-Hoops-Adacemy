@@ -1,5 +1,6 @@
 // Legacy route name retained for existing clients. Center Vision is the only destination.
 import { inquiryCatalogReference } from '../server/inquiry-catalog.js';
+import { publicReadDelay } from '../src/utils/retryAfter.js';
 import { inquiryEmail } from '../server/inquiry-email.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
@@ -19,9 +20,22 @@ const TYPES = new Set([
 const clean = (value, max) =>
   typeof value === 'string' ? value.replace(/\0/g, '').trim().slice(0, max) : '';
 
+// A successful receipt must cover the complete message. The central DTO
+// limits count Unicode characters, not the UTF-16 code units used by slice().
+function requiredText(value, maximum) {
+  if (typeof value !== 'string' || value.includes('\0')) return null;
+  const text = value.trim();
+  return Array.from(text).length <= maximum ? text : null;
+}
+
 export function buildInquiry(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
-  if (payload.form_type === 'order' || payload.formType === 'order' || payload.syncPayload != null)
+  if (
+    [payload.form_type, payload.formType].some(
+      (value) => clean(value, 80).toLowerCase() === 'order',
+    ) ||
+    payload.syncPayload != null
+  )
     return null;
   const email = inquiryEmail(payload.email);
   if (!email) return null;
@@ -41,10 +55,10 @@ export function buildInquiry(payload) {
     return null;
   const fullName = newsletter
     ? 'Newsletter subscriber'
-    : clean(payload.fullName || payload.name, 160);
+    : requiredText(payload.fullName || payload.name, 160);
   const message = newsletter
     ? 'Newsletter subscription with explicit consent.'
-    : clean(payload.message || payload.details, 5000);
+    : requiredText(payload.message || payload.details, 5000);
   if (!fullName || !message) return null;
   return {
     siteKey: 'LHA',
@@ -111,10 +125,13 @@ export default async function handler(req, res) {
       signal: AbortSignal.timeout(15000),
       redirect: 'error',
     });
-    if (!upstream.ok)
-      return res
-        .status([409, 429].includes(upstream.status) ? upstream.status : 502)
-        .json({ ok: false, error: 'inquiry_delivery_failed' });
+    if (!upstream.ok) {
+      const delay = publicReadDelay(upstream);
+      if (delay !== null) res.setHeader('Retry-After', String(Math.ceil(delay / 1000)));
+      await upstream.body?.cancel().catch(() => {});
+      const status = delay !== null || upstream.status === 409 ? upstream.status : 502;
+      return res.status(status).json({ ok: false, error: 'inquiry_delivery_failed' });
+    }
     const receipt = await upstream.json();
     if (
       !receipt ||

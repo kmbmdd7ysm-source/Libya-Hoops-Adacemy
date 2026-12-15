@@ -25,6 +25,7 @@ function toCents(price) {
  * Server-side pricing for a training-only session. No request-supplied
  * prices, titles, totals, status, or promotions enter the resulting quote.
  * This internal module is not an API route and creates no session or order.
+ * @param {{currency?: string, items?: Array<{type: string, id: string, quantity: number, purchaseOption?: string | null}>}} [quote]
  */
 export function quoteTrainingCheckout({ currency, items } = {}) {
   if (currency !== USD) reject('unsupported_currency');

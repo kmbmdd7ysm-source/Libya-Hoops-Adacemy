@@ -4,8 +4,7 @@
 // This is a SPA, so crawlers that don't execute JS would otherwise see the same
 // generic <head> on every URL. This script clones dist/index.html for each
 // route and injects a route-specific <title>, description, canonical and Open
-// Graph tags. React still hydrates and takes over on load; this only improves
-// what non-JS crawlers and link unfurlers see first.
+// Graph tags. The root additionally receives its own first-visit template.
 // ============================================================================
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -13,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { prepareHome } from './prerender-home.mjs';
 import { SITE } from '../src/config.js';
 import { academyStory, storyCover } from '../src/data/academyStory.js';
 import { products } from '../src/data/products.js';
@@ -107,7 +107,7 @@ function render(route) {
 }
 
 async function emit(route) {
-  const html = render(route);
+  const html = route.path === '/' ? await prepareHome(render(route), DIST) : render(route);
   // cleanUrls: write /path/index.html (root stays dist/index.html)
   const outDir = route.path === '/' ? DIST : join(DIST, route.path);
   await mkdir(outDir, { recursive: true });

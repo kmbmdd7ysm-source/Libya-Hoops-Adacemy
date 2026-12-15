@@ -1,5 +1,8 @@
-import { SESSION, readCookie } from '../server/customer-cookie.js';
+import { ACTION, SESSION, readCookie } from '../server/customer-cookie.js';
+import { inquiryEmail } from '../server/inquiry-email.js';
+import { trainingOrderLine } from '../src/utils/trainingLine.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
+import { retryAfterMs } from '../src/utils/retryAfter.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -12,7 +15,112 @@ class OrderRejected extends Error {
   }
 }
 
-const clean = (value) => String(value ?? '').trim();
+class OrderBusy extends Error {
+  constructor(status, retryAfter) {
+    super('order_busy');
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
+
+function checkBackpressure(response) {
+  if (response.status !== 429 && response.status !== 503) return;
+  const value = response.headers?.get('retry-after')?.trim();
+  if (response.status === 503 && !value) return;
+  // Never relay arbitrary header text or the provider's error body.
+  response.body?.cancel().catch(() => {});
+  throw new OrderBusy(response.status, Math.ceil((retryAfterMs(value) ?? 60000) / 1000));
+}
+
+const clean = (value) => (typeof value === 'string' ? value.trim() : '');
+
+// PostgreSQL Decimal(20,4). Use exact arithmetic, including above Number.MAX_SAFE_INTEGER.
+function amount(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const text = String(value);
+  if (!/^\d{1,16}(?:\.\d{1,4})?$/.test(text)) return null;
+  const [units, fraction = ''] = text.split('.');
+  return BigInt(units + fraction.padEnd(4, '0'));
+}
+
+function quote(value) {
+  if (amount(value) !== null) return String(value);
+  // Legacy carts sum JS numbers. Only remove floating-point residue, never
+  // turn a price outside the accepted precision into a different quote.
+  if (['number', 'string'].includes(typeof value) && /^\d{1,9}\.\d{5,24}$/.test(String(value))) {
+    const n = Number(value);
+    const precise = n.toFixed(4);
+    if (Math.abs(n - Number(precise)) <= Math.min(1e-8, 4 * Number.EPSILON * n)) return precise;
+  }
+  throw new OrderRejected(400, 'invalid_checkout_quote');
+}
+
+function verifyConfirmation(payload, subtotalQuote, shippingQuote, hasTraining) {
+  if (typeof payload?.publicId !== 'string' || !/^LH-ORD-\d{7,}$/.test(payload.publicId))
+    throw new Error('center_vision_order_id_missing');
+  if (
+    (hasTraining &&
+      (!payload.status ||
+        !payload.fulfillmentStatus ||
+        !payload.paymentStatus ||
+        payload.currencyCode !== 'USD' ||
+        payload.total == null ||
+        !amount(payload.subtotal) ||
+        typeof payload.duplicate !== 'boolean' ||
+        // Only a recovered order can have advanced past initial registration.
+        (!payload.duplicate &&
+          (payload.status !== 'CONFIRMED' ||
+            payload.paymentStatus !== 'UNPAID' ||
+            payload.fulfillmentStatus !== 'UNFULFILLED')))) ||
+    (payload.ok !== undefined && payload.ok !== true) ||
+    (payload.duplicate !== undefined && typeof payload.duplicate !== 'boolean') ||
+    (payload.currencyCode !== undefined && payload.currencyCode !== 'USD') ||
+    (payload.status !== undefined &&
+      !['CONFIRMED', 'PROCESSING', 'COMPLETED', 'CANCELLED'].includes(payload.status)) ||
+    (payload.paymentStatus !== undefined &&
+      !['UNPAID', 'PARTIALLY_PAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(
+        payload.paymentStatus,
+      )) ||
+    (payload.fulfillmentStatus !== undefined &&
+      !['UNFULFILLED', 'PARTIAL', 'FULFILLED', 'ON_HOLD', 'CANCELLED'].includes(
+        payload.fulfillmentStatus,
+      ))
+  )
+    throw new Error('order_state_unconfirmed');
+  // Preserve legacy ID-only acknowledgements. A detailed receipt must balance
+  // even if its original prices differ from a later cart during recovery.
+  const inactive =
+    payload.status === 'CANCELLED' ||
+    payload.fulfillmentStatus === 'CANCELLED' ||
+    payload.paymentStatus === 'REFUNDED';
+  if (
+    !inactive &&
+    !['subtotal', 'shippingTotal', 'total'].some((key) => Object.hasOwn(payload, key))
+  )
+    return;
+  const subtotal = amount(payload.subtotal);
+  const shipping = amount(payload.shippingTotal);
+  if (
+    subtotal === null ||
+    shipping === null ||
+    subtotal + shipping !== amount(payload.total) ||
+    (!payload.duplicate &&
+      ((subtotalQuote !== undefined && subtotal !== amount(subtotalQuote)) ||
+        shipping !== amount(shippingQuote)))
+  )
+    throw new Error('order_totals_unconfirmed');
+  // Only a complete, consistent recovery of a terminal order can retire its key.
+  // Never authorize another purchase on an ambiguous transport failure.
+  if (inactive) {
+    const recovered =
+      payload.duplicate === true &&
+      payload.status &&
+      payload.paymentStatus &&
+      payload.fulfillmentStatus &&
+      payload.currencyCode === 'USD';
+    throw new OrderRejected(409, recovered ? 'inactive_order' : 'order_rejected');
+  }
+}
 
 function parseObject(value) {
   if (value && typeof value === 'object' && !Array.isArray(value)) return value;
@@ -29,12 +137,29 @@ function normalizeLines(syncPayload) {
   if (!Array.isArray(syncPayload?.items) || !syncPayload.items.length) {
     throw new OrderRejected(400, 'order_lines_missing');
   }
+  if (syncPayload.items.length > 25) throw new OrderRejected(400, 'invalid_cart_size');
   const totals = new Map();
+  const programs = new Map();
   for (const item of syncPayload.items) {
+    if (item?.type === 'training') {
+      const line = trainingOrderLine(item);
+      if (!line || programs.has(line.programPublicId))
+        throw new OrderRejected(400, 'invalid_training_line');
+      programs.set(line.programPublicId, line);
+      continue;
+    }
     const sku = canonicalVariantSku(clean(item?.sku).toUpperCase());
     const units = item?.quantity;
     const quantity = typeof units === 'string' && /^\d+$/.test(units) ? Number(units) : units;
     if (
+      (item?.type != null && item.type !== 'product') ||
+      (item?.fulfillmentType != null && item.fulfillmentType !== 'physical') ||
+      (item?.fulfillment_type != null && item.fulfillment_type !== 'physical') ||
+      item?.registrationId != null ||
+      item?.eventPublicId != null ||
+      item?.programPublicId != null ||
+      item?.purchaseOption != null ||
+      sku.startsWith('LHA-ONLINE-') ||
       !/^[A-Z0-9][A-Z0-9._:-]{0,79}$/.test(sku) ||
       !Number.isInteger(quantity) ||
       quantity < 1 ||
@@ -44,31 +169,23 @@ function normalizeLines(syncPayload) {
     }
     totals.set(sku, (totals.get(sku) || 0) + quantity);
   }
-  return Array.from(totals, ([sku, quantity]) => ({ sku, quantity }));
+  return {
+    lines: [...Array.from(totals, ([sku, quantity]) => ({ sku, quantity })), ...programs.values()],
+    hasTraining: programs.size > 0,
+    hasPhysical: totals.size > 0,
+  };
 }
 
-async function syncCenterVision(syncPayload, input, customerToken) {
+async function syncCenterVision(syncPayload, input, customerToken, clientRetries) {
   const idempotencyKey = clean(syncPayload?.idempotencyKey);
-  const email = clean(syncPayload?.email).toLowerCase();
+  const email = inquiryEmail(syncPayload.email);
   const currencyCode = clean(
     syncPayload?.currency || input.canonicalCurrency || 'USD',
   ).toUpperCase();
   const fullName = clean(input.customerName || input.name || 'LHA customer');
   const phone = clean(input.customerPhone);
-  const shippingAddress = parseObject(syncPayload?.shipping) || {};
-  const lines = normalizeLines(syncPayload);
-  // COD sync is currently a physical-goods SKU endpoint. Never mislabel a
-  // digital training subscription or event as a shippable paid order.
-  if (
-    syncPayload.items.length > 25 ||
-    syncPayload.items.some(
-      (item) =>
-        (item?.type && item.type !== 'product') ||
-        (item?.fulfillmentType && item.fulfillmentType !== 'physical'),
-    )
-  ) {
-    throw new OrderRejected(400, 'unsupported_cod_fulfillment');
-  }
+  const shippingAddress = { ...parseObject(syncPayload.shipping) };
+  const { lines, hasTraining, hasPhysical } = normalizeLines(syncPayload);
   if (
     clean(input.paymentMethod).toLowerCase() !== 'cash on delivery' ||
     clean(syncPayload.paymentMethod || 'cash_on_delivery').toLowerCase() !== 'cash_on_delivery'
@@ -78,7 +195,27 @@ async function syncCenterVision(syncPayload, input, customerToken) {
   const deliveryCountry = clean(
     shippingAddress.country || shippingAddress.countryCode,
   ).toUpperCase();
-  if (deliveryCountry !== 'LY') throw new OrderRejected(400, 'unsupported_cod_country');
+  if (
+    deliveryCountry !== 'LY' ||
+    (shippingAddress.countryCode != null &&
+      clean(shippingAddress.countryCode).toUpperCase() !== 'LY') ||
+    [
+      'firstName',
+      'lastName',
+      'address',
+      'line1',
+      'city',
+      'postal',
+      'apartment',
+      'state',
+      'phone',
+      'locale',
+    ].some((key) => shippingAddress[key] != null && typeof shippingAddress[key] !== 'string')
+  )
+    throw new OrderRejected(400, 'unsupported_cod_country');
+  shippingAddress.country = deliveryCountry;
+  if (!fullName || (input.customerPhone != null && typeof input.customerPhone !== 'string'))
+    throw new OrderRejected(400, 'invalid_contact');
 
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -86,9 +223,34 @@ async function syncCenterVision(syncPayload, input, customerToken) {
     )
   )
     throw new OrderRejected(400, 'invalid_idempotency_key');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  if (!email || (input.customerEmail != null && inquiryEmail(input.customerEmail) !== email))
     throw new OrderRejected(400, 'invalid_customer_email');
-  if (!/^[A-Z]{3}$/.test(currencyCode)) throw new OrderRejected(400, 'invalid_currency');
+  if (
+    currencyCode !== 'USD' ||
+    (input.canonicalCurrency != null &&
+      clean(input.canonicalCurrency).toUpperCase() !== currencyCode)
+  )
+    throw new OrderRejected(400, 'invalid_currency');
+  const subtotalQuote =
+    input.canonicalSubtotal == null ? undefined : quote(input.canonicalSubtotal);
+  const shippingQuote = quote(input.canonicalShippingTotal ?? '0');
+
+  if (
+    hasTraining &&
+    (!amount(subtotalQuote) ||
+      input.canonicalShippingTotal == null ||
+      (!hasPhysical && amount(shippingQuote) !== 0n) ||
+      !clean(shippingAddress.city) ||
+      !clean(shippingAddress.line1 || shippingAddress.address) ||
+      !clean(input.customerName || input.name) ||
+      !clean(syncPayload.accountScope))
+  )
+    throw new OrderRejected(400, 'incomplete_training_checkout');
+
+  const expectedCashTotalLyd =
+    clean(input.currency).toUpperCase() === 'LYD' && input.total != null
+      ? quote(input.total)
+      : undefined;
 
   // Bind the retry to the checkout owner even when another tab changes the cookie.
   // Older clients have no explicit scope and retain the original server checks.
@@ -104,6 +266,7 @@ async function syncCenterVision(syncPayload, input, customerToken) {
         redirect: 'error',
         signal: AbortSignal.timeout(7000),
       });
+      checkBackpressure(session);
       if (session.status === 401 || session.status === 403) throw scopeChanged;
       if (!session.ok) throw new Error('customer_session_unavailable');
       if ((await session.json())?.id !== expected) throw scopeChanged;
@@ -119,6 +282,11 @@ async function syncCenterVision(syncPayload, input, customerToken) {
           'content-type': 'application/json',
           accept: 'application/json',
           ...(customerToken ? { authorization: 'Bearer ' + customerToken } : {}),
+          // Center #81 rejects new body fields. Carry the validated local quote
+          // for gear separately so both releases accept the same single request.
+          ...(!hasTraining && expectedCashTotalLyd !== undefined
+            ? { 'x-lha-cash-total-lyd': expectedCashTotalLyd }
+            : {}),
         },
         body: JSON.stringify({
           fullName,
@@ -127,28 +295,31 @@ async function syncCenterVision(syncPayload, input, customerToken) {
           locale: clean(shippingAddress.locale || input.language || 'en').toLowerCase(),
           currencyCode,
           idempotencyKey,
-          sourceOrderNumber: clean(input.orderNumber) || undefined,
-          shippingTotal: clean(input.canonicalShippingTotal || '0'),
-          ...(input.canonicalSubtotal != null
-            ? { expectedSubtotal: clean(input.canonicalSubtotal) }
-            : {}),
+          sourceOrderNumber: clean(input.orderNumber),
+          shippingTotal: shippingQuote,
+          expectedSubtotal: subtotalQuote,
+          expectedCashTotalLyd: hasTraining ? expectedCashTotalLyd : undefined,
           shippingAddress,
           lines,
         }),
         signal: AbortSignal.timeout(15000),
         redirect: 'error',
       });
+      checkBackpressure(response);
       const text = await response.text().catch(() => '');
       if (response.status >= 400 && response.status < 500 && response.status !== 408) {
         throw new OrderRejected(response.status, 'center_vision_rejected_order');
       }
-      if (!response.ok) throw new Error(`center_vision_${response.status}`);
+      if (!response.ok || response.status === 202)
+        throw new Error(`center_vision_${response.status}`);
       const payload = text ? JSON.parse(text) : {};
-      if (typeof payload?.publicId !== 'string' || !/^LH-ORD-\d{7,}$/.test(payload.publicId))
-        throw new Error('center_vision_order_id_missing');
+      verifyConfirmation(payload, subtotalQuote, shippingQuote, hasTraining);
       return payload;
     } catch (error) {
-      if (error instanceof OrderRejected) throw error;
+      // A browser that owns recovery sends up to three requests with the same key.
+      // Only older callers without that contract need retries inside the gateway.
+      if (clientRetries || error instanceof OrderRejected || error instanceof OrderBusy)
+        throw error;
       lastError = error;
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 350 * 2 ** attempt));
     }
@@ -181,13 +352,21 @@ export default async function handler(req, res) {
   }
   const input = req.body && typeof req.body === 'object' ? req.body : {};
   const syncPayload = parseObject(input.syncPayload);
-  if (!input.orderNumber || !input.message || !syncPayload) {
+  if (!clean(input.orderNumber) || !clean(input.message) || !syncPayload) {
     return res.status(400).json({ ok: false, error: 'missing_order_sync_payload' });
   }
 
+  const token = readCookie(req, SESSION);
+  if (readCookie(req, ACTION) && (token || syncPayload.accountScope !== 'guest'))
+    return res.status(409).json({ ok: false, error: 'order_rejected', retryable: false });
   const stage = 'center_vision';
   try {
-    const centerVision = await syncCenterVision(syncPayload, input, readCookie(req, SESSION));
+    const centerVision = await syncCenterVision(
+      syncPayload,
+      input,
+      token,
+      headers['x-lha-order-retry'] === 'client',
+    );
     const canonicalOrderNumber = centerVision.publicId;
 
     return res.status(200).json({
@@ -202,7 +381,18 @@ export default async function handler(req, res) {
         : 'not_sent',
     });
   } catch (error) {
+    if (error instanceof OrderBusy) {
+      res.setHeader('Retry-After', String(error.retryAfter));
+      return res.status(error.status).json({ ok: false, error: 'order_busy', retryable: false });
+    }
     if (error instanceof OrderRejected) {
+      if (error.message === 'inactive_order')
+        return res.status(409).json({
+          ok: false,
+          error: 'inactive_order',
+          retryable: false,
+          retiredAttempt: clean(syncPayload.idempotencyKey),
+        });
       return res
         .status(error.status)
         .json({ ok: false, error: 'order_rejected', retryable: false });

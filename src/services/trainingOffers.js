@@ -1,17 +1,20 @@
 import { useCommerceSetting } from '../hooks/useCommerceSetting';
 
-const isPrice = (amount) => typeof amount === 'number' && Number.isFinite(amount) && amount >= 0;
+const isPrice = (amount) =>
+  typeof amount === 'number' && amount >= 0 && Number.isSafeInteger(Math.round(amount * 100));
 
 function parseOffers(data) {
   if (!Array.isArray(data?.offers)) return null;
-  return new Map(
-    data.offers
-      .filter((offer) => typeof offer?.publicId === 'string')
-      .map((offer) => [offer.publicId, offer]),
-  );
+  const offers = new Map();
+  for (const offer of data.offers) {
+    if (typeof offer?.publicId !== 'string') continue;
+    // Ambiguous prices must not depend on the order of the response.
+    offers.set(offer.publicId, offers.has(offer.publicId) ? null : offer);
+  }
+  return offers;
 }
-export function useTrainingOffers() {
-  return useCommerceSetting('training-offers', parseOffers, null);
+export function useTrainingOffers(enabled = true) {
+  return useCommerceSetting('training-offers', parseOffers, null, enabled);
 }
 
 export function withTrainingOffer(program, offers) {

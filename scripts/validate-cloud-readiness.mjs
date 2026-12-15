@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkCenterRoutes } from './check-center-routes.mjs';
 const required = [
   'supabase/migrations/20260718_trusted_catalog_transactional_orders.sql',
   'supabase/migrations/20260718_zz_atomic_inventory_reservation.sql',
@@ -61,6 +62,8 @@ if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);
 }
+const checked = await checkCenterRoutes();
 console.log(
-  'Cloud readiness validation passed: catalog, atomic inventory reservation, transaction RPC, guest endpoints, privilege hardening, sync tooling, and documentation are present.',
+  'Verified ' + checked + ' Center Vision gateway cases with a simulated upstream rejection.',
 );
+console.log('Legacy Supabase file checks passed. Live services and inventory were not tested.');

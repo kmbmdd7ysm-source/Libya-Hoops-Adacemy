@@ -2,6 +2,7 @@ import { mergeCartSnapshots } from './sync/protocol';
 import { readScoped, writeScoped } from './sync/storage';
 import { rememberGuestTransfer } from './sync/customerEdits';
 import { STORAGE_KEYS } from '../config';
+import { trainingOrderLine } from '../utils/trainingLine.js';
 import { canonicalVariantSku } from '../utils/variantSku';
 import { readCartLines } from '../utils/cartLines';
 
@@ -21,8 +22,9 @@ function write(key, value) {
   try {
     if (value == null) sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    /* Storage can be unavailable in private browsing. */
+    return false;
   }
 }
 const draftKey = (userId) => 'lha-checkout-form:' + (userId || 'guest');
@@ -58,7 +60,9 @@ export function clearCheckoutDraft(userId) {
   write(draftKey(userId), null);
 }
 const handoff = 'lha-checkout-sign-in';
+let pendingClaim;
 export function prepareCheckoutSignIn() {
+  pendingClaim = undefined;
   write(handoff, Date.now() + duration);
 }
 export function pendingGuestCart(userId) {
@@ -70,15 +74,35 @@ export function finishGuestCart(userId) {
 }
 
 export function readCheckoutCart(userId) {
-  const saved = readScoped(STORAGE_KEYS.cart, userId, []);
+  const saved = readScoped(STORAGE_KEYS.cart, userId, [], null);
   const existing = readCartLines(saved);
-  if (!userId || !isCurrent(read(handoff))) return existing;
-  const guest = readCartLines(readScoped(STORAGE_KEYS.cart, null, []));
+  if (!userId) return existing;
+  const transfer = pendingClaim ?? read(handoff);
+  const expires = transfer?.expires ?? transfer;
+  if (!isCurrent(expires)) return existing;
+  // A failed edit write leaves the guest bag intact. Only the login that
+  // claimed it may retry the transfer, even if the account changes in this tab.
+  if (typeof transfer === 'number') {
+    if (!write(handoff, { expires, userId })) {
+      // A quota error can leave the unscoped login marker readable. Retire
+      // that marker and let only the original login retry in this tab.
+      pendingClaim = { expires, userId };
+      write(handoff, null);
+      return existing;
+    }
+  } else if (transfer.userId !== userId) return existing;
+  const source = readScoped(STORAGE_KEYS.cart, null, [], null);
+  // If storage is locked we cannot distinguish a missing item from a
+  // customer deletion. Keep both snapshots and the scoped claim intact.
+  if (!Array.isArray(saved) || !Array.isArray(source)) return existing;
+  const guest = readCartLines(source);
   const merged = mergeCartSnapshots(guest, existing);
   if (
-    writeScoped(STORAGE_KEYS.cart, userId, merged) &&
-    rememberGuestTransfer(userId, existing, guest)
+    // Persist the original comparison base before replacing the account cache.
+    rememberGuestTransfer(userId, existing, guest) &&
+    writeScoped(STORAGE_KEYS.cart, userId, merged)
   ) {
+    pendingClaim = undefined;
     write(handoff, null);
     writeScoped(STORAGE_KEYS.cart, null, []);
     clearCheckoutDraft(null);
@@ -88,8 +112,12 @@ export function readCheckoutCart(userId) {
 
 // Each read/write transaction serializes tabs on this origin. The record contains
 // only a request digest and random attempt IDs, never checkout form fields.
-/** @param {string} key @param {Function} update @param {{intentKey?: string, priorId?: string, finishing?: boolean}} [options] */
-async function updateAttempt(key, update, { intentKey, finishing = false, priorId } = {}) {
+/** @param {string} key @param {Function} update @param {{intentKey?: string, legacyIntentKey?: string, priorId?: string, finishing?: boolean}} [options] */
+async function updateAttempt(
+  key,
+  update,
+  { intentKey, legacyIntentKey, finishing = false, priorId } = {},
+) {
   const db = await new Promise((resolve, reject) => {
     const open = indexedDB.open('lha-checkout', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('attempts');
@@ -125,17 +153,27 @@ async function updateAttempt(key, update, { intentKey, finishing = false, priorI
           }
         };
       }
-      function resolveRecord() {
+      function resolveRecord(indexKey = intentKey) {
         if (!intentKey) return updateRecord(key);
-        const lookup = store.get(intentKey);
+        const lookup = store.get(indexKey);
         lookup.onsuccess = () => {
           if (finishing) {
             return updateRecord(key, lookup.result === key);
           }
           // Both versions complete the same record, including an in-flight order
           // started by a tab that still uses the previous quote-based key.
-          const recordKey = lookup.result || key;
-          if (!lookup.result) store.put(recordKey, intentKey);
+          const prefix = key.slice(0, key.lastIndexOf(':') + 1);
+          const pointer = lookup.result;
+          const trusted =
+            typeof pointer === 'string' &&
+            pointer.startsWith(prefix) &&
+            validDigest(pointer.slice(prefix.length));
+          // Migrate only a pointer from this account, atomically with the record.
+          if (!trusted && indexKey === intentKey && legacyIntentKey)
+            return resolveRecord(legacyIntentKey);
+          const recordKey = trusted ? pointer : key;
+          if (trusted && indexKey !== intentKey) store.delete(indexKey);
+          if (!trusted || indexKey !== intentKey) store.put(recordKey, intentKey);
           updateRecord(recordKey);
         };
       }
@@ -148,8 +186,22 @@ async function updateAttempt(key, update, { intentKey, finishing = false, priorI
           else resolveRecord();
         };
       } else resolveRecord();
-      tx.oncomplete = () => resolve(result);
-      tx.onabort = () => reject(tx.error || new Error('checkout_storage_unavailable'));
+      const timer = setTimeout(() => {
+        try {
+          tx.abort();
+        } catch {
+          // The browser may already have committed it.
+        }
+        reject(new Error('checkout_storage_unavailable'));
+      }, 4000);
+      tx.oncomplete = () => {
+        clearTimeout(timer);
+        resolve(result);
+      };
+      tx.onabort = () => {
+        clearTimeout(timer);
+        reject(tx.error || new Error('checkout_storage_unavailable'));
+      };
     });
   } finally {
     db.close();
@@ -168,12 +220,21 @@ export function cashOrderIdentity({ customer, shipping, items }) {
   const text = (value) => String(value ?? '').trim();
   const quantities = new Map();
   for (const item of items) {
-    const sku = canonicalVariantSku(text(item.sku).toUpperCase());
+    const sku =
+      item.type === 'training'
+        ? trainingOrderLine({ ...item, productId: item.id ?? item.productId })?.sku
+        : canonicalVariantSku(text(item.sku).toUpperCase());
+    if (item.type === 'training' && !sku) throw new Error('invalid_training_identity');
     quantities.set(sku, (quantities.get(sku) || 0) + Number(item.quantity));
   }
+  // The form joins both raw fields. Match the center's trimmed name parts
+  // without changing whitespace within either field or any distinct recipient.
+  const name = text(customer.name);
+  const joined = `${shipping?.firstName ?? ''} ${shipping?.lastName ?? ''}`.trim();
+  const recipient = [text(shipping?.firstName), text(shipping?.lastName)].filter(Boolean).join(' ');
   return {
     email: text(customer.email).toLowerCase(),
-    name: text(customer.name),
+    name: name === joined ? recipient : name,
     phone: text(customer.phone),
     delivery: [
       'firstName',
@@ -189,6 +250,64 @@ export function cashOrderIdentity({ customer, shipping, items }) {
   };
 }
 
+// Previous versions hashed the untrimmed join. Recompute it from the original
+// form, or account for a single stray space already removed by autofill. All
+// delivery fields, SKUs, quantities and contact data remain part of the digest.
+function previousNameIntent(request, cashIntent) {
+  const [first, last] = cashIntent?.delivery ?? [];
+  if (!first || !last || cashIntent.name !== first + ' ' + last) return;
+  const raw = request?.shipping;
+  if (
+    typeof raw?.firstName !== 'string' ||
+    typeof raw?.lastName !== 'string' ||
+    raw.firstName.trim() !== first ||
+    raw.lastName.trim() !== last
+  )
+    return;
+  const joined = (raw.firstName + ' ' + raw.lastName).trim();
+  const name = joined === cashIntent.name ? first + '  ' + last : joined;
+  return digest({ ...cashIntent, name });
+}
+
+// Bounded, tab-local backup for a confirmation received during an IndexedDB
+// outage. Keep only random IDs, never the request, customer or cart.
+const completedAttempts = new Map();
+const validDigest = (value) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+const validId = (id) =>
+  typeof id === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+
+// A different cart can be submitted before the first receipt is recovered.
+// Keep only bounded IDs and digests, with the newest record readable by older tabs.
+const failedWrites = new Map();
+function savedAttempts(key, scope) {
+  const latest = failedWrites.get(key) ?? read(key);
+  const older = Array.isArray(latest?.older) ? latest.older.slice(0, 7) : [];
+  return [latest, ...older].filter(
+    (a) =>
+      validId(a?.id) &&
+      validDigest(a.signature) &&
+      (a.scope === undefined || a.scope === scope) &&
+      !completedAttempts.has(a.id),
+  );
+}
+function persistAttempts(key, records) {
+  const [latest, ...previous] = records;
+  const summary = ({ id, scope, signature, intent, createdWithoutDb }) => ({
+    id,
+    scope,
+    signature,
+    intent,
+    createdWithoutDb,
+  });
+  const value = latest ? { ...summary(latest), older: previous.slice(0, 7).map(summary) } : null;
+  if (write(key, value)) failedWrites.delete(key);
+  else {
+    failedWrites.set(key, value);
+    if (failedWrites.size > 8) failedWrites.delete(failedWrites.keys().next().value);
+  }
+}
+
 export async function checkoutAttempt(
   request,
   userId,
@@ -198,17 +317,30 @@ export async function checkoutAttempt(
 ) {
   const signature = await digest(request);
   const intent = cashIntent ? await digest(cashIntent) : undefined;
-  const key = 'lha-checkout-attempt:' + (userId || 'guest');
-  const last = prior || read(key);
-  const matches =
-    last &&
-    (intent && last.intent
-      ? last.intent === intent
-      : last.signature === signature ||
-        (previousRequest && last.signature === (await digest(previousRequest))));
+  const legacyIntent = await previousNameIntent(request, cashIntent);
+  const scope = userId || 'guest';
+  const key = 'lha-checkout-attempt:' + scope;
+  const recent = savedAttempts(key, scope);
+  if (
+    prior?.scope === scope &&
+    validId(prior.id) &&
+    validDigest(prior.signature) &&
+    completedAttempts.get(prior.id) !== 'inactive'
+  )
+    recent.unshift(prior);
+  const sameAttempt = (a) =>
+    intent && a.intent
+      ? a.intent === intent || a.intent === legacyIntent
+      : a.signature === signature;
+  let last = recent.find(sameAttempt);
+  if (!last && previousRequest && recent.length) {
+    const legacySignature = await digest(previousRequest);
+    last = recent.find((a) => !(intent && a.intent) && a.signature === legacySignature);
+  }
+  if (last && completedAttempts.has(last.id)) return last;
+  const matches = Boolean(last);
   const candidate = matches ? last.id : crypto.randomUUID();
-  const recordKey =
-    key + ':' + (matches && intent && last.intent === intent ? last.signature : signature);
+  const recordKey = key + ':' + (matches && intent && last.intent ? last.signature : signature);
   let attempt;
   try {
     attempt = await updateAttempt(
@@ -216,29 +348,67 @@ export async function checkoutAttempt(
       (record, storedKey) => {
         const result = { signature: storedKey.slice(key.length + 1), id: candidate, intent };
         if (matches && candidate === record?.completed) return { result };
-        if (record?.active) return { result: { ...result, id: record.active } };
-        return { result, record: { active: candidate, completed: record?.completed } };
+        if (validId(record?.active) && !completedAttempts.has(record.active))
+          return { result: { ...result, id: record.active } };
+        return {
+          result,
+          record: { active: candidate, completed: record?.active || record?.completed },
+        };
       },
       {
         intentKey: intent ? key + ':cod:' + intent : undefined,
+        legacyIntentKey: legacyIntent ? key + ':cod:' + legacyIntent : undefined,
         priorId: matches ? candidate : undefined,
       },
     );
   } catch {
-    attempt = { signature: recordKey.slice(key.length + 1), id: candidate, intent };
+    // A concurrent call may have saved the same intent during the failed open.
+    const fallback = last ?? savedAttempts(key, scope).find(sameAttempt);
+    attempt = {
+      signature: fallback?.signature ?? recordKey.slice(key.length + 1),
+      id: fallback?.id ?? candidate,
+      intent,
+      createdWithoutDb: !fallback || fallback.createdWithoutDb === true,
+    };
   }
-  write(key, attempt);
-  return attempt;
+  const scoped = { ...attempt, scope };
+  const others = savedAttempts(key, scope).filter((a) => a.id !== scoped.id);
+  persistAttempts(key, [scoped, ...others]);
+  return scoped;
 }
 
-export async function completeCheckoutAttempt(userId, attempt) {
-  const key = 'lha-checkout-attempt:' + (userId || 'guest');
+// An inactive order is terminal but was not purchased by this submission.
+// Retire only the exact pending ID under its owner. Never rotate on timeouts,
+// an unrelated conflict, or a response for another tab's newer checkout.
+export async function retireInactiveOrder(scope, id) {
+  const attempt = savedAttempts('lha-checkout-attempt:' + scope, scope).find((a) => a.id === id);
+  if (attempt) await finishAttempt(scope, attempt, 'inactive');
+}
+
+export function completeCheckoutAttempt(userId, attempt) {
+  return finishAttempt(userId, attempt, 'confirmed');
+}
+
+async function finishAttempt(userId, attempt, outcome) {
+  const scope = userId || 'guest';
+  if (attempt?.scope !== scope || !attempt.id) return false;
+  const key = 'lha-checkout-attempt:' + scope;
   let first;
   try {
     first = await updateAttempt(
       key + ':' + attempt.signature,
       (record) => {
-        if (record && record.active !== attempt.id) return { result: false };
+        if (record && record.active !== attempt.id) {
+          // A new attempt created without IndexedDB may find a completed
+          // predecessor when storage recovers. Never replace an active order.
+          if (
+            record.active ||
+            record.completed === attempt.id ||
+            !attempt.createdWithoutDb ||
+            !savedAttempts(key, scope).some((record) => record.id === attempt.id)
+          )
+            return { result: false };
+        }
         return { result: true, record: { completed: attempt.id } };
       },
       { intentKey: attempt.intent ? key + ':cod:' + attempt.intent : undefined, finishing: true },
@@ -246,6 +416,14 @@ export async function completeCheckoutAttempt(userId, attempt) {
   } catch {
     first = true;
   }
-  if (read(key)?.id === attempt.id) write(key, null);
+  const pending = savedAttempts(key, scope);
+  if (completedAttempts.has(attempt.id)) first = false;
+  else completedAttempts.set(attempt.id, outcome);
+  if (completedAttempts.size > 250) completedAttempts.delete(completedAttempts.keys().next().value);
+  if (pending.some((a) => a.id === attempt.id))
+    persistAttempts(
+      key,
+      pending.filter((a) => a.id !== attempt.id),
+    );
   return first;
 }

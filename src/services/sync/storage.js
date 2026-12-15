@@ -1,12 +1,12 @@
 const GUEST = 'guest';
-export const safeRead = (key, fallback) => {
+export const safeRead = (key, fallback, unavailable = fallback) => {
   try {
     const raw = globalThis.localStorage?.getItem(key);
     if (raw == null) return fallback;
     const v = JSON.parse(raw);
     return v ?? fallback;
   } catch {
-    return fallback;
+    return unavailable;
   }
 };
 export const safeWrite = (key, value) => {
@@ -41,7 +41,8 @@ export function watchGuestLists(bases, receive) {
   globalThis.addEventListener?.('storage', onStorage);
   return () => globalThis.removeEventListener?.('storage', onStorage);
 }
-export const readScoped = (base, userId, fallback) => safeRead(scopeKey(base, userId), fallback);
+export const readScoped = (base, userId, fallback, unavailable = fallback) =>
+  safeRead(scopeKey(base, userId), fallback, unavailable);
 export const writeScoped = (base, userId, value) => safeWrite(scopeKey(base, userId), value);
 export const clearUserScope = (bases, userId) => {
   if (!userId) return;
@@ -85,7 +86,8 @@ export function createChannel(name, onMessage) {
         payload,
         ...extra,
       };
-      seen.add(msg.messageId);
+      // dispatch already ignores our tab. Keep the bounded deduplication
+      // window for incoming messages only, including long write-only sessions.
       try {
         bc?.postMessage(msg);
       } catch {

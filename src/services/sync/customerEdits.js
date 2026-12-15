@@ -66,7 +66,13 @@ export function pendingCustomerEdits(uid) {
   } catch {
     /* Storage can be unavailable until the browser is unlocked. */
   }
-  for (const [key, edit] of volatileEdits) if (key.startsWith(start)) entries.set(key, edit);
+  for (const [key, edit] of volatileEdits) {
+    if (!key.startsWith(start)) continue;
+    entries.set(key, edit);
+    // The browser may have unlocked storage while the API was still offline.
+    // Reuse the original key and sequence so the edit can survive a reload.
+    if (safeWrite(key, edit)) volatileEdits.delete(key);
+  }
   const edits = [...entries.values()].sort(
     (a, b) => a.createdAt - b.createdAt || a.sequence - b.sequence || a.id.localeCompare(b.id),
   );

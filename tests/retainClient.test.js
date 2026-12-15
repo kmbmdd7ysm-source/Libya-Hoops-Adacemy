@@ -3,7 +3,25 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { retainFiles } from '../scripts/retain-client.mjs';
+import { retainedRevisions, retainFiles } from '../scripts/retain-client.mjs';
+
+it('keeps the merged client available through a multi-commit preview', () => {
+  expect(retainedRevisions(['active', 'preview2', 'preview1'], ['release2', 'release1'])).toEqual([
+    'preview2',
+    'preview1',
+    'release2',
+    'release1',
+  ]);
+});
+
+it('never rebuilds the active client or duplicates a revision already in the release history', () => {
+  expect(retainedRevisions(['current', 'old', 'older'], ['current', 'old'])).toEqual([
+    'old',
+    'older',
+  ]);
+  expect(retainedRevisions(['shallow'], [''])).toEqual([]);
+  expect(retainedRevisions(['current', 'previous'], [])).toEqual(['previous']);
+});
 
 let root;
 const js = (fileName, code = 'ok') => ({ type: 'chunk', fileName, code });

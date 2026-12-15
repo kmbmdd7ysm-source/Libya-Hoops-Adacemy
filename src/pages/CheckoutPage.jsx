@@ -14,8 +14,15 @@ import {
   isSupportedCountryCode,
   normalizeCountryCode,
 } from '../data/countries';
-import { isPaymentsConfigured, createCheckoutSession, usePaymentMethods } from '../utils/payments';
-import { trackEvent } from '../utils/analytics';
+import {
+  hostedPaymentMethod,
+  createCheckoutSession,
+  isTrainingCashConfigured,
+  usePaymentSettings,
+} from '../utils/payments';
+import { useTrainingOffers } from '../services/trainingOffers';
+import { rememberHostedCheckout } from '../services/hostedCheckout';
+import { captureActivity, trackEvent } from '../utils/analytics';
 import { useStorefrontView } from '../hooks/usePageTracking';
 import Seo from '../components/common/Seo';
 import CheckoutSummary from '../components/checkout/CheckoutSummary';
@@ -56,8 +63,7 @@ export default function CheckoutPage() {
 }
 
 function CheckoutFlow() {
-  const paymentMethods = usePaymentMethods();
-  const configured = isPaymentsConfigured(paymentMethods);
+  const payment = usePaymentSettings();
   const { t, pick, lang } = useLanguage();
   const { items, subtotal, digitalOnly, hasPhysical, removePurchased } = useCart();
   const { currency, countryCode, setCountryCode, convert, rateReady } = useCommerce();
@@ -129,11 +135,22 @@ function CheckoutFlow() {
   const shippingCountryCode = isSupportedCountryCode(country) ? String(country).toUpperCase() : '';
   const addressRequirements = getAddressRequirements(shippingCountryCode);
   const isLibyaAddress = shippingCountryCode === 'LY';
-  const physicalCodEligible = canSubmitCodCart(items, shippingCountryCode);
-  const paymentMethod =
-    physicalCodEligible && !(configured && preferredMethod === 'online') ? 'cash' : 'online';
-  const hasNonCodItems = requiresNonCodCheckout(items);
   const hasTrainingItems = items.some((item) => item.type === 'training');
+  const trainingOffers = useTrainingOffers(
+    hasTrainingItems && isTrainingCashConfigured(payment, 'LY'),
+  );
+  // A restored foreign address must not hide the selector needed to change it.
+  // Validate the bag independently, then enforce LY on the actual cash address.
+  const cashBag = canSubmitCodCart(items, 'LY', trainingOffers);
+  const codEligible = cashBag && isLibyaAddress;
+  const hostedCountry = digitalOnly ? countryCode : shippingCountryCode;
+  const hostedMethod = hostedPaymentMethod(payment.methods, hostedCountry, currency);
+  const configured = Boolean(hostedMethod);
+  const paymentMethod =
+    codEligible && !(configured && preferredMethod === 'online') ? 'cash' : 'online';
+  const needsAddress = !digitalOnly || paymentMethod === 'cash';
+  const showAddress = needsAddress || (hasTrainingItems && cashBag && !isLibyaAddress);
+  const hasNonCodItems = requiresNonCodCheckout(items);
 
   const changeCountry = (nextCode) => {
     const normalized = normalizeCountryCode(nextCode);
@@ -147,7 +164,7 @@ function CheckoutFlow() {
       postal: undefined,
       state: undefined,
     }));
-    if (canSubmitCodCart(items, normalized)) {
+    if (cashBag && normalized === 'LY') {
       setPaymentMethod('cash');
       setEligibilityNotice('');
     } else {
@@ -183,6 +200,7 @@ function CheckoutFlow() {
     }));
     setCountryCode(nextCountry);
     setPaymentMethod('');
+    setEligibilityNotice('');
     setErrors({});
   };
 
@@ -279,9 +297,8 @@ function CheckoutFlow() {
     );
   }
 
-  // Existing bags may still contain a plan from before payments went offline.
-  // A mixed bag also can't use COD until the digital training line is removed.
-  if (!configured && hasTrainingItems) {
+  // Preserve legacy preflight when neither central payment path is available.
+  if (!configured && hasTrainingItems && !cashBag) {
     return (
       <>
         <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
@@ -315,7 +332,7 @@ function CheckoutFlow() {
   const validate = () => {
     const e = {};
     if (!EMAIL_RE.test(form.email.trim())) e.email = t.checkout.emailError;
-    if (!digitalOnly) {
+    if (needsAddress) {
       ['firstName', 'lastName', 'address', 'city'].forEach((k) => {
         if (!form[k].trim()) e[k] = t.checkout.requiredError;
       });
@@ -326,7 +343,7 @@ function CheckoutFlow() {
       if (addressRequirements?.postalCodeRequired && !form.postal.trim())
         e.postal = t.checkout.requiredError;
     }
-    if (paymentMethod === 'cash' && !physicalCodEligible) {
+    if (paymentMethod === 'cash' && !codEligible) {
       e.payment = pick({
         en: 'Cash on delivery requires physical products with valid SKUs and a Libya delivery address.',
         ar: 'الدفع عند الاستلام يتطلب منتجات مادية بأكواد صحيحة وعنوان توصيل داخل ليبيا.',
@@ -353,12 +370,14 @@ function CheckoutFlow() {
     ar: 'ما قدرناش نفتح صفحة الدفع الآمن. طلبك ما تأكدش. جرّب مرة ثانية.',
   });
   const submit = async () => {
-    if (submitting.current) return;
+    if (submitting.current || !rateReady || (paymentMethod === 'online' && !configured)) return;
     setFailed('');
     if (!validate()) return;
     submitting.current = true;
     setBusy(true);
     try {
+      captureActivity('checkout_submit')?.();
+      const confirmed = captureActivity('order_confirmed');
       const payload = {
         currency: SITE.currency,
         displayCurrency: currency,
@@ -368,7 +387,7 @@ function CheckoutFlow() {
           name: `${form.firstName} ${form.lastName}`.trim(),
           phone: form.phone,
         },
-        shipping: digitalOnly
+        shipping: !needsAddress
           ? null
           : {
               firstName: form.firstName,
@@ -395,20 +414,22 @@ function CheckoutFlow() {
           quantity: i.quantity,
           unitPrice: i.price,
           lineTotal: i.price * i.quantity,
-          fulfillmentType: i.fulfillmentType,
+          fulfillmentType:
+            i.fulfillmentType ?? (i.type === 'training' ? 'digital_training' : undefined),
           registrationId: i.registrationId || null,
           ...(i.type === 'event' && i.eventPublicId ? { eventPublicId: i.eventPublicId } : {}),
         })),
       };
       const previousRequest = {
         method: paymentMethod,
+        ...(paymentMethod === 'online' ? { hostedMethod, hostedCountry } : {}),
         customer: payload.customer,
         shipping: payload.shipping,
         currency,
         total: quote.displayTotal,
         lines: items.map((i) => [i.key, i.quantity, i.price, i.purchaseOption]),
       };
-      // Display currency and list order do not change the physical COD order.
+      // Display currency and list order do not change the COD order.
       const request =
         paymentMethod === 'cash'
           ? {
@@ -432,7 +453,7 @@ function CheckoutFlow() {
       if (!mounted.current) return;
       attemptRef.current = attempt;
       if (paymentMethod === 'cash') {
-        if (!physicalCodEligible) {
+        if (!codEligible) {
           setFailed(
             lang === 'ar'
               ? 'الدفع النقدي متاح فقط للتوصيل داخل ليبيا.'
@@ -518,10 +539,14 @@ function CheckoutFlow() {
                   type: item.type,
                   fulfillmentType:
                     item.fulfillmentType || (item.type === 'product' ? 'physical' : undefined),
-                  variantId: item.sku ? `${item.id}:${item.sku}` : `${item.type}:${item.id}`,
-                  sku: item.sku || null,
                   quantity: item.quantity,
-                  registrationId: item.registrationId || null,
+                  ...(item.type === 'training'
+                    ? { purchaseOption: item.purchaseOption, unitPrice: item.unitPrice }
+                    : {
+                        variantId: item.sku ? `${item.id}:${item.sku}` : `${item.type}:${item.id}`,
+                        sku: item.sku || null,
+                        registrationId: item.registrationId || null,
+                      }),
                 })),
               },
             },
@@ -545,17 +570,42 @@ function CheckoutFlow() {
         setOrderConfirmed(receipt);
         // A refreshed receipt opens the verified tracker for the same order.
         navigate('/checkout', { replace: true, state: { receipt } });
-        if (first) await removePurchased(items);
+        if (first) {
+          confirmed?.();
+          await removePurchased(items);
+        }
         clearCheckoutDraft(auth.user?.id);
         attemptRef.current = null;
         return;
       }
       const session = await createCheckoutSession(
-        { ...payload, idempotencyKey: attempt.id, accountScope: auth.user?.id || 'guest' },
-        paymentMethods,
+        {
+          ...payload,
+          method: hostedMethod,
+          country: hostedCountry,
+          expectedSubtotal: quote.displaySubtotal,
+          shippingTotal: quote.displayShipping,
+          quotedTotal: quote.displayTotal,
+          idempotencyKey: attempt.id,
+          accountScope: auth.user?.id || 'guest',
+        },
+        payment.methods,
       );
       if (!mounted.current) return;
-      if (session?.url) {
+      if (
+        session?.url &&
+        rememberHostedCheckout(
+          {
+            ...session,
+            reportable: Boolean(confirmed),
+            amount: quote.displayTotal,
+            currency: SITE.currency,
+            email: payload.customer.email,
+          },
+          attempt,
+          items,
+        )
+      ) {
         window.location.href = session.url;
         return;
       }
@@ -683,7 +733,7 @@ function CheckoutFlow() {
                     </label>
                   </fieldset>
 
-                  {digitalOnly ? (
+                  {!showAddress ? (
                     <div className="notice notice--muted">
                       {items.some((i) => i.type === 'training') && (
                         <p>
@@ -748,7 +798,7 @@ function CheckoutFlow() {
                           </Link>
                         </div>
                       )}
-                      {isLibyaAddress && (
+                      {hasPhysical && isLibyaAddress && (
                         <p className="field-help">
                           {pick({
                             en: 'Estimated delivery: 24–48 hours',
@@ -901,7 +951,7 @@ function CheckoutFlow() {
 
                   <fieldset className="form-block payment-methods">
                     <legend>{lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}</legend>
-                    {physicalCodEligible ? (
+                    {codEligible ? (
                       <label
                         className={`payment-choice ${paymentMethod === 'cash' ? 'active' : ''}`}
                       >

@@ -23,6 +23,112 @@ const routes = {
   addresses: ['GET POST', 'data/addresses'],
   orders: ['GET', 'data/orders'],
 };
+
+// Only documented fields can enter the browser. Keep legacy aliases read by AccountPage.
+const profileFields = [
+  'first_name',
+  'last_name',
+  'display_name',
+  'phone',
+  'avatar_url',
+  'preferred_language',
+  'preferred_country',
+  'preferred_currency',
+  'preferred_size',
+  'preferred_categories',
+  'preferred_colors',
+  'marketing_consent',
+  'firstName',
+  'lastName',
+  'displayName',
+  'fullName',
+  'avatarUrl',
+  'preferredCountry',
+  'preferredCurrency',
+];
+const addressFields = [
+  'id',
+  'label',
+  'first_name',
+  'last_name',
+  'company',
+  'address_line_1',
+  'address_line_2',
+  'city',
+  'region',
+  'postal_code',
+  'country',
+  'phone',
+  'is_default',
+  'updated_at',
+  'created_at',
+];
+function pickFields(record, fields) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return null;
+  const result = {};
+  for (const field of fields) {
+    if (!Object.hasOwn(record, field)) continue;
+    const value = record[field];
+    if (field === 'marketing_consent' || field === 'is_default') {
+      if (typeof value !== 'boolean') return null;
+    } else if (field === 'preferred_categories' || field === 'preferred_colors') {
+      if (
+        !Array.isArray(value) ||
+        value.length > 32 ||
+        value.some((item) => typeof item !== 'string')
+      )
+        return null;
+    } else if (value !== null && typeof value !== 'string') return null;
+    result[field] = value;
+  }
+  return result;
+}
+
+function stateReceipt(result, expected, write) {
+  if (!Number.isSafeInteger(result?.version) || result.version < 0) return null;
+  if (write)
+    return result.version === expected && result.version > 0 ? { version: result.version } : null;
+  const state = { version: result.version };
+  for (const key of ['cart', 'compare', 'wishlist', 'recentlyViewed']) {
+    if (result.version === 0 && !Object.hasOwn(result, key)) continue;
+    if (!Array.isArray(result[key])) return null;
+    state[key] = result[key];
+  }
+  return state;
+}
+
+function addressReceipt(result, save) {
+  const rows = save ? [result] : result;
+  if (!Array.isArray(rows) || rows.length > 32) return null;
+  const addresses = rows.map((row) => pickFields(row, addressFields));
+  if (
+    addresses.some((row) => !row?.id?.trim() || typeof row.is_default !== 'boolean') ||
+    new Set(addresses.map((row) => row.id)).size !== addresses.length
+  )
+    return null;
+  return save ? addresses[0] : addresses;
+}
+
+// Keep the browser contract aligned with Center Vision's publicFields, even if
+// the identity service adds private attributes to a session response later.
+function publicCustomer(user) {
+  if (
+    typeof user?.id !== 'string' ||
+    !user.id.trim() ||
+    typeof user.email !== 'string' ||
+    !user.email.trim() ||
+    (user.emailVerifiedAt != null && typeof user.emailVerifiedAt !== 'string')
+  )
+    return null;
+  const { id, email, emailVerifiedAt } = user;
+  const profile = user.profile == null ? user.profile : pickFields(user.profile, profileFields);
+  if (user.profile != null && !profile) return null;
+  return { id, email, emailVerifiedAt, profile };
+}
+
+const validProof = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+const invalidResponse = (res) => res.status(502).json({ error: 'invalid_center_vision_response' });
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Cookie');
@@ -42,8 +148,10 @@ export default async function handler(req, res) {
   const pending = readCookie(req, ACTION);
   if (action === 'session' && (!token || pending))
     return res.status(200).json({ user: null, requiresPassword: Boolean(pending) });
+  const requiresAccount = path.startsWith('data/') || action === 'change-email';
+  if (pending && requiresAccount)
+    return res.status(401).json({ error: 'Invalid credentials or expired session' });
   let body = req.body || {};
-  const cookies = [];
   if (Buffer.byteLength(JSON.stringify(body)) > (action === 'profile' ? 285000 : 90000))
     return res.status(413).json({ error: 'request_too_large' });
   const checkoutSignup =
@@ -53,6 +161,14 @@ export default async function handler(req, res) {
     body = fields;
   }
   if (action === 'redeem') {
+    // Reject an unhashable password here without consuming a valid recovery cookie.
+    if (
+      body.password != null &&
+      (typeof body.password !== 'string' ||
+        body.password.length < 8 ||
+        Buffer.byteLength(body.password) > 72)
+    )
+      return res.status(400).json({ error: 'Account request failed' });
     body = {
       token: body.token || pending,
       binding: readCookie(req, BINDING) || undefined,
@@ -61,7 +177,8 @@ export default async function handler(req, res) {
   }
   const headers = { accept: 'application/json' };
   if (checkoutSignup) headers['x-lha-checkout-return'] = '1';
-  if (token) headers.authorization = 'Bearer ' + token;
+  if (token && (requiresAccount || ['session', 'logout', 'logout-all'].includes(action)))
+    headers.authorization = 'Bearer ' + token;
   if (req.headers['x-lha-customer-id'])
     headers['x-lha-customer-id'] = req.headers['x-lha-customer-id'];
   if (req.method === 'POST') headers['content-type'] = 'application/json';
@@ -75,11 +192,12 @@ export default async function handler(req, res) {
       signal: AbortSignal.timeout(16000),
     });
     if (!upstream.ok) {
+      upstream.body?.cancel().catch(() => {});
       if (upstream.status === 401 && action === 'session') {
         res.setHeader('Set-Cookie', customerCookie(SESSION, ''));
         return res.status(200).json({ user: null });
       }
-      if (action === 'redeem' && upstream.status === 400)
+      if (action === 'redeem' && upstream.status === 400 && (!pending || pending === body.token))
         res.setHeader('Set-Cookie', customerCookie(ACTION, ''));
       return res.status(upstream.status).json({
         error:
@@ -91,6 +209,20 @@ export default async function handler(req, res) {
       });
     }
     const result = upstream.status === 204 ? {} : await upstream.json();
+    if (action === 'status') {
+      if (result?.authority !== 'center-vision' || typeof result.available !== 'boolean')
+        return invalidResponse(res);
+      return res.status(200).json({ available: result.available, authority: result.authority });
+    }
+    if (requiresAccount && ['profile', 'state', 'addresses'].includes(action)) {
+      const receipt =
+        action === 'profile'
+          ? pickFields(result, profileFields)
+          : action === 'state'
+            ? stateReceipt(result, body.version, req.method === 'POST')
+            : addressReceipt(result, req.method === 'POST' && body.op === 'save');
+      return receipt ? res.status(200).json(receipt) : invalidResponse(res);
+    }
     if (action === 'orders') {
       const orders = Array.isArray(result) ? result.map(publicOrderReceipt) : null;
       if (
@@ -98,44 +230,63 @@ export default async function handler(req, res) {
         orders.some((order) => !order) ||
         new Set(orders.map((order) => order.publicId)).size !== orders.length
       ) {
-        return res.status(502).json({ error: 'invalid_center_vision_response' });
+        return invalidResponse(res);
       }
       return res.status(200).json(orders);
     }
-    if (action === 'session') return res.status(200).json({ user: result });
-    if (action === 'register' && /^[A-Za-z0-9_-]{43}$/.test(result.binding || ''))
-      cookies.push(customerCookie(BINDING, result.binding, 1800));
-    if (action === 'redeem' && result.requiresPassword === true) {
-      if (!/^[A-Za-z0-9_-]{43}$/.test(body.token || '')) throw Error();
-      cookies.push(customerCookie(ACTION, body.token, 1800));
+    if (action === 'session') {
+      const user = publicCustomer(result);
+      return user ? res.status(200).json({ user }) : invalidResponse(res);
     }
-    if (
-      action === 'login' ||
-      action === 'password' ||
-      (action === 'redeem' && !result.requiresPassword)
-    ) {
-      const ttl = (Date.parse(result.expiresAt) - Date.now()) / 1000;
+    if (['register', 'resend', 'recover', 'change-email'].includes(action)) {
+      if (result?.accepted !== true) return invalidResponse(res);
+      if (action === 'register' && validProof(result.binding))
+        res.setHeader('Set-Cookie', [customerCookie(BINDING, result.binding, 1800)]);
+      return res.status(200).json({ accepted: true });
+    }
+    if (action === 'redeem' && result?.requiresPassword === true) {
+      if (!validProof(body.token)) return invalidResponse(res);
+      res.setHeader('Set-Cookie', [customerCookie(ACTION, body.token, 1800)]);
+      return res.status(200).json({ requiresPassword: true });
+    }
+    if (action === 'login' || action === 'password' || action === 'redeem') {
+      const user = publicCustomer(result?.user);
+      const ttl =
+        typeof result?.expiresAt === 'string'
+          ? (Date.parse(result.expiresAt) - Date.now()) / 1000
+          : NaN;
       if (
-        !/^lha_[A-Za-z0-9_-]{43}$/.test(result.token || '') ||
-        !result.user?.id ||
+        !user ||
+        (action === 'login' &&
+          typeof body.email === 'string' &&
+          body.email.trim().toLowerCase() !== user.email.trim().toLowerCase()) ||
+        (action === 'password' &&
+          headers['x-lha-customer-id'] &&
+          headers['x-lha-customer-id'] !== user.id) ||
+        (action === 'redeem' &&
+          result.requiresPassword !== undefined &&
+          result.requiresPassword !== false) ||
+        typeof result.token !== 'string' ||
+        !/^lha_[A-Za-z0-9_-]{43}$/.test(result.token) ||
         !Number.isFinite(ttl) ||
-        ttl <= 0
+        ttl < 1
       )
         throw Error();
-      cookies.push(
+      res.setHeader('Set-Cookie', [
         customerCookie(SESSION, result.token, Math.min(ttl, 604800)),
         customerCookie(ACTION, ''),
         customerCookie(BINDING, ''),
-      );
-      res.setHeader('Set-Cookie', cookies);
-      return res.status(200).json({ user: result.user });
+      ]);
+      return res.status(200).json({ user });
     }
-    if (action === 'logout' || action === 'logout-all' || action === 'delete-account')
-      cookies.push(...[SESSION, ACTION, BINDING].map((key) => customerCookie(key, '')));
-    if (cookies.length) res.setHeader('Set-Cookie', cookies);
-    return res
-      .status(200)
-      .json(action === 'register' ? { accepted: result.accepted === true } : result);
+    const deletion = action === 'delete-account';
+    if (deletion ? result?.deleted !== true : !['logout', 'logout-all'].includes(action))
+      return invalidResponse(res);
+    res.setHeader(
+      'Set-Cookie',
+      [SESSION, ACTION, BINDING].map((key) => customerCookie(key, '')),
+    );
+    return res.status(200).json(deletion ? { deleted: true } : {});
   } catch {
     return res.status(503).json({ error: 'account_service_unavailable' });
   }

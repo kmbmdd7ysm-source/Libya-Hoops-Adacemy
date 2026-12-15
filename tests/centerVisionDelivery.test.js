@@ -311,7 +311,9 @@ it('keeps the quantity limit across multiple lines with the same canonical SKU',
   ]);
 });
 it('treats interrupted service responses as unconfirmed instead of success', async () => {
-  vi.useFakeTimers();
+  // The inventory reader already took a slot on the monotonic clock. Resetting
+  // that clock to zero here can queue the first read before we advance retries.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const broken = async () => {
     throw new Error('stream interrupted');
   };
@@ -322,4 +324,29 @@ it('treats interrupted service responses as unconfirmed instead of success', asy
   const reply = send(cod, { body: order() });
   await vi.runAllTimersAsync();
   expect((await reply).code).toBe(502);
+});
+
+it('does not report order readiness when the configured target is whitespace', async () => {
+  vi.stubEnv('CENTER_VISION_API_BASE_URL', '  ');
+  upstream.mockResolvedValue(
+    Response.json({ status: 'ready', database: 'ok', storage: { status: 'ok' } }),
+  );
+  const result = await send(health, { method: 'GET' });
+  expect(result.code).toBe(503);
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+it('fails closed if a legacy order transport rejects without an error object', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  upstream.mockRejectedValue(undefined);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const result = send(cod, { body: order() });
+  await vi.runAllTimersAsync();
+  const reply = await result;
+  expect(reply.code).toBe(502);
+  expect(reply.body).toMatchObject({ ok: false, error: 'order_sync_failed' });
+  expect(upstream).toHaveBeenCalledTimes(3);
+  expect(
+    new Set(upstream.mock.calls.map(([, options]) => JSON.parse(options.body).idempotencyKey)),
+  ).toEqual(new Set([key]));
 });
