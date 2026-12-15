@@ -1,12 +1,16 @@
 const GUEST = 'guest';
-export const safeRead = (key, fallback, unavailable = fallback) => {
+export const safeRead = (key, fallback, unavailable = fallback, damaged = unavailable) => {
+  let raw;
   try {
-    const raw = globalThis.localStorage?.getItem(key);
-    if (raw == null) return fallback;
-    const v = JSON.parse(raw);
-    return v ?? fallback;
+    raw = globalThis.localStorage?.getItem(key);
   } catch {
     return unavailable;
+  }
+  if (raw == null) return fallback;
+  try {
+    return JSON.parse(raw) ?? fallback;
+  } catch {
+    return damaged;
   }
 };
 export const safeWrite = (key, value) => {
@@ -43,6 +47,9 @@ export function watchGuestLists(bases, receive) {
 }
 export const readScoped = (base, userId, fallback, unavailable = fallback) =>
   safeRead(scopeKey(base, userId), fallback, unavailable);
+// A denied read must defer a guest write. A malformed saved list can be
+// replaced on the next explicit edit, preserving the visible in-memory list.
+export const readGuestList = (base) => safeRead(scopeKey(base, null), [], null, false);
 export const writeScoped = (base, userId, value) => safeWrite(scopeKey(base, userId), value);
 export const clearUserScope = (bases, userId) => {
   if (!userId) return;

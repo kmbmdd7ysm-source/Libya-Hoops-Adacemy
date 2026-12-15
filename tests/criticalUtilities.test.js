@@ -30,11 +30,11 @@ import {
 describe('critical money edge cases', () => {
   it('validates construction, conversion, arithmetic and immutability', () => {
     const usd = Money.fromMajor('1.005', 'USD');
-    expect(usd.minorUnits).toBe(100);
+    expect(usd.minorUnits).toBe(101);
     expect(Object.isFrozen(usd)).toBe(true);
     expect(usd.multiply(0).toMajor()).toBe(0);
-    expect(usd.multiply(-2).toMajor()).toBe(-2);
-    expect(usd.percent(50).toMajor()).toBe(0.5);
+    expect(usd.multiply(-2).toMajor()).toBe(-2.02);
+    expect(usd.percent(50).toMajor()).toBe(0.51);
     expect(usd.convert('USD')).toBe(usd);
     expect(convertPrice(90, 'LYD', 'USD', 9)).toBe(10);
     expect(() => new Money(1.2, 'USD')).toThrow(TypeError);

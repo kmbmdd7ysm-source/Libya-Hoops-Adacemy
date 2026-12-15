@@ -113,7 +113,14 @@ function CheckoutFlow() {
   useEffect(() => {
     if (orderConfirmed) receiptTitle.current?.focus();
   }, [orderConfirmed]);
-  const addressEdited = useRef(Boolean(restored?.address));
+  // A partially entered destination can already determine cash eligibility.
+  // The late default-address response must not change a shopper's selection.
+  const addressEdited = useRef(
+    Object.entries(restored ?? {}).some(
+      ([key, value]) => key !== 'email' && key !== 'phone' && value,
+    ),
+  );
+  const phoneEdited = useRef(Boolean(restored?.phone));
   useEffect(() => {
     if (checkoutMode && items.length && !orderConfirmed) saveCheckoutDraft(auth.user?.id, form);
   }, [form, checkoutMode, items.length, orderConfirmed, auth.user?.id]);
@@ -130,6 +137,7 @@ function CheckoutFlow() {
     const value = e.target.value;
     setForm((f) => ({ ...f, [k]: value }));
     setErrors((current) => ({ ...current, [k]: undefined }));
+    if (k === 'phone') phoneEdited.current = true;
     if (!['email', 'phone'].includes(k)) {
       addressEdited.current = true;
       setSelectedAddressId('');
@@ -187,7 +195,7 @@ function CheckoutFlow() {
     }
   };
 
-  const applySavedAddress = (address) => {
+  const applySavedAddress = (address, preservePhone = false) => {
     if (!address) return;
     const nextCountry = normalizeCountryCode(address.country, '');
     if (!nextCountry) return;
@@ -202,7 +210,7 @@ function CheckoutFlow() {
       city: address.city || '',
       state: address.region || '',
       postal: address.postal_code || '',
-      phone: address.phone || current.phone,
+      phone: preservePhone ? current.phone : address.phone || current.phone,
     }));
     setCountryCode(nextCountry);
     setPaymentMethod('');
@@ -223,7 +231,7 @@ function CheckoutFlow() {
         const list = rows.filter((row) => normalizeCountryCode(row.country, ''));
         setSavedAddresses(list);
         const preferred = list.find((row) => row.is_default) || list[0];
-        if (preferred && !addressEdited.current) applySavedAddress(preferred);
+        if (preferred && !addressEdited.current) applySavedAddress(preferred, phoneEdited.current);
       })
       .catch(() => {
         if (active) setSavedAddresses([]);

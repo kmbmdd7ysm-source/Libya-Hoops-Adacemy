@@ -21,9 +21,26 @@ describe('production Libya-only shipping policy', () => {
     });
   });
 
-  it('uses integer minor units at the exact rounding boundary', () => {
-    expect(getLibyaFreeShippingProgress(69.994).eligible).toBe(false);
-    expect(getLibyaFreeShippingProgress(69.995).eligible).toBe(true);
+  it.each([69.994, 69.995, 15 + 54.9999])(
+    'charges shipping while the exact mixed subtotal %s is below the threshold',
+    (subtotalUsd) => {
+      expect(getLibyaFreeShippingProgress(subtotalUsd)).toMatchObject({
+        eligible: false,
+        remainingUsd: 0.01,
+      });
+      expect(resolveShipping('LY', { subtotalUsd, usdToLydRate: 9 })).toMatchObject({
+        status: 'physical_paid',
+        amount: 20,
+        canonicalAmount: 2.22,
+      });
+    },
+  );
+
+  it('does not charge shipping for floating-point residue at the threshold', () => {
+    expect(getLibyaFreeShippingProgress(69.99999999999999)).toMatchObject({
+      eligible: true,
+      remainingUsd: 0,
+    });
     expect(getLibyaFreeShippingProgress(70).remainingUsd).toBe(0);
   });
 

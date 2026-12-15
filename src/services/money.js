@@ -8,6 +8,26 @@ function assertCurrency(currency) {
   if (!isSupportedDisplayCurrency(currency)) throw new TypeError('Unsupported currency');
 }
 
+// Use the same decimal value as JSON and Center Vision, including rates in
+// scientific notation. Rounding a binary product can lose a half-cent just
+// before the cash amount is rounded up to the next 5 LYD.
+function decimalRatio(value) {
+  const [mantissa, exponent] = value.toExponential().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const scale = fraction.length - Number(exponent);
+  return [
+    BigInt(whole + fraction) * 10n ** BigInt(Math.max(0, -scale)),
+    10n ** BigInt(Math.max(0, scale)),
+  ];
+}
+
+function roundMinor(numerator, denominator) {
+  const sign = numerator < 0n ? -1n : 1n;
+  const rounded = Number(sign * ((sign * numerator + denominator / 2n) / denominator));
+  if (!Number.isSafeInteger(rounded)) throw new RangeError('Monetary amount is too large');
+  return rounded;
+}
+
 export class Money {
   constructor(minorUnits, currency = commerceConfig.baseCurrency) {
     if (!Number.isSafeInteger(minorUnits)) {
@@ -22,9 +42,8 @@ export class Money {
   static fromMajor(amount, currency = commerceConfig.baseCurrency) {
     const value = Number(amount);
     if (!Number.isFinite(value)) throw new TypeError('Invalid monetary amount');
-    const minorUnits = Math.round(value * MINOR_SCALE);
-    if (!Number.isSafeInteger(minorUnits)) throw new RangeError('Monetary amount is too large');
-    return new Money(minorUnits, currency);
+    const [units, scale] = decimalRatio(value);
+    return new Money(roundMinor(units * BigInt(MINOR_SCALE), scale), currency);
   }
 
   toMajor() {
@@ -56,9 +75,13 @@ export class Money {
     const validRate = Number(rate);
     if (!Number.isFinite(validRate) || validRate <= 0)
       throw new TypeError('Valid exchange rate required');
-    const sourceMajor = this.toMajor();
-    const converted = this.currency === 'USD' ? sourceMajor * validRate : sourceMajor / validRate;
-    return Money.fromMajor(converted, targetCurrency);
+    const [rateUnits, scale] = decimalRatio(validRate);
+    const minor = BigInt(this.minorUnits);
+    const converted =
+      this.currency === 'USD'
+        ? roundMinor(minor * rateUnits, scale)
+        : roundMinor(minor * scale, rateUnits);
+    return new Money(converted, targetCurrency);
   }
 }
 

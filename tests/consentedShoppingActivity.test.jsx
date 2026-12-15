@@ -5,7 +5,7 @@ import { CartProvider, useCart } from '../src/context/CartContext';
 import { CompareProvider, useCompare } from '../src/context/CompareContext';
 import { UserDataProvider, useUserData } from '../src/context/UserDataContext';
 import { fetchCloudState, fetchProfile, upsertCloudState } from '../src/services/sync/cloudState';
-import { writeScoped } from '../src/services/sync/storage';
+import { readScoped, writeScoped } from '../src/services/sync/storage';
 import { captureActivity, initAnalytics, revokeAnalyticsConsent } from '../src/utils/analytics';
 import { canSubmitCodCart } from '../src/utils/commerceGuard';
 import storefront from '../api/storefront';
@@ -347,4 +347,178 @@ it('allows only anonymous names at the Academy gateway, excluding any client met
   await storefront({ ...req, body: { event: 'private' } }, res);
   expect(res.status).toHaveBeenLastCalledWith(400);
   expect(fetch).toHaveBeenCalledTimes(events.length);
+});
+
+it('edits the latest guest lists before a sibling tab’s storage notifications arrive', () => {
+  initAnalytics(true);
+  const keys = ['lha-wishlist', 'lha-compare', 'lha-recently-viewed'];
+  for (const key of keys) writeScoped(key, null, ['removed']);
+  const { result } = shopping();
+  for (const key of keys) writeScoped(key, null, ['other']);
+  act(() => {
+    result.current.data.toggleWishlist('mine');
+    result.current.data.recordViewed('mine');
+    result.current.compare.toggle('mine');
+  });
+  expect(result.current.data.wishlist).toEqual(['mine', 'other']);
+  expect(result.current.data.recentlyViewed).toEqual(['mine', 'other']);
+  expect(result.current.compare.ids).toEqual(['other', 'mine']);
+  expect(readScoped('lha-wishlist', null, [])).toMatchObject([{ id: 'mine' }, { id: 'other' }]);
+  expect(readScoped('lha-recently-viewed', null, [])).toMatchObject([
+    { id: 'mine' },
+    { id: 'other' },
+  ]);
+  expect(readScoped('lha-compare', null, [])).toEqual(['other', 'mine']);
+  expect(activity()).toEqual(['wishlist_add', 'comparison_add']);
+  expect(upsertCloudState).not.toHaveBeenCalled();
+});
+
+it('keeps the intended add or removal when both guest tabs act on the same item', () => {
+  const { result } = shopping();
+  writeScoped('lha-wishlist', null, ['same']);
+  writeScoped('lha-compare', null, ['same']);
+  act(() => {
+    result.current.data.toggleWishlist('same');
+    result.current.compare.toggle('same');
+  });
+  expect(result.current.data.wishlist).toEqual(['same']);
+  expect(result.current.compare.ids).toEqual(['same']);
+  writeScoped('lha-wishlist', null, ['different']);
+  writeScoped('lha-compare', null, ['different']);
+  act(() => {
+    result.current.data.toggleWishlist('same');
+    result.current.compare.toggle('same');
+  });
+  expect(result.current.data.wishlist).toEqual(['different']);
+  expect(result.current.compare.ids).toEqual(['different']);
+  expect(readScoped('lha-wishlist', null, [])).toEqual(['different']);
+  expect(readScoped('lha-compare', null, [])).toEqual(['different']);
+});
+
+it('rechecks the guest comparison limit and preserves the most recent 24 visits', () => {
+  initAnalytics(true);
+  writeScoped('lha-recently-viewed', null, ['revisit']);
+  const { result } = shopping();
+  const four = ['a', 'b', 'c', 'd'];
+  const visits = Array.from({ length: 23 }, (_, i) => 'view-' + i);
+  writeScoped('lha-compare', null, four);
+  writeScoped('lha-recently-viewed', null, [...visits, 'revisit']);
+  act(() => {
+    result.current.compare.toggle('fifth');
+    result.current.data.recordViewed('revisit');
+    result.current.data.recordViewed('latest');
+  });
+  expect(result.current.compare.ids).toEqual(four);
+  expect(readScoped('lha-compare', null, [])).toEqual(four);
+  expect(result.current.data.recentlyViewed).toEqual(['latest', 'revisit', ...visits.slice(0, 22)]);
+  expect(activity()).toEqual([]);
+  writeScoped('lha-compare', null, four.slice(1));
+  act(() => result.current.compare.toggle('fifth'));
+  expect(result.current.compare.ids).toEqual(['b', 'c', 'd', 'fifth']);
+  expect(activity()).toEqual(['comparison_add']);
+});
+
+it('does not replay obsolete guest entries after an explicit clear followed by another edit', () => {
+  const keys = ['lha-wishlist', 'lha-compare', 'lha-recently-viewed'];
+  for (const key of keys) writeScoped(key, null, ['old']);
+  const { result } = shopping();
+  for (const key of keys) writeScoped(key, null, ['other']);
+  act(() => {
+    result.current.data.clearPersonalization();
+    result.current.compare.clear();
+    result.current.data.toggleWishlist('new');
+    result.current.data.recordViewed('new');
+    result.current.compare.toggle('new');
+  });
+  expect(result.current.data.wishlist).toEqual(['new']);
+  expect(result.current.data.recentlyViewed).toEqual(['new']);
+  expect(result.current.compare.ids).toEqual(['new']);
+  expect(readScoped('lha-wishlist', null, [])).toMatchObject([{ id: 'new' }]);
+  expect(readScoped('lha-recently-viewed', null, [])).toMatchObject([{ id: 'new' }]);
+  expect(readScoped('lha-compare', null, [])).toEqual(['new']);
+});
+
+it.each(['setItem', 'getItem'])(
+  'keeps guest edits during a failed %s and rebases them after recovery',
+  (method) => {
+    const { result } = shopping();
+    const edit = (id) =>
+      act(() => {
+        result.current.data.toggleWishlist(id);
+        result.current.data.recordViewed(id);
+        result.current.compare.toggle(id);
+      });
+    const failure = vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+      throw new DOMException('Unavailable');
+    });
+    try {
+      edit('unsaved');
+    } finally {
+      failure.mockRestore();
+    }
+    act(() => {
+      for (const key of ['lha-wishlist', 'lha-compare', 'lha-recently-viewed']) {
+        writeScoped(key, null, ['other']);
+        window.dispatchEvent(new StorageEvent('storage', { key: key + ':guest' }));
+      }
+    });
+    expect(result.current.data.wishlist).toEqual(['unsaved']);
+    expect(result.current.data.recentlyViewed).toEqual(['unsaved']);
+    expect(result.current.compare.ids).toEqual(['unsaved']);
+    edit('next');
+    expect(result.current.data.wishlist).toEqual(['next', 'unsaved', 'other']);
+    expect(result.current.data.recentlyViewed).toEqual(['next', 'unsaved', 'other']);
+    expect(result.current.compare.ids).toEqual(['other', 'unsaved', 'next']);
+    expect(readScoped('lha-wishlist', null, [])).toMatchObject([
+      { id: 'next' },
+      { id: 'unsaved' },
+      { id: 'other' },
+    ]);
+    expect(readScoped('lha-recently-viewed', null, [])).toMatchObject([
+      { id: 'next' },
+      { id: 'unsaved' },
+      { id: 'other' },
+    ]);
+    expect(readScoped('lha-compare', null, [])).toEqual(['other', 'unsaved', 'next']);
+  },
+);
+
+it('applies a batched comparison remove and re-add once, retaining newer unrelated edits', () => {
+  initAnalytics(true);
+  writeScoped('lha-compare', null, ['first', 'second']);
+  const { result } = shopping();
+  act(() => {
+    result.current.compare.toggle('first');
+    result.current.compare.toggle('first');
+    writeScoped('lha-compare', null, ['second', 'other']);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'lha-compare:guest' }));
+  });
+  expect(result.current.compare.ids).toEqual(['second', 'other', 'first']);
+  expect(readScoped('lha-compare', null, [])).toEqual(['second', 'other', 'first']);
+  expect(activity()).toEqual(['comparison_remove', 'comparison_add']);
+});
+
+it('honors a guest’s final favorite removal when the same item appeared in another tab mid-batch', () => {
+  const { result } = shopping();
+  act(() => {
+    result.current.data.toggleWishlist('shared');
+    writeScoped('lha-wishlist', null, ['shared', 'other']);
+    result.current.data.toggleWishlist('shared');
+  });
+  expect(result.current.data.wishlist).toEqual(['other']);
+  expect(readScoped('lha-wishlist', null, [])).toMatchObject([{ id: 'other' }]);
+});
+
+it('recovers a damaged JSON list on the next guest edit without repeatedly discarding local edits', () => {
+  const keys = ['lha-wishlist', 'lha-compare', 'lha-recently-viewed'];
+  for (const key of keys) localStorage.setItem(key + ':guest', '{');
+  const { result } = shopping();
+  act(() => {
+    result.current.data.toggleWishlist('new');
+    result.current.data.recordViewed('new');
+    result.current.compare.toggle('new');
+  });
+  expect(readScoped('lha-wishlist', null, [])).toMatchObject([{ id: 'new' }]);
+  expect(readScoped('lha-compare', null, [])).toEqual(['new']);
+  expect(readScoped('lha-recently-viewed', null, [])).toMatchObject([{ id: 'new' }]);
 });

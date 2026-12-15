@@ -14,6 +14,25 @@ describe('production money invariants', () => {
     expect(convertPrice(usd, 'USD', 'LYD', 9)).toBe(Math.ceil(lyd / 5) * 5);
   });
 
+  it.each([
+    [55, 9.09099999, 500, 500],
+    [55, 9.091, 500.01, 505],
+    [55, 9.09100001, 500.01, 505],
+    [25, 8.6002, 215.01, 220],
+    [1.005, 9, 9.09, 10],
+  ])('matches Center Vision cash rounding at USD %s and rate %s', (usd, rate, lyd, cash) => {
+    expect(Money.fromMajor(usd).convert('LYD', rate).toMajor()).toBe(lyd);
+    expect(convertPrice(usd, 'USD', 'LYD', rate)).toBe(cash);
+  });
+
+  it('converts reverse quotes at half cents and handles exponential rates', () => {
+    expect(convertPrice(2.01, 'LYD', 'USD', 2)).toBe(1.01);
+    expect(convertPrice(20, 'LYD', 'USD', 9)).toBe(2.22);
+    expect(convertPrice(500000, 'USD', 'LYD', 1e-8)).toBe(5);
+    expect(Money.fromMajor(-1.005).minorUnits).toBe(-101);
+    expect(() => Money.fromMajor(10).convert('LYD', Number.MAX_VALUE)).toThrow(RangeError);
+  });
+
   it('round-trips repeatedly without cumulative drift', () => {
     let value = Money.fromMajor(19.99, 'USD');
     for (let i = 0; i < 50; i += 1) value = value.convert('LYD', 9).convert('USD', 9);
