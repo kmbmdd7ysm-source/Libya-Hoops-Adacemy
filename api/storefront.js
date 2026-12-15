@@ -1,3 +1,4 @@
+import { retryAfterMs } from '../src/utils/retryAfter.js';
 import { eventPublicId, isEventRegistrationId } from '../src/utils/eventRegistration.js';
 import { eventReceipt } from '../server/event-registration.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
@@ -219,8 +220,13 @@ export default async function handler(req, res) {
       redirect: 'error',
       signal,
     });
-    if (!upstream.ok)
+    if (!upstream.ok) {
+      if (action === 'payment-status' && [429, 503].includes(upstream.status)) {
+        const delay = retryAfterMs(upstream.headers.get('retry-after'));
+        if (delay !== null) res.setHeader('Retry-After', String(Math.ceil(delay / 1000)));
+      }
       return res.status(upstream.status >= 500 ? 503 : upstream.status).json({ ok: false });
+    }
     // A 202 acknowledges work still in progress, even if the body resembles a receipt.
     if (
       (action === 'payment-status' && upstream.status !== 200) ||

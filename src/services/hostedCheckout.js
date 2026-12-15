@@ -1,3 +1,4 @@
+import { retryAfterMs } from '../utils/retryAfter.js';
 import { isOrderNumber } from '../utils/eventRegistration.js';
 import { completeCheckoutAttempt, retireInactiveOrder } from './checkoutSession.js';
 import { rememberTrackingEmail } from './orderVerification.js';
@@ -88,9 +89,26 @@ export function watchHostedCheckout({ order, userId, removePurchased, onResult }
     !abort.signal.aborted && readRecord(scope, order)?.attempt.id === saved.attempt.id;
   let timer;
   const delays = [2000, 5000, 10000, 20000];
+  // Retry the status read only. A network return may wake a disconnected
+  // read, but it must never shorten a server-directed pause or renew the budget.
+  function clearWait() {
+    clearTimeout(timer);
+    window.removeEventListener('online', resume);
+  }
+  function resume() {
+    clearWait();
+    if (active()) void verify();
+  }
+  function defer(minimum = 0, disconnected = false) {
+    if (!active() || !delays.length) return;
+    const delay = Math.max(minimum, delays.shift());
+    if (disconnected) window.addEventListener('online', resume, { once: true });
+    timer = setTimeout(resume, delay);
+  }
   async function verify() {
+    let response;
     try {
-      const response = await fetch('/api/storefront?action=payment-status', {
+      response = await fetch('/api/storefront?action=payment-status', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -99,7 +117,17 @@ export function watchHostedCheckout({ order, userId, removePurchased, onResult }
         body: JSON.stringify({ orderNumber: order, accountScope: scope }),
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]),
       });
-      if (!response.ok) return;
+    } catch (error) {
+      if (error instanceof TypeError || error?.name === 'TimeoutError') defer(0, true);
+      return;
+    }
+    if (response.status === 429 || response.status === 503) {
+      const wait = retryAfterMs(response.headers.get('Retry-After'));
+      if (wait !== null) defer(wait);
+      return;
+    }
+    if (response.status !== 200) return;
+    try {
       const result = await response.json();
       if (
         !active() ||
@@ -110,7 +138,7 @@ export function watchHostedCheckout({ order, userId, removePurchased, onResult }
       )
         return;
       if (result.status === 'pending') {
-        if (delays.length) timer = setTimeout(verify, delays.shift());
+        defer();
         return;
       }
       if (result.status === 'paid') {
@@ -131,7 +159,7 @@ export function watchHostedCheckout({ order, userId, removePurchased, onResult }
   }
   void verify();
   return () => {
-    clearTimeout(timer);
+    clearWait();
     abort.abort();
   };
 }

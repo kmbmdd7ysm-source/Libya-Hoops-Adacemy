@@ -331,3 +331,96 @@ it('keeps the existing empty bag path after an independently verified cancellati
   expect(retireInactiveOrder).toHaveBeenCalledWith(scope, attempt.id);
   expect(removePurchased).not.toHaveBeenCalled();
 });
+
+it('resumes an interrupted status read once on reconnect without replaying checkout', async () => {
+  vi.useFakeTimers();
+  store();
+  transport
+    .mockRejectedValueOnce(new TypeError('network unavailable'))
+    .mockResolvedValueOnce(Response.json(paid));
+  const stop = watch();
+  await vi.advanceTimersByTimeAsync(50);
+  expect(removePurchased).not.toHaveBeenCalled();
+  window.dispatchEvent(new Event('online'));
+  window.dispatchEvent(new Event('online'));
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(transport).toHaveBeenCalledTimes(2);
+  for (const call of transport.mock.calls)
+    expect(call[0]).toBe('/api/storefront?action=payment-status');
+  expect(removePurchased).toHaveBeenCalledTimes(1);
+  expect(onResult).toHaveBeenCalledWith('paid');
+  stop();
+});
+
+it.each([429, 503])(
+  'respects the status retry deadline after %i even if the browser comes online',
+  async (status) => {
+    vi.useFakeTimers();
+    store();
+    transport
+      .mockResolvedValueOnce(new Response(null, { status, headers: { 'Retry-After': '9' } }))
+      .mockResolvedValueOnce(Response.json(paid));
+    const stop = watch();
+    await vi.advanceTimersByTimeAsync(100);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(8899);
+    expect(transport).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(onResult).toHaveBeenCalledWith('paid');
+    stop();
+  },
+);
+
+it('shares a single retry budget across pending replies, timeout and lost connectivity', async () => {
+  vi.useFakeTimers();
+  store();
+  transport
+    .mockResolvedValueOnce(Response.json({ ...paid, status: 'pending' }))
+    .mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+    .mockRejectedValueOnce(new TypeError('network'))
+    .mockResolvedValue(new Response(null, { status: 503, headers: { 'Retry-After': '2' } }));
+  const stop = watch();
+  await vi.advanceTimersByTimeAsync(120000);
+  window.dispatchEvent(new Event('online'));
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(transport).toHaveBeenCalledTimes(5);
+  expect(onResult).not.toHaveBeenCalled();
+  expect(removePurchased).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem(key)).not.toBeNull();
+  stop();
+});
+
+it('does not take a 202 or 201 status receipt as evidence of payment', async () => {
+  vi.useFakeTimers();
+  store();
+  for (const status of [201, 202]) {
+    transport.mockResolvedValueOnce(Response.json(paid, { status }));
+    const stop = watch();
+    await vi.advanceTimersByTimeAsync(60000);
+    stop();
+  }
+  expect(completeCheckoutAttempt).not.toHaveBeenCalled();
+  expect(removePurchased).not.toHaveBeenCalled();
+  expect(onResult).not.toHaveBeenCalled();
+});
+
+it('discards offline listeners and timers when the return is closed or its saved record is gone', async () => {
+  vi.useFakeTimers();
+  store();
+  transport.mockRejectedValue(new TypeError('offline'));
+  const stop = watch();
+  await vi.advanceTimersByTimeAsync(50);
+  stop();
+  window.dispatchEvent(new Event('online'));
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(transport).toHaveBeenCalledTimes(1);
+  const close = watch();
+  await vi.advanceTimersByTimeAsync(50);
+  sessionStorage.removeItem(key);
+  window.dispatchEvent(new Event('online'));
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(transport).toHaveBeenCalledTimes(2);
+  expect(onResult).not.toHaveBeenCalled();
+  close();
+});

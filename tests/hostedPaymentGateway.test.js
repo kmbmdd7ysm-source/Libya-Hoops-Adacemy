@@ -281,3 +281,32 @@ it('requires a completed session creation and an exact 200 status receipt from C
     expect(unconfirmed.body).toEqual({ ok: false });
   }
 });
+
+it.each([429, 503])(
+  'relays a bounded wait without leaking the upstream payment error on %i',
+  async (status) => {
+    upstream.mockResolvedValueOnce(
+      new Response('private', { status, headers: { 'retry-after': '12' } }),
+    );
+    const res = await send(guest, proof, 'payment-status');
+    expect(res.code).toBe(status);
+    expect(res.body).toEqual({ ok: false });
+    expect(res.headers['Retry-After']).toBe('12');
+    expect(upstream).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('does not relay arbitrary status headers or apply waits to a payment creation', async () => {
+  upstream
+    .mockResolvedValueOnce(
+      new Response('private', { status: 429, headers: { 'retry-after': 'invalid' } }),
+    )
+    .mockResolvedValueOnce(
+      new Response('private', { status: 503, headers: { 'retry-after': '120' } }),
+    );
+  const status = await send(guest, proof, 'payment-status');
+  expect(status.headers).not.toHaveProperty('Retry-After');
+  const started = await send(payment);
+  expect(started.headers).not.toHaveProperty('Retry-After');
+  expect(upstream).toHaveBeenCalledTimes(2);
+});
