@@ -282,6 +282,11 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
           'content-type': 'application/json',
           accept: 'application/json',
           ...(customerToken ? { authorization: 'Bearer ' + customerToken } : {}),
+          // Center #81 rejects new body fields. Carry the validated local quote
+          // for gear separately so both releases accept the same single request.
+          ...(!hasTraining && expectedCashTotalLyd !== undefined
+            ? { 'x-lha-cash-total-lyd': expectedCashTotalLyd }
+            : {}),
         },
         body: JSON.stringify({
           fullName,
@@ -293,7 +298,7 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
           sourceOrderNumber: clean(input.orderNumber),
           shippingTotal: shippingQuote,
           expectedSubtotal: subtotalQuote,
-          expectedCashTotalLyd,
+          expectedCashTotalLyd: hasTraining ? expectedCashTotalLyd : undefined,
           shippingAddress,
           lines,
         }),
