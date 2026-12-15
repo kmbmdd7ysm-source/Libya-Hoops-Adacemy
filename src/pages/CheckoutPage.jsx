@@ -1,6 +1,6 @@
 import { rememberTrackingEmail } from '../services/orderVerification';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -45,6 +45,55 @@ import {
   requiresNonCodCheckout,
   validTrainingSelection,
 } from '../utils/commerceGuard';
+
+// A reload can start on popstate before React renders the restored checkout.
+// Replacing the URL while WebKit fetches that document drops the receipt state.
+// Observe from the first checkout visit, retaining only the navigation signal.
+let pendingReload = null;
+if (typeof window !== 'undefined' && window.navigation) {
+  window.navigation.addEventListener('navigate', (event) => {
+    pendingReload =
+      window.location.pathname === '/checkout' &&
+      event.navigationType === 'reload' &&
+      !event.destination.sameDocument
+        ? event.signal
+        : null;
+  });
+  window.addEventListener('pageshow', () => {
+    pendingReload = null;
+  });
+}
+
+function ResumeTracking({ to }) {
+  const navigate = useNavigate();
+  const { key } = useLocation();
+  useEffect(() => {
+    const signal = pendingReload;
+    if (!signal || signal.aborted) {
+      navigate(to, { replace: true });
+      return;
+    }
+    // Resume only the original entry, never an intervening checkout.
+    let active = true;
+    const resume = () => {
+      queueMicrotask(() => {
+        if (!active || window.location.pathname !== '/checkout' || history.state?.key !== key)
+          return;
+        if (pendingReload && pendingReload !== signal) return;
+        active = false;
+        navigate(to, { replace: true });
+      });
+    };
+    signal.addEventListener('abort', resume, { once: true });
+    window.addEventListener('pageshow', resume, { once: true });
+    return () => {
+      active = false;
+      signal.removeEventListener('abort', resume);
+      window.removeEventListener('pageshow', resume);
+    };
+  }, [navigate, to, key]);
+  return null;
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -246,7 +295,7 @@ function CheckoutFlow() {
     !auth.loading &&
     (lastReceipt.scope === undefined || lastReceipt.scope === (auth.user?.id || 'guest'))
   ) {
-    return <Navigate replace to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`} />;
+    return <ResumeTracking to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`} />;
   }
 
   if (orderConfirmed || items.length === 0) {

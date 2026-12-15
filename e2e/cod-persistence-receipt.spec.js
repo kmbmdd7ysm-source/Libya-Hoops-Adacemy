@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('guest COD keeps a cart until a real order receipt, even if notification is pending', async ({
-  page,
-  baseURL,
-}) => {
+async function openGuestTracker(page, baseURL) {
   const gear = {
     key: 'product:fixture:QA-GEAR-L',
     type: 'product',
@@ -110,10 +107,39 @@ test('guest COD keeps a cart until a real order receipt, even if notification is
   await tracker.click();
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
   expect(trackedOrder).toEqual({ orderNumber: receipt.orderNumber, email: 'fixture@lha.example' });
+  return receipt;
+}
+
+test('guest COD keeps a cart until a real order receipt, even if notification is pending', async ({
+  page,
+  baseURL,
+}) => {
+  const receipt = await openGuestTracker(page, baseURL);
   await page.goBack();
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
+});
+
+test('a reload during back navigation preserves the confirmed cash receipt', async ({
+  page,
+  baseURL,
+}) => {
+  const receipt = await openGuestTracker(page, baseURL);
+  // Leave the outgoing document alive long enough for a router replacement
+  // to race the real navigation, even on a fast local preview.
+  await page.route('**/checkout', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  const loaded = page.waitForEvent('load');
+  await page.evaluate(() => {
+    window.addEventListener('popstate', () => window.location.reload(), { once: true });
+    window.history.back();
+  });
+  await loaded;
+  await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
+  await expect(page).toHaveURL('/order-tracking/' + receipt.orderNumber);
 });
 
 for (const storageOnly of [false, true]) {
