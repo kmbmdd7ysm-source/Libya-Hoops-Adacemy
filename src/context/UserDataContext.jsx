@@ -16,6 +16,7 @@ import { useCompare } from './CompareContext';
 import { useShoppingScope } from './useShoppingScope';
 import {
   readScoped,
+  readGuestList,
   writeScoped,
   createChannel,
   watchGuestLists,
@@ -38,6 +39,16 @@ const refs = (values) =>
     .map((v) => (typeof v === 'string' ? { id: v } : v))
     .filter((v) => v?.id);
 const ids = (values) => refs(values).map((v) => v.id);
+
+// Reapply only this tab's additions, removals and visits. Other tabs may have
+// committed newer edits before their storage notification reaches this tab.
+function guestList(field, touched, edited, stored) {
+  if (!Array.isArray(stored)) return edited;
+  const changes = edited.filter((item) => touched.has(item.id));
+  const merged = [...changes, ...refs(stored).filter((item) => !touched.has(item.id))];
+  const next = field === 'wishlist' ? merged : merged.slice(0, MAX_RECENT);
+  return sameCustomerList(field, next, edited) ? edited : next;
+}
 
 export function UserDataProvider({ children }) {
   const auth = useAuth(),
@@ -91,6 +102,8 @@ export function UserDataProvider({ children }) {
     };
     const scope = {
       uid,
+      pending: { wishlist: new Set(), recentlyViewed: new Set() },
+      reset: new Set(),
       profileRevision: 0,
       profileWrites: Promise.resolve(),
       sync: null,
@@ -124,7 +137,10 @@ export function UserDataProvider({ children }) {
       if (!scope || scope.uid !== null || uid) return;
       const isWishlist = base === STORAGE_KEYS.wishlist;
       const field = isWishlist ? 'wishlist' : 'recentlyViewed';
-      const stored = refs(readScoped(base, null, fallback));
+      if (scope.pending[field].size || scope.reset.has(field)) return;
+      const raw = readScoped(base, null, fallback, null);
+      if (!Array.isArray(raw)) return;
+      const stored = refs(raw);
       const list = isWishlist ? stored : stored.slice(0, MAX_RECENT);
       if (sameCustomerList(field, scope.lists[field], list)) return;
       scope.lists[field] = list;
@@ -164,13 +180,22 @@ export function UserDataProvider({ children }) {
       // A render caused by another list must not write an obsolete guest snapshot
       // over a change that has already been saved by a different tab.
       if (!uid && scope.lists[field] === snapshot[field]) continue;
-      scope.lists[field] = snapshot[field];
-      if (
-        !sameCustomerList(field, snapshot[field], readScoped(key, uid, [])) &&
-        writeScoped(key, uid, snapshot[field])
-      ) {
-        if (!uid) channel.current?.post(event, snapshot[field], { scope: 'guest' });
+      const stored = uid ? readScoped(key, uid, []) : readGuestList(key);
+      if (stored === null) continue;
+      const next =
+        uid || scope.reset.has(field)
+          ? snapshot[field]
+          : guestList(field, scope.pending[field], snapshot[field], stored);
+      const changed = !sameCustomerList(field, next, stored);
+      if (changed && !writeScoped(key, uid, next)) continue;
+      scope.pending[field].clear();
+      scope.reset.delete(field);
+      scope.lists[field] = next;
+      if (next !== snapshot[field]) {
+        if (field === 'wishlist') setWishlist(next);
+        else setRecent(next);
       }
+      if (!uid && changed) channel.current?.post(event, next, { scope: 'guest' });
     }
     const staged = scope.sync?.stage(snapshot);
     if (scope.needsInitialRead) {
@@ -218,6 +243,7 @@ export function UserDataProvider({ children }) {
   const toggleWishlist = useCallback(
       (id) => {
         if (!isCurrent() || typeof id !== 'string' || !id.trim()) return;
+        if (!uid) active.current?.pending.wishlist.add(id);
         const list = currentWishlist.current;
         const remove = list.some((entry) => entry.id === id);
         setWishlist(
@@ -227,11 +253,12 @@ export function UserDataProvider({ children }) {
         );
         captureActivity(remove ? 'wishlist_remove' : 'wishlist_add')?.();
       },
-      [isCurrent, setWishlist],
+      [uid, isCurrent, setWishlist],
     ),
     recordViewed = useCallback(
       (id) => {
         if (!isCurrent() || typeof id !== 'string' || !id.trim()) return;
+        if (!uid) active.current?.pending.recentlyViewed.add(id);
         setRecent((s) =>
           [{ id, viewedAt: new Date().toISOString() }, ...s.filter((x) => x.id !== id)].slice(
             0,
@@ -239,7 +266,7 @@ export function UserDataProvider({ children }) {
           ),
         );
       },
-      [isCurrent],
+      [uid, isCurrent],
     ),
     saveProfile = useCallback(
       async (patch) => {
@@ -267,23 +294,27 @@ export function UserDataProvider({ children }) {
       },
       [uid, isCurrent],
     ),
+    clearLists = useCallback(() => {
+      active.current?.reset.add('wishlist');
+      active.current?.reset.add('recentlyViewed');
+      setWishlist([]);
+      setRecent([]);
+    }, [setWishlist]),
     clearPersonalization = useCallback(() => {
       if (!isCurrent()) return;
-      setRecent([]);
       const hadFavorites = currentWishlist.current.length > 0;
-      setWishlist([]);
+      clearLists();
       if (hadFavorites) captureActivity('wishlist_cleared')?.();
-    }, [isCurrent, setWishlist]),
+    }, [isCurrent, clearLists]),
     clearAuthenticatedState = useCallback(() => {
       if (!isCurrent()) return;
       if (uid) clearUserScope(BASES, uid);
       setProfile({});
-      setWishlist([]);
-      setRecent([]);
+      clearLists();
       cart.replaceItems([]);
       compare.replace([]);
       active.current?.sync?.close();
-    }, [uid, isCurrent, cart.replaceItems, compare.replace, setWishlist]);
+    }, [uid, isCurrent, cart.replaceItems, compare.replace, clearLists]);
   return (
     <C.Provider
       value={useMemo(

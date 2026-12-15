@@ -10,7 +10,7 @@ export function validateUsdToLydRate(value) {
   return rate;
 }
 
-export async function fetchUsdToLydRate(signal = undefined) {
+export async function fetchUsdToLydRate(signal = undefined, onUnavailable) {
   const response = await fetch('/api/commerce-settings', {
     credentials: 'same-origin',
     cache: 'no-store',
@@ -18,7 +18,10 @@ export async function fetchUsdToLydRate(signal = undefined) {
     signal: signal ?? AbortSignal.timeout(8000),
     redirect: 'error',
   });
-  if (!response.ok) throw new Error('commerce_settings_unavailable');
+  if (!response.ok) {
+    onUnavailable?.(response);
+    throw new Error('commerce_settings_unavailable');
+  }
   const data = await response.json();
   if (data?.ok !== true) throw new Error('commerce_settings_unavailable');
   return validateUsdToLydRate(data.usdToLydRate);

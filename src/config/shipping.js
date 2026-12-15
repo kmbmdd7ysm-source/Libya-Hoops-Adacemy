@@ -15,8 +15,14 @@ export const shippingConfig = Object.freeze({
 
 function canonicalSubtotalMoney(value) {
   try {
-    const subtotal = Money.fromMajor(value ?? 0, 'USD');
-    return subtotal.minorUnits < 0 ? Money.fromMajor(0, 'USD') : subtotal;
+    const amount = Math.max(0, Number(value ?? 0));
+    // Center Vision compares the four-decimal subtotal before display rounding.
+    // Remove only floating-point residue, then count whole cents of progress.
+    if (amount < shippingConfig.freeShipping.threshold.amount) {
+      const tenThousandths = Math.round(amount * 10_000);
+      return new Money(Math.floor(tenThousandths / 100), 'USD');
+    }
+    return Money.fromMajor(amount, 'USD');
   } catch {
     return Money.fromMajor(0, 'USD');
   }

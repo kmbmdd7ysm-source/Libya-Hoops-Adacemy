@@ -24,6 +24,7 @@ import {
 import { createPreferenceSync } from '../services/sync/commercePreferenceSync';
 import { fetchProfile } from '../services/sync/cloudState';
 import { createChannel } from '../services/sync/storage';
+import { publicReadRecovery } from '../utils/retryAfter';
 import { trackEvent } from '../utils/analytics';
 import { useAuth } from './AuthContext';
 
@@ -57,6 +58,14 @@ export function CommerceProvider({ children }) {
   const explicitCurrency = useRef(false);
   const explicitCountry = useRef(false);
 
+  // The exchange rate is public. Keep its cooldown across preference or session changes,
+  // but dispatch a single deferred recheck only to the currently active reader.
+  const rateReader = useRef(null);
+  const [rateRecovery] = useState(() =>
+    publicReadRecovery(() => rateReader.current?.({ isRetry: true })),
+  );
+  useEffect(() => () => rateRecovery.stop(), [rateRecovery]);
+
   useEffect(() => {
     // USD visitors already have every amount they need. Avoid booting the
     // cloud client on the anonymous home page; fetch the authoritative rate
@@ -73,7 +82,14 @@ export function CommerceProvider({ children }) {
     }
 
     let current;
-    async function refreshRate() {
+    let offline = navigator.onLine === false;
+    async function refreshRate({ isRetry = false, initial = false } = {}) {
+      if (rateReader.current !== refreshRate) return;
+      if (offline || document.visibilityState === 'hidden' || !rateRecovery.ready()) {
+        if (initial) setRateStatus('fallback');
+        return;
+      }
+      if (initial) setRateStatus('loading');
       current?.abort();
       const request = new AbortController();
       current = request;
@@ -86,7 +102,9 @@ export function CommerceProvider({ children }) {
       }, 8000);
       request.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
       try {
-        const rate = await fetchUsdToLydRate(request.signal);
+        const rate = await fetchUsdToLydRate(request.signal, (response) => {
+          if (current === request && !request.signal.aborted) rateRecovery.defer(response, isRetry);
+        });
         if (current !== request || request.signal.aborted) return;
         setUsdToLydRate(rate);
         setRateStatus('ready');
@@ -98,21 +116,34 @@ export function CommerceProvider({ children }) {
         if (current === request) current = null;
       }
     }
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void refreshRate();
+    const onVisible = () => void refreshRate();
+    const onOnline = () => {
+      offline = false;
+      void refreshRate();
     };
-    setRateStatus('loading');
-    void refreshRate();
-    window.addEventListener('online', onVisible);
+    const onOffline = () => {
+      offline = true;
+      if (!current) return;
+      const previous = current;
+      current = null;
+      previous.abort();
+      setRateStatus('fallback');
+    };
+    rateReader.current = refreshRate;
+    void refreshRate({ initial: true });
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      rateReader.current = null;
       const previous = current;
       current = null;
       previous?.abort();
-      window.removeEventListener('online', onVisible);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [currency, userId, countryCode]);
+  }, [currency, userId, countryCode, rateRecovery]);
 
   useEffect(() => {
     channel.current = createChannel('lha-commerce', (message) => {
