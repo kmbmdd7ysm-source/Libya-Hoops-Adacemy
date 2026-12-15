@@ -18,7 +18,17 @@ export function publicInventory(data) {
     )
       return null;
     seen.add(row.sku);
-    variants.push({ sku: row.sku, available: row.available });
+    // Older releases do not include prices. Never coerce invalid prices to zero.
+    const { sku, available, price } = row;
+    if (
+      price !== undefined &&
+      (typeof price !== 'number' ||
+        price <= 0 ||
+        !Number.isSafeInteger(Math.round(price * 10000)) ||
+        Number(price.toFixed(4)) !== price)
+    )
+      return null;
+    variants.push(price === undefined ? { sku, available } : { sku, available, price });
   }
   return { authority: 'center-vision', variants };
 }

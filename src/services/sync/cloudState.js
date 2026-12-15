@@ -18,6 +18,7 @@ export function upsertCloudState(userId, state, signal = undefined) {
       wishlist: state.wishlist || [],
       compare: state.compare || [],
       recentlyViewed: state.recentlyViewed || [],
+      ...(state.purchaseReceipts ? { purchaseReceipts: state.purchaseReceipts } : {}),
       version: Number(state.version || 1),
     },
     signal,
@@ -40,6 +41,7 @@ export function upsertProfile(userId, profile, signal = undefined) {
     preferred_colors: profile.preferredColors ?? profile.preferred_colors,
     preferred_categories: profile.preferredCategories ?? profile.preferred_categories,
     marketing_consent: profile.marketingConsent ?? profile.marketing_consent,
+    marketing_version: profile.marketing_version,
   };
   return send(
     'profile',

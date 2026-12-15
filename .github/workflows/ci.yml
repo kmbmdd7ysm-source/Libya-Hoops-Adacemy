@@ -26,7 +26,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Lint
-        run: npm run lint
+        run: |
+          npm run lint
+          npm run format:check
       - name: Typecheck
         run: npm run typecheck
       - name: Unit and integration tests
@@ -38,6 +40,9 @@ jobs:
           npm run validate:data
           npm run validate:commerce
           npm run validate:cloud-readiness
+          npm run validate:brand
+          npm run validate:media
+          npm run validate:seo
       - name: Production build
         env:
           VITE_SUPABASE_ANON_KEY: sb_secret_ci_only_bundle_canary
@@ -49,6 +54,21 @@ jobs:
           fi
       - name: Dependency audit including build and test tools
         run: npm audit --audit-level=low
+      - name: Three Lighthouse rounds per device on the local build
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: |
+          npm run lighthouse:mobile
+          npm run lighthouse:desktop
+          npm run lighthouse:validate
+          cat reports/lighthouse-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve performance evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: performance-${{ github.sha }}-${{ github.run_attempt }}
+          path: reports/lighthouse-*
+          retention-days: 14
 
   browser:
     name: Browser / ${{ matrix.project }}
@@ -57,6 +77,13 @@ jobs:
       fail-fast: false
       matrix:
         project: [desktop-chromium, mobile-chromium, reduced-motion, arabic-rtl]
+        include:
+          - project: webkit-phone
+            engine: webkit
+          - project: webkit-desktop
+            engine: webkit
+          - project: firefox-desktop
+            engine: firefox
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -67,14 +94,34 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Run all browser scenarios for this project
+      - name: Install additional Playwright engine
+        if: matrix.engine
+        run: npx playwright install --with-deps "${{ matrix.engine }}"
+      - name: Run browser scenarios against the local production build
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
           BROWSER_PROJECT: ${{ matrix.project }}
+          ENGINE: ${{ matrix.engine }}
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/lha-preview.log" 2>&1 &
           for attempt in {1..30}; do
             if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
             sleep 1
           done
-          npx playwright test --project="$BROWSER_PROJECT" --workers=2
+          if [ -n "$ENGINE" ]; then
+            npx playwright test --config="playwright.$ENGINE.config.js" --project="$BROWSER_PROJECT" --workers=2 \
+              e2e/home-start.spec.js e2e/core-flows.spec.js e2e/chunk-recovery.spec.js \
+              e2e/offline-cache-policy.spec.js e2e/accessibility.spec.js
+          else
+            npx playwright test --project="$BROWSER_PROJECT" --workers=2
+          fi
+      - name: Retain first failures and visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-${{ matrix.project }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            reports/playwright*/
+            reports/webkit*/
+            reports/firefox*/
+          retention-days: 14

@@ -8,9 +8,11 @@ import { trainingDetailPath, trainingOption, trainingSelection } from '../data/t
 import ProductCard from '../components/shop/ProductCard';
 import { products, featuredProducts, newArrivals } from '../data/products';
 import { featuredTraining, onlineTraining } from '../data/onlineTraining';
+import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers';
 
 export default function HomeDeferredContent() {
   const { pick } = useLanguage();
+  const offers = useTrainingOffers();
 
   const availableTraining = onlineTraining.filter((program) => program.available !== false);
   const featuredTrainingIds = new Set(
@@ -21,7 +23,9 @@ export default function HomeDeferredContent() {
   const training = [
     ...availableTraining.filter((program) => featuredTrainingIds.has(program.id)),
     ...availableTraining.filter((program) => !featuredTrainingIds.has(program.id)),
-  ].slice(0, 3);
+  ]
+    .slice(0, 3)
+    .map((program) => withTrainingOffer(program, offers));
 
   // Homepage shelf must show products visitors can actually order.
   // The featured flag may also be used for upcoming collections.

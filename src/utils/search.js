@@ -79,7 +79,9 @@ export const normalizeSearchText = (value = '') =>
   String(value)
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[\u064B-\u0652\u0640]/g, '')
+    // NFKD decomposes Arabic letters such as أ into a letter and a combining
+    // hamza. Remove the marks *before* converting punctuation to word breaks.
+    .replace(/[\p{M}\u0640]/gu, '')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -223,7 +225,7 @@ export function getSearchSuggestions(query, limit = 8) {
   return cachedCandidates
     .map((candidate, index) => ({ ...candidate, score: scoreText(q, candidate.searchable), index }))
     .filter((candidate) => candidate.score >= 0)
-    .sort((a, b) => b.score - a.score || a.index - b.index || a.id.localeCompare(b.id))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
     .filter((candidate) => {
       const key = `${candidate.type}:${normalizeSearchText(localizedValues(candidate.label).join('|'))}:${candidate.to}`;
       if (seen.has(key)) return false;
@@ -233,15 +235,54 @@ export function getSearchSuggestions(query, limit = 8) {
     .slice(0, limit);
 }
 
-const hit = (query, ...values) => {
-  const text = flattenText(...values);
-  return normalizeSearchText(query)
-    .split(' ')
-    .every((term) => text.includes(term));
-};
+// Search only. Registration and eligibility remain Center Vision decisions.
+// Keep an exact catalog group when available. Otherwise match intersecting
+// inclusive numeric ranges. Team-based and All ages are distinct labels.
+function ageRange(value) {
+  const match = /^(?:ages\s+|الأعمار\s+)?(\d{1,3})(?:(\+)|\s*[-–—]\s*(\d{1,3}))$/i.exec(
+    value.trim().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660)),
+  );
+  if (!match) return null;
+  const min = Number(match[1]);
+  const max = match[2] ? Infinity : Number(match[3]);
+  return min <= max ? { min, max } : null;
+}
+
+function ageMatches(programs, ages) {
+  const matches = new Set();
+  const ranges = programs.map((item) => ageRange(item.ages.en));
+  for (const age of new Set(ages)) {
+    const selected = ageRange(age);
+    if (!selected) {
+      for (const item of programs) {
+        if (localizedValues(item.ages).includes(age)) matches.add(item);
+      }
+      continue;
+    }
+    const exact = ranges.some((r) => r?.min === selected.min && r.max === selected.max);
+    ranges.forEach((range, index) => {
+      if (!range) return;
+      if (
+        exact
+          ? range.min === selected.min && range.max === selected.max
+          : range.min <= selected.max && range.max >= selected.min
+      )
+        matches.add(programs[index]);
+    });
+  }
+  return matches;
+}
+
 export function searchSite(query = '', limit = 999, filters = {}) {
+  const normalized = normalizeSearchText(query);
+  const terms = normalized.split(' ');
+  const hit = (...values) => {
+    const text = flattenText(...values);
+    return terms.every((term) => text.includes(term));
+  };
   const types = filters.types || [];
-  const allow = (type) => !types.length || types.includes(type);
+  const allow = (type) =>
+    (!query.trim() || !!normalized) && (!types.length || types.includes(type));
   const colors = filters.colors || [];
   const ages = filters.ages || [];
   const productsR = allow('products')
@@ -249,7 +290,6 @@ export function searchSite(query = '', limit = 999, filters = {}) {
         .filter(
           (item) =>
             hit(
-              query,
               ...localizedValues(item.name),
               item.productType,
               item.category,
@@ -264,28 +304,23 @@ export function searchSite(query = '', limit = 999, filters = {}) {
         )
         .slice(0, limit)
     : [];
-  const programs = allow('programs')
-    ? enabledPrograms()
-        .filter(
-          (item) =>
-            hit(
-              query,
-              ...localizedValues(item.name),
-              ...localizedValues(item.summary),
-              ...localizedValues(item.ages),
-            ) &&
-            (!ages.length ||
-              ages.some((age) =>
-                flattenText(...localizedValues(item.ages)).includes(normalizeSearchText(age)),
-              )),
-        )
-        .slice(0, limit)
-    : [];
+  const catalog = allow('programs') ? enabledPrograms() : [];
+  const allowedAges = ages.length ? ageMatches(catalog, ages) : null;
+  const programs = catalog
+    .filter(
+      (item) =>
+        (!allowedAges || allowedAges.has(item)) &&
+        hit(
+          ...localizedValues(item.name),
+          ...localizedValues(item.summary),
+          ...localizedValues(item.ages),
+        ),
+    )
+    .slice(0, limit);
   const eventsR = allow('events')
     ? publishedEvents()
         .filter((item) =>
           hit(
-            query,
             ...localizedValues(item.title),
             ...localizedValues(item.description),
             item.category,
@@ -296,16 +331,13 @@ export function searchSite(query = '', limit = 999, filters = {}) {
     : [];
   const training = allow('training')
     ? onlineTraining
-        .filter((item) =>
-          hit(query, ...localizedValues(item.title), ...localizedValues(item.description)),
-        )
+        .filter((item) => hit(...localizedValues(item.title), ...localizedValues(item.description)))
         .slice(0, limit)
     : [];
   const coaches = allow('coaches')
     ? availableCoaches()
         .filter((item) =>
           hit(
-            query,
             ...localizedValues(item.name),
             ...localizedValues(item.role),
             ...localizedValues(item.bio),
@@ -315,7 +347,7 @@ export function searchSite(query = '', limit = 999, filters = {}) {
     : [];
   const pages = allow('pages')
     ? SEARCH_PAGES.filter((item) =>
-        hit(query, ...localizedValues(item.title), ...localizedValues(item.keywords)),
+        hit(...localizedValues(item.title), ...localizedValues(item.keywords)),
       ).slice(0, limit)
     : [];
   return {
@@ -341,13 +373,6 @@ export const searchColorLabels = Object.fromEntries(
 
 export const searchFacets = {
   types: ['products', 'programs', 'events', 'training', 'coaches', 'pages'],
-  colors: [
-    ...new Set(
-      products
-        .flatMap((product) => product.colors || [])
-        .map((color) => color.name?.en)
-        .filter(Boolean),
-    ),
-  ].sort(),
+  colors: Object.keys(searchColorLabels).sort(),
   ages: ['6–9', '8–11', '10+', '10–13', '12–17', '12–18', '14–18', '16+', 'All ages'],
 };

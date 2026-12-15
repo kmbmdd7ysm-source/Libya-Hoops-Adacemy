@@ -80,8 +80,11 @@ it('does not report a profile deletion until it is confirmed', async () => {
   const h = await start();
   fetch
     .mockResolvedValueOnce(new Response('', { status: 409 }))
-    .mockResolvedValueOnce(Response.json({ ok: true }));
+    .mockResolvedValueOnce(Response.json({ ok: true }))
+    .mockResolvedValueOnce(Response.json({ deleted: true }));
   await expect(h.result.current.deleteAccount()).rejects.toMatchObject({ status: 409 });
+  expect(h.result.current.user.id).toBe(account.id);
+  await expect(h.result.current.deleteAccount()).rejects.toThrow('Account deletion unconfirmed');
   expect(h.result.current.user.id).toBe(account.id);
   await act(async () => {
     await h.result.current.deleteAccount();

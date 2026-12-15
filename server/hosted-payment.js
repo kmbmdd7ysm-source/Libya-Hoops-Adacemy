@@ -1,6 +1,7 @@
 import { customerCookie, readCookie } from './customer-cookie.js';
 import { isOrderNumber } from '../src/utils/eventRegistration.js';
 import { trainingOrderLine } from '../src/utils/trainingLine.js';
+import { validCheckoutTerms } from '../src/utils/checkoutTerms.js';
 
 const proofName = (order) => '__Host-lha-pay-' + order;
 const validScope = (scope) => typeof scope === 'string' && scope.length > 0 && scope.length <= 128;
@@ -44,8 +45,9 @@ export function hostedPayment(body, items, email) {
     !email ||
     !validAttempt(idempotencyKey) ||
     !validScope(body.accountScope) ||
-    !['libyan_card', 'international_card'].includes(method) ||
+    !['libyan_card', 'international_card', 'digital_wallet'].includes(method) ||
     !['ar', 'en'].includes(locale) ||
+    (body.checkoutTerms !== undefined && !validCheckoutTerms(body.checkoutTerms, locale)) ||
     !text(country, 2) ||
     !/^[A-Z]{2}$/.test(country) ||
     (method === 'libyan_card' && country !== 'LY') ||
@@ -97,6 +99,7 @@ export function hostedPayment(body, items, email) {
   // Send only identifiers and quotes. Center Vision computes all prices and entitlement.
   return {
     idempotencyKey,
+    ...(body.checkoutTerms === undefined ? {} : { checkoutTerms: body.checkoutTerms }),
     method,
     email,
     fullName: fullName || 'LHA customer',

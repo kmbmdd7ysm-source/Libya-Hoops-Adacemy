@@ -5,6 +5,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import QuantitySelector from '../common/QuantitySelector';
 import SmartImage from '../common/SmartImage';
 import { formatMoney } from '../../services/money';
+import { lineTotal } from '../../hooks/useBagQuote';
+import { quantityLimit } from '../../utils/cartLines';
 import CartVariant from './CartVariant';
 
 /**
@@ -74,14 +76,14 @@ export default function CartLine({ item, onNavigate }) {
         {item.type === 'event' && <span className="cart-line-type">{t.cart.event}</span>}
       </div>
       <bdi className="cart-line-price">
-        {formatMoney(convert(item.price) * item.quantity, currency, lang)}
+        {formatMoney(lineTotal(item, currency, convert) ?? NaN, currency, lang)}
       </bdi>
       <div className="cart-line-controls">
         {item.type === 'product' ? (
           <QuantitySelector
             value={item.quantity}
             onChange={(qty) => updateQuantity(item.key, qty)}
-            max={item.maxStock ?? 99}
+            max={quantityLimit(item)}
             compact
           />
         ) : (

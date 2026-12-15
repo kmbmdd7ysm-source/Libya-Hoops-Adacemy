@@ -43,13 +43,14 @@ export async function centralAccount(
     if (!signedIn) return route.fulfill({ status: 401, json: { error: 'Session required' } });
     if (['delete-account', 'logout', 'logout-all'].includes(action)) {
       signedIn = false;
-      return route.fulfill({ json: {} });
+      return route.fulfill({ json: action === 'delete-account' ? { deleted: true } : {} });
     }
     if (action === 'profile' && body) Object.assign(user.profile, body);
     if (action === 'addresses' && body?.op === 'save') {
       const saved = {
         ...body.value,
         id: body.id,
+        updated_at: new Date().toISOString(),
         is_default: body.value.is_default || addresses.length === 0,
       };
       addresses = [

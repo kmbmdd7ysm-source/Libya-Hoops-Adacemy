@@ -1,9 +1,16 @@
 import { fetchCloudState, upsertCloudState } from './cloudState';
-import { customerLists, reconcileCustomerEdits, sameCustomerList } from './customerSnapshot';
+import {
+  applyPurchase,
+  customerLists,
+  reconcileCustomerEdits,
+  sameCustomerList,
+} from './customerSnapshot';
 import {
   rememberCustomerEdit,
   pendingCustomerEdits,
   acknowledgeCustomerEdits,
+  bindClear,
+  rememberClear,
 } from './customerEdits';
 import { normalizeEventLines } from '../../utils/eventRegistration';
 import { validCartLine } from '../../utils/cartLines';
@@ -12,6 +19,42 @@ import { pendingGuestCart, finishGuestCart } from '../checkoutSession';
 
 const differs = (a, b) =>
   customerLists.some((field) => !sameCustomerList(field, a[field], b[field]));
+
+const limits = { cart: 99, wishlist: 256, compare: 4, recentlyViewed: 24 };
+const byteSize = (value) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
+
+// Match the exact central JSON contract, in bytes rather than UTF-16 units.
+// Never trim a list to fit. Commit other lists against the same revision and
+// retain the local oversized edit until a later change makes it admissible.
+export function planStateWrite(remote, next) {
+  const deferred = new Set();
+  const state = { ...next, version: remote.version + 1 };
+  function defer(field) {
+    state[field] = remote[field] ?? [];
+    if (field === 'cart') {
+      if (remote.purchaseReceipts) state.purchaseReceipts = remote.purchaseReceipts;
+      else delete state.purchaseReceipts;
+    }
+    deferred.add(field);
+  }
+  for (const field of customerLists) {
+    state[field] ??= [];
+    if (state[field].length > limits[field]) defer(field);
+  }
+  if (byteSize(state) > 80000) {
+    const growth = (field) => byteSize(state[field]) - byteSize(remote[field] ?? []);
+    for (const field of [...customerLists].sort((a, b) => growth(b) - growth(a))) {
+      if (
+        growth(field) > 0 ||
+        (field === 'cart' && state.purchaseReceipts !== remote.purchaseReceipts)
+      )
+        defer(field);
+      if (byteSize(state) <= 80000) break;
+    }
+    if (byteSize(state) > 80000) throw Error('Customer state exceeds the central limit');
+  }
+  return { state, deferred };
+}
 
 function validReference(item) {
   const id = typeof item === 'string' ? item : item?.id;
@@ -55,6 +98,7 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         if (old?.base) next = reconcileCustomerEdits(old.base, old.payload, next);
         else if (old && !remote.version) next = { ...next, ...old.payload };
         if (guest.length) next.cart = mergeCartSnapshots(guest, next.cart);
+        let firstPurchase = !remote.version;
         for (const edit of batch.edits) {
           // The edit journal stores paired, partial lists. A damaged or
           // missing list must not be interpreted as an intentional deletion.
@@ -66,16 +110,29 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
             )
           )
             throw new Error('Invalid customer state');
-          next = reconcileCustomerEdits(edit.base, edit.payload, next);
+          if (edit.clear) bindClear(uid, edit, next);
+          if (edit.purchase) {
+            // The local cache may already reflect this purchase on a new
+            // account. The first receipt carries the pre-purchase base.
+            if (firstPurchase) next.cart = edit.base.cart;
+            firstPurchase = false;
+            next = applyPurchase(next, edit.purchase);
+          } else if (edit.guestTransfer) {
+            // The guest's explicit checkout selection wins on the same SKU or
+            // program. Matching lines are replaced once, never summed.
+            next.cart = mergeCartSnapshots(edit.payload.cart, next.cart);
+          } else next = reconcileCustomerEdits(edit.base, edit.payload, next, edit.clear);
         }
         if (Array.isArray(next.cart)) next.cart = normalizeEventLines(next.cart);
         if (!validState({ ...next, version: remote.version }))
           throw new Error('Invalid customer state');
-        const changed = differs(remote, next);
+        const { state, deferred } = planStateWrite(remote, next);
+        const changed =
+          differs(remote, state) || remote.purchaseReceipts !== state.purchaseReceipts;
         if (changed) {
           try {
             const version = remote.version + 1;
-            const saved = await upsertCloudState(uid, { ...next, version }, signal);
+            const saved = await upsertCloudState(uid, state, signal);
             if (saved?.version !== version) throw new Error('Unconfirmed customer state version');
           } catch (error) {
             if (error.status === 409 && ++conflicts <= 3 && !signal.aborted) continue;
@@ -85,6 +142,18 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         if (signal.aborted) return;
         conflicts = 0;
         importingLocal = false;
+        if (deferred.size) {
+          const accepted = batch.edits.filter(
+            (edit) => !Object.keys(edit.payload).some((field) => deferred.has(field)),
+          );
+          acknowledgeCustomerEdits(uid, { edits: accepted, legacy: [] });
+          if (!remote.version && accepted.length === batch.edits.length && !batch.legacy.length)
+            rememberCustomerEdit(uid, state, next);
+          if (changed) committed();
+          if (refreshQueued) continue;
+          status('error');
+          return;
+        }
         acknowledgeCustomerEdits(uid, batch);
         if (guest.length) finishGuestCart(uid);
         if (changed || guest.length || batch.edits.length || batch.legacy.length) committed();
@@ -142,8 +211,18 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
 
   return {
     signal,
-    stage(next) {
-      if (signal.aborted || !rememberCustomerEdit(uid, view, next)) return false;
+    clearPersonalization() {
+      rememberClear(uid);
+      view = { ...view, wishlist: [], recentlyViewed: [] };
+    },
+    stage(next, purchaseApplied = false) {
+      if (signal.aborted) return false;
+      const changed = rememberCustomerEdit(
+        uid,
+        purchaseApplied ? { ...view, cart: next.cart } : view,
+        next,
+      );
+      if (!changed && !purchaseApplied) return false;
       view = next;
       status(navigator.onLine ? 'syncing' : 'offline');
       return true;

@@ -57,3 +57,17 @@ describe('country and cash eligibility', () => {
     expect(getAddressRequirements('BAD')).toBeNull();
   });
 });
+
+it('retains an unconfirmed delivery quote without a country or subtotal', async () => {
+  const { getLibyaFreeShippingProgress, resolveShipping } = await import('../src/config/shipping');
+  expect(getLibyaFreeShippingProgress(null)).toMatchObject({
+    eligible: false,
+    subtotalUsd: 0,
+    remainingUsd: 70,
+  });
+  expect(resolveShipping(null)).toMatchObject({
+    status: 'quote_required',
+    countryCode: '',
+    amount: null,
+  });
+});

@@ -3,6 +3,7 @@ import { inquiryEmail } from '../server/inquiry-email.js';
 import { trainingOrderLine } from '../src/utils/trainingLine.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
 import { retryAfterMs } from '../src/utils/retryAfter.js';
+import { validCheckoutTerms } from '../src/utils/checkoutTerms.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -176,7 +177,7 @@ function normalizeLines(syncPayload) {
   };
 }
 
-async function syncCenterVision(syncPayload, input, customerToken, clientRetries) {
+async function syncCenterVision(syncPayload, input, customerToken, clientRetries, recovery) {
   const idempotencyKey = clean(syncPayload?.idempotencyKey);
   const email = inquiryEmail(syncPayload.email);
   const currencyCode = clean(
@@ -185,6 +186,10 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
   const fullName = clean(input.customerName || input.name || 'LHA customer');
   const phone = clean(input.customerPhone);
   const shippingAddress = { ...parseObject(syncPayload.shipping) };
+  const locale = clean(shippingAddress.locale || input.language || 'en').toLowerCase();
+  const { checkoutTerms } = syncPayload;
+  if (checkoutTerms !== undefined && !validCheckoutTerms(checkoutTerms, locale))
+    throw new OrderRejected(400, 'invalid_checkout_terms');
   const { lines, hasTraining, hasPhysical } = normalizeLines(syncPayload);
   if (
     clean(input.paymentMethod).toLowerCase() !== 'cash on delivery' ||
@@ -269,14 +274,22 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
       checkBackpressure(session);
       if (session.status === 401 || session.status === 403) throw scopeChanged;
       if (!session.ok) throw new Error('customer_session_unavailable');
-      if ((await session.json())?.id !== expected) throw scopeChanged;
+      const customer = await session.json();
+      if (
+        customer?.id !== expected ||
+        (customer.email !== undefined && inquiryEmail(customer.email) !== email)
+      )
+        throw scopeChanged;
     }
   }
 
   let lastError;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const response = await fetch(`${CENTER_VISION_API}/v1/public/store/lha/cod-order`, {
+      const path = recovery
+        ? '/v1/public/store/lha/cod-recovery'
+        : '/v1/public/store/lha/cod-order';
+      const response = await fetch(CENTER_VISION_API + path, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -292,10 +305,11 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
           fullName,
           email,
           phone: phone || undefined,
-          locale: clean(shippingAddress.locale || input.language || 'en').toLowerCase(),
+          locale,
+          checkoutTerms,
           currencyCode,
           idempotencyKey,
-          sourceOrderNumber: clean(input.orderNumber),
+          sourceOrderNumber: recovery ? undefined : clean(input.orderNumber),
           shippingTotal: shippingQuote,
           expectedSubtotal: subtotalQuote,
           expectedCashTotalLyd: hasTraining ? expectedCashTotalLyd : undefined,
@@ -313,7 +327,8 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
       if (!response.ok || response.status === 202)
         throw new Error(`center_vision_${response.status}`);
       const payload = text ? JSON.parse(text) : {};
-      verifyConfirmation(payload, subtotalQuote, shippingQuote, hasTraining);
+      if (recovery && payload?.duplicate !== true) throw new Error('missing_existing_receipt');
+      verifyConfirmation(payload, subtotalQuote, shippingQuote, hasTraining || recovery);
       return payload;
     } catch (error) {
       // A browser that owns recovery sends up to three requests with the same key.
@@ -352,7 +367,16 @@ export default async function handler(req, res) {
   }
   const input = req.body && typeof req.body === 'object' ? req.body : {};
   const syncPayload = parseObject(input.syncPayload);
-  if (!clean(input.orderNumber) || !clean(input.message) || !syncPayload) {
+  // A recovery has neither the required notification fields nor a write target.
+  // Even a retained gateway must never mistake it for a new order.
+  const recovery = req.query?.action === 'recover';
+  if (
+    !syncPayload ||
+    (req.query?.action !== undefined && !recovery) ||
+    (recovery
+      ? !clean(syncPayload.accountScope) || input.orderNumber != null || input.message != null
+      : !clean(input.orderNumber) || !clean(input.message))
+  ) {
     return res.status(400).json({ ok: false, error: 'missing_order_sync_payload' });
   }
 
@@ -365,7 +389,8 @@ export default async function handler(req, res) {
       syncPayload,
       input,
       token,
-      headers['x-lha-order-retry'] === 'client',
+      recovery || headers['x-lha-order-retry'] === 'client',
+      recovery,
     );
     const canonicalOrderNumber = centerVision.publicId;
 

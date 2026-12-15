@@ -1,4 +1,5 @@
-import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react';
+import { recoverableLazy as lazy } from '../../utils/recoverableLazy';
+import { memo, Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { SITE } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
@@ -29,6 +30,7 @@ export default function Header() {
       wishlistCount={wishlist.ids.length}
       user={auth.user}
       signOut={auth.user ? auth.signOut : null}
+      refresh={auth.refresh}
     />
   );
 }
@@ -42,6 +44,7 @@ const HeaderView = memo(function HeaderView({
   wishlistCount,
   user,
   signOut,
+  refresh,
 }) {
   const { t, pick, lang, setLang } = useLanguage();
   const location = useLocation();
@@ -413,8 +416,14 @@ const HeaderView = memo(function HeaderView({
               <button
                 type="button"
                 onClick={async () => {
-                  await signOut();
-                  close();
+                  try {
+                    const result = await signOut();
+                    if (result?.error) return;
+                    const session = await refresh?.();
+                    if (!session?.user) close();
+                  } catch {
+                    // Keep the menu open until a new session read can confirm sign-out.
+                  }
                 }}
               >
                 {pick({ en: 'Sign Out', ar: 'تسجيل الخروج' })}

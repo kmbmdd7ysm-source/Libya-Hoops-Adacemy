@@ -1,6 +1,7 @@
+import { assess, buildId, rounds } from './quality.mjs';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import lighthouse from 'lighthouse';
 import * as chromeLauncher from 'chrome-launcher';
 
@@ -74,6 +75,8 @@ await Promise.all([
   rm(`reports/lighthouse-${mode}.json`, { force: true }),
 ]);
 
+const revision = await buildId();
+const reports = [];
 let auditUrl = externalUrl;
 try {
   if (!auditUrl) {
@@ -103,39 +106,52 @@ try {
     chromePath: process.env.CHROMIUM_PATH || process.env.CHROME_PATH || '/usr/bin/chromium',
     chromeFlags: ['--headless', '--no-sandbox', '--disable-dev-shm-usage'],
   });
-  const result = await lighthouse(auditUrl, {
-    port: chrome.port,
-    output: ['html', 'json'],
-    logLevel: process.env.LIGHTHOUSE_LOG_LEVEL || 'error',
-    formFactor: mode,
-    screenEmulation:
-      mode === 'desktop'
-        ? { mobile: false, width: 1440, height: 900, deviceScaleFactor: 1, disabled: false }
-        : undefined,
-  });
-  const lhr = result?.lhr;
-  if (!lhr) throw new Error('Lighthouse returned no result');
-  if (lhr.runtimeError)
-    throw new Error(
-      lhr.runtimeError.message || lhr.runtimeError.code || 'Lighthouse runtime failure',
-    );
-  if (
-    /chrome-error:\/\//i.test(lhr.finalDisplayedUrl || '') ||
-    /NO_NAVSTART/i.test(JSON.stringify(lhr.runtimeError || ''))
-  ) {
-    throw new Error(
-      `Invalid Lighthouse navigation result: ${lhr.finalDisplayedUrl || 'unknown URL'}`,
-    );
+  for (let i = 1; i <= rounds; i++) {
+    const result = await lighthouse(auditUrl, {
+      port: chrome.port,
+      output: ['html', 'json'],
+      logLevel: process.env.LIGHTHOUSE_LOG_LEVEL || 'error',
+      formFactor: mode,
+      screenEmulation:
+        mode === 'desktop'
+          ? { mobile: false, width: 1440, height: 900, deviceScaleFactor: 1, disabled: false }
+          : undefined,
+    });
+    const lhr = result?.lhr;
+    if (!lhr) throw new Error('Lighthouse returned no result');
+    if (lhr.runtimeError)
+      throw new Error(
+        lhr.runtimeError.message || lhr.runtimeError.code || 'Lighthouse runtime failure',
+      );
+    if (
+      /chrome-error:\/\//i.test(lhr.finalDisplayedUrl || '') ||
+      /NO_NAVSTART/i.test(JSON.stringify(lhr.runtimeError || ''))
+    ) {
+      throw new Error(
+        `Invalid Lighthouse navigation result: ${lhr.finalDisplayedUrl || 'unknown URL'}`,
+      );
+    }
+    for (const category of ['performance', 'accessibility', 'best-practices', 'seo']) {
+      if (!Number.isFinite(lhr.categories?.[category]?.score))
+        throw new Error(`Missing or null Lighthouse category: ${category}`);
+    }
+    const [html, json] = result.report;
+    if (!html || !json) throw new Error('Lighthouse did not generate both HTML and JSON reports');
+    const tagged = { ...JSON.parse(json), academyBuild: revision };
+    reports.push(tagged);
+    await writeFile(`reports/lighthouse-${mode}-${i}.html`, html);
+    await writeFile(`reports/lighthouse-${mode}-${i}.json`, JSON.stringify(tagged));
   }
-  for (const category of ['performance', 'accessibility', 'best-practices', 'seo']) {
-    if (!Number.isFinite(lhr.categories?.[category]?.score))
-      throw new Error(`Missing or null Lighthouse category: ${category}`);
-  }
-  const [html, json] = result.report;
-  if (!html || !json) throw new Error('Lighthouse did not generate both HTML and JSON reports');
-  await writeFile(`reports/lighthouse-${mode}.html`, html);
-  await writeFile(`reports/lighthouse-${mode}.json`, json);
-  console.log(`Fresh ${mode} Lighthouse reports generated for ${auditUrl}`);
+  const median = [...reports].sort(
+    (a, b) => a.categories.performance.score - b.categories.performance.score,
+  )[1];
+  const sample = reports.indexOf(median) + 1;
+  await writeFile(
+    `reports/lighthouse-${mode}.html`,
+    await readFile(`reports/lighthouse-${mode}-${sample}.html`),
+  );
+  await writeFile(`reports/lighthouse-${mode}.json`, JSON.stringify(median));
+  console.log(mode, revision, assess(mode, reports, revision));
 } finally {
   await stop();
 }

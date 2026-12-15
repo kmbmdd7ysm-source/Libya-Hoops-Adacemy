@@ -1,6 +1,7 @@
 import { retryAfterMs } from '../utils/retryAfter.js';
 import { isOrderNumber } from '../utils/eventRegistration.js';
 import { completeCheckoutAttempt, retireInactiveOrder } from './checkoutSession.js';
+import { purchaseMarker } from './cashJournal.js';
 import { rememberTrackingEmail } from './orderVerification.js';
 import { captureActivity } from '../utils/analytics.js';
 
@@ -55,7 +56,11 @@ export function rememberHostedCheckout(session, attempt, items) {
     reportable: session.reportable === true,
     expires: Date.now() + lifetime,
     amountMinor: Math.round(session.amount * 100),
-    lines: items.map(({ key, quantity }) => ({ key, quantity })),
+    lines: items.map((item) => ({
+      key: item.key,
+      quantity: item.quantity,
+      ...purchaseMarker(item),
+    })),
   };
   if (!validRecord(record, scope, order)) return false;
   try {
@@ -74,6 +79,88 @@ function readRecord(scope, order) {
     if (validRecord(record, scope, order)) return record;
   } catch {
     // Missing, corrupt or locked storage cannot authorize a bag change.
+  }
+}
+
+function readStatus({ order, attempt: { scope } }, signal) {
+  const timeout = AbortSignal.timeout(15000);
+  return fetch('/api/storefront?action=payment-status', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderNumber: order, accountScope: scope }),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+}
+function matchesReceipt(saved, result) {
+  return (
+    result?.ok === true &&
+    result.orderNumber === saved.order &&
+    result.amountMinor === saved.amountMinor &&
+    result.currencyCode === 'USD'
+  );
+}
+async function reconcile(saved, status, { userId, active, removePurchased, confirmed }) {
+  const {
+    order,
+    attempt: { scope },
+  } = saved;
+  if (status === 'paid') {
+    // A return can be interrupted while the checkout store commits.
+    // Keep the receipt's lines until the idempotent cart write succeeds.
+    // A resumed return must still pass the remote payment check above.
+    sessionStorage.setItem(
+      recordKey(scope, order),
+      JSON.stringify({ ...saved, cleanupPending: true }),
+    );
+    const first = await completeCheckoutAttempt(userId, saved.attempt);
+    if (active() && (first || saved.cleanupPending === true)) {
+      if ((await removePurchased(saved.lines, order)) === false) return;
+      if (first) confirmed?.();
+    }
+  } else if (['cancelled', 'expired', 'refunded', 'partially_refunded'].includes(status)) {
+    await retireInactiveOrder(scope, saved.attempt.id, saved.attempt);
+  } else return;
+  if (!active()) return;
+  sessionStorage.removeItem(recordKey(scope, order));
+  return true;
+}
+
+// A browser can close the merchant page before either return route runs.
+// Resolve the same in-tab payment before sending another session request.
+// No new payment may start on an unknown or mismatched status.
+export async function resumeHostedCheckout({ attempt, userId, active, removePurchased }) {
+  const scope = userId || 'guest';
+  if (attempt.scope !== scope) throw new Error('payment_scope_changed');
+  const prefix = recordKey(scope, '');
+  for (const key of Object.keys(sessionStorage)) {
+    if (!key.startsWith(prefix)) continue;
+    const order = key.slice(prefix.length);
+    const saved = readRecord(scope, order);
+    if (
+      !saved ||
+      saved.attempt.signature !== attempt.signature ||
+      (saved.attempt.id !== attempt.id && saved.cleanupPending !== true)
+    )
+      continue;
+    const current = () => active() && readRecord(scope, order)?.attempt.id === saved.attempt.id;
+    const confirmed = saved.reportable === true ? captureActivity('order_confirmed') : null;
+    const response = await readStatus(saved);
+    const result = response.status === 200 ? await response.json() : null;
+    if (!current() || !matchesReceipt(saved, result)) throw new Error('payment_status_unknown');
+    if (result.status === 'pending' && saved.cleanupPending !== true) return;
+    if (
+      !(await reconcile(saved, result.status, {
+        userId,
+        active: current,
+        removePurchased,
+        confirmed,
+      }))
+    )
+      throw new Error('payment_status_unknown');
+    return { order, status: result.status };
   }
 }
 
@@ -108,15 +195,7 @@ export function watchHostedCheckout({ order, userId, removePurchased, onResult }
   async function verify() {
     let response;
     try {
-      response = await fetch('/api/storefront?action=payment-status', {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderNumber: order, accountScope: scope }),
-        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]),
-      });
+      response = await readStatus(saved, abort.signal);
     } catch (error) {
       if (error instanceof TypeError || error?.name === 'TimeoutError') defer(0, true);
       return;
@@ -129,30 +208,13 @@ export function watchHostedCheckout({ order, userId, removePurchased, onResult }
     if (response.status !== 200) return;
     try {
       const result = await response.json();
-      if (
-        !active() ||
-        result?.ok !== true ||
-        result.orderNumber !== order ||
-        result.amountMinor !== saved.amountMinor ||
-        result.currencyCode !== 'USD'
-      )
-        return;
+      if (!active() || !matchesReceipt(saved, result)) return;
       if (result.status === 'pending') {
         defer();
         return;
       }
-      if (result.status === 'paid') {
-        const first = await completeCheckoutAttempt(userId, saved.attempt);
-        if (active() && first) {
-          confirmed?.();
-          await removePurchased(saved.lines);
-        }
-      } else if (['cancelled', 'expired', 'refunded'].includes(result.status)) {
-        await retireInactiveOrder(scope, saved.attempt.id);
-      } else if (result.status !== 'partially_refunded') return;
-      if (!active()) return;
-      sessionStorage.removeItem(recordKey(scope, order));
-      onResult(result.status);
+      if (await reconcile(saved, result.status, { userId, active, removePurchased, confirmed }))
+        onResult(result.status);
     } catch {
       // Keep the original attempt for a reload after a timeout or lost reply.
     }

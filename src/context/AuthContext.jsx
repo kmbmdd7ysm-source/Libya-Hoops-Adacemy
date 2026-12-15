@@ -11,6 +11,8 @@ import {
 } from 'react';
 import { prepareCheckoutSignIn } from '../services/checkoutSession';
 import { customerRequest } from '../services/customer';
+import { createChannel } from '../services/sync/storage';
+import { clearCustomerStorage } from '../services/customerCleanup';
 
 const C = createContext(null);
 const sessionUser = (user) =>
@@ -59,8 +61,14 @@ export function AuthProvider({ children }) {
   const sessionRevision = useRef(0);
   const changeRevision = useRef(0);
   const sessionWrites = useRef(Promise.resolve());
+  const events = useRef(null);
+  const previousUser = useRef(null);
   useLayoutEffect(() => {
-    if (!loading) selectTrackingScope(user?.id);
+    if (loading) return;
+    if (previousUser.current && previousUser.current !== user?.id)
+      clearCustomerStorage(previousUser.current, false);
+    previousUser.current = user?.id;
+    selectTrackingScope(user?.id);
   }, [loading, user?.id]);
   const confirmSession = useCallback((nextUser, requiresPassword = false) => {
     setUser(nextUser);
@@ -75,6 +83,26 @@ export function AuthProvider({ children }) {
     }
     return data;
   }, [confirmSession]);
+  useEffect(() => {
+    const channel = createChannel('lha-customer-lifecycle', (message) => {
+      const id = message.scope;
+      if (!id || typeof id !== 'string' || !['logout', 'delete-account'].includes(message.type))
+        return;
+      // Never send a second logout for a cookie that a newer login may own.
+      // Drop local views even if the session check is temporarily offline.
+      if (previousUser.current === id) {
+        ++sessionRevision.current;
+        confirmSession(null);
+      }
+      clearCustomerStorage(id, message.type === 'delete-account');
+      if (previousUser.current === id || !previousUser.current) refresh().catch(() => {});
+    });
+    events.current = channel;
+    return () => {
+      channel.close();
+      events.current = null;
+    };
+  }, [confirmSession, refresh]);
   useEffect(() => {
     let active = true;
     const revision = ++sessionRevision.current;
@@ -122,6 +150,13 @@ export function AuthProvider({ children }) {
         const request = changesSession ? sessionWrites.current.then(send) : send();
         if (changesSession) sessionWrites.current = request.catch(() => {});
         const result = await request;
+        if (action === 'delete-account' && result?.deleted !== true)
+          throw new Error('Account deletion unconfirmed');
+        if (user?.id && ['logout', 'logout-all', 'delete-account'].includes(action)) {
+          const removed = action === 'delete-account';
+          clearCustomerStorage(user.id, removed);
+          events.current?.post(removed ? 'delete-account' : 'logout', null, { scope: user.id });
+        }
         // A prior sign-in cannot resurrect a session after a newer sign-out.
         if (changesSession && change !== changeRevision.current) throw new Error('Account changed');
         let next = null;
@@ -157,10 +192,16 @@ export function AuthProvider({ children }) {
           returnTo,
         }),
       resendVerification: (email, returnTo) => perform('resend', { email, returnTo }),
-      reset: (email) => perform('recover', { email }),
+      reset: (email, returnTo) =>
+        perform('recover', { email, ...(returnTo === '/checkout' ? { returnTo } : {}) }),
       updatePassword: (password) =>
         perform(recovering ? 'redeem' : 'password', { password }, user?.id),
       updateEmail: (email) => perform('change-email', { email }, user?.id),
+      applyProfileReceipt: (profile) => {
+        setUser((current) =>
+          current && current.id === user?.id ? { ...current, user_metadata: profile } : current,
+        );
+      },
       updateMetadata: async (metadata) => {
         try {
           const { fullName, full_name, ...fields } = metadata;
@@ -175,7 +216,7 @@ export function AuthProvider({ children }) {
           return { data: null, error };
         }
       },
-      signOut: (scope) => perform(scope === 'global' ? 'logout-all' : 'logout', {}),
+      signOut: (scope) => perform(scope === 'global' ? 'logout-all' : 'logout', {}, user?.id),
       deleteAccount: async () => {
         const r = await perform('delete-account', {}, user?.id);
         if (r.error) throw r.error;

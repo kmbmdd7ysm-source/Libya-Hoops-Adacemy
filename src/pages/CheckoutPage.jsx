@@ -21,7 +21,17 @@ import {
   usePaymentSettings,
 } from '../utils/payments';
 import { useTrainingOffers } from '../services/trainingOffers';
-import { rememberHostedCheckout } from '../services/hostedCheckout';
+import { rememberHostedCheckout, resumeHostedCheckout } from '../services/hostedCheckout';
+import { rememberCashAttempt } from '../services/cashJournal';
+import { checkoutTerms } from '../utils/checkoutTerms';
+import {
+  beginCashSubmission,
+  watchCashSubmission,
+  checkoutFailure,
+  checkoutPaused,
+  recoverCashAttempt,
+  settleCashAttempt,
+} from '../services/cashRecovery';
 import { captureActivity, trackEvent } from '../utils/analytics';
 import { useStorefrontView } from '../hooks/usePageTracking';
 import Seo from '../components/common/Seo';
@@ -30,8 +40,9 @@ import useBagQuote from '../hooks/useBagQuote';
 import {
   checkoutAttempt,
   cashOrderIdentity,
-  completeCheckoutAttempt,
   clearCheckoutDraft,
+  currentCheckoutDraft,
+  hasPendingCashAttempt,
   prepareCheckoutSignIn,
   readCheckoutDraft,
   saveCheckoutDraft,
@@ -121,16 +132,40 @@ function CheckoutFlow() {
     ),
   );
   const phoneEdited = useRef(Boolean(restored?.phone));
-  useEffect(() => {
-    if (checkoutMode && items.length && !orderConfirmed) saveCheckoutDraft(auth.user?.id, form);
-  }, [form, checkoutMode, items.length, orderConfirmed, auth.user?.id]);
+  const draftRef = useRef(null);
+  const hasItems = items.length > 0;
+  const ownerReady = !auth.loading && !auth.recovering && auth.sessionConfirmed !== false;
+  const ownerReadyRef = useRef(ownerReady);
+  useLayoutEffect(() => {
+    ownerReadyRef.current = ownerReady;
+  }, [ownerReady]);
+  useLayoutEffect(() => {
+    // An interruption can occur after the cart debit but before retiring
+    // its ID. Resume that receipt even though the bag is now empty.
+    const unfinished =
+      !draftRef.current && restored && hasPendingCashAttempt(auth.user?.id || 'guest');
+    if (checkoutMode && (hasItems || unfinished) && !orderConfirmed) {
+      const revision = saveCheckoutDraft(auth.user?.id, form);
+      draftRef.current = { form, revision };
+    }
+  }, [form, checkoutMode, hasItems, orderConfirmed, auth.user?.id, restored]);
+
+  // Storage may be locked, so also guard the in-memory generation of the
+  // form. A late receipt must not navigate away from a newer destination.
+  const ownsDraft = (draft) =>
+    mounted.current &&
+    ownerReadyRef.current &&
+    draftRef.current === draft &&
+    (draft.revision === null || currentCheckoutDraft(auth.user?.id, draft.revision));
 
   useEffect(() => {
     if (auth.user?.email) {
-      setForm((current) => ({ ...current, email: current.email || auth.user.email }));
+      setForm((current) =>
+        current.email === auth.user.email ? current : { ...current, email: auth.user.email },
+      );
       setCheckoutMode('account');
     }
-  }, [auth.user?.id]);
+  }, [auth.user?.id, auth.user?.email]);
   useStorefrontView('begin_checkout', items.length && !orderConfirmed ? 'checkout' : null);
 
   const set = (k) => (e) => {
@@ -248,6 +283,82 @@ function CheckoutFlow() {
   const total = subtotal + shippingEstimate;
 
   const lastReceipt = location.state?.receipt;
+  const scope = auth.user?.id || 'guest';
+  const blocked = quote.priced === false || (hasTrainingItems && !cashBag);
+  // Do not require a currently purchasable tier for a receipt from an older
+  // submission. This route has no write path, even when the order is absent.
+  useEffect(() => {
+    if (
+      auth.loading ||
+      auth.recovering ||
+      auth.sessionConfirmed === false ||
+      busy ||
+      orderConfirmed ||
+      !isLibyaAddress ||
+      lastReceipt?.number
+    )
+      return;
+    const draft = draftRef.current;
+    if (
+      !draft?.form.email ||
+      (auth.user && draft.form.email.trim().toLowerCase() !== auth.user.email?.trim().toLowerCase())
+    )
+      return;
+    let controller;
+    async function resume() {
+      if (submitting.current || !ownsDraft(draft)) return;
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      const saved = await recoverCashAttempt({
+        scope,
+        form: draft.form,
+        locale: lang,
+        // A remounted checkout can have missed the original confirmation even
+        // when the product is still available. Never race our own submission.
+        blocked: blocked || !attemptRef.current,
+        signal,
+      });
+      if (!saved || signal.aborted || submitting.current || !ownsDraft(draft)) return;
+      const { attempt, lines, number } = saved;
+      rememberTrackingEmail(auth.user?.id, number, draft.form.email);
+      const receipt = { number, scope };
+      setOrderConfirmed(receipt);
+      const first = await settleCashAttempt(attempt, lines, number, removePurchased);
+      if (first !== null && ownsDraft(draft)) {
+        clearCheckoutDraft(auth.user?.id, draft.revision);
+        navigate('/checkout', { replace: true, state: { receipt } });
+      }
+    }
+    const refresh = () => {
+      void resume().catch(() => {
+        // A failed lookup does not authorize any new order or identity change.
+      });
+    };
+    const unsubscribe = watchCashSubmission(scope, refresh);
+    refresh();
+    return () => {
+      unsubscribe();
+      controller?.abort();
+    };
+  }, [
+    form,
+    hasItems,
+    auth.loading,
+    auth.recovering,
+    auth.sessionConfirmed,
+    auth.user?.id,
+    auth.user?.email,
+    busy,
+    orderConfirmed,
+    isLibyaAddress,
+    lastReceipt?.number,
+    lang,
+    blocked,
+    scope,
+    navigate,
+    removePurchased,
+  ]);
   if (
     !orderConfirmed &&
     lastReceipt?.number &&
@@ -345,7 +456,11 @@ function CheckoutFlow() {
 
   const validate = () => {
     const e = {};
-    if (!EMAIL_RE.test(form.email.trim())) e.email = t.checkout.emailError;
+    if (
+      !EMAIL_RE.test(form.email.trim()) ||
+      (auth.user && form.email.trim().toLowerCase() !== auth.user.email?.trim().toLowerCase())
+    )
+      e.email = t.checkout.emailError;
     if (needsAddress) {
       ['firstName', 'lastName', 'address', 'city'].forEach((k) => {
         if (!form[k].trim()) e[k] = t.checkout.requiredError;
@@ -384,15 +499,28 @@ function CheckoutFlow() {
     ar: 'ما قدرناش نفتح صفحة الدفع الآمن. طلبك ما تأكدش. جرّب مرة ثانية.',
   });
   const submit = async () => {
-    if (submitting.current || !rateReady || (paymentMethod === 'online' && !configured)) return;
+    if (
+      submitting.current ||
+      !rateReady ||
+      quote.priced === false ||
+      auth.loading ||
+      auth.recovering ||
+      auth.sessionConfirmed === false ||
+      (paymentMethod === 'cash' && checkoutPaused(scope)) ||
+      (paymentMethod === 'online' && !configured)
+    )
+      return;
     setFailed('');
     if (!validate()) return;
+    const submittedDraft = draftRef.current;
+    if (!submittedDraft || !ownsDraft(submittedDraft)) return;
     submitting.current = true;
     setBusy(true);
     try {
       captureActivity('checkout_submit')?.();
       const confirmed = captureActivity('order_confirmed');
       const payload = {
+        checkoutTerms: checkoutTerms(agree, lang),
         currency: SITE.currency,
         displayCurrency: currency,
         locale: lang,
@@ -464,7 +592,7 @@ function CheckoutFlow() {
         previousRequest,
         cashIntent,
       );
-      if (!mounted.current) return;
+      if (!ownsDraft(submittedDraft)) return;
       attemptRef.current = attempt;
       if (paymentMethod === 'cash') {
         if (!codEligible) {
@@ -485,7 +613,7 @@ function CheckoutFlow() {
           displayLineTotal: quote.lineAmount(items[index]),
         }));
         const confirmedNumber = orderNumber;
-        let canonicalNumber;
+        let canonicalNumber, purchasedLines;
         const orderMessage = [
           `Order number: ${confirmedNumber}`,
           `Customer: ${payload.customer.name}`,
@@ -513,7 +641,10 @@ function CheckoutFlow() {
           `Shipping: ${displayShippingTotal.toFixed(2)} ${currency}`,
           `Total: ${displayTotal.toFixed(2)} ${currency}`,
         ].join('\n');
+        const endSubmission = beginCashSubmission(attempt);
+        if (!endSubmission) return;
         try {
+          rememberCashAttempt(attempt, items, subtotal, shippingEstimate);
           const notification = await sendFormspree(
             {
               formType: 'order',
@@ -538,6 +669,7 @@ function CheckoutFlow() {
               language: lang,
               createdAt: new Date().toISOString(),
               syncPayload: {
+                checkoutTerms: payload.checkoutTerms,
                 idempotencyKey: attempt.id,
                 accountScope: auth.user?.id || 'guest',
                 email: payload.customer.email,
@@ -567,7 +699,20 @@ function CheckoutFlow() {
             `New LHA order ${confirmedNumber}`,
           );
           canonicalNumber = notification.orderNumber;
+          purchasedLines = rememberCashAttempt(
+            attempt,
+            items,
+            subtotal,
+            shippingEstimate,
+            canonicalNumber,
+            notification.duplicate,
+          );
         } catch (notificationError) {
+          // A rejection (including a changed session on a retry) says nothing
+          // about a prior write whose acknowledgement was lost. Only a verified
+          // inactive receipt for this same ID can retire a failed attempt.
+          checkoutFailure(scope, notificationError);
+          if (!ownsDraft(submittedDraft)) return;
           console.error('Center Vision order confirmation failed', notificationError);
           setFailed(
             lang === 'ar'
@@ -575,21 +720,49 @@ function CheckoutFlow() {
               : 'Your order could not be fully confirmed. Your bag is saved. Try placing the cash order again.',
           );
           return;
+        } finally {
+          endSubmission();
         }
-        if (!mounted.current) return;
-        const first = await completeCheckoutAttempt(auth.user?.id, attempt);
-        if (!mounted.current) return;
-        rememberTrackingEmail(auth.user?.id, canonicalNumber, payload.customer.email);
+        if (!mounted.current || !ownerReadyRef.current) return;
         const receipt = { number: canonicalNumber, scope: auth.user?.id || 'guest' };
-        setOrderConfirmed(receipt);
-        // A refreshed receipt opens the verified tracker for the same order.
-        navigate('/checkout', { replace: true, state: { receipt } });
-        if (first) {
-          confirmed?.();
-          await removePurchased(items);
+        if (ownsDraft(submittedDraft)) {
+          rememberTrackingEmail(auth.user?.id, canonicalNumber, payload.customer.email);
+          setOrderConfirmed(receipt);
         }
-        clearCheckoutDraft(auth.user?.id);
+        try {
+          const first = await settleCashAttempt(
+            attempt,
+            purchasedLines ?? items,
+            canonicalNumber,
+            removePurchased,
+          );
+          if (first) confirmed?.();
+          // Publish the history redirect only after durable cart cleanup. A
+          // reload before that point must run recovery, not skip to tracking.
+          if (first !== null && ownsDraft(submittedDraft)) {
+            clearCheckoutDraft(auth.user?.id, submittedDraft.revision);
+            navigate('/checkout', { replace: true, state: { receipt } });
+          }
+        } catch {
+          // Center has already confirmed this order. Resume the local cleanup
+          // with the same key instead of inviting a second purchase.
+        }
         attemptRef.current = null;
+        return;
+      }
+      const resumed = await resumeHostedCheckout({
+        attempt,
+        userId: auth.user?.id,
+        active: () => ownsDraft(submittedDraft),
+        removePurchased,
+      });
+      if (!ownsDraft(submittedDraft)) return;
+      if (resumed) {
+        attemptRef.current = null;
+        const cancelled = ['cancelled', 'expired'].includes(resumed.status);
+        navigate((cancelled ? '/checkout/cancelled?ref=' : '/order-tracking/') + resumed.order, {
+          replace: true,
+        });
         return;
       }
       const session = await createCheckoutSession(
@@ -605,7 +778,7 @@ function CheckoutFlow() {
         },
         payment.methods,
       );
-      if (!mounted.current) return;
+      if (!ownsDraft(submittedDraft)) return;
       if (
         session?.url &&
         rememberHostedCheckout(

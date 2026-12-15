@@ -29,6 +29,11 @@ async function openStore() {
     if (disconnected) return req.socket.destroy();
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (url.pathname === '/offline-fallback.html') {
+        res.writeHead(308, { Location: '/offline-fallback' });
+        return res.end();
+      }
+      if (url.pathname === '/offline-fallback') url.pathname += '.html';
       if (url.pathname.startsWith('/api/')) {
         const act = url.searchParams.get('action');
         const customer = url.pathname === '/api/customer';
@@ -108,6 +113,9 @@ test('offline navigation can retry the original public URL after reconnecting', 
     if (browserName !== 'webkit') await context.setOffline(true);
     await page.goto(origin + '/faq?offline-check=1');
     await expect(page.locator('h1')).toHaveText('الاتصال مقطوع');
+    await expect
+      .poll(() => page.locator('main img').evaluate((img) => img.naturalWidth))
+      .toBeGreaterThan(0);
     await expect(page).toHaveURL(/faq\?offline-check=1/);
     disconnect(false);
     if (browserName !== 'webkit') await context.setOffline(false);
@@ -147,7 +155,7 @@ test('an installed worker reads the current account over HTTP and serves only pu
       return keys;
     });
     expect(saved).toContain('/help');
-    expect(saved).toContain('/offline-fallback.html');
+    expect(saved).toContain('/offline-fallback');
     expect(
       saved.filter(
         (p) =>

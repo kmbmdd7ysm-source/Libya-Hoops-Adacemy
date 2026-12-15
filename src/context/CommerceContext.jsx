@@ -23,14 +23,21 @@ import {
 } from '../services/commercePreferences';
 import { createPreferenceSync } from '../services/sync/commercePreferenceSync';
 import { fetchProfile } from '../services/sync/cloudState';
-import { createChannel } from '../services/sync/storage';
+import { createChannel, safeRead, safeWrite, scopeKey } from '../services/sync/storage';
 import { publicReadRecovery } from '../utils/retryAfter';
 import { trackEvent } from '../utils/analytics';
 import { useAuth } from './AuthContext';
+import { useShoppingScope } from './useShoppingScope';
 
 const CommerceContext = createContext(null);
 const CLOUD_DEBOUNCE_MS = 800;
 const SAFE_USD_TO_LYD_FALLBACK = 9;
+export const isCheckoutRoute = (pathname) => /^\/checkout(?:\/|$)/.test(pathname || '');
+const versionKey = (field, uid) => scopeKey('lha-commerce-version-' + field, uid);
+function readVersion(field, uid) {
+  const version = safeRead(versionKey(field, uid), 0);
+  return Number.isSafeInteger(version) && version > 0 ? version : 0;
+}
 
 function validProfileCurrency(profile) {
   const value = profile?.preferred_currency || profile?.preferredCurrency;
@@ -45,6 +52,8 @@ function validProfileCountry(profile) {
 export function CommerceProvider({ children }) {
   const auth = useAuth();
   const userId = auth.user?.id || null;
+  const isCurrent = useShoppingScope(userId);
+  const versions = useRef({ currency: 0, country: 0 });
   const [currency, setCurrencyState] = useState(() => readCurrencyPreference(null));
   const [countryCode, setCountryState] = useState(() => readCountryPreference(null));
   const [preferenceStatus, setPreferenceStatus] = useState('local');
@@ -74,7 +83,7 @@ export function CommerceProvider({ children }) {
       currency !== 'LYD' &&
       !userId &&
       countryCode !== 'LY' &&
-      !/^\/checkout(?:\/|$)/.test(globalThis.location?.pathname || '')
+      !isCheckoutRoute(globalThis.location?.pathname)
     ) {
       setUsdToLydRate(SAFE_USD_TO_LYD_FALLBACK);
       setRateStatus('fallback');
@@ -146,8 +155,29 @@ export function CommerceProvider({ children }) {
   }, [currency, userId, countryCode, rateRecovery]);
 
   useEffect(() => {
-    channel.current = createChannel('lha-commerce', (message) => {
-      if (message.scope !== (userId || 'guest')) return;
+    const scope = userId || 'guest';
+    function receive(message) {
+      if (
+        !isCurrent() ||
+        message.scope !== scope ||
+        !['country', 'currency'].includes(message.type)
+      )
+        return;
+      if (
+        message.type === 'currency'
+          ? !isSupportedDisplayCurrency(message.payload)
+          : !isSupportedCountryCode(message.payload)
+      )
+        return;
+      const version = message.version ?? 0;
+      if (
+        !Number.isSafeInteger(version) ||
+        version < readVersion(message.type, userId) ||
+        version < versions.current[message.type] ||
+        (version > 0 && version === versions.current[message.type])
+      )
+        return;
+      versions.current[message.type] = version;
       if (message.type === 'currency') {
         explicitCurrency.current = true;
         setCurrencyState(normalizeCurrency(message.payload));
@@ -156,11 +186,34 @@ export function CommerceProvider({ children }) {
         explicitCountry.current = true;
         setCountryState(normalizeCountryCode(message.payload));
       }
-    });
-    return () => channel.current?.close();
-  }, [userId]);
+    }
+    function visible() {
+      if (document.visibilityState !== 'visible') return;
+      for (const type of ['currency', 'country']) {
+        const version = readVersion(type, userId);
+        if (version > versions.current[type])
+          receive({
+            scope,
+            type,
+            version,
+            payload:
+              type === 'country' ? readCountryPreference(userId) : readCurrencyPreference(userId),
+          });
+      }
+    }
+    channel.current = createChannel('lha-commerce', receive);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      channel.current?.close();
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [userId, isCurrent]);
 
   useLayoutEffect(() => {
+    versions.current = {
+      currency: readVersion('currency', userId),
+      country: readVersion('country', userId),
+    };
     explicitCurrency.current = false;
     explicitCountry.current = false;
     const sync = userId ? createPreferenceSync(userId, setPreferenceStatus) : null;
@@ -252,7 +305,7 @@ export function CommerceProvider({ children }) {
         .catch(() => {});
     }
 
-    const needsImmediateGeo = /^\/checkout(?:\/|$)/.test(globalThis.location?.pathname || '');
+    const needsImmediateGeo = isCheckoutRoute(globalThis.location?.pathname);
     if (needsImmediateGeo) {
       startGeoLookup();
     } else {
@@ -280,30 +333,43 @@ export function CommerceProvider({ children }) {
     [userId],
   );
 
+  const publish = useCallback(
+    (type, value, saved) => {
+      const version = Math.max(
+        Date.now(),
+        versions.current[type] + 1,
+        readVersion(type, userId) + 1,
+      );
+      versions.current[type] = version;
+      if (saved) safeWrite(versionKey(type, userId), version);
+      channel.current?.post(type, value, { scope: userId || 'guest', version });
+    },
+    [userId],
+  );
   const setCurrency = useCallback(
     (next) => {
+      if (!isCurrent()) return;
       const valid = normalizeCurrency(next);
       explicitCurrency.current = true;
       setCurrencyState(valid);
-      writeCurrencyPreference(userId, valid);
-      channel.current?.post('currency', valid, { scope: userId || 'guest', version: Date.now() });
+      publish('currency', valid, writeCurrencyPreference(userId, valid));
       persistCloud({ preferredCurrency: valid });
       trackEvent('currency_changed', { currency: valid });
     },
-    [userId, persistCloud],
+    [userId, persistCloud, publish, isCurrent],
   );
 
   const setCountryCode = useCallback(
     (next) => {
+      if (!isCurrent()) return;
       const valid = normalizeCountryCode(next);
       explicitCountry.current = true;
       setCountryState(valid);
-      writeCountryPreference(userId, valid);
-      channel.current?.post('country', valid, { scope: userId || 'guest', version: Date.now() });
+      publish('country', valid, writeCountryPreference(userId, valid));
       persistCloud({ preferredCountry: valid });
       trackEvent('country_changed', { country_code: valid });
     },
-    [userId, persistCloud],
+    [userId, persistCloud, publish, isCurrent],
   );
 
   const convert = useCallback(

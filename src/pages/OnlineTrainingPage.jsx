@@ -8,7 +8,7 @@ import Breadcrumbs from '../components/common/Breadcrumbs';
 import TrainingCard from '../components/training/TrainingCard';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { useCommerce } from '../context/CommerceContext';
-import { isCashTrainingPlan } from '../utils/commerceGuard';
+import { isQuotedTrainingPlan } from '../utils/commerceGuard';
 import {
   hostedPaymentMethod,
   isTrainingCashConfigured,
@@ -16,7 +16,12 @@ import {
 } from '../utils/payments';
 import EmptyState from '../components/common/EmptyState';
 import { onlineTraining, suppliedTrainingPrograms } from '../data/onlineTraining';
-import { durationFilters, matchesTraining, trainingGoals } from '../data/trainingDiscovery';
+import {
+  durationFilters,
+  findTrainingOptionForDuration,
+  matchesTraining,
+  trainingGoals,
+} from '../data/trainingDiscovery';
 
 export default function OnlineTrainingPage() {
   const offers = useTrainingOffers();
@@ -34,17 +39,21 @@ export default function OnlineTrainingPage() {
   const readyPrograms = onlineTraining
     .filter((program) => program.available !== false)
     .map((program) => withTrainingOffer(program, offers));
-  const paymentsConfigured =
-    hostedPaymentMethod(payment.methods, countryCode, currency) ||
-    (isTrainingCashConfigured(payment, countryCode) &&
-      readyPrograms.some((program) => {
-        const option = program.purchaseOptions?.[0];
-        return isCashTrainingPlan(program.id, option?.id, option?.price ?? program.price, offers);
-      }));
   const upcomingPrograms = onlineTraining.filter((program) => program.available === false);
   const filteredPrograms = readyPrograms.filter((program) =>
     matchesTraining(program, goal, duration),
   );
+  const paymentsConfigured =
+    (hostedPaymentMethod(payment.methods, countryCode, currency) ||
+      isTrainingCashConfigured(payment, countryCode)) &&
+    (filteredPrograms.length ? filteredPrograms : readyPrograms).some((program) => {
+      if (!program.purchaseOptions?.length)
+        return isQuotedTrainingPlan(program.id, null, program.price, offers);
+      const selected = findTrainingOptionForDuration(program, duration);
+      return (selected ? [selected] : program.purchaseOptions).some((option) =>
+        isQuotedTrainingPlan(program.id, option.id, option.price, offers),
+      );
+    });
   // Keep both filters in the URL so a route remount, refresh or shared link
   // preserves the complete selection instead of silently resetting the goal.
   const changeFilter = (field, value) => {

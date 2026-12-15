@@ -60,6 +60,15 @@ function firstStyles(css, markup) {
   const matches = new Map();
   function used(selector) {
     if (!matches.has(selector)) {
+      // The template is English. The visitor can switch language, open
+      // a lazy overlay or start the film before the full stylesheet loads.
+      // Reuse the original declarations in their original cascade order.
+      if (
+        /\[dir=|\[lang|:lang\(|:dir\(|\.(?:search-|cart-|drawer-|hero-film\b|quantity-|product-card|section-label|swatch|size-pill|stock-note)/i.test(
+          selector,
+        )
+      )
+        return true;
       const base = selector
         // A visitor can scroll or open either navigation menu while the
         // full stylesheet is in flight. Keep those original state rules.

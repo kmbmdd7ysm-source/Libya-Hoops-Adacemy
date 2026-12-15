@@ -41,11 +41,13 @@ if (root.hasAttribute('data-home-start')) {
   if (sheet) {
     sheet.media = 'all';
     document.getElementById('home-first-visit')?.remove();
-    if (sheet.sheet) document.getElementById('home-first')?.remove();
-    else
-      sheet.addEventListener('load', () => document.getElementById('home-first')?.remove(), {
-        once: true,
-      });
+    const complete = () => document.getElementById('home-first')?.remove();
+    sheet.addEventListener('load', complete, { once: true });
+    try {
+      if (sheet.sheet?.cssRules.length) complete();
+    } catch {
+      // Keep the first-view rules on a failed or blocked stylesheet.
+    }
   }
   createRoot(root).render(application);
 }
@@ -72,6 +74,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', startBackgroundTasks, { once: true });
   backgroundTimer = window.setTimeout(startBackgroundTasks, 20000);
   window.addEventListener('online', () => {
+    if (backgroundStarted) registerPwa();
     import('./services/formspree')
       .then(({ retryPendingFormspree }) => retryPendingFormspree())
       .catch(() => {});

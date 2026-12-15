@@ -157,7 +157,11 @@ export default async function handler(req, res) {
       }
       lines.push(line);
     }
-    merchantOrigins = (process.env.CENTER_VISION_CHECKOUT_ORIGINS || '')
+    const wallet = body.method === 'digital_wallet';
+    const allowed = wallet
+      ? process.env.CENTER_VISION_WALLET_ORIGINS
+      : process.env.CENTER_VISION_CHECKOUT_ORIGINS;
+    merchantOrigins = (allowed || '')
       .split(',')
       .map((value) => value.trim())
       .filter(
@@ -170,7 +174,8 @@ export default async function handler(req, res) {
       )
     ) {
       payload = hostedPayment(body, lines, email);
-      if (!payload) return res.status(400).json({ ok: false });
+      if (!payload || (wallet && !merchantOrigins.length))
+        return res.status(400).json({ ok: false });
       if (!merchantOrigins.length) return res.status(503).json({ ok: false });
     } else {
       // Retained clients may query the original identifiers-only contract. The

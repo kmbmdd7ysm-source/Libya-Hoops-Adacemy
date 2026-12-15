@@ -20,7 +20,10 @@ export function useStorefrontView(name, identity) {
 
 export function usePageTracking() {
   const { pathname, search } = useLocation();
-  const { analyticsAllowed } = useCookies();
-  useLayoutEffect(() => initAnalytics(analyticsAllowed), [analyticsAllowed]);
+  const { analyticsAllowed, consentIsCurrent } = useCookies();
+  useLayoutEffect(
+    () => initAnalytics(analyticsAllowed, consentIsCurrent),
+    [analyticsAllowed, consentIsCurrent],
+  );
   useStorefrontView('page_view', pathname + search);
 }

@@ -1,14 +1,31 @@
 import { expect, test } from '@playwright/test';
+import { inventoryFixture, tee } from './fixtures/catalog.js';
+
+async function guestCheckout(scope) {
+  // A missing fixture is an unknown identity, not a confirmed guest.
+  await scope.route('**/api/customer?action=session', (route) =>
+    route.fulfill({ json: { user: null } }),
+  );
+  await scope.route('**/api/commerce-settings', (route) =>
+    route.fulfill({ json: { ok: true, usdToLydRate: 9 } }),
+  );
+  await scope.route('**/api/commerce-settings?view=payment-methods', (route) =>
+    route.fulfill({ json: { methods: ['cash_on_delivery'] } }),
+  );
+  await inventoryFixture(scope, [tee]);
+}
 
 async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   const gear = {
-    key: 'product:fixture:QA-GEAR-L',
+    key: 'product:p014:white-XL',
     type: 'product',
     fulfillmentType: 'physical',
-    id: 'fixture',
-    sku: 'QA-GEAR-L',
-    name: { en: 'Fixture Gear', ar: 'منتج تجريبي' },
-    href: '/shop',
+    id: tee.id,
+    sku: tee.variants.find((v) => v.size === 'XL' && v.color === 'white').sku,
+    size: 'XL',
+    color: 'white',
+    name: tee.name,
+    href: '/products/' + tee.slug,
     price: 20,
     quantity: 1,
   };
@@ -27,6 +44,7 @@ async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   await page.route('**/*', (route) =>
     new URL(route.request().url()).origin === localOrigin ? route.continue() : route.abort(),
   );
+  await guestCheckout(page);
   await page.route('**/api/public-config?*', (route) =>
     route.fulfill({ json: { configured: false } }),
   );
@@ -86,7 +104,7 @@ async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   await submit.click();
   await expect(form.getByRole('alert')).toContainText('could not be fully confirmed');
   await expect(page.getByText('Order received')).toHaveCount(0);
-  await expect(page.locator('main')).toContainText('Fixture Gear');
+  await expect(page.locator('main')).toContainText(gear.name.en);
   expect(
     JSON.parse(await page.evaluate(() => localStorage.getItem('lha-cart:guest'))),
   ).toHaveLength(1);
@@ -102,6 +120,9 @@ async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   await expect
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest') || '[]')))
     .toEqual([]);
+  await expect
+    .poll(() => page.evaluate(() => history.state?.usr?.receipt?.number))
+    .toBe(receipt.orderNumber);
   const tracker = page.getByRole('link', { name: 'Track order', exact: true });
   await expect(tracker).toHaveAttribute('href', `/order-tracking/${receipt.orderNumber}`);
   if (previousOwner) {
@@ -172,6 +193,7 @@ for (const storageOnly of [false, true]) {
           Object.defineProperty(navigator, 'locks', { value: undefined });
         });
       }
+      await guestCheckout(context);
       const item = {
         key: 'product:p014:white-XL',
         type: 'product',

@@ -1,13 +1,45 @@
 import { publicInventory } from '../utils/publicInventory';
 import { publicReadRecovery } from '../utils/retryAfter';
 import { useSyncExternalStore } from 'react';
+import { canonicalVariantSku } from '../utils/variantSku';
 
 let snapshot = null;
+// Keep the enumerable SKU -> quantity contract intact. Prices and lifetimes
+// belong to exactly one validated response and expire with it.
+const details = new WeakMap();
+const STALE = Object.freeze({});
+const POLL_MS = 120_000;
+const MAX_AGE_MS = POLL_MS + 15_000;
+let expiry;
 let interval;
 let request;
 let recovery;
 let offline;
 const listeners = new Set();
+
+export function inventoryState(stock) {
+  if (stock == null) return 'unknown';
+  if (stock === STALE || details.get(stock)?.expires <= Date.now()) return 'stale';
+  return 'fresh';
+}
+
+export function inventoryPrice(variant, stock) {
+  return inventoryState(stock) === 'fresh'
+    ? (details.get(stock)?.prices.get(canonicalVariantSku(variant?.sku)) ?? null)
+    : null;
+}
+
+function expire() {
+  clearTimeout(expiry);
+  if (snapshot === null || snapshot === STALE) return;
+  const remaining = details.get(snapshot)?.expires - Date.now();
+  if (remaining > 0) {
+    expiry = setTimeout(expire, remaining);
+    return;
+  }
+  snapshot = STALE;
+  listeners.forEach((notify) => notify());
+}
 
 async function refresh(isRetry = false) {
   if (offline || document.visibilityState === 'hidden' || !recovery.ready()) return;
@@ -34,15 +66,22 @@ async function refresh(isRetry = false) {
     if (controller.signal.aborted) return;
     const data = response.ok ? publicInventory(raw) : null;
     if (data) {
-      snapshot =
-        data.authority === 'center-vision'
-          ? Object.fromEntries(data.variants.map((row) => [row.sku, row.available]))
-          : null;
+      clearTimeout(expiry);
+      if (data.authority === 'center-vision') {
+        snapshot = Object.freeze(
+          Object.fromEntries(data.variants.map((row) => [row.sku, row.available])),
+        );
+        details.set(snapshot, {
+          expires: Date.now() + MAX_AGE_MS,
+          prices: new Map(data.variants.map((row) => [row.sku, row.price])),
+        });
+        expire();
+      } else snapshot = null;
     } else if (
       snapshot === null &&
       (raw?.authority === 'center-vision' || raw?.error === 'invalid_inventory_response')
     ) {
-      snapshot = {};
+      snapshot = STALE;
     } else return;
     listeners.forEach((notify) => notify());
   } catch {
@@ -54,6 +93,7 @@ async function refresh(isRetry = false) {
 }
 
 function onVisible() {
+  expire();
   void refresh();
 }
 function onOnline() {
@@ -69,6 +109,7 @@ function onOffline() {
 function subscribe(notify) {
   listeners.add(notify);
   if (listeners.size === 1) {
+    expire();
     offline = navigator.onLine === false;
     recovery = publicReadRecovery(() => refresh(true));
     void refresh();
@@ -76,13 +117,14 @@ function subscribe(notify) {
     window.addEventListener('offline', onOffline);
     interval = setInterval(() => {
       if (!request || request.signal.aborted) void refresh();
-    }, 120_000);
+    }, POLL_MS);
     document.addEventListener('visibilitychange', onVisible);
   }
   return () => {
     listeners.delete(notify);
     if (!listeners.size) {
       clearInterval(interval);
+      clearTimeout(expiry);
       recovery.stop();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
@@ -93,14 +135,16 @@ function subscribe(notify) {
   };
 }
 
-const getSnapshot = () => snapshot;
+const getSnapshot = () => (inventoryState(snapshot) === 'stale' ? STALE : snapshot);
 const skip = () => () => {};
 export function useCatalogInventory(enabled = true) {
-  return useSyncExternalStore(enabled ? subscribe : skip, getSnapshot, () => null);
+  const stock = useSyncExternalStore(enabled ? subscribe : skip, getSnapshot, () => null);
+  return enabled ? stock : null;
 }
 
 export function stockOf(variant, authoritativeStock) {
   if (authoritativeStock == null) return Number(variant.stock) || 0;
+  if (inventoryState(authoritativeStock) === 'stale') return 0;
   if (!Object.hasOwn(authoritativeStock, variant.sku)) return 0;
   return authoritativeStock[variant.sku] ?? 0;
 }

@@ -12,6 +12,13 @@ import { upcomingEvents } from '../data/events';
 import { sendContactInquiry } from '../services/formspree';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Match the gateway's requiredText limit in Unicode code points. Never
+// truncate an inquiry to make it fit a request.
+function validText(value, maximum) {
+  const text = value.trim();
+  return text !== '' && !text.includes('\0') && Array.from(text).length <= maximum;
+}
+
 const TYPE_KEYS = [
   'general',
   'program',
@@ -43,12 +50,14 @@ export default function ContactPage() {
   });
   const formRef = useRef(null);
   const submitting = useRef(false);
+  const draftRevision = useRef(0);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
 
   const set = (k) => (e) => {
     const value = e.target.value;
+    draftRevision.current++;
     setErrors((old) => ({ ...old, [k]: undefined }));
     setForm((old) => ({ ...old, [k]: value }));
   };
@@ -59,9 +68,10 @@ export default function ContactPage() {
 
   const validate = () => {
     const e = {};
-    if (!form.fullName.trim()) e.fullName = true;
-    if (!EMAIL_RE.test(form.email.trim())) e.email = true;
-    if (!form.message.trim()) e.message = true;
+    const email = form.email.trim().toLowerCase();
+    if (!validText(form.fullName, 160)) e.fullName = true;
+    if (email.includes('\0') || email.length > 240 || !EMAIL_RE.test(email)) e.email = true;
+    if (!validText(form.message, 5000)) e.message = true;
     if (!consent) e.consent = true;
     setErrors(e);
     if (Object.keys(e).length)
@@ -73,6 +83,7 @@ export default function ContactPage() {
     ev.preventDefault();
     if (submitting.current || !validate()) return;
     submitting.current = true;
+    const sentRevision = draftRevision.current;
     setStatus('sending');
     const payload = {
       ...form,
@@ -88,9 +99,13 @@ export default function ContactPage() {
         payload,
         `LHA contact: ${form.subject || form.inquiryType}`,
       );
-      setStatus(receipt.queued ? 'queued' : 'success');
+      // The receipt belongs to the sent draft. Leave newer text and consent
+      // editable, even if the previous request succeeded or was queued.
+      setStatus(
+        sentRevision === draftRevision.current ? (receipt.queued ? 'queued' : 'success') : 'idle',
+      );
     } catch {
-      setStatus('error');
+      setStatus(sentRevision === draftRevision.current ? 'error' : 'idle');
     } finally {
       submitting.current = false;
     }
@@ -293,6 +308,7 @@ export default function ContactPage() {
                     type="checkbox"
                     checked={consent}
                     onChange={(e) => {
+                      draftRevision.current++;
                       setConsent(e.target.checked);
                       setErrors((old) => ({ ...old, consent: undefined }));
                     }}

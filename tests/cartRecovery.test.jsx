@@ -67,8 +67,10 @@ it('reuses current stock and price when adding the same size and color', () => {
   expect(bag.current.items).toMatchObject([{ price: 25, quantity: 5, maxStock: 8 }]);
   expect(bag.current.subtotal).toBe(125);
   act(() => bag.current.addItem(item));
-  expect(bag.current.items).toMatchObject([{ price: 20, quantity: 3, maxStock: 3 }]);
-  expect(bag.current.subtotal).toBe(60);
+  // A lower local placeholder cannot reduce the selection or reprice it.
+  expect(bag.current.items).toMatchObject([{ price: 25, quantity: 5, maxStock: 8 }]);
+  expect(bag.current.subtotal).toBe(125);
+  expect(JSON.parse(localStorage.getItem(guest))).toEqual(bag.current.items);
 });
 
 it('keeps product quantities inside central order limits when stock exceeds 99', () => {

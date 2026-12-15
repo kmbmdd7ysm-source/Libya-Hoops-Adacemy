@@ -310,3 +310,13 @@ it('does not relay arbitrary status headers or apply waits to a payment creation
   expect(started.headers).not.toHaveProperty('Retry-After');
   expect(upstream).toHaveBeenCalledTimes(2);
 });
+
+it('requires a dedicated approved origin for a centrally enabled hosted wallet', async () => {
+  vi.stubEnv('CENTER_VISION_WALLET_ORIGINS', 'https://wallet.example');
+  const checkoutUrl = 'https://wallet.example/checkout';
+  upstream.mockResolvedValueOnce(Response.json({ orderNumber, checkoutUrl, statusToken }));
+  const res = await send({ ...payment, method: 'digital_wallet' });
+  expect(res.code).toBe(200);
+  expect(res.body).toEqual({ ok: true, url: checkoutUrl, sessionId: orderNumber });
+  expect(JSON.parse(upstream.mock.calls[0][1].body).method).toBe('digital_wallet');
+});

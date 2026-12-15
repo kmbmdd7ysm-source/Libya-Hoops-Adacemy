@@ -193,8 +193,29 @@ export function writeLocalOrders(orders) {
 
 export async function getMyOrders(userId) {
   if (!userId) return { state: 'success', orders: [], source: 'none', error: null };
-  const rows = await customerRequest('orders', { userId });
-  if (!Array.isArray(rows)) throw new Error('order_history_unavailable');
+  const rows = [];
+  const seen = new Set();
+  let page;
+  do {
+    let next;
+    const batch = await customerRequest('orders', {
+      userId,
+      orderPage: page,
+      nextPage: (cursor) => {
+        next = cursor;
+      },
+    });
+    if (
+      !Array.isArray(batch) ||
+      batch.some((r) => seen.has(r?.publicId)) ||
+      (next &&
+        (!/^LH-ORD-\d{7,20}$/.test(next) || batch.at(-1)?.publicId !== next || batch.length !== 50))
+    )
+      throw new Error('order_history_unavailable');
+    batch.forEach((r) => seen.add(r?.publicId));
+    rows.push(...batch);
+    page = next;
+  } while (page);
   return {
     state: 'success',
     orders: rows.map((row) => normalizeCentralOrder(row)),
@@ -223,7 +244,16 @@ async function lookupCenterVisionOrder(orderNumber, email) {
 }
 
 function normalizeCentralOrder(row, email = undefined) {
+  const cash = row.cashTotalLyd !== undefined;
   return normalizeOrder({
+    ...(cash
+      ? {
+          displayCurrency: 'LYD',
+          displayTotal: Number(row.cashTotalLyd),
+          displaySubtotal: Number(row.cashTotalLyd) - Number(row.shippingLyd),
+          displayShippingTotal: Number(row.shippingLyd),
+        }
+      : {}),
     id: row.publicId,
     orderNumber: row.publicId,
     email,
@@ -243,6 +273,12 @@ function normalizeCentralOrder(row, email = undefined) {
       ? row.lines.map((line) => ({
           id: line.productId || line.sku,
           sku: line.sku,
+          ...(cash
+            ? {
+                displayUnitPrice: Number(line.unitLyd),
+                displayLineTotal: Number(line.unitLyd) * Number(line.quantity),
+              }
+            : {}),
           type: line.type,
           fulfillmentType: line.fulfillmentType,
           name: line.description,

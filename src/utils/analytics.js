@@ -3,9 +3,10 @@ import { storefrontEvents } from '../services/storefrontEvents';
 let consentSession;
 const seen = new Map();
 
-export function initAnalytics(consent) {
-  if (consent === true) consentSession ??= {};
-  else revokeAnalyticsConsent();
+export function initAnalytics(consent, isCurrent = undefined) {
+  if (consent === true) {
+    if (!consentSession || consentSession.isCurrent !== isCurrent) consentSession = { isCurrent };
+  } else revokeAnalyticsConsent();
 }
 
 export function revokeAnalyticsConsent() {
@@ -20,6 +21,10 @@ export function captureActivity(name) {
   let sent = false;
   return () => {
     if (sent || consentSession !== session) return;
+    if (session.isCurrent && !session.isCurrent()) {
+      revokeAnalyticsConsent();
+      return;
+    }
     sent = true;
     try {
       void fetch('/api/storefront?action=activity', {

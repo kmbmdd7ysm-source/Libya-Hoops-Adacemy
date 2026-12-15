@@ -1,5 +1,6 @@
 import { sharePublicRead, indicateBusy } from '../server/public-read.js';
 import { validTrainingPeriods } from '../src/utils/trainingLine.js';
+import { commerceConfig, deliveryPolicy } from '../src/config/commerce.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -74,13 +75,13 @@ const readSettings = sharePublicRead(
   async (upstream) => {
     const settings = await upstream.json();
     if (
-      settings?.currency !== 'USD' ||
-      settings.shippingCountry !== 'LY' ||
+      settings?.currency !== commerceConfig.baseCurrency ||
+      settings.shippingCountry !== deliveryPolicy.shippingCountry ||
       typeof settings.usdToLydRate !== 'number' ||
       !Number.isFinite(settings.usdToLydRate) ||
       settings.usdToLydRate <= 0 ||
-      settings.shippingLyd !== 20 ||
-      settings.freeShippingThresholdUsd !== 70
+      settings.shippingLyd !== deliveryPolicy.shippingLyd ||
+      settings.freeShippingThresholdUsd !== deliveryPolicy.freeShippingThresholdUsd
     )
       throw new Error('settings_invalid');
 
@@ -94,9 +95,14 @@ const readSettings = sharePublicRead(
       methods: [
         ...new Set(
           codes.filter((code) =>
-            ['cash_on_delivery', 'libyan_card', 'international_card', 'digital_wallet'].includes(
-              code,
-            ),
+            code === 'digital_wallet'
+              ? (process.env.CENTER_VISION_WALLET_ORIGINS || '').split(',').some((raw) => {
+                  const url = raw.trim();
+                  return (
+                    URL.canParse(url) && new URL(url).origin === url && url.startsWith('https://')
+                  );
+                })
+              : ['cash_on_delivery', 'libyan_card', 'international_card'].includes(code),
           ),
         ),
       ],

@@ -88,7 +88,12 @@ export default function TrainingDetailPage() {
   };
 
   const addToCart = () => {
-    if (comingSoon || !paymentsConfigured) return;
+    if (
+      comingSoon ||
+      !paymentsConfigured ||
+      !isQuotedTrainingPlan(program.id, selectedOption?.id, activePrice, offers)
+    )
+      return;
     addItem({
       key: cartKey('training', program.id, selectedOption?.id || 'default'),
       type: 'training',
@@ -137,7 +142,7 @@ export default function TrainingDetailPage() {
       name: pick(program.title),
       description: pick(program.description),
       provider: { '@type': 'Organization', name: SITE.name, sameAs: SITE.domain },
-      ...(program.price
+      ...(program.centralOffer && program.price
         ? {
             offers: {
               '@type': 'Offer',

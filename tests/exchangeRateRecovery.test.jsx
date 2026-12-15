@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { CommerceProvider, useCommerce } from '../src/context/CommerceContext';
+import { CommerceProvider, isCheckoutRoute, useCommerce } from '../src/context/CommerceContext';
 
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 
@@ -21,9 +21,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   localStorage.clear();
 });
 
@@ -37,6 +37,31 @@ it('recovers a throttled startup rate once at the deadline without interaction',
   expect(result.current).toMatchObject({ rateStatus: 'ready', usdToLydRate: 11 });
   await advance(120_000);
   expect(transport).toHaveBeenCalledTimes(2);
+});
+
+it('applies the same checkout route boundary to the rate and geo readers', () => {
+  expect(isCheckoutRoute(undefined)).toBe(false);
+  expect(isCheckoutRoute('/checkout-other')).toBe(false);
+  expect(isCheckoutRoute('/checkout')).toBe(true);
+  expect(isCheckoutRoute('/checkout/success')).toBe(true);
+});
+
+it('ignores a queued timeout from the rate request superseded by a visibility refresh', async () => {
+  const first = Promise.withResolvers();
+  const next = Promise.withResolvers();
+  const timers = vi.spyOn(globalThis, 'setTimeout');
+  transport.mockReturnValueOnce(first.promise).mockReturnValueOnce(next.promise);
+  const { result } = shop();
+  const firstTimeout = timers.mock.calls.find(([, delay]) => delay === 8000)[0];
+  timers.mockRestore();
+  await visible();
+  act(() => firstTimeout());
+  expect(transport.mock.lastCall[1].signal.aborted).toBe(false);
+  await act(async () => {
+    first.resolve(rate(7));
+    next.resolve(rate(12));
+  });
+  expect(result.current).toMatchObject({ rateStatus: 'ready', usdToLydRate: 12 });
 });
 
 it('honors a rate cooldown through reconnects and display currency changes', async () => {

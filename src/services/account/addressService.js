@@ -57,7 +57,7 @@ function addressList(rows) {
     throw new Error('address_service_unavailable');
   return [...rows].sort((a, b) => Number(b.is_default) - Number(a.is_default));
 }
-export async function saveAddress(userId, input, id, draftId) {
+export async function saveAddress(userId, input, id, draftId, precondition = {}) {
   if (!userId) throw new Error('sign_in_required');
   const { value, errors, valid } = validateAddress(input);
   if (!valid)
@@ -65,7 +65,7 @@ export async function saveAddress(userId, input, id, draftId) {
   const target = id || draftId || crypto.randomUUID();
   const saved = await customerRequest('addresses', {
     userId,
-    body: { op: 'save', id: target, create: !id, value },
+    body: { ...precondition, op: 'save', id: target, create: !id, value },
   });
   // The first or only address can become the default automatically at the center.
   if (
@@ -78,20 +78,20 @@ export async function saveAddress(userId, input, id, draftId) {
   }
   return saved;
 }
-export async function deleteAddress(userId, id) {
+export async function deleteAddress(userId, id, precondition = {}) {
   if (!userId) throw new Error('sign_in_required');
   if (typeof id !== 'string' || !id.trim()) throw new Error('address_id_required');
   const rows = addressList(
-    await customerRequest('addresses', { userId, body: { op: 'delete', id } }),
+    await customerRequest('addresses', { userId, body: { ...precondition, op: 'delete', id } }),
   );
   if (rows.some((row) => row.id === id)) throw new Error('address_delete_unconfirmed');
   return rows;
 }
-export async function setDefaultAddress(userId, id) {
+export async function setDefaultAddress(userId, id, precondition = {}) {
   if (!userId) throw new Error('sign_in_required');
   if (typeof id !== 'string' || !id.trim()) throw new Error('address_id_required');
   const rows = addressList(
-    await customerRequest('addresses', { userId, body: { op: 'default', id } }),
+    await customerRequest('addresses', { userId, body: { ...precondition, op: 'default', id } }),
   );
   const defaults = rows.filter((row) => row.is_default === true);
   if (defaults.length !== 1 || defaults[0].id !== id)

@@ -3,6 +3,7 @@ let registration = null,
   deferredPrompt = null;
 let registering = false;
 let listening = false;
+const controllerChanged = () => emit('controller-changed');
 export const onPwaEvent = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 const emit = (type, detail = {}) => listeners.forEach((fn) => fn({ type, ...detail }));
 
@@ -34,6 +35,12 @@ async function registerWorker() {
       if (!worker || observed.has(worker)) return;
       observed.add(worker);
       worker.addEventListener('statechange', () => {
+        // register() resolves before the install cache is populated. An
+        // unsuccessful first install must be eligible on the next reconnect.
+        if (worker.state === 'redundant' && !reg.active && registration === reg) {
+          reg.removeEventListener('updatefound', watchInstalling);
+          registration = null;
+        }
         if (worker.state === 'installed' && workers.controller)
           emit('update-ready', { registration: reg });
       });
@@ -41,7 +48,7 @@ async function registerWorker() {
     reg.addEventListener('updatefound', watchInstalling);
     // updatefound can fire before register() resolves.
     watchInstalling();
-    workers.addEventListener('controllerchange', () => emit('controller-changed'));
+    workers.addEventListener('controllerchange', controllerChanged);
     if (reg.waiting) emit('update-ready', { registration: reg });
   } catch (error) {
     console.warn('PWA registration failed', error);

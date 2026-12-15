@@ -4,14 +4,31 @@ import { STORAGE_KEYS } from '../config';
 
 const LanguageContext = createContext(null);
 
+const startupRoot = () => globalThis.document?.getElementById('root');
+
 export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState(() => {
+    // The first hydration must match the English template even when the
+    // visitor has already selected Arabic during the script download.
+    if (startupRoot()?.hasAttribute('data-home-language')) return 'en';
     try {
       return localStorage.getItem(STORAGE_KEYS.language) === 'ar' ? 'ar' : 'en';
     } catch {
       return 'en';
     }
   });
+  useEffect(() => {
+    const root = startupRoot();
+    if (root?.getAttribute('data-home-language') !== 'ar') return;
+    root.removeAttribute('data-home-language');
+    try {
+      // Another tab may have made a more recent, explicit choice.
+      if (localStorage.getItem(STORAGE_KEYS.language) === 'en') return;
+    } catch {
+      // The in-memory selection remains available with storage disabled.
+    }
+    setLangState('ar');
+  }, []);
   // Mounting a tab must not overwrite a choice made by another tab.
   // Persist only explicit selections, before a navigation can interrupt effects.
   const setLang = useCallback((value) => {

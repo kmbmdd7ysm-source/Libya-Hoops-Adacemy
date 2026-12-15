@@ -31,6 +31,32 @@ for (const [locale, width] of [
       page.locator('input[name="training-access-plan"][value="three-months"]'),
     ).toBeChecked();
     await expect(page.locator('.training-active-price')).toContainText('40');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text) => {
+            window.copiedPlanUrl = text;
+          },
+        },
+      });
+    });
+    await page.locator('.share-trigger').click();
+    await page.locator('.share-destinations button').first().click();
+    const copied = await page.evaluate(() => window.copiedPlanUrl);
+    expect(copied).toBe(
+      new URL('/online-training/bodyweight-work?plan=three-months', page.url()).href,
+    );
+    const recipient = await page.context().newPage();
+    try {
+      await recipient.goto(copied);
+      await expect(
+        recipient.locator('input[name="training-access-plan"][value="three-months"]'),
+      ).toBeChecked();
+      await expect(recipient.locator('.training-active-price')).toContainText('40');
+    } finally {
+      await recipient.close();
+    }
     await page.reload();
     await expect(
       page.locator('input[name="training-access-plan"][value="three-months"]'),

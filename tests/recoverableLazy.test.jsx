@@ -1,0 +1,124 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { Component, Suspense } from 'react';
+import { recoverableLazy } from '../src/utils/recoverableLazy';
+
+const unreachable = new TypeError(
+  'Failed to fetch dynamically imported module: /assets/example.js',
+);
+const fallback = () => <p>temporarily unavailable</p>;
+const resolved = { default: ({ label }) => <p>{label}</p> };
+const mount = (Panel) =>
+  render(
+    <>
+      <input aria-label="draft" defaultValue="keep this" />
+      <Suspense fallback={null}>
+        <Panel label="restored" />
+      </Suspense>
+    </>,
+  );
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+it('restores an offline import on reconnect, preserving surrounding form nodes and current props', async () => {
+  const status = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  const subscribe = vi.spyOn(window, 'addEventListener');
+  const load = vi.fn().mockRejectedValueOnce(unreachable).mockResolvedValue(resolved);
+  const Panel = recoverableLazy(load, fallback);
+  const view = mount(Panel);
+  const draft = screen.getByRole('textbox');
+  await screen.findByText('temporarily unavailable');
+  await waitFor(() => expect(subscribe).toHaveBeenCalledWith('online', expect.any(Function)));
+  expect(load).toHaveBeenCalledOnce();
+  status.mockReturnValue(true);
+  await act(async () => {
+    window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('online'));
+  });
+  expect(screen.getByText('restored')).toBeVisible();
+  expect(screen.getByRole('textbox')).toBe(draft);
+  expect(draft).toHaveValue('keep this');
+  view.unmount();
+  mount(Panel);
+  expect(screen.getByText('restored')).toBeVisible();
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('bounds retries for a permanently missing chunk, cancelling listeners on navigation', async () => {
+  vi.useFakeTimers();
+  const load = vi.fn().mockRejectedValue(unreachable);
+  const Panel = recoverableLazy(load, fallback);
+  let view;
+  await act(async () => {
+    view = mount(Panel);
+  });
+  expect(screen.getByText('temporarily unavailable')).toBeVisible();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(60_000);
+  });
+  expect(load).toHaveBeenCalledTimes(2);
+  view.unmount();
+  window.dispatchEvent(new Event('online'));
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('passes initial module and props through without any retry', async () => {
+  const load = vi.fn().mockResolvedValue(resolved);
+  const Panel = recoverableLazy(load);
+  mount(Panel);
+  await screen.findByText('restored');
+  window.dispatchEvent(new Event('online'));
+  expect(load).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])(
+  'propagates evaluation faults to React even after retry (%s)',
+  async (retry) => {
+    class Catch extends Component {
+      state = { message: null };
+      static getDerivedStateFromError(error) {
+        return { message: error.message };
+      }
+      render() {
+        return this.state.message || this.props.children;
+      }
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const load = vi.fn().mockRejectedValue(new Error('module evaluation'));
+    if (retry) load.mockRejectedValueOnce(unreachable);
+    const Panel = recoverableLazy(load);
+    render(
+      <Catch>
+        <Suspense fallback={null}>
+          <Panel />
+        </Suspense>
+      </Catch>,
+    );
+    expect(await screen.findByText('module evaluation', {}, { timeout: 3000 })).toBeVisible();
+    expect(load).toHaveBeenCalledTimes(retry ? 2 : 1);
+  },
+);
+
+it('does not render a late module on another page and reuses it after a deliberate return', async () => {
+  vi.useFakeTimers();
+  const late = Promise.withResolvers();
+  const load = vi.fn().mockRejectedValueOnce(unreachable).mockReturnValue(late.promise);
+  const Panel = recoverableLazy(load, fallback);
+  let view;
+  await act(async () => {
+    view = mount(Panel);
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(500);
+  });
+  expect(load).toHaveBeenCalledTimes(2);
+  view.unmount();
+  await act(async () => late.resolve(resolved));
+  expect(screen.queryByText('restored')).toBeNull();
+  mount(Panel);
+  expect(screen.getByText('restored')).toBeVisible();
+  expect(load).toHaveBeenCalledTimes(2);
+});

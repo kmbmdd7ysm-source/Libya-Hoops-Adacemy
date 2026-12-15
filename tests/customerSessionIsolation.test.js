@@ -99,6 +99,12 @@ it.each([
   expect((await send(action, body)).code).toBe(200);
   expect(transport.mock.lastCall[1].headers.authorization).toBeUndefined();
 });
+it('acknowledges an already cleared logout locally without forwarding an empty session', async () => {
+  const result = await send('logout', {}, '');
+  expect(result.code).toBe(200);
+  expect(result.data).toEqual({});
+  expect(transport).not.toHaveBeenCalled();
+});
 it('still permits logout when a recovery proof is active', async () => {
   transport.mockResolvedValue(new Response(null, { status: 204 }));
   const result = await send('logout', {}, recovering);
@@ -257,6 +263,54 @@ it('keeps checkout return in the dedicated header on registration', async () => 
   expect((await send('register', { email: user.email, returnTo: '/checkout' })).code).toBe(200);
   expect(transport.mock.lastCall[1].headers['x-lha-checkout-return']).toBe('1');
   expect(JSON.parse(transport.mock.lastCall[1].body)).toEqual({ email: user.email });
+});
+it.each([
+  '/checkout',
+  'https://foreign.invalid/checkout',
+  '//invalid.test/path',
+  '/checkout?url=other',
+])('keeps only an exact checkout return for password recovery (%s)', async (returnTo) => {
+  transport.mockResolvedValueOnce(Response.json({ accepted: true }));
+  expect((await send('recover', { email: user.email, returnTo })).code).toBe(200);
+  const options = transport.mock.lastCall[1];
+  expect(options.headers['x-lha-checkout-return']).toBe(returnTo === '/checkout' ? '1' : undefined);
+  expect(JSON.parse(options.body)).toEqual({ email: user.email });
+});
+it('distinguishes a recent session requirement from invalid login credentials', async () => {
+  transport.mockImplementation(async () => new Response(null, { status: 401 }));
+  expect((await send('password', {})).data.error).toBe('Expired session');
+  expect((await send('login', {})).data.error).toBe('Invalid credentials');
+});
+it('does not accept an arbitrary 200 as logout or clear a live session', async () => {
+  transport.mockResolvedValueOnce(Response.json({}));
+  const result = await send('logout', {});
+  expect(result.code).toBe(502);
+  expect(result.headers['Set-Cookie']).toBeUndefined();
+});
+it('validates preference versions and scoped shopping receipts', async () => {
+  const marketing_version = 'b'.repeat(64);
+  const profile = { marketing_version, marketing_consent: false };
+  transport.mockResolvedValueOnce(Response.json(profile));
+  expect((await send('profile')).data).toEqual(profile);
+  transport.mockResolvedValueOnce(Response.json({ marketing_consent: false }));
+  expect((await send('profile', profile)).code).toBe(502);
+  transport.mockResolvedValueOnce(Response.json({ ...profile, marketing_consent: true }));
+  expect((await send('profile', profile)).code).toBe(502);
+  transport.mockResolvedValueOnce(Response.json(profile));
+  expect((await send('profile', profile)).data).toEqual(profile);
+  transport.mockResolvedValueOnce(Response.json({ ...profile, marketing_version: 'invalid' }));
+  expect((await send('profile')).code).toBe(502);
+  const state = { version: 0, purchaseReceipts: ['LH-ORD-1000001'] };
+  transport.mockResolvedValueOnce(Response.json(state));
+  expect((await send('state')).data).toEqual(state);
+  for (const purchaseReceipts of [
+    {},
+    ['bad'],
+    [...state.purchaseReceipts, ...state.purchaseReceipts],
+  ]) {
+    transport.mockResolvedValueOnce(Response.json({ ...state, purchaseReceipts }));
+    expect((await send('state')).code).toBe(502);
+  }
 });
 it('rejects malformed address snapshots', async () => {
   transport.mockResolvedValueOnce(Response.json({}));

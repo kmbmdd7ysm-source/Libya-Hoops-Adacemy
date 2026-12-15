@@ -11,8 +11,13 @@
     sheet.media = 'all';
     document.getElementById('home-first')?.remove();
   }
-  if (sheet.sheet) complete();
-  else sheet.addEventListener('load', complete, { once: true });
+  // A failed fetch can leave an empty or unreadable CSSStyleSheet.
+  sheet.addEventListener('load', complete, { once: true });
+  try {
+    if (sheet.sheet?.cssRules.length) complete();
+  } catch {
+    // Keep the first view intact until a successful stylesheet load.
+  }
   try {
     if (
       location.pathname !== '/' ||
@@ -35,6 +40,20 @@
       if (!root.hasAttribute('data-home-start')) return;
       const control = e.target.closest(e.type === 'change' ? 'select' : 'button');
       if (!control) return;
+      // The anonymous template is always English. Persist this explicit
+      // choice before a native link can unload the page. Hydration consumes
+      // the choice without replaying a toggle or writing an older preference.
+      if (control.matches('.lang-text-btn, .menu-language')) {
+        if (!root.hasAttribute('data-home-language')) {
+          root.setAttribute('data-home-language', 'ar');
+          try {
+            localStorage.setItem('lha-language', 'ar');
+          } catch {
+            // Storage may be refused. Keep the choice for this document.
+          }
+        }
+        return;
+      }
       const key = control.closest('.cookie-banner') ? 'consent' : control;
       pending.set(key, { control, value: control.value });
     }

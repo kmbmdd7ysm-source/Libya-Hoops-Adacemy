@@ -1,6 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createPreferenceSync } from '../src/services/sync/commercePreferenceSync';
+import {
+  createPreferenceSync,
+  discardPreferenceEdits,
+} from '../src/services/sync/commercePreferenceSync';
 import { updateCommercePreferences } from '../src/services/sync/cloudState';
 import {
   readPendingCommercePreference,
@@ -28,6 +31,58 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it('falls back on denied lock acquisition but never repeats a started save which failed', async () => {
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(Error('denied'))
+    .mockImplementation(async (_key, _options, callback) => callback());
+  vi.stubGlobal('navigator', { onLine: true, locks: { request } });
+  const sync = createPreferenceSync('denied-guest', vi.fn());
+  sync.stage({ preferredCurrency: 'LYD' });
+  await sync.sync();
+  expect(sync.pending()).toEqual({});
+  sync.stage({ preferredCountry: 'TN' });
+  updateCommercePreferences.mockRejectedValueOnce(Error('down'));
+  await expect(sync.sync()).rejects.toThrow('down');
+  expect(updateCommercePreferences).toHaveBeenCalledTimes(2);
+  expect(sync.pending()).toEqual({ preferredCountry: 'TN' });
+  discardPreferenceEdits('denied-guest');
+});
+
+it('does not replay a denied preference lock when the owner already changed', async () => {
+  const wait = Promise.withResolvers();
+  vi.stubGlobal('navigator', { onLine: true, locks: { request: () => wait.promise } });
+  const sync = createPreferenceSync('closed-before-lock', vi.fn());
+  sync.stage({ preferredCurrency: 'USD' });
+  const work = sync.sync();
+  sync.close();
+  wait.reject(Error('closed'));
+  await work;
+  expect(updateCommercePreferences).not.toHaveBeenCalled();
+});
+
+it('drains a newer choice submitted in the gap between save completion and lock release', async () => {
+  const release = Promise.withResolvers();
+  const completed = Promise.withResolvers();
+  const request = vi.fn(async (_name, _opts, run) => {
+    await run();
+    completed.resolve();
+    await release.promise;
+  });
+  vi.stubGlobal('navigator', { onLine: true, locks: { request } });
+  const sync = createPreferenceSync('while-releasing', vi.fn());
+  sync.stage({ preferredCountry: 'LY' });
+  const work = sync.sync();
+  await completed.promise;
+  sync.stage({ preferredCountry: 'TN' });
+  expect(sync.sync()).toBe(work);
+  release.resolve();
+  await work;
+  expect(updateCommercePreferences).toHaveBeenCalledTimes(2);
+  expect(updateCommercePreferences.mock.lastCall[1]).toEqual({ preferredCountry: 'TN' });
+  expect(sync.pending()).toEqual({});
 });
 
 it('replays both fields across closing the account before the debounce, including the previous storage format', async () => {

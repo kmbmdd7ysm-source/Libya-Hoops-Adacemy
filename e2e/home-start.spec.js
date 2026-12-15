@@ -160,3 +160,91 @@ for (const width of [390, 1440]) {
     },
   );
 }
+
+test('selecting Arabic before a native navigation survives a pending home download', async ({
+  browser,
+  baseURL,
+}) => {
+  const { context, page, errors, url } = await newVisit(browser, baseURL, 1440);
+  const home = Promise.withResolvers();
+  let first = true;
+  try {
+    await page.route(/\/assets\/index-[\w-]+\.js$/, async (route) => {
+      if (first) {
+        first = false;
+        await home.promise;
+      }
+      await route.continue();
+    });
+    await page.goto(url, { waitUntil: 'commit' });
+    await page.locator('#root[data-home-start] .lang-text-btn').click();
+    expect(await page.evaluate(() => localStorage.getItem('lha-language'))).toBe('ar');
+    await page.locator('.home-v2-hero-actions a[href="/shop"]').click();
+    await expect(page).toHaveURL(new URL('/shop', url).href);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('.lang-text-btn')).toHaveText('English');
+    expect(errors).toEqual([]);
+  } finally {
+    home.resolve();
+    await context.close();
+  }
+});
+
+for (const width of [390, 1440]) {
+  test(
+    'early Arabic and overlays retain their geometry with CSS delayed at ' + width + 'px',
+    async ({ browser, baseURL }, testInfo) => {
+      const { context, page, errors, url } = await newVisit(browser, baseURL, width);
+      const app = Promise.withResolvers();
+
+      try {
+        // A pending stylesheet keeps document.fonts.ready unresolved. Model a
+        // lost first download and restore the unmodified sheet after the capture.
+        await page.route(/\/assets\/index-[\w-]+\.css$/, (route) => route.abort(), { times: 1 });
+        await page.route(/\/assets\/index-[\w-]+\.js$/, async (route) => {
+          await app.promise;
+          await route.continue();
+        });
+        await page.goto(url, { waitUntil: 'commit' });
+        const root = page.locator('#root[data-home-start]');
+        await expect(root.locator('.hero-title')).toBeVisible();
+        await root.locator('.cookie-buttons .btn-secondary').click();
+        if (width === 1440) await root.locator('.lang-text-btn').click();
+        app.resolve();
+        await expect(page.locator('.site-header[data-hydrated="true"]')).toBeVisible();
+        if (width === 390) {
+          await page.locator('.mobile-more-action').click();
+          await page.locator('.menu-language').click();
+          await page.keyboard.press('Escape');
+        }
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(page.locator('.hero-title')).toContainText('طوّر');
+        const title = page.locator('.hero-title');
+        const initial = await title.screenshot({ animations: 'disabled' });
+        await testInfo.attach('arabic-before-css', { body: initial, contentType: 'image/png' });
+        await page.locator('.cart-btn').click();
+        await expect(page.locator('.cart-drawer.open')).toHaveCSS('position', 'fixed');
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: /فتح البحث/i }).click();
+        const panel = page.locator('.search-overlay.open');
+        await expect(panel).toHaveCSS('position', 'fixed');
+        const bounds = await panel.boundingBox();
+        await expect(page.locator('#home-first')).toHaveCount(1);
+        await page.locator('#home-sheet').evaluate((sheet) => {
+          sheet.setAttribute('href', sheet.href);
+        });
+        await expect(page.locator('#home-first')).toHaveCount(0);
+        await expect.poll(() => panel.boundingBox()).toEqual(bounds);
+        await page.keyboard.press('Escape');
+        await expect(panel).toHaveCount(0);
+        const complete = await title.screenshot({ animations: 'disabled' });
+        await testInfo.attach('arabic-after-css', { body: complete, contentType: 'image/png' });
+        expect(complete.equals(initial)).toBe(true);
+        expect(errors).toEqual([]);
+      } finally {
+        app.resolve();
+        await context.close();
+      }
+    },
+  );
+}

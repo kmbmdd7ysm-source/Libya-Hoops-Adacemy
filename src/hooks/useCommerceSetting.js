@@ -3,7 +3,7 @@ import { publicReadRecovery } from '../utils/retryAfter';
 
 // Public settings must recover after reconnection and stop authorizing purchases
 // when the upstream no longer confirms them.
-export function useCommerceSetting(view, parse, empty, enabled = true) {
+export function useCommerceSetting(view, parse, empty, enabled = true, refreshMs = 0) {
   const [value, setValue] = useState(empty);
   useEffect(() => {
     if (!enabled) {
@@ -58,10 +58,18 @@ export function useCommerceSetting(view, parse, empty, enabled = true) {
       setValue(empty);
     };
     void refresh();
+    // Keep long-lived public catalogs current, while respecting Retry-After.
+    // Never interrupt an in-flight request on a polling tick.
+    const poll =
+      refreshMs > 0 &&
+      setInterval(() => {
+        if (!request || request.signal.aborted) void refresh();
+      }, refreshMs);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      if (poll) clearInterval(poll);
       recovery.stop();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
@@ -69,6 +77,6 @@ export function useCommerceSetting(view, parse, empty, enabled = true) {
       request?.abort();
       request = null;
     };
-  }, [view, parse, empty, enabled]);
+  }, [view, parse, empty, enabled, refreshMs]);
   return enabled ? value : empty;
 }

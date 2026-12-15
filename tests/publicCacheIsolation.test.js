@@ -74,42 +74,74 @@ it('fetches the install set anonymously and retains only reusable responses', as
     if (path === '/offline')
       return new Response('session', { headers: { 'Cache-Control': 'no-store' } });
     if (path === '/site.webmanifest') return redirected();
-    return new Response(path);
+    return new Response(
+      path,
+      path === '/offline-fallback' ? { headers: { 'Content-Type': 'text/html' } } : {},
+    );
   });
   await w.install();
   for (const [, init] of w.fetch.mock.calls) {
     expect(init).toMatchObject({ credentials: 'omit', cache: 'no-store', redirect: 'error' });
   }
   const installed = w.installed();
-  expect(installed).toContain('/offline-fallback.html');
+  expect(installed).toContain('/offline-fallback');
+  expect(w.fetch.mock.calls.some(([path]) => path.endsWith('.html'))).toBe(false);
   expect(installed).toContain('/favicon.svg');
   expect(installed).not.toContain('/');
   expect(installed).not.toContain('/offline');
   expect(installed).not.toContain('/site.webmanifest');
   w.fetch.mockImplementation(offline);
-  expect(await (await w.request('/shop')).text()).toBe('/offline-fallback.html');
+  expect(await (await w.request('/shop')).text()).toBe('/offline-fallback');
+});
+
+it('serves a cold offline logo from install storage without relying on an HTTP or media hit', async () => {
+  const w = worker();
+  w.fetch.mockImplementation(async (path) =>
+    path === '/offline-fallback'
+      ? new Response(readFileSync('public/offline-fallback.html'), {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        })
+      : new Response(path),
+  );
+  await w.seed('STATIC', '/offline-fallback.html', new Response('previous'));
+  await w.install();
+  w.fetch.mockImplementation(offline);
+  await w.clear();
+  const shell = await (await w.request('/shop')).text();
+  const logo = shell.match(/<img src="([^"]+)"/)[1];
+  expect(logo).toBe('/brand/lha-mark-white.png');
+  expect(await (await w.request(logo, { mode: 'no-cors' })).text()).toBe(logo);
 });
 
 it.each([
   [
     'cookie-dependent',
-    '/offline-fallback.html',
+    '/offline-fallback',
     () => new Response('A', { headers: { Vary: 'Cookie' } }),
   ],
   [
     'private',
-    '/offline-fallback.html',
+    '/offline-fallback',
     () => new Response('A', { headers: { 'Cache-Control': 'private' } }),
   ],
-  ['redirected', '/offline-fallback.html', redirected],
+  ['redirected', '/offline-fallback', redirected],
+  ['wrong MIME', '/offline-fallback', () => Response.json({})],
+  [
+    'SPA rewrite',
+    '/offline-fallback',
+    () =>
+      new Response('<script src="app.js"></script>', {
+        headers: { 'Content-Type': 'text/html' },
+      }),
+  ],
   ['unavailable', '/favicon.svg', () => new Response(null, { status: 503 })],
   ['network failure', '/site.webmanifest', offline],
 ])('keeps a previous fallback intact when the install asset is %s', async (_, asset, reply) => {
   const w = worker();
-  await w.seed('STATIC', '/offline-fallback.html', new Response('previous'));
+  await w.seed('STATIC', '/offline-fallback', new Response('previous'));
   w.fetch.mockImplementation(async (path) => (path === asset ? reply() : new Response('next')));
   await expect(w.install()).rejects.toThrow();
-  expect(w.installed()).toEqual(['/offline-fallback.html']);
+  expect(w.installed()).toEqual(['/offline-fallback']);
   w.fetch.mockImplementation(offline);
   expect(await (await w.request('/shop')).text()).toBe('previous');
 });
@@ -129,7 +161,7 @@ it.each([
   ['failed', () => new Response('A', { status: 503 })],
 ])('never replays a %s document to the next offline visitor', async (_, reply) => {
   const w = worker();
-  await w.seed('STATIC', '/offline-fallback.html', new Response('generic'));
+  await w.seed('STATIC', '/offline-fallback', new Response('generic'));
   const response = reply();
   w.fetch.mockResolvedValueOnce(response);
   expect(await w.request('/shop')).toBe(response);
@@ -178,7 +210,7 @@ it.each([
 
 it('does not confuse a query navigation with its anonymous document offline', async () => {
   const w = worker();
-  await w.seed('STATIC', '/offline-fallback.html', new Response('generic'));
+  await w.seed('STATIC', '/offline-fallback', new Response('generic'));
   w.fetch
     .mockResolvedValueOnce(new Response('public'))
     .mockResolvedValueOnce(new Response('query'));
@@ -207,13 +239,13 @@ it.each([
   ['redirected', redirected()],
 ])('rejects a %s offline fallback already present in the install cache', async (_, response) => {
   const w = worker();
-  await w.seed('STATIC', '/offline-fallback.html', response);
+  await w.seed('STATIC', '/offline-fallback', response);
   expect((await w.request('/shop')).type).toBe('error');
 });
 
 it('clears public pages and media but preserves the packaged fallback and scripts', async () => {
   const w = worker();
-  await w.seed('STATIC', '/offline-fallback.html', new Response('generic'));
+  await w.seed('STATIC', '/offline-fallback', new Response('generic'));
   await w.seed('STATIC', '/assets/app.js', new Response('script'));
   await w.seed('PAGES', '/shop', new Response('catalog'));
   await w.seed('MEDIA', '/images/photo.webp', new Response('photo'));

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { recoverableLazy as lazy } from '../../utils/recoverableLazy';
+import { Suspense, useEffect, useRef, useState } from 'react';
 
 const Footer = lazy(() => import('./Footer'));
 

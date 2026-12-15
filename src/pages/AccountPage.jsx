@@ -87,9 +87,7 @@ function AccountView() {
         auth.user?.user_metadata?.display_name ||
         auth.user?.user_metadata?.fullName ||
         '',
-      preferredLanguage: data?.profile?.preferred_language || lang,
       preferredSize: data?.profile?.preferred_size || '',
-      preferredColors: data?.profile?.preferred_colors || [],
       marketingConsent: Boolean(data?.profile?.marketing_consent),
       phone: auth.user?.user_metadata?.phone || '',
       avatarUrl:
@@ -101,6 +99,12 @@ function AccountView() {
   const [confirmHistory, setConfirmHistory] = useState(false);
   const historyTrigger = useRef(null);
   const dirty = useRef(new Set());
+  const edits = useRef(new Map());
+  const markEdit = (field) => {
+    dirty.current.add(field);
+    edits.current.set(field, Symbol());
+  };
+  const consentVersion = useRef(null);
   const nameRef = useRef(null),
     emailRef = useRef(null),
     passwordRef = useRef(null),
@@ -280,7 +284,7 @@ function AccountView() {
           );
           return;
         }
-        r = await auth.reset(normalizedEmail);
+        r = await auth.reset(normalizedEmail, returnTo);
       } else if (mode === 'reset-password') r = await auth.updatePassword(password);
       else r = await auth.signIn(normalizedEmail, password);
       if (r?.error) throw r.error;
@@ -639,54 +643,56 @@ function AccountView() {
   const save = async (e) => {
     e.preventDefault();
     if (busy) return;
+    const submitted = new Map(edits.current);
+    const acknowledge = (field) => {
+      if (submitted.get(field) !== edits.current.get(field)) return false;
+      dirty.current.delete(field);
+      return true;
+    };
     setSavingSection(section);
     setMsg('');
     setBusy(true);
     try {
       if (section === 'preferences') {
+        const changesConsent = dirty.current.has('marketingConsent');
+        if (changesConsent && !consentVersion.current) {
+          throw Object.assign(new Error('Preference unavailable'), { status: 409 });
+        }
         const preferences = {
-          preferredCurrency: commerce.currency,
-          preferredCountry: commerce.countryCode,
-          preferredSize: profile.preferredSize.trim(),
-          ...(dirty.current.has('marketingConsent')
-            ? { marketingConsent: profile.marketingConsent }
+          ...(dirty.current.has('preferredSize')
+            ? { preferredSize: profile.preferredSize.trim() }
+            : {}),
+          ...(changesConsent
+            ? {
+                marketingConsent: profile.marketingConsent,
+                marketing_version: consentVersion.current,
+              }
             : {}),
         };
-        await data.saveProfile(preferences);
-        if (!auth.cloudConfigured) {
-          const result = await auth.updateMetadata({
-            preferred_size: preferences.preferredSize,
-            marketing_consent: preferences.marketingConsent,
-          });
-          if (result?.error) throw result.error;
-        }
-        dirty.current.delete('preferredSize');
-        dirty.current.delete('marketingConsent');
+        const receipt = await data.saveProfile(preferences);
+        if (changesConsent && receipt.marketing_consent !== profile.marketingConsent)
+          throw Object.assign(new Error('Preference unconfirmed'), { status: 409 });
+        auth.applyProfileReceipt(receipt);
+        acknowledge('preferredSize');
+        consentVersion.current = acknowledge('marketingConsent') ? null : receipt.marketing_version;
         setMsg(pick({ en: 'Preferences saved.', ar: 'تم حفظ التفضيلات.' }));
         return;
       }
-      const { marketingConsent: _marketingConsent, ...identity } = profile;
-      await data.saveProfile({
-        ...identity,
-        preferredCurrency: commerce.currency,
-        preferredCountry: commerce.countryCode,
-        firstName: clean(profile.firstName),
-        lastName: clean(profile.lastName),
-        displayName: clean(profile.displayName),
-      });
       const firstName = clean(profile.firstName);
       const lastName = clean(profile.lastName);
       const displayName =
         clean(profile.displayName) || [firstName, lastName].filter(Boolean).join(' ');
-      const metadataResult = await auth.updateMetadata({
-        first_name: firstName,
-        last_name: lastName,
-        display_name: displayName,
-        fullName: displayName,
-        phone: clean(profile.phone),
-        avatar_url: profile.avatarUrl || null,
-      });
-      if (metadataResult?.error) throw metadataResult.error;
+      const identity = {
+        ...(dirty.current.has('firstName') ? { first_name: firstName } : {}),
+        ...(dirty.current.has('lastName') ? { last_name: lastName } : {}),
+        ...(dirty.current.has('displayName') ? { display_name: displayName } : {}),
+        ...(dirty.current.has('phone') ? { phone: clean(profile.phone) } : {}),
+      };
+      if (Object.keys(identity).length) {
+        const receipt = await data.saveProfile(identity);
+        auth.applyProfileReceipt(receipt);
+        for (const key of ['firstName', 'lastName', 'displayName', 'phone']) acknowledge(key);
+      }
       const normalizedAccountEmail = accountEmail.trim().toLowerCase();
       if (normalizedAccountEmail && normalizedAccountEmail !== auth.user.email) {
         const emailResult = await auth.updateEmail(normalizedAccountEmail);
@@ -701,6 +707,11 @@ function AccountView() {
         setMsg(pick({ en: 'Profile saved.', ar: 'تم حفظ الملف الشخصي.' }));
       }
     } catch (x) {
+      if (section === 'preferences' && x.status === 409) {
+        dirty.current.delete('marketingConsent');
+        consentVersion.current = null;
+        await data.retrySync().catch(() => {});
+      }
       setMsg(errorText(x, lang));
       focusField(x.fieldRef);
     } finally {
@@ -746,29 +757,9 @@ function AccountView() {
                     const validation = await validateProfileImage(file);
                     if (!validation.valid) throw new Error('invalid_profile_image');
                     const avatarUrl = await createProfileImageDataUrl(file);
-                    const nextProfile = {
-                      ...profile,
-                      preferredCurrency: commerce.currency,
-                      preferredCountry: commerce.countryCode,
-                      avatarUrl,
-                      avatar_url: avatarUrl,
-                    };
-
-                    // Save to both durable profile storage and auth metadata. Either source can
-                    // restore the avatar on another device, and the UI updates immediately.
-                    const [profileResult, metadataResult] = await Promise.allSettled([
-                      data.saveProfile(nextProfile),
-                      auth.updateMetadata({ avatar_url: avatarUrl }),
-                    ]);
-                    if (
-                      profileResult.status === 'rejected' &&
-                      metadataResult.status === 'rejected'
-                    ) {
-                      throw profileResult.reason || metadataResult.reason;
-                    }
-                    if (metadataResult.status === 'fulfilled' && metadataResult.value?.error) {
-                      if (profileResult.status === 'rejected') throw metadataResult.value.error;
-                    }
+                    const receipt = await data.saveProfile({ avatarUrl });
+                    if (receipt.avatar_url !== avatarUrl) throw new Error('Avatar unconfirmed');
+                    auth.applyProfileReceipt(receipt);
 
                     setProfile((current) => ({ ...current, avatarUrl }));
                     clearPhotoPreview();
@@ -1001,7 +992,7 @@ function AccountView() {
                     <input
                       value={profile.firstName}
                       onChange={(e) => {
-                        dirty.current.add('firstName');
+                        markEdit('firstName');
                         setProfile({ ...profile, firstName: e.target.value });
                       }}
                     />
@@ -1011,7 +1002,7 @@ function AccountView() {
                     <input
                       value={profile.lastName}
                       onChange={(e) => {
-                        dirty.current.add('lastName');
+                        markEdit('lastName');
                         setProfile({ ...profile, lastName: e.target.value });
                       }}
                     />
@@ -1021,7 +1012,7 @@ function AccountView() {
                     <input
                       value={profile.displayName}
                       onChange={(e) => {
-                        dirty.current.add('displayName');
+                        markEdit('displayName');
                         setProfile({ ...profile, displayName: e.target.value });
                       }}
                     />
@@ -1034,7 +1025,7 @@ function AccountView() {
                       autoComplete="tel"
                       value={profile.phone}
                       onChange={(e) => {
-                        dirty.current.add('phone');
+                        markEdit('phone');
                         setProfile({ ...profile, phone: e.target.value });
                       }}
                     />
@@ -1047,30 +1038,9 @@ function AccountView() {
                       onClick={async () => {
                         setBusy(true);
                         try {
-                          const nextProfile = {
-                            ...profile,
-                            preferredCurrency: commerce.currency,
-                            preferredCountry: commerce.countryCode,
-                            avatarUrl: '',
-                            avatar_url: null,
-                          };
-                          const [profileResult, metadataResult] = await Promise.allSettled([
-                            data.saveProfile(nextProfile),
-                            auth.updateMetadata({ avatar_url: null }),
-                          ]);
-                          if (
-                            profileResult.status === 'rejected' &&
-                            metadataResult.status === 'rejected'
-                          ) {
-                            throw profileResult.reason || metadataResult.reason;
-                          }
-                          if (
-                            metadataResult.status === 'fulfilled' &&
-                            metadataResult.value?.error &&
-                            profileResult.status === 'rejected'
-                          ) {
-                            throw metadataResult.value.error;
-                          }
+                          const receipt = await data.saveProfile({ avatarUrl: '' });
+                          if (receipt.avatar_url !== null) throw new Error('Avatar unconfirmed');
+                          auth.applyProfileReceipt(receipt);
                           clearPhotoPreview();
                           setProfile((current) => ({ ...current, avatarUrl: '' }));
                           setMsg(
@@ -1161,7 +1131,7 @@ function AccountView() {
                     <input
                       value={profile.preferredSize}
                       onChange={(e) => {
-                        dirty.current.add('preferredSize');
+                        markEdit('preferredSize');
                         setProfile({ ...profile, preferredSize: e.target.value });
                       }}
                     />
@@ -1171,7 +1141,9 @@ function AccountView() {
                       type="checkbox"
                       checked={profile.marketingConsent}
                       onChange={(e) => {
-                        dirty.current.add('marketingConsent');
+                        if (!dirty.current.has('marketingConsent'))
+                          consentVersion.current = data.profile?.marketing_version;
+                        markEdit('marketingConsent');
                         setProfile({ ...profile, marketingConsent: e.target.checked });
                       }}
                     />
@@ -1208,8 +1180,12 @@ function AccountView() {
                       ar: 'بنمسح المفضلة والقطع اللي شفتها مؤخراً.',
                     })}
                     action={pick({ en: 'Clear history', ar: 'امسح السجل' })}
-                    onConfirm={() => {
-                      data.clearPersonalization();
+                    onConfirm={async () => {
+                      try {
+                        if ((await data.clearPersonalization()) === false) return;
+                      } catch {
+                        return;
+                      }
                       setConfirmHistory(false);
                       setMsg(pick({ en: 'Saved history cleared.', ar: 'تم مسح السجل المحفوظ.' }));
                     }}

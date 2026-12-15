@@ -1,4 +1,6 @@
 import { MAX_COMPARE, MAX_RECENT } from './protocol';
+import { isOrderNumber } from '../../utils/eventRegistration';
+import { positiveQuantity } from '../../utils/cartLines';
 
 export const customerLists = ['cart', 'wishlist', 'compare', 'recentlyViewed'];
 const itemKey = (item, field) =>
@@ -32,7 +34,45 @@ export function sameCustomerList(field, left, right) {
   return a.length === b.length && a.every((v, i) => equal(valueOf(v, field), valueOf(b[i], field)));
 }
 
-export function reconcileCustomerEdits(base, edited, remote) {
+export function deductPurchase(lines, cart, matchGeneration = true) {
+  const identity = (line) =>
+    matchGeneration ? JSON.stringify([line.key, line.cartGeneration]) : line.key;
+  const purchased = new Map();
+  for (const line of lines) {
+    if (positiveQuantity(line?.quantity)) {
+      const key = identity(line);
+      purchased.set(key, (purchased.get(key) || 0) + line.quantity);
+    }
+  }
+  return cart.flatMap((line) => {
+    const key = identity(line);
+    if (!purchased.has(key)) return [line];
+    const quantity = Math.max(0, line.quantity - purchased.get(key));
+    purchased.set(key, Math.max(0, purchased.get(key) - line.quantity));
+    return quantity ? [{ ...line, quantity }] : [];
+  });
+}
+
+export function applyPurchase(state, purchase) {
+  if (
+    !isOrderNumber(purchase.number) ||
+    !Array.isArray(purchase.lines) ||
+    !purchase.lines.length ||
+    !purchase.lines.every(
+      (line) => typeof line?.key === 'string' && positiveQuantity(line.quantity),
+    )
+  )
+    throw new Error('Invalid customer purchase');
+  const receipts = state.purchaseReceipts ?? [];
+  if (receipts.includes(purchase.number)) return state;
+  return {
+    ...state,
+    cart: deductPurchase(purchase.lines, state.cart),
+    purchaseReceipts: [...receipts, purchase.number].slice(-128),
+  };
+}
+
+export function reconcileCustomerEdits(base, edited, remote, clear = false) {
   const result = { ...remote };
   for (const field of customerLists) {
     if (sameCustomerList(field, base?.[field], edited?.[field])) continue;
@@ -48,6 +88,8 @@ export function reconcileCustomerEdits(base, edited, remote) {
       local = index(edited?.[field]),
       latest = index(remote?.[field]);
     for (const key of new Set([...before.keys(), ...local.keys()])) {
+      // Re-adding a cleared favorite creates a new timestamp under the same ID.
+      if (clear && !equal(before.get(key), latest.get(key))) continue;
       const old = valueOf(before.get(key), field);
       const change = local.get(key);
       if (equal(old, valueOf(change, field)) || !equal(old, valueOf(latest.get(key), field)))

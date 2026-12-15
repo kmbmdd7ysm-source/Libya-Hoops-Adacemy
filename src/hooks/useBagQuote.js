@@ -3,36 +3,54 @@ import { useCommerce } from '../context/CommerceContext';
 import { resolveShipping } from '../config/shipping';
 import { formatMoney, Money } from '../services/money';
 import { useLanguage } from '../context/LanguageContext';
+import { positiveQuantity, quotedPrice } from '../utils/cartLines';
+
+export function lineTotal(item, currency, convert) {
+  const price = quotedPrice(item.price);
+  if (price === null || !positiveQuantity(item.quantity)) return null;
+  try {
+    const amount = convert(price);
+    if (!Number.isFinite(amount) || amount <= 0) return null;
+    return Money.fromMajor(amount, currency).multiply(item.quantity).toMajor();
+  } catch (error) {
+    if (error instanceof RangeError || error instanceof TypeError) return null;
+    throw error;
+  }
+}
 
 export default function useBagQuote(deliveryCountry) {
-  const { items, subtotal, hasPhysical } = useCart();
+  const { items, subtotal, hasPhysical, inventoryMismatch } = useCart();
   const { currency, countryCode, convert, usdToLydRate, rateReady } = useCommerce();
   const { lang, pick, t } = useLanguage();
-  const shipping = resolveShipping(deliveryCountry || countryCode, {
-    hasPhysical,
-    subtotalUsd: subtotal,
-    usdToLydRate,
-  });
-  const lineAmount = (item) =>
-    Money.fromMajor(convert(item.price), currency).multiply(item.quantity).toMajor();
-  const displaySubtotal = items
-    .reduce(
-      (sum, item) => sum.add(Money.fromMajor(lineAmount(item), currency)),
-      Money.fromMajor(0, currency),
-    )
-    .toMajor();
+  const lineAmount = (item) => lineTotal(item, currency, convert);
+  let minor = 0;
+  for (const item of items) {
+    const amount = lineAmount(item);
+    if (amount === null) {
+      minor = NaN;
+      break;
+    }
+    minor += Math.round(amount * 100);
+  }
+  const displaySubtotal = Number.isSafeInteger(minor) ? minor / 100 : null;
+  const shipping =
+    displaySubtotal === null || (hasPhysical && !usdToLydRate)
+      ? { status: 'quote_required', amount: null, canonicalAmount: null, currency: null }
+      : resolveShipping(deliveryCountry || countryCode, {
+          hasPhysical,
+          subtotalUsd: subtotal,
+          usdToLydRate,
+        });
   const quoted = shipping.status !== 'quote_required';
   const displayShipping = quoted
     ? shipping.amount
       ? convert(shipping.amount, shipping.currency)
       : 0
     : null;
-  const displayTotal = quoted
-    ? Money.fromMajor(displaySubtotal, currency)
-        .add(Money.fromMajor(displayShipping, currency))
-        .toMajor()
-    : null;
-  const money = (amount) => formatMoney(amount, currency, lang);
+  const totalMinor = minor + Math.round(displayShipping * 100);
+  const displayTotal =
+    quoted && displayShipping != null && Number.isSafeInteger(totalMinor) ? totalMinor / 100 : null;
+  const money = (amount) => formatMoney(amount ?? NaN, currency, lang);
   const shippingLabel = !quoted
     ? pick({ en: 'Quote required', ar: 'يحتاج تسعيرة' })
     : !hasPhysical
@@ -46,6 +64,7 @@ export default function useBagQuote(deliveryCountry) {
       ? pick({ en: 'Updating…', ar: 'جارٍ التحديث…' })
       : money(displayTotal);
   return {
+    priced: !inventoryMismatch && displaySubtotal !== null && (!quoted || displayTotal !== null),
     shipping,
     lineAmount,
     money,

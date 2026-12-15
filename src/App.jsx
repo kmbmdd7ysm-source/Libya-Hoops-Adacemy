@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import Home from './pages/HomePage';
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import Header from './components/layout/Header';
@@ -11,6 +11,10 @@ import LoadingScreen from './components/common/LoadingScreen';
 import { usePageTracking } from './hooks/usePageTracking';
 import RouteExperience from './components/experience/RouteExperience';
 import PwaPrompt from './components/pwa/PwaPrompt';
+import Offline from './pages/OfflinePage';
+import { recoverableLazy } from './utils/recoverableLazy';
+
+const lazy = (load) => recoverableLazy(load, Offline);
 const About = lazy(() => import('./pages/AboutPage'));
 const Shop = lazy(() => import('./pages/ShopPage'));
 const Product = lazy(() => import('./pages/ProductPage'));
@@ -36,7 +40,6 @@ const NotFound = lazy(() => import('./pages/NotFoundPage'));
 const Compare = lazy(() => import('./pages/ComparePage'));
 const Favorites = lazy(() => import('./pages/FavoritesPage'));
 const Account = lazy(() => import('./pages/AccountPage'));
-const Offline = lazy(() => import('./pages/OfflinePage'));
 const Help = lazy(() => import('./pages/HelpPage'));
 
 function RouteLoader({ children }) {
