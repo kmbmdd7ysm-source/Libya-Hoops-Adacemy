@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('guest COD keeps a cart until a real order receipt, even if notification is pending', async ({
-  page,
-  baseURL,
-}) => {
+async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   const gear = {
     key: 'product:fixture:QA-GEAR-L',
     type: 'product',
@@ -107,13 +104,61 @@ test('guest COD keeps a cart until a real order receipt, even if notification is
     .toEqual([]);
   const tracker = page.getByRole('link', { name: 'Track order', exact: true });
   await expect(tracker).toHaveAttribute('href', `/order-tracking/${receipt.orderNumber}`);
+  if (previousOwner) {
+    // Model a checkout entry left in the tab by an earlier account.
+    await page.evaluate((owner) => {
+      const entry = history.state;
+      entry.usr.receipt.scope = owner;
+      history.replaceState(entry, '');
+    }, previousOwner);
+  }
   await tracker.click();
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
   expect(trackedOrder).toEqual({ orderNumber: receipt.orderNumber, email: 'fixture@lha.example' });
+  return receipt;
+}
+
+test('guest COD keeps a cart until a real order receipt, even if notification is pending', async ({
+  page,
+  baseURL,
+}) => {
+  const receipt = await openGuestTracker(page, baseURL);
   await page.goBack();
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
+});
+
+test('a reload during back navigation preserves the confirmed cash receipt', async ({
+  page,
+  baseURL,
+}) => {
+  const receipt = await openGuestTracker(page, baseURL);
+  // Leave the outgoing document alive long enough for a router replacement
+  // to race the real navigation, even on a fast local preview.
+  await page.route('**/checkout', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  const loaded = page.waitForEvent('load');
+  await page.evaluate(() => {
+    window.addEventListener('popstate', () => window.location.reload(), { once: true });
+    window.history.back();
+  });
+  await loaded;
+  await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
+  await expect(page).toHaveURL('/order-tracking/' + receipt.orderNumber);
+});
+
+test('back from tracking ignores a matching receipt owned by another account', async ({
+  page,
+  baseURL,
+}) => {
+  await openGuestTracker(page, baseURL, { previousOwner: 'previous-customer' });
+  await page.goBack();
+  await expect(page.locator('main .empty-state')).toBeVisible();
+  await expect(page).toHaveURL('/checkout');
+  await expect(page.locator('.order-detail, .order-confirmed')).toHaveCount(0);
 });
 
 for (const storageOnly of [false, true]) {

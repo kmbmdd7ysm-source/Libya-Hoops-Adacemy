@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:www.libyahoopsacademy.com:sitemap",
+      "displayName": "Libya Hoops Academy public sitemap",
+      "type": "application/xml",
+      "url": "https://www.libyahoopsacademy.com/sitemap.xml",
+      "representativeQueries": [
+        "Where can I find the public pages for Libya Hoops Academy programs and events?",
+        "أين أجد صفحات التدريب والمتجر في أكاديمية ليبيا هوبس؟"
+      ]
+    }
+  ]
+}

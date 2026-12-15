@@ -206,6 +206,7 @@ export function CartProvider({ children }) {
     },
     [show, scope, isCurrent],
   );
+  const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const addItem = useCallback(
       (item, { openDrawer = true } = {}) => {
@@ -252,7 +253,7 @@ export function CartProvider({ children }) {
           hasPhysical,
           digitalOnly,
           drawerOpen,
-          openDrawer: () => setDrawerOpen(true),
+          openDrawer,
           closeDrawer,
         }),
         [
@@ -269,6 +270,7 @@ export function CartProvider({ children }) {
           hasPhysical,
           digitalOnly,
           drawerOpen,
+          openDrawer,
           closeDrawer,
         ],
       )}

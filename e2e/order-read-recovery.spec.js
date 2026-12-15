@@ -56,7 +56,8 @@ test('a guest receipt expires at its original deadline across reload and a pendi
 }) => {
   await language(page);
   await page.clock.install({ time: new Date('2026-12-11T08:00:00Z') });
-  await centralAccount(page, baseURL, { verified: false, orders: [order], email });
+  const latest = { ...order };
+  await centralAccount(page, baseURL, { verified: false, orders: [latest], email });
   await page.goto('/order-tracking/' + order.publicId.toLowerCase());
   const field = page.locator('.track-form input[type=email]');
   await field.fill(email);
@@ -73,10 +74,17 @@ test('a guest receipt expires at its original deadline across reload and a pendi
   expect(await deadline()).toBe(original);
   // Move close to expiry before holding the request. A transport timeout is
   // shorter than the verification window and would cancel the simulated reply.
+  const payment = page.locator('.order-detail-status dd').filter({ hasText: /Paid/ });
+  await expect(payment).toHaveText('Partially Paid');
+  latest.paymentStatus = 'PAID';
   const lastPoll = page.waitForResponse('**/api/center-vision-order-lookup');
   const untilLastPoll = original - (await page.evaluate(() => Date.now())) - 8000;
   await page.clock.fastForward(untilLastPoll);
   await lastPoll;
+  // Response headers can arrive before the refresh releases its in-flight
+  // guard. Verify the actual update before simulating another online event.
+  await expect(payment).toHaveText('Paid');
+  expect(await deadline()).toBe(original);
 
   let release;
   const held = new Promise((resolve) => {
