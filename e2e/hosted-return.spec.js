@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
+import { preview } from 'vite';
 
 const order = 'LH-ORD-0000037';
 const merchant = 'https://merchant.invalid/checkout';
@@ -25,61 +26,99 @@ const gear = {
   quantity: 1,
 };
 
-async function checkout({ page, context, baseURL }, country) {
-  const origin = new URL(baseURL).origin;
-  const language = await page.evaluate(() => (navigator.language.startsWith('ar') ? 'ar' : 'en'));
-  const fixture = { attempts: [], checks: [], events: [], status: 'pending', amountMinor: 4200 };
-  await context.route('**/*', async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (url.href === merchant)
-      return route.fulfill({
-        contentType: 'text/html',
-        body: '<a href="' + origin + success + '">Return to academy</a>',
-      });
-    if (url.origin !== origin) return route.abort();
-    if (!url.pathname.startsWith('/api/')) return route.continue();
-    if (url.pathname === '/api/commerce-settings') {
-      if (url.searchParams.get('view') === 'payment-methods')
-        return route.fulfill({ json: { methods: ['libyan_card', 'international_card'] } });
-      return route.fulfill({ json: { ok: true, usdToLydRate: 9 } });
-    }
-    if (url.pathname === '/api/storefront') {
-      const action = url.searchParams.get('action');
-      if (action === 'activity') {
-        const event = request.postDataJSON();
-        expect(Object.keys(event)).toEqual(['event']);
-        expect(await request.headerValue('cookie')).toBeNull();
-        expect(await request.headerValue('referer')).toBeNull();
-        fixture.events.push(event.event);
-        return route.fulfill({ status: 204 });
-      }
-      if (action === 'payment') {
-        fixture.attempts.push(request.postDataJSON());
-        return route.fulfill({
-          // An inert same-origin cookie checks how credentials travel in a real browser.
-          headers: { 'Set-Cookie': 'fixture=proof; HttpOnly; Path=/; SameSite=Lax' },
-          json: { ok: true, url: merchant, sessionId: order },
-        });
-      }
-      if (action === 'payment-status') {
-        expect(request.method()).toBe('POST');
-        expect(await request.headerValue('cookie')).toContain('fixture=proof');
-        expect(request.postDataJSON()).toEqual({ orderNumber: order, accountScope: 'guest' });
-        fixture.checks.push(fixture.status);
-        return route.fulfill({
-          json: {
-            ok: true,
-            orderNumber: order,
-            status: fixture.status,
-            amountMinor: fixture.amountMinor,
-            currencyCode: 'USD',
-          },
-        });
-      }
-    }
-    return route.fulfill({ json: { user: null } });
+// WebKit intercepts routes before it attaches cookies. Observe both the
+// HttpOnly status proof and anonymous activity at the actual HTTP boundary.
+async function storefront(req, res, fixture) {
+  const action = new URL(req.url, 'http://localhost').searchParams.get('action');
+  let raw = '';
+  req.setEncoding('utf8');
+  for await (const chunk of req) raw += chunk;
+  const body = JSON.parse(raw);
+  const reply = (data) => {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(data));
+  };
+  expect(req.method).toBe('POST');
+  if (action === 'activity') {
+    expect(Object.keys(body)).toEqual(['event']);
+    expect(req.headers.cookie).toBeUndefined();
+    expect(req.headers.referer).toBeUndefined();
+    fixture.events.push(body.event);
+    res.writeHead(204);
+    return res.end();
+  }
+  if (action === 'payment') {
+    fixture.attempts.push(body);
+    res.setHeader('Set-Cookie', 'fixture=proof; HttpOnly; Path=/; SameSite=Lax');
+    return reply({ ok: true, url: merchant, sessionId: order });
+  }
+  expect(action).toBe('payment-status');
+  expect(req.headers.cookie?.split(/; */)).toContain('fixture=proof');
+  expect(body).toEqual({ orderNumber: order, accountScope: 'guest' });
+  fixture.checks.push(fixture.status);
+  return reply({
+    ok: true,
+    orderNumber: order,
+    status: fixture.status,
+    amountMinor: fixture.amountMinor,
+    currencyCode: 'USD',
   });
+}
+
+const test = base.extend({
+  store: async ({ context }, use) => {
+    const fixture = { attempts: [], checks: [], events: [], status: 'pending', amountMinor: 4200 };
+    let failure;
+    const server = await preview({
+      configFile: false,
+      envFile: false,
+      preview: { host: '127.0.0.1', port: 0, cors: false },
+      plugins: [
+        {
+          name: 'hosted-checkout-fixture',
+          configurePreviewServer({ middlewares }) {
+            middlewares.use('/api/storefront', (req, res) => {
+              storefront(req, res, fixture).catch((error) => {
+                failure ??= error;
+                res.writeHead(500);
+                res.end();
+              });
+            });
+          },
+        },
+      ],
+    });
+    try {
+      const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
+      await context.route('**/*', async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.href === merchant)
+          return route.fulfill({
+            contentType: 'text/html',
+            body: '<a href="' + origin + success + '">Return to academy</a>',
+          });
+        if (url.origin !== origin) return route.abort();
+        if (!url.pathname.startsWith('/api/')) return route.continue();
+        if (url.pathname === '/api/commerce-settings') {
+          if (url.searchParams.get('view') === 'payment-methods')
+            return route.fulfill({ json: { methods: ['libyan_card', 'international_card'] } });
+          return route.fulfill({ json: { ok: true, usdToLydRate: 9 } });
+        }
+        if (url.pathname === '/api/storefront') return route.continue();
+        return route.fulfill({ json: { user: null } });
+      });
+      await use({ fixture, origin });
+    } finally {
+      await server.close();
+    }
+    if (failure) throw failure;
+  },
+});
+
+async function checkout({ page, store }, country) {
+  const { origin, fixture } = store;
+  const language = await page.evaluate(() => (navigator.language.startsWith('ar') ? 'ar' : 'en'));
   await page.addInitScript(
     ({ origin, country, training, language }) => {
       if (location.origin !== origin || sessionStorage.getItem('hosted-fixture')) return;
@@ -92,7 +131,7 @@ async function checkout({ page, context, baseURL }, country) {
     },
     { origin, country, training, language },
   );
-  await page.goto('/checkout');
+  await page.goto(origin + '/checkout');
   await page
     .getByRole('button', { name: language === 'ar' ? 'الدفع كضيف' : 'Checkout as Guest' })
     .click();
@@ -123,12 +162,12 @@ async function checkout({ page, context, baseURL }, country) {
 test('pending and mismatched returns preserve the bag, then a paid retry settles the original lines once', async ({
   page,
   context,
-  baseURL,
+  store,
 }) => {
-  const fixture = await checkout({ page, context, baseURL }, 'LY');
+  const fixture = await checkout({ page, store }, 'LY');
   // The customer continues shopping in another tab during the hosted payment.
   const other = await context.newPage();
-  await other.goto('/cart');
+  await other.goto(store.origin + '/cart');
   await other.evaluate(
     (items) => localStorage.setItem('lha-cart:guest', JSON.stringify(items)),
     [training, gear],
@@ -143,7 +182,7 @@ test('pending and mismatched returns preserve the bag, then a paid retry settles
 
   // Even an explicit success flag cannot authorize a different order.
   const before = fixture.checks.length;
-  await page.goto('/checkout/success?ref=LH-ORD-0000038&status=paid');
+  await page.goto(store.origin + '/checkout/success?ref=LH-ORD-0000038&status=paid');
   await expect(page.locator('.return-reference')).toContainText('LH-ORD-0000038');
   expect(fixture.checks).toHaveLength(before);
   expect(await bag(page)).toEqual([training, gear]);
@@ -151,7 +190,7 @@ test('pending and mismatched returns preserve the bag, then a paid retry settles
   fixture.status = 'paid';
   fixture.amountMinor = 4201;
   const mismatched = page.waitForResponse('**/api/storefront?action=payment-status');
-  await page.goto(success);
+  await page.goto(store.origin + success);
   await mismatched;
   await expect(page.locator('.return-title')).toHaveText(
     /Payment confirmation pending|بانتظار تأكيد الدفع/,
@@ -165,7 +204,7 @@ test('pending and mismatched returns preserve the bag, then a paid retry settles
   await page.reload();
   await retry;
   fixture.status = 'paid';
-  await expect(page).toHaveURL(new URL('/order-tracking/' + order, baseURL).href);
+  await expect(page).toHaveURL(new URL('/order-tracking/' + order, store.origin).href);
   await expect.poll(() => bag(page)).toEqual([gear]);
   await expect
     .poll(() => fixture.events.filter((name) => name === 'order_confirmed'))
@@ -177,7 +216,7 @@ test('pending and mismatched returns preserve the bag, then a paid retry settles
     [gear, training],
   );
   const total = fixture.checks.length;
-  await page.goto(success);
+  await page.goto(store.origin + success);
   await expect(page.locator('.return-reference')).toContainText(order);
   expect(await bag(page)).toEqual([gear, training]);
   expect(fixture.checks).toHaveLength(total);
@@ -188,17 +227,17 @@ test('pending and mismatched returns preserve the bag, then a paid retry settles
 test('international payment settles without analytics when consent is revoked in another tab', async ({
   page,
   context,
-  baseURL,
+  store,
 }) => {
-  const fixture = await checkout({ page, context, baseURL }, 'FR');
+  const fixture = await checkout({ page, store }, 'FR');
   const other = await context.newPage();
-  await other.goto('/cart');
+  await other.goto(store.origin + '/cart');
   await other.evaluate(() =>
     localStorage.setItem('lha-cookie-consent', JSON.stringify({ analytics: false })),
   );
   fixture.status = 'paid';
   await page.getByRole('link', { name: 'Return to academy' }).click();
-  await expect(page).toHaveURL(new URL('/order-tracking/' + order, baseURL).href);
+  await expect(page).toHaveURL(new URL('/order-tracking/' + order, store.origin).href);
   await expect.poll(() => bag(page)).toEqual([]);
   expect(fixture.checks).toEqual(['paid']);
   expect(fixture.events).not.toContain('order_confirmed');

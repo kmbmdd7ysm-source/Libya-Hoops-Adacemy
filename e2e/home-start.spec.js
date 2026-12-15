@@ -33,6 +33,10 @@ for (const width of [390, 1440]) {
         await page.goto(url, { waitUntil: 'commit' });
         await expect(page.locator('#root[data-home-start] .site-header')).toBeVisible();
         const hero = page.locator('.hero-title');
+        const originalHeading = await hero.elementHandle();
+        const originalAction = await page
+          .locator('.home-v2-hero-actions a[href="/shop"]')
+          .elementHandle();
         const position = await hero.boundingBox();
         const overlay = () =>
           page
@@ -64,6 +68,16 @@ for (const width of [390, 1440]) {
         }
         await expect(page.locator('#home-first')).toHaveCount(0);
         await expect(page.locator('.site-header')).toHaveCount(1);
+        // A discarded hydration boundary can recreate identical-looking markup
+        // while dropping focus or a pending interaction on the original node.
+        expect(await hero.evaluate((node, original) => node === original, originalHeading)).toBe(
+          true,
+        );
+        expect(
+          await page
+            .locator('.home-v2-hero-actions a[href="/shop"]')
+            .evaluate((node, original) => node === original, originalAction),
+        ).toBe(true);
         await expect.poll(() => hero.boundingBox()).toEqual(position);
         expect(await overlay()).toBe(firstOverlay);
         expect(errors).toEqual([]);
