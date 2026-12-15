@@ -1,3 +1,12 @@
+/**
+ * @param {{
+ *   title: string,
+ *   description?: string,
+ *   image?: string,
+ *   position?: string,
+ *   children?: import('react').ReactNode
+ * }} props
+ */
 export default function PageHero({ title, description, image, position, children }) {
   if (!image) {
     return (

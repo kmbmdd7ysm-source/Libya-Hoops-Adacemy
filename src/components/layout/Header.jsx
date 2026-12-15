@@ -140,7 +140,9 @@ export default function Header() {
                         event.preventDefault();
                         setMegaOpen(true);
                         requestAnimationFrame(() =>
-                          document.querySelector('#shop-mega-menu a')?.focus(),
+                          /** @type {HTMLAnchorElement | null} */ (
+                            document.querySelector('#shop-mega-menu a')
+                          )?.focus(),
                         );
                       }
                     }}
@@ -263,7 +265,9 @@ export default function Header() {
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               setMegaOpen(false);
-              document.querySelector('.nav-mega-wrap .nav-link')?.focus();
+              /** @type {HTMLAnchorElement | null} */ (
+                document.querySelector('.nav-mega-wrap .nav-link')
+              )?.focus();
             }
           }}
         >

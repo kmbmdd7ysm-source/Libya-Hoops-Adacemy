@@ -7,6 +7,19 @@ import SmartImage from '../common/SmartImage';
 import { formatMoney } from '../../services/money';
 import CartVariant from './CartVariant';
 
+/**
+ * @typedef {{
+ *   key: string,
+ *   type: 'product' | 'training' | 'event',
+ *   name: string | {en: string, ar: string},
+ *   image: string | null,
+ *   price: number,
+ *   quantity: number,
+ *   maxStock?: number,
+ *   href?: string
+ * }} BagLine
+ * @param {{ item: BagLine, onNavigate?: () => void }} props
+ */
 export default function CartLine({ item, onNavigate }) {
   const { t, lang, pick } = useLanguage();
   const { convert, currency } = useCommerce();

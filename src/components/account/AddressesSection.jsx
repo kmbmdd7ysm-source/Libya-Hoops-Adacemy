@@ -417,6 +417,20 @@ export default function AddressesSection({ userId, pick, language }) {
     </section>
   );
 }
+
+/**
+ * @param {{
+ *   name: Exclude<keyof typeof EMPTY, 'country' | 'isDefault'>,
+ *   label: string,
+ *   value: string,
+ *   form: typeof EMPTY,
+ *   set: (next: typeof EMPTY) => void,
+ *   auto: string,
+ *   error?: 'required' | 'invalid',
+ *   inputMode?: 'text' | 'tel',
+ *   maxLength?: number
+ * }} props
+ */
 function Field({ name, label, value, set, form, error, auto, inputMode, maxLength }) {
   const { pick } = useLanguage();
   const id = `address-${name}`;

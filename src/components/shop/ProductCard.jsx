@@ -15,6 +15,37 @@ import Icon from '../icons/Icon';
 // A history entry keeps its swatch previews when the customer returns to that grid.
 const previews = new Map();
 
+/**
+ * @typedef {{en: string, ar: string}} LocalizedText
+ * @typedef {{key: string, name: LocalizedText, hex: string, image?: string}} Swatch
+ * @typedef {{
+ *   id: string,
+ *   slug: string,
+ *   name: LocalizedText,
+ *   alt: LocalizedText,
+ *   price: number,
+ *   compareAt?: number | null,
+ *   colors: Swatch[],
+ *   sizes: string[],
+ *   variants: {color: string, size: string, sku: string, stock: number}[],
+ *   lowStockThreshold?: number,
+ *   newArrival?: boolean,
+ *   bestSeller?: boolean,
+ *   available?: boolean,
+ *   comingSoon?: boolean,
+ *   image: string | null,
+ *   hoverImage?: string | null
+ * }} CardProduct
+ * @param {{
+ *   product: CardProduct,
+ *   eager?: boolean,
+ *   displayColor?: string | null,
+ *   editorial?: boolean,
+ *   choices?: Swatch[],
+ *   preferredSize?: string,
+ *   savedList?: 'favorites' | 'recent'
+ * }} props
+ */
 export default function ProductCard({
   product,
   eager = false,

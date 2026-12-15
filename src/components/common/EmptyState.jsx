@@ -2,6 +2,12 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
 
+/**
+ * @typedef {{label: string} & (
+ *   {to: string, onClick?: never} | {onClick: () => void, to?: never}
+ * )} EmptyAction
+ * @param {{ message: string, hint?: string, action?: EmptyAction, icon?: string }} props
+ */
 export default function EmptyState({ message, hint, action, icon = 'basketball' }) {
   const { t } = useLanguage();
   return (

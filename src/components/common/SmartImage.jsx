@@ -18,6 +18,18 @@ const optimizedPath = (src) => {
   return query ? `${optimized}?${query}` : optimized;
 };
 
+/**
+ * @typedef {number | `${number}`} ImageDimension
+ * @param {{
+ *   src: string | null,
+ *   alt: string,
+ *   width?: ImageDimension,
+ *   height?: ImageDimension,
+ *   eager?: boolean,
+ *   className?: string,
+ *   sizes?: string
+ * }} props
+ */
 export default function SmartImage({
   src,
   alt,

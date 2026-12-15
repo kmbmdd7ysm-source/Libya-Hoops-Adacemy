@@ -3,6 +3,18 @@ import { SITE } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
 
 // Route-level SEO: title, description, canonical, Open Graph, Twitter, JSON-LD.
+/**
+ * @typedef {Record<string, unknown>} StructuredData
+ * @param {{
+ *   title: string,
+ *   description?: string,
+ *   path?: string,
+ *   image?: string | null,
+ *   type?: string,
+ *   noindex?: boolean,
+ *   jsonLd?: StructuredData | StructuredData[]
+ * }} props
+ */
 export default function Seo({
   title,
   description,

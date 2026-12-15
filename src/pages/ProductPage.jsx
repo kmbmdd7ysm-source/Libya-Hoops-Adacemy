@@ -1,6 +1,7 @@
 import { useAuth } from '../context/AuthContext';
 import { useCatalogInventory, stockOf } from '../hooks/useCatalogInventory';
 import { rememberChoice, isUpcoming } from '../utils/catalog';
+import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -244,16 +245,7 @@ export default function ProductPage() {
         },
       }),
     },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [{ name: t.nav.home, url: SITE.domain }, ...crumbs].map((c, i) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        name: c.label,
-        ...(c.to ? { item: `${SITE.domain}${c.to}` } : {}),
-      })),
-    },
+    breadcrumbSchema(t.nav.home, crumbs),
   ];
 
   return (
