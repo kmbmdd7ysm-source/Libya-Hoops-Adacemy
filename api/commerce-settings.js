@@ -1,4 +1,5 @@
 import { sharePublicRead, indicateBusy } from '../server/public-read.js';
+import { validTrainingPeriods } from '../src/utils/trainingLine.js';
 const CENTER_VISION_API = (
   process.env.CENTER_VISION_API_BASE_URL ||
   'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
@@ -35,11 +36,15 @@ function publicTrainingOffers(data) {
     if (!periods.length || periods.some(([, price]) => !validPrice(price))) {
       throw new Error('invalid_training_periods');
     }
+    const tiers = Object.fromEntries(periods);
+    const { availablePeriods } = offer;
+    if (!validTrainingPeriods(availablePeriods, tiers)) throw new Error('invalid_training_window');
     return {
       publicId: offer.publicId,
       currency: offer.currency,
       price: offer.price,
-      tiers: Object.fromEntries(periods),
+      tiers,
+      ...(availablePeriods ? { availablePeriods } : {}),
     };
   });
 }

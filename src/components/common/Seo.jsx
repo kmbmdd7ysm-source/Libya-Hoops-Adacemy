@@ -1,8 +1,21 @@
+import { useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { SITE } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
 
 // Route-level SEO: title, description, canonical, Open Graph, Twitter, JSON-LD.
+/**
+ * @typedef {Record<string, unknown>} StructuredData
+ * @param {{
+ *   title: string,
+ *   description?: string,
+ *   path?: string,
+ *   image?: string | null,
+ *   type?: string,
+ *   noindex?: boolean,
+ *   jsonLd?: StructuredData | StructuredData[]
+ * }} props
+ */
 export default function Seo({
   title,
   description,
@@ -18,7 +31,18 @@ export default function Seo({
   const absoluteImage = artwork.startsWith('http') ? artwork : `${SITE.domain}${artwork}`;
   const fullTitle =
     title?.includes(SITE.name) || title?.includes('ليبيا هوبس') ? title : `${title} | ${SITE.name}`;
-  const schemas = (Array.isArray(jsonLd) ? jsonLd : [jsonLd]).filter(Boolean);
+  // Publish only committed metadata. Interrupted renders must not leave a stale
+  // quote, and hydration must see the same page tree that was prerendered.
+  useEffect(() => {
+    const tags = (Array.isArray(jsonLd) ? jsonLd : [jsonLd]).filter(Boolean).map((schema) => {
+      const tag = document.createElement('script');
+      tag.type = 'application/ld+json';
+      tag.textContent = JSON.stringify(schema);
+      return tag;
+    });
+    if (tags.length) document.head.append(...tags);
+    return () => tags.forEach((tag) => tag.remove());
+  }, [jsonLd]);
   return (
     <Helmet htmlAttributes={{ lang, dir: lang === 'ar' ? 'rtl' : 'ltr' }}>
       <title>{fullTitle}</title>
@@ -43,11 +67,6 @@ export default function Seo({
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={absoluteImage} />
-      {schemas.map((schema, i) => (
-        <script key={i} type="application/ld+json">
-          {JSON.stringify(schema)}
-        </script>
-      ))}
     </Helmet>
   );
 }

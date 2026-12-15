@@ -2,6 +2,23 @@ import Icon from '../icons/Icon';
 import QuantitySelector from '../common/QuantitySelector';
 import { useLanguage } from '../../context/LanguageContext';
 
+/**
+ * @typedef {(
+ *   {showQuantity?: true, onQuantityChange: (next: number) => void} |
+ *   {showQuantity: false, onQuantityChange?: never}
+ * )} QuantityControls
+ * @param {QuantityControls & {
+ *   quantity: number,
+ *   min?: number,
+ *   max?: number,
+ *   onAdd: () => void,
+ *   actionLabel?: string,
+ *   addDisabled?: boolean,
+ *   adding?: boolean,
+ *   favorite: boolean,
+ *   onFavorite: () => void
+ * }} props
+ */
 export default function PurchaseActions({
   quantity,
   onQuantityChange,

@@ -210,6 +210,52 @@ it('permits actual central durations only, with all catalog tiers quoted in USD'
   expect(isCashTrainingPlan('ot10', 'annual', 280, catalog)).toBe(false);
 });
 
+it('preserves all central prices but never authorizes a duration outside the program window', async () => {
+  const short = { ...tiered, availablePeriods: ['one-month'] };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ offers: [{ ...short, capacity: 5 }] })),
+  );
+  const published = await settings('training-offers');
+  expect(published).toEqual({ offers: [short] });
+  const catalog = new Map([[short.publicId, published.offers[0]]]);
+  expect(isCashTrainingPlan('ot12', 'one-month', 15, catalog)).toBe(true);
+  expect(isCashTrainingPlan('ot12', 'six-months', 65, catalog)).toBe(false);
+  expect(canSubmitCodCart([plan], 'LY', catalog)).toBe(false);
+  expect(canSubmitCodCart([product, plan], 'LY', catalog)).toBe(false);
+  const standardOnly = { ...standard, availablePeriods: ['standard'] };
+  expect(canSubmitCodCart([plain], 'LY', new Map([[standard.publicId, standardOnly]]))).toBe(true);
+  expect(
+    canSubmitCodCart(
+      [plain],
+      'LY',
+      new Map([[standard.publicId, { ...standardOnly, tiers: undefined }]]),
+    ),
+  ).toBe(false);
+});
+
+it.each(
+  [null, 'three-months', [], ['annual'], ['three-months', 'three-months'], [{}]].map(
+    (availablePeriods) => ({ availablePeriods }),
+  ),
+)(
+  'rejects an invalid central duration restriction $availablePeriods',
+  async ({ availablePeriods }) => {
+    const offer = { ...tiered, availablePeriods };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ offers: [offer] })),
+    );
+    const res = { setHeader: vi.fn(), status: vi.fn().mockReturnThis(), json: (data) => data };
+    const response = await commerce({ method: 'GET', query: { view: 'training-offers' } }, res);
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(response).toEqual({ ok: false, error: 'commerce_settings_unavailable' });
+    expect(
+      isCashTrainingPlan('ot12', 'three-months', 40, new Map([[tiered.publicId, offer]])),
+    ).toBe(false);
+  },
+);
+
 it('selects a supported USD hosted method independently from cash and retains its reference', async () => {
   const domestic = ['cash_on_delivery', 'libyan_card'];
   const both = [...domestic, 'international_card'];

@@ -218,7 +218,13 @@ function AccountView() {
     setMsg('');
     try {
       const normalizedEmail = email.trim().toLowerCase();
+      /**
+       * @param {string} message
+       * @param {{ current: HTMLInputElement | null }} ref
+       * @returns {never}
+       */
       const fail = (message, ref) => {
+        /** @type {Error & { fieldRef?: typeof ref }} */
         const error = new Error(message);
         error.fieldRef = ref;
         throw error;

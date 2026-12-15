@@ -1,7 +1,7 @@
 import { onlineTraining } from '../data/onlineTraining';
 import { withTrainingOffer } from '../services/trainingOffers';
 import { FULFILLMENT_TYPES } from './fulfillment';
-import { trainingOrderLine } from './trainingLine.js';
+import { trainingOrderLine, validTrainingPeriods } from './trainingLine.js';
 import { canonicalVariantSku } from './variantSku.js';
 
 // Match the gateway's integer format, including historical quantities stored as digits.
@@ -33,7 +33,7 @@ export const isPhysicalCodLine = (item) => physicalSku(item) !== null;
 
 // Resolve against the current catalog, never the default/first option for a
 // restored line. A missing or unknown tier must not buy a different duration.
-export function isCashTrainingPlan(id, option, price, offers) {
+export function isQuotedTrainingPlan(id, option, price, offers) {
   const program = onlineTraining.find((entry) => entry.id === id && entry.available === true);
   if (
     !program ||
@@ -45,16 +45,20 @@ export function isCashTrainingPlan(id, option, price, offers) {
     return false;
   const current = withTrainingOffer(program, offers);
   if (!current.centralOffer) return false;
+  const offer = offers.get('LHA-ONLINE-' + id.toUpperCase());
+  if (
+    !validTrainingPeriods(offer.availablePeriods, offer.tiers ?? {}) ||
+    (offer.availablePeriods && !offer.availablePeriods.includes(option ?? 'standard'))
+  )
+    return false;
   if (current.purchaseOptions?.length)
     return current.purchaseOptions.some((tier) => tier.id === option && tier.price === price);
-  return (
-    option == null &&
-    current.price === price &&
-    offers.get('LHA-ONLINE-' + id.toUpperCase()).tiers?.standard === price
-  );
+  return option == null && current.price === price && offer.tiers?.standard === price;
 }
 
-function isCashTrainingLine(item, offers) {
+export { isQuotedTrainingPlan as isCashTrainingPlan };
+
+function isQuotedTrainingLine(item, offers) {
   const line = trainingOrderLine({
     ...item,
     productId: item.id,
@@ -62,7 +66,17 @@ function isCashTrainingLine(item, offers) {
     // Restored lines may predate the explicit fulfillment field.
     fulfillmentType: item.fulfillmentType ?? FULFILLMENT_TYPES.DIGITAL_TRAINING,
   });
-  return Boolean(line) && isCashTrainingPlan(item.id, item.purchaseOption, item.price, offers);
+  return Boolean(line) && isQuotedTrainingPlan(item.id, item.purchaseOption, item.price, offers);
+}
+
+export function validTrainingSelection(items, offers) {
+  const programs = new Set();
+  for (const item of items) {
+    if (item?.type !== 'training') continue;
+    if (programs.has(item.id) || !isQuotedTrainingLine(item, offers)) return false;
+    programs.add(item.id);
+  }
+  return true;
 }
 
 // Pass offers only after an explicit cash grant for training from Center Vision.
@@ -77,13 +91,9 @@ export function canSubmitCodCart(items, countryCode, trainingOffers) {
     return false;
   // Restored and merged bags may hold two keys for a single physical variant.
   const quantities = new Map();
-  const programs = new Set();
+  if (!validTrainingSelection(items, trainingOffers)) return false;
   for (const item of items) {
-    if (item?.type === 'training') {
-      if (programs.has(item.id) || !isCashTrainingLine(item, trainingOffers)) return false;
-      programs.add(item.id);
-      continue;
-    }
+    if (item?.type === 'training') continue;
     const sku = physicalSku(item);
     if (!sku) return false;
     const total = (quantities.get(sku) || 0) + Number(item.quantity);

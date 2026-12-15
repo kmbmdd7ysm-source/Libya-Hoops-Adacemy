@@ -1,3 +1,15 @@
+// Older catalogs carry complete, unrestricted price tables. A restricted
+// catalog must name a nonempty, unambiguous subset of those same periods.
+export function validTrainingPeriods(periods, tiers) {
+  return (
+    periods === undefined ||
+    (Array.isArray(periods) &&
+      periods.length > 0 &&
+      new Set(periods).size === periods.length &&
+      periods.every((period) => typeof period === 'string' && Object.hasOwn(tiers, period)))
+  );
+}
+
 // The program + period form an immutable order identity. Price is a quote to
 // verify centrally, never part of the key used to recover a persisted order.
 export function trainingOrderLine(item) {

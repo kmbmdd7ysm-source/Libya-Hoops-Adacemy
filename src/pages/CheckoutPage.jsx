@@ -40,7 +40,11 @@ import EmptyState from '../components/common/EmptyState';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { sendFormspree } from '../services/formspree';
 import { listAddresses } from '../services/account/addressService';
-import { canSubmitCodCart, requiresNonCodCheckout } from '../utils/commerceGuard';
+import {
+  canSubmitCodCart,
+  requiresNonCodCheckout,
+  validTrainingSelection,
+} from '../utils/commerceGuard';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -136,16 +140,18 @@ function CheckoutFlow() {
   const addressRequirements = getAddressRequirements(shippingCountryCode);
   const isLibyaAddress = shippingCountryCode === 'LY';
   const hasTrainingItems = items.some((item) => item.type === 'training');
+  const hostedCountry = digitalOnly ? countryCode : shippingCountryCode;
+  const hostedMethod = hostedPaymentMethod(payment.methods, hostedCountry, currency);
+  const trainingCash = isTrainingCashConfigured(payment, 'LY');
   const trainingOffers = useTrainingOffers(
-    hasTrainingItems && isTrainingCashConfigured(payment, 'LY'),
+    hasTrainingItems && (trainingCash || Boolean(hostedMethod)),
   );
   // A restored foreign address must not hide the selector needed to change it.
   // Validate the bag independently, then enforce LY on the actual cash address.
-  const cashBag = canSubmitCodCart(items, 'LY', trainingOffers);
+  const cashBag =
+    (!hasTrainingItems || trainingCash) && canSubmitCodCart(items, 'LY', trainingOffers);
   const codEligible = cashBag && isLibyaAddress;
-  const hostedCountry = digitalOnly ? countryCode : shippingCountryCode;
-  const hostedMethod = hostedPaymentMethod(payment.methods, hostedCountry, currency);
-  const configured = Boolean(hostedMethod);
+  const configured = Boolean(hostedMethod) && validTrainingSelection(items, trainingOffers);
   const paymentMethod =
     codEligible && !(configured && preferredMethod === 'online') ? 'cash' : 'online';
   const needsAddress = !digitalOnly || paymentMethod === 'cash';

@@ -26,6 +26,7 @@ import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useCatalogInventory } from '../hooks/useCatalogInventory';
 import { convertPrice, formatMoney } from '../services/money';
 import { catalogCards } from '../utils/catalog';
+import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 
 const validBound = (raw) => (raw && Number.isFinite(Number(raw)) && Number(raw) >= 0 ? raw : '');
 
@@ -198,6 +199,7 @@ export default function ShopPage() {
   const heading = sub ? pick(sub.name) : cat ? pick(cat.name) : t.shop.allTitle;
   const path = sub ? `/shop/${category}/${subcategory}` : cat ? `/shop/${category}` : '/shop';
 
+  /** @type {{ label: string, to?: string }[]} */
   const crumbs = [{ label: t.nav.shop, to: '/shop' }];
   if (cat)
     crumbs.push(
@@ -212,19 +214,7 @@ export default function ShopPage() {
       name: heading,
       url: `${SITE.domain}${path}`,
     },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { name: t.nav.home, url: SITE.domain },
-        ...crumbs.map((c) => ({ name: c.label })),
-      ].map((c, i) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        name: c.name,
-        ...(c.url ? { item: c.url } : {}),
-      })),
-    },
+    breadcrumbSchema(t.nav.home, crumbs),
   ];
 
   if ((category && !cat) || (subcategory && !sub)) return <NotFoundPage />;

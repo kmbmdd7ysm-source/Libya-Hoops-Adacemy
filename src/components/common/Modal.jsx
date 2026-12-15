@@ -5,6 +5,17 @@ import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
 
 // Accessible modal with focus handling + Escape to close + backdrop click.
+/**
+ * @param {{
+ *   open: boolean,
+ *   onClose: () => void,
+ *   title: string,
+ *   children: import('react').ReactNode,
+ *   labelledBy?: string,
+ *   describedBy?: string,
+ *   triggerRef: {current: HTMLElement | null}
+ * }} props
+ */
 export default function Modal({
   open,
   onClose,

@@ -1,5 +1,13 @@
 import { useLanguage } from '../../context/LanguageContext';
 
+/**
+ * @param {{
+ *   guide: typeof import('../../data/sizeGuide').sizeGuides[number],
+ *   size?: string,
+ *   sizes?: string[],
+ *   unit: 'cm' | 'in'
+ * }} props
+ */
 export default function SizeGuideTable({ guide, size, sizes, unit }) {
   const { pick, lang } = useLanguage();
   const label = pick(guide.title);

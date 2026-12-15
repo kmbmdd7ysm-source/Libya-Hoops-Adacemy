@@ -5,6 +5,9 @@ import { publicShareUrl, share } from '../../utils/sharing';
 import Icon from '../icons/Icon';
 import Modal from './Modal';
 
+/**
+ * @param {{ title: string, text: string, label?: string, color?: string, size?: string }} props
+ */
 export default function ShareButtons({ title, text, label, color, size }) {
   const { t, pick } = useLanguage();
   const [open, setOpen] = useState(false);

@@ -103,6 +103,19 @@ const test = base.extend({
         if (url.pathname === '/api/commerce-settings') {
           if (url.searchParams.get('view') === 'payment-methods')
             return route.fulfill({ json: { methods: ['libyan_card', 'international_card'] } });
+          if (url.searchParams.get('view') === 'training-offers')
+            return route.fulfill({
+              json: {
+                offers: [
+                  {
+                    publicId: 'LHA-ONLINE-OT12',
+                    currency: 'USD',
+                    price: 18,
+                    tiers: { 'one-month': 18, 'three-months': 42, 'six-months': 67 },
+                  },
+                ],
+              },
+            });
           return route.fulfill({ json: { ok: true, usdToLydRate: 9 } });
         }
         if (url.pathname === '/api/storefront') return route.continue();

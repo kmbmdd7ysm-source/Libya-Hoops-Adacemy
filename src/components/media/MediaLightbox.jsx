@@ -4,10 +4,22 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import Icon from '../icons/Icon';
 
+/**
+ * @typedef {{
+ *   items: string[],
+ *   index?: number,
+ *   onClose: () => void,
+ *   onIndexChange?: (next: number) => void,
+ *   label?: string,
+ *   triggerRef: {current: HTMLElement | null}
+ * }} ViewerProps
+ * @param {ViewerProps & {open: boolean}} props
+ */
 export default function MediaLightbox({ open, ...props }) {
   return open && props.items?.length ? createPortal(<Viewer {...props} />, document.body) : null;
 }
 
+/** @param {ViewerProps} props */
 function Viewer({ onClose, items, index = 0, onIndexChange, label, triggerRef }) {
   const { t, pick, dir } = useLanguage();
   const panel = useRef(null);

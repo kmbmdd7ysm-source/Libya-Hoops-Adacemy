@@ -23,7 +23,7 @@ import './styles/academy-training.css';
 const application = (
   <StrictMode>
     <HelmetProvider>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <BrowserRouter>
         <Academy />
       </BrowserRouter>
     </HelmetProvider>
@@ -31,7 +31,7 @@ const application = (
 );
 
 const root = document.getElementById('root');
-const sheet = document.getElementById('home-sheet');
+const sheet = /** @type {HTMLLinkElement | null} */ (document.getElementById('home-sheet'));
 // Ordinary navigation, saved state and a missing home initializer all use
 // the regular client render. Never hydrate leftover or unrelated markup.
 if (root.hasAttribute('data-home-start')) {

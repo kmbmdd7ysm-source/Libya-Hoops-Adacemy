@@ -20,7 +20,7 @@ import { trainingDetailPath, trainingOption, trainingSelection } from '../data/t
 import NotFoundPage from './NotFoundPage';
 import PurchaseActions from '../components/shop/PurchaseActions';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
-import { isCashTrainingPlan } from '../utils/commerceGuard';
+import { isQuotedTrainingPlan } from '../utils/commerceGuard';
 import {
   hostedPaymentMethod,
   isTrainingCashConfigured,
@@ -58,10 +58,9 @@ export default function TrainingDetailPage() {
     resources,
   } = trainingSelection(program, selectedOption);
   const paymentsConfigured =
-    program.centralOffer === true &&
+    isQuotedTrainingPlan(program.id, selectedOption?.id, activePrice, offers) &&
     (Boolean(hostedPaymentMethod(payment.methods, countryCode, currency)) ||
-      (isTrainingCashConfigured(payment, countryCode) &&
-        isCashTrainingPlan(program.id, selectedOption?.id, activePrice, offers)));
+      isTrainingCashConfigured(payment, countryCode));
   const toggleFavorite = () => {
     if (!wishlist.has(program.id))
       writeScoped(`lha.training-plan.${program.id}`, userId, selectedOption?.id || null);

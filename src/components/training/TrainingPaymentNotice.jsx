@@ -1,5 +1,6 @@
 import { useLanguage } from '../../context/LanguageContext';
 
+/** @param {{ children?: import('react').ReactNode }} props */
 export default function TrainingPaymentNotice({ children }) {
   const { pick } = useLanguage();
 

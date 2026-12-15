@@ -2,6 +2,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useCommerce } from '../../context/CommerceContext';
 
 // Consistent price display with optional compare-at (strikethrough).
+/** @param {{ amount: number, compareAt?: number | null, size?: 'sm' | 'md' | 'lg' }} props */
 export default function Price({ amount, compareAt, size = 'md' }) {
   const { lang } = useLanguage();
   const { format } = useCommerce();
