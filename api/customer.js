@@ -214,6 +214,12 @@ export default async function handler(req, res) {
     };
   }
   const headers = { accept: 'application/json' };
+  if (action === 'training') {
+    const page = req.headers['x-lha-training-page'] ?? 'first';
+    if (typeof page !== 'string' || (page !== 'first' && !/^LHA-E-\d{1,20}$/.test(page)))
+      return res.status(400).json({ error: 'Invalid training page' });
+    headers['x-lha-training-page'] = page;
+  }
   if (action === 'orders') {
     const after = req.headers['x-lha-orders-page'] ?? 'first';
     if (typeof after !== 'string' || (after !== 'first' && !/^LH-ORD-\d{7,20}$/.test(after)))
@@ -277,7 +283,19 @@ export default async function handler(req, res) {
       return receipt ? res.status(200).json(receipt) : invalidResponse(res);
     }
     if (action === 'training') {
-      if (!Array.isArray(result) || result.length > 50) return invalidResponse(res);
+      const legacy = Array.isArray(result);
+      const batch = legacy ? result : result?.plans;
+      const next = legacy ? null : result?.next;
+      if (
+        !Array.isArray(batch) ||
+        batch.length > 50 ||
+        (legacy && headers['x-lha-training-page'] !== 'first') ||
+        (next !== null &&
+          (typeof next !== 'string' ||
+            !/^LHA-E-\d{1,20}$/.test(next) ||
+            next === headers['x-lha-training-page']))
+      )
+        return invalidResponse(res);
       const fields = [
         'enrollmentPublicId',
         'programPublicId',
@@ -288,7 +306,7 @@ export default async function handler(req, res) {
         'materialAr',
         'materialEn',
       ];
-      const plans = result.map((item) => pickFields(item, fields));
+      const plans = batch.map((item) => pickFields(item, fields));
       if (
         plans.some(
           (item) =>
@@ -304,6 +322,7 @@ export default async function handler(req, res) {
         new Set(plans.map((item) => item.programPublicId)).size !== plans.length
       )
         return invalidResponse(res);
+      if (next) res.setHeader('X-LHA-Training-Next', next);
       return res.status(200).json(plans);
     }
     if (action === 'orders') {

@@ -456,3 +456,49 @@ it('returns only current private training material and binds the request to the 
   transport.mockResolvedValueOnce(Response.json([]));
   expect((await send('training')).data).toEqual([]);
 });
+
+it('follows a private training cursor even when a scanned page has no usable material', async () => {
+  const next = 'LHA-E-000500';
+  const read = (page) =>
+    send('training', undefined, active, {
+      'x-lha-customer-id': user.id,
+      'x-lha-training-page': page,
+    });
+  for (const page of ['LH-ORD-0012345', ['first'], '']) expect((await read(page)).code).toBe(400);
+  transport.mockResolvedValueOnce(Response.json({ plans: [], next }));
+  const first = await read('first');
+  expect(first.data).toEqual([]);
+  expect(first.headers['X-LHA-Training-Next']).toBe(next);
+  transport.mockResolvedValueOnce(Response.json({ plans: [], next: null }));
+  expect((await read(next)).headers['X-LHA-Training-Next']).toBeUndefined();
+  expect(transport.mock.calls.at(-1)[1].headers['x-lha-training-page']).toBe(next);
+  for (const reply of [
+    [],
+    { plans: [], next },
+    { plans: [], next: 1 },
+    { plans: [], next: 'unknown' },
+    null,
+  ]) {
+    transport.mockResolvedValueOnce(Response.json(reply));
+    expect((await read(next)).code).toBe(502);
+  }
+});
+
+it('accepts only exact replay evidence for previously submitted state receipts', async () => {
+  const body={version:4,cartEditReceipts:['old','new'],purchaseReceipts:['LH-ORD-1200000']};
+  const replayed={cartEditReceipts:['old'],purchaseReceipts:[]};
+  transport.mockResolvedValueOnce(Response.json({version:3,replayed,privateField:'denied'}));
+  expect((await send('state',body,active)).data).toEqual({version:3,replayed});
+  for(const result of [
+    {version:4,replayed}, {version:2,replayed},
+    {version:3,replayed:null},{version:3,replayed:{cartEditReceipts:[],purchaseReceipts:[]}},
+    {version:3,replayed:{cartEditReceipts:['unknown'],purchaseReceipts:[]}},
+    {version:3,replayed:{cartEditReceipts:['old','old'],purchaseReceipts:[]}},
+    {version:3,replayed:{cartEditReceipts:['old'],purchaseReceipts:['bad']}},
+    {version:3,replayed:{cartEditReceipts:['bad entry'],purchaseReceipts:[]}},
+    {version:3,replayed:{cartEditReceipts:['old']}},
+  ]) {
+    transport.mockResolvedValueOnce(Response.json(result));
+    expect((await send('state',body,active)).code).toBe(502);
+  }
+});
