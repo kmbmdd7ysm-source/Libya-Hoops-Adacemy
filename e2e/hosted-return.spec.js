@@ -180,7 +180,8 @@ test('pending and mismatched returns preserve the bag, then a paid retry settles
   const fixture = await checkout({ page, store }, 'LY');
   // The customer continues shopping in another tab during the hosted payment.
   const other = await context.newPage();
-  await other.goto(store.origin + '/cart');
+  await other.goto(store.origin + '/cart', { waitUntil: 'domcontentloaded' });
+  await expect(other.locator('.site-header[data-hydrated="true"]')).toBeVisible();
   await other.evaluate(
     (items) => localStorage.setItem('lha-cart:guest', JSON.stringify(items)),
     [training, gear],
@@ -247,7 +248,8 @@ test('international payment settles without analytics when consent is revoked in
 }) => {
   const fixture = await checkout({ page, store }, 'FR');
   const other = await context.newPage();
-  await other.goto(store.origin + '/cart');
+  await other.goto(store.origin + '/cart', { waitUntil: 'domcontentloaded' });
+  await expect(other.locator('.site-header[data-hydrated="true"]')).toBeVisible();
   await other.evaluate(() =>
     localStorage.setItem('lha-cookie-consent', JSON.stringify({ analytics: false })),
   );

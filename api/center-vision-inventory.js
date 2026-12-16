@@ -30,6 +30,11 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ ok: true, ...inventory });
   } catch (error) {
+    // A fixed inventory query has no caller-supplied parameters. Center
+    // rejects an inconsistent catalog with 400. Invalidate the snapshot,
+    // including on the first load, rather than treating it as a timeout.
+    if (error?.upstreamStatus === 400)
+      return res.status(502).json({ ok: false, error: 'invalid_inventory_response' });
     indicateBusy(res, error);
     return res.status(503).json({ ok: false, error: 'inventory_unavailable' });
   }

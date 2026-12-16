@@ -328,6 +328,50 @@ it.each(['return', 'resubmit', 'rolled-over claim'])(
   },
 );
 
+it('leaves the bag untouched on a cloned merchant return after a successful debit', async () => {
+  const attempt = await checkoutAttempt(request(product, 'online'), scope);
+  expect(rememberHostedCheckout(merchant, attempt, [product])).toBe(true);
+  const snapshot = { ...sessionStorage };
+  transport.mockResolvedValueOnce(payment('paid')).mockResolvedValueOnce(payment('paid'));
+  expect(await resume(attempt)).toEqual({ order, status: 'paid' });
+  expect(localStorage.getItem('lha-hosted-retry:guest')).toBeNull();
+
+  vi.resetModules();
+  sessionStorage.clear();
+  for (const [key, value] of Object.entries(snapshot)) sessionStorage.setItem(key, value);
+  const hosted = await import('../src/services/hostedCheckout.js');
+  const done = Promise.withResolvers();
+  const stop = hosted.watchHostedCheckout({ order, removePurchased, onResult: done.resolve });
+  expect(await done.promise).toBe('paid');
+  stop();
+  expect(transport).toHaveBeenCalledTimes(2);
+  expect(removePurchased).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem('lha-hosted-retry:guest')).toBeNull();
+});
+
+it('keeps both journals when a cloned tab cannot reconfirm a paid order', async () => {
+  const attempt = await checkoutAttempt(request(product, 'online'), scope);
+  expect(rememberHostedCheckout(merchant, attempt, [product])).toBe(true);
+  const snapshot = { ...sessionStorage };
+  transport.mockResolvedValueOnce(payment('paid')).mockResolvedValueOnce(payment('pending'));
+  removePurchased.mockResolvedValueOnce(false);
+  await expect(resume(attempt)).rejects.toThrow('payment_status_unknown');
+  const backup = localStorage.getItem('lha-hosted-retry:guest');
+  expect(JSON.parse(backup)[0].cleanupPending).toBe(true);
+
+  vi.resetModules();
+  sessionStorage.clear();
+  for (const [key, value] of Object.entries(snapshot)) sessionStorage.setItem(key, value);
+  const hosted = await import('../src/services/hostedCheckout.js');
+  await expect(
+    hosted.resumeHostedCheckout({ attempt, items: [product], active: () => true, removePurchased }),
+  ).rejects.toThrow('payment_status_unknown');
+  expect(transport).toHaveBeenCalledTimes(2);
+  expect(removePurchased).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem('lha-hosted-retry:guest')).toBe(backup);
+  expect(sessionStorage.getItem('lha-hosted-checkout:guest:' + order)).toBeTruthy();
+});
+
 it('refuses a conflicting receipt between the two journals before consulting the payment service', async () => {
   const attempt = await checkoutAttempt(request(product, 'online'), scope);
   expect(rememberHostedCheckout(merchant, attempt, [product])).toBe(true);
@@ -340,4 +384,21 @@ it('refuses a conflicting receipt between the two journals before consulting the
   await expect(resume(attempt)).rejects.toThrow('payment_status_unknown');
   expect(transport).not.toHaveBeenCalled();
   expect(removePurchased).not.toHaveBeenCalled();
+});
+
+it('rejects a late merchant response that would overwrite a different receipt after tab loss', async () => {
+  const attempt = await checkoutAttempt(request(product, 'online'), scope);
+  expect(rememberHostedCheckout(merchant, attempt, [product])).toBe(true);
+  transport.mockResolvedValueOnce(payment('paid')).mockResolvedValueOnce(payment('paid'));
+  removePurchased.mockResolvedValueOnce(false);
+  await expect(resume(attempt)).rejects.toThrow('payment_status_unknown');
+  const backup = localStorage.getItem('lha-hosted-retry:guest');
+  sessionStorage.clear();
+  expect(rememberHostedCheckout({ ...merchant, amount: 12 }, attempt, [readded])).toBe(false);
+  expect(
+    rememberHostedCheckout({ ...merchant, sessionId: 'LH-ORD-0000243' }, attempt, [readded]),
+  ).toBe(false);
+  expect(localStorage.getItem('lha-hosted-retry:guest')).toBe(backup);
+  expect(await resume(attempt)).toEqual({ order, status: 'paid' });
+  expect(removePurchased.mock.calls[1]).toEqual(removePurchased.mock.calls[0]);
 });

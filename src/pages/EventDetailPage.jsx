@@ -15,6 +15,7 @@ import EventCard from '../components/events/EventCard';
 import { getEvent, canRegister, isEventEnded, relatedEvents } from '../data/events';
 import NotFoundPage from './NotFoundPage';
 import { createEventRegistration, validateRegistrationInput } from '../services/eventRegistrations';
+import { presentOrderStatus } from '../services/orderStatus';
 import { FULFILLMENT_TYPES } from '../utils/fulfillment';
 
 export default function EventDetailPage() {
@@ -44,6 +45,10 @@ function EventRegistrationView({ slug }) {
     participantName: '',
   });
   const [registrationState, setRegistrationState] = useState({ status: 'idle', message: '' });
+  const registrationMessage =
+    registrationState.status === 'pending_review'
+      ? presentOrderStatus('order', 'pending', lang).label
+      : registrationState.message;
   const [registrationErrors, setRegistrationErrors] = useState({});
   const registrationDetailsRef = useRef(null);
 
@@ -86,6 +91,10 @@ function EventRegistrationView({ slug }) {
         { accountScope: user?.id || 'guest', locale: lang },
       );
       if (!mounted.current) return;
+      if (result.reviewPending) {
+        setRegistrationState({ status: 'pending_review', message: '' });
+        return;
+      }
       if (result.status === 'WAITLISTED') {
         setRegistrationState({
           status: 'waitlisted',
@@ -353,12 +362,12 @@ function EventRegistrationView({ slug }) {
                         ? 'أضف التسجيل للسلة'
                         : 'Add registration to cart'}
                   </button>
-                  {registrationState.message && (
+                  {registrationMessage && (
                     <p
                       className={`notice ${registrationState.status === 'error' ? 'notice--error' : 'notice--muted'}`}
                       role="status"
                     >
-                      {registrationState.message}
+                      {registrationMessage}
                     </p>
                   )}
                 </form>

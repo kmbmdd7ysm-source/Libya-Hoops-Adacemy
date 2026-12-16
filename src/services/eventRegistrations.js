@@ -1,6 +1,7 @@
 import {
   eventPublicId,
   isEventRegistrationId,
+  isFreeEventReview,
   isOrderNumber,
   validEventPrice,
 } from '../utils/eventRegistration.js';
@@ -45,6 +46,7 @@ export async function createEventRegistration(eventId, input, options = {}) {
   if (
     result?.ok !== true ||
     !isEventRegistrationId(result.registrationPublicId) ||
+    (Object.hasOwn(result, 'reviewPending') && !isFreeEventReview(result)) ||
     !['CONFIRMED', 'PENDING', 'WAITLISTED'].includes(result.status) ||
     (result.orderPublicId != null && !isOrderNumber(result.orderPublicId)) ||
     (result.status === 'WAITLISTED' && result.orderPublicId != null) ||
@@ -52,6 +54,7 @@ export async function createEventRegistration(eventId, input, options = {}) {
     (result.currencyCode != null &&
       (typeof result.currencyCode !== 'string' || !/^[A-Z]{3}$/.test(result.currencyCode))) ||
     (result.status === 'PENDING' &&
+      !result.reviewPending &&
       (!isOrderNumber(result.orderPublicId) ||
         result.currencyCode !== 'USD' ||
         result.price == null ||
@@ -62,6 +65,7 @@ export async function createEventRegistration(eventId, input, options = {}) {
     registration_id: result.registrationPublicId,
     eventPublicId: id,
     status: result.status,
+    ...(result.reviewPending ? { reviewPending: true } : {}),
     trusted_price: result.price,
     currency: result.currencyCode,
   };

@@ -41,7 +41,9 @@ export function sharePublicRead(request, parse) {
         pausedUntil = performance.now() + delay;
         throw new Busy(delay);
       }
-      throw new Error('public_read_unavailable');
+      throw Object.assign(new Error('public_read_unavailable'), {
+        upstreamStatus: response.status,
+      });
     }
     return parse(response);
   }

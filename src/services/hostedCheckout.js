@@ -123,7 +123,9 @@ export function rememberHostedCheckout(session, attempt, items) {
       ),
     })),
   };
-  if (!validRecord(record, scope, order) || cleanupPending(record)) return false;
+  if (!validRecord(record, scope, order)) return false;
+  const shared = hostedBackup(scope, signature);
+  if (shared && (!sameReceipt(shared, record) || shared.cleanupPending)) return false;
   const previous = readRecord(scope, order);
   if (previous) {
     if (!sameReceipt(previous, record) || previous.cleanupPending) return false;
