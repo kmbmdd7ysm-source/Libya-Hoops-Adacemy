@@ -86,10 +86,45 @@ function pickFields(record, fields) {
   return result;
 }
 
-function stateReceipt(result, expected, write) {
+// An archived operation is a read-only conflict, never an acknowledgement
+// of the requested revision. Return only proof for ids this client submitted.
+function replayReceipt({ version, replayed }, body) {
+  if (version < 1 || version + 1 !== body.version || !replayed) return null;
+  const confirmed = {};
+  let count = 0;
+  for (const [key, pattern] of Object.entries({
+    cartEditReceipts: /^[a-zA-Z0-9_:-]{1,128}$/,
+    purchaseReceipts: /^LH-ORD-\d{7,}$/,
+  })) {
+    const list = replayed[key];
+    if (
+      !Array.isArray(list) ||
+      list.length > 128 ||
+      new Set(list).size !== list.length ||
+      list.some(
+        (id) =>
+          typeof id !== 'string' ||
+          !pattern.test(id) ||
+          !Array.isArray(body[key]) ||
+          !body[key].includes(id),
+      )
+    )
+      return null;
+    confirmed[key] = list;
+    count += list.length;
+  }
+  return count ? { version, replayed: confirmed } : null;
+}
+
+function stateReceipt(result, body, write) {
+  const expected = body.version;
   if (!Number.isSafeInteger(result?.version) || result.version < 0) return null;
   if (write)
-    return result.version === expected && result.version > 0 ? { version: result.version } : null;
+    return Object.hasOwn(result, 'replayed')
+      ? replayReceipt(result, body)
+      : result.version === expected && result.version > 0
+        ? { version: result.version }
+        : null;
   const state = { version: result.version };
   if (Object.hasOwn(result, 'cartEditReceipts')) {
     const edits = result.cartEditReceipts;
@@ -271,7 +306,7 @@ export default async function handler(req, res) {
         action === 'profile'
           ? pickFields(result, profileFields)
           : action === 'state'
-            ? stateReceipt(result, body.version, req.method === 'POST')
+            ? stateReceipt(result, body, req.method === 'POST')
             : addressReceipt(result, req.method === 'POST' && body.op === 'save');
       if (
         action === 'profile' &&

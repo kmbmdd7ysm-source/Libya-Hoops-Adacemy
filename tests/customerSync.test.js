@@ -669,3 +669,147 @@ it('preserves replacement insertions and conflicting legacy lines when mixed wit
     { ...line(3), key: 'legacy' },
   ]);
 });
+
+it('reconciles evicted product and purchase receipts without discarding a new intent after 128 commits', async () => {
+  const unit = (q) => ({ ...line(q), cartGeneration: 'generated', type: 'product' });
+  const before = snapshot({ cart: [unit(1)] });
+  central = { ...before, version: 1 };
+  const c = mount(before);
+  c.stage(snapshot({ cart: [unit(2)] }));
+  const original = pendingCustomerEdits('one').edits[0].id;
+  const purchase = 'LH-ORD-1234567';
+  expect(rememberPurchase('one', purchase, [unit(1)], [unit(2)])).toBe(true);
+  upsertCloudState.mockImplementationOnce(async (_id, state) => {
+    central = structuredClone(state);
+    throw Error('lost');
+  });
+  await expect(c.sync()).rejects.toThrow('lost');
+  expect(central.cart).toEqual([unit(1)]);
+  c.close();
+  const ids = Array.from({ length: 128 }, (_, i) => 'new-' + i);
+  central = snapshot({
+    version: 130,
+    cart: [unit(4)],
+    cartEditReceipts: ids,
+    purchaseReceipts: ids.map((_, i) => 'LH-ORD-' + (5000000 + i)),
+  });
+  const reopened = mount(snapshot({ cart: [unit(1)] }));
+  reopened.stage(snapshot({ cart: [unit(3)], wishlist: ['fresh'] }));
+  upsertCloudState.mockImplementationOnce(async (_uid, state) => {
+    expect(state.cartEditReceipts).toContain(original);
+    expect(state.purchaseReceipts).toContain(purchase);
+    return {
+      version: 130,
+      replayed: { cartEditReceipts: [original], purchaseReceipts: [purchase] },
+    };
+  });
+  await reopened.sync();
+  expect(central.version).toBe(131);
+  expect(central.cart).toEqual([unit(6)]);
+  expect(central.wishlist).toEqual(['fresh']);
+  expect(central.cartEditReceipts).not.toContain(original);
+  expect(central.purchaseReceipts).not.toContain(purchase);
+  expect(pendingCustomerEdits('one').edits).toEqual([]);
+});
+
+it('never repeats a marker displaced earlier in the same batch and preserves a mixed list edit', async () => {
+  const unit = (q) => ({ ...line(q), cartGeneration: 'g', type: 'product' });
+  central = snapshot({ version: 9, cart: [unit(5)] });
+  const c = mount(snapshot({ cart: [unit(1)] }));
+  c.stage(snapshot({ cart: [unit(2)] }));
+  c.stage(snapshot({ cart: [unit(3)], wishlist: ['new'] }));
+  const acknowledged = pendingCustomerEdits('one').edits[1].id;
+  central.cartEditReceipts = [acknowledged, ...Array.from({ length: 127 }, (_, i) => 'B' + i)];
+  await c.sync();
+  expect(central.cart).toEqual([unit(6)]);
+  expect(central.wishlist).toEqual(['new']);
+});
+
+it('keeps a fresh cart journal on archive failure but allows a separate wishlist write', async () => {
+  const product = { ...line(), type: 'product', cartGeneration: 'g' };
+  central = snapshot({ version: 3, cart: [product] });
+  const c = mount(central);
+  const cart = [{ ...product, quantity: 2 }];
+  c.stage(snapshot({ cart }));
+  c.stage(snapshot({ cart, wishlist: ['saved'] }));
+  upsertCloudState.mockRejectedValueOnce(Object.assign(Error('unavailable'), { status: 503 }));
+  await c.sync();
+  expect(c.status).toHaveBeenLastCalledWith('error');
+  expect(central.cart).toEqual([product]);
+  expect(central.wishlist).toEqual(['saved']);
+  expect(pendingCustomerEdits('one').edits).toHaveLength(1);
+  await c.sync();
+  expect(central.cart).toEqual(cart);
+  expect(central.wishlist).toEqual(['saved']);
+  expect(pendingCustomerEdits('one').edits).toHaveLength(0);
+});
+
+it('withholds all acknowledgements on a stale archive response, repeated conflicts or saturation', async () => {
+  const product = { ...line(), type: 'product', cartGeneration: 'one' };
+  const c = mount();
+  c.stage(snapshot({ cart: [product] }));
+  const stored = pendingCustomerEdits('one').edits;
+  upsertCloudState.mockRejectedValueOnce(Object.assign(Error('blocked'), { status: 503 }));
+  await expect(c.sync()).rejects.toThrow('blocked');
+  expect(pendingCustomerEdits('one').edits).toEqual(stored);
+  const replayed = { cartEditReceipts: ['irrelevant'], purchaseReceipts: [] };
+  upsertCloudState.mockResolvedValueOnce({ version: 9, replayed });
+  await expect(c.sync()).rejects.toThrow('Unconfirmed');
+  upsertCloudState.mockResolvedValue({ version: 1, replayed });
+  await expect(c.sync()).rejects.toThrow('Unconfirmed');
+  expect(upsertCloudState).toHaveBeenCalledTimes(6);
+  expect(pendingCustomerEdits('one').edits).toEqual(stored);
+});
+
+it.each(['add', 'subtract', 'transfer', 'purchase'])(
+  'restores only the authoritative quantity after an evicted %s acknowledgement',
+  async (kind) => {
+    const unit = (q) => ({ ...line(q), cartGeneration: 'g', type: 'product' });
+    const init = snapshot({ cart: [unit(3)] });
+    central = { ...init, version: 2 };
+    const c = mount(init);
+    if (kind === 'transfer') {
+      writeScoped('lha-cart', null, [unit(8)]);
+      prepareCheckoutSignIn();
+      readCheckoutCart('one');
+    } else if (kind === 'purchase') {
+      rememberPurchase('one', 'LH-ORD-1200000', [unit(1)], init.cart);
+    } else c.stage(snapshot({ cart: [unit(kind === 'add' ? 4 : 2)] }));
+    const first = pendingCustomerEdits('one').edits[0];
+    upsertCloudState.mockImplementationOnce(async (_id, state) => {
+      central = structuredClone(state);
+      throw Error('lost');
+    });
+    await expect(c.sync()).rejects.toThrow('lost');
+    c.close();
+    central = snapshot({
+      cart: [unit(6)],
+      version: 131,
+      cartEditReceipts: Array.from({ length: 128 }, (_, i) => 'r' + i),
+      purchaseReceipts: Array.from({ length: 128 }, (_, i) => 'LH-ORD-' + (5000000 + i)),
+    });
+    const stored = structuredClone(central);
+    upsertCloudState.mockResolvedValueOnce({
+      version: 131,
+      replayed: {
+        cartEditReceipts: first.purchase ? [] : [first.id],
+        purchaseReceipts: first.purchase ? [first.purchase.number] : [],
+      },
+    });
+    const back = mount(init);
+    await back.sync();
+    expect(central).toEqual(stored);
+    expect(upsertCloudState).toHaveBeenCalledTimes(2);
+    expect(back.apply.mock.lastCall[0].cart).toEqual([unit(6)]);
+    expect(pendingCustomerEdits('one').edits).toHaveLength(0);
+  },
+);
+
+it('does not resubmit an unrelated preferences outage as a cart fallback', async () => {
+  const c = mount();
+  c.stage(snapshot({ wishlist: ['new'] }));
+  upsertCloudState.mockRejectedValueOnce(Object.assign(Error('blocked'), { status: 503 }));
+  await expect(c.sync()).rejects.toThrow('blocked');
+  expect(upsertCloudState).toHaveBeenCalledTimes(1);
+  expect(pendingCustomerEdits('one').edits).toHaveLength(1);
+});

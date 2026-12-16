@@ -485,20 +485,26 @@ it('follows a private training cursor even when a scanned page has no usable mat
 });
 
 it('accepts only exact replay evidence for previously submitted state receipts', async () => {
-  const body={version:4,cartEditReceipts:['old','new'],purchaseReceipts:['LH-ORD-1200000']};
-  const replayed={cartEditReceipts:['old'],purchaseReceipts:[]};
-  transport.mockResolvedValueOnce(Response.json({version:3,replayed,privateField:'denied'}));
-  expect((await send('state',body,active)).data).toEqual({version:3,replayed});
-  for(const result of [
-    {version:4,replayed}, {version:2,replayed},
-    {version:3,replayed:null},{version:3,replayed:{cartEditReceipts:[],purchaseReceipts:[]}},
-    {version:3,replayed:{cartEditReceipts:['unknown'],purchaseReceipts:[]}},
-    {version:3,replayed:{cartEditReceipts:['old','old'],purchaseReceipts:[]}},
-    {version:3,replayed:{cartEditReceipts:['old'],purchaseReceipts:['bad']}},
-    {version:3,replayed:{cartEditReceipts:['bad entry'],purchaseReceipts:[]}},
-    {version:3,replayed:{cartEditReceipts:['old']}},
+  const body = {
+    version: 4,
+    cartEditReceipts: ['old', 'new'],
+    purchaseReceipts: ['LH-ORD-1200000'],
+  };
+  const replayed = { cartEditReceipts: ['old'], purchaseReceipts: [] };
+  transport.mockResolvedValueOnce(Response.json({ version: 3, replayed, privateField: 'denied' }));
+  expect((await send('state', body, active)).data).toEqual({ version: 3, replayed });
+  for (const result of [
+    { version: 4, replayed },
+    { version: 2, replayed },
+    { version: 3, replayed: null },
+    { version: 3, replayed: { cartEditReceipts: [], purchaseReceipts: [] } },
+    { version: 3, replayed: { cartEditReceipts: ['unknown'], purchaseReceipts: [] } },
+    { version: 3, replayed: { cartEditReceipts: ['old', 'old'], purchaseReceipts: [] } },
+    { version: 3, replayed: { cartEditReceipts: ['old'], purchaseReceipts: ['bad'] } },
+    { version: 3, replayed: { cartEditReceipts: ['bad entry'], purchaseReceipts: [] } },
+    { version: 3, replayed: { cartEditReceipts: ['old'] } },
   ]) {
     transport.mockResolvedValueOnce(Response.json(result));
-    expect((await send('state',body,active)).code).toBe(502);
+    expect((await send('state', body, active)).code).toBe(502);
   }
 });

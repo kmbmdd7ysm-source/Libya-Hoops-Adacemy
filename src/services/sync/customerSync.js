@@ -89,6 +89,8 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
     status('syncing');
     try {
       let conflicts = 0;
+      const appliedEdits = new Set();
+      const appliedOrders = new Set();
       while (!signal.aborted) {
         refreshQueued = false;
         const batch = pendingCustomerEdits(uid);
@@ -100,6 +102,9 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         if (!validState(remote)) {
           throw new Error('Invalid customer state');
         }
+        // Preserve the initial proof even if this batch itself displaces it.
+        for (const id of remote.cartEditReceipts ?? []) appliedEdits.add(id);
+        for (const number of remote.purchaseReceipts ?? []) appliedOrders.add(number);
         const guest = pendingGuestCart(uid);
         let next = importingLocal && !remote.version ? { ...initial } : { ...remote };
         const old = batch.legacy.at(-1);
@@ -126,16 +131,21 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
             firstCart = false;
           }
           if (edit.purchase) {
-            next = applyPurchase(next, edit.purchase);
+            if (!appliedOrders.has(edit.purchase.number)) next = applyPurchase(next, edit.purchase);
+          } else if (appliedEdits.has(edit.id)) {
+            // Only the cart was acknowledged. The edit can hold other lists.
+            next = reconcileCustomerEdits(
+              edit.base,
+              { ...edit.payload, cart: edit.base.cart },
+              next,
+            );
           } else if (edit.guestTransfer) {
             // The guest's explicit checkout selection wins on the same SKU or
             // program. Matching lines are replaced once, never summed.
             // A retry must not replace a newer quantity from a second device.
             const receipts = next.cartEditReceipts ?? [];
-            if (!receipts.includes(edit.id)) {
-              next.cart = mergeCartSnapshots(edit.payload.cart, next.cart);
-              next.cartEditReceipts = [...receipts, edit.id].slice(-cartEditWindow);
-            }
+            next.cart = mergeCartSnapshots(edit.payload.cart, next.cart);
+            next.cartEditReceipts = [...receipts, edit.id].slice(-cartEditWindow);
           } else next = reconcileCustomerEdits(edit.base, edit.payload, next, edit.clear, edit.id);
         }
         if (Array.isArray(next.cart)) next.cart = normalizeEventLines(next.cart);
@@ -149,7 +159,37 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         if (changed) {
           try {
             const version = remote.version + 1;
-            const saved = await upsertCloudState(uid, state, signal);
+            let saved;
+            try {
+              saved = await upsertCloudState(uid, state, signal);
+            } catch (error) {
+              if (
+                error.status !== 503 ||
+                !remote.version ||
+                deferred.has('cart') ||
+                (remote.cartEditReceipts === state.cartEditReceipts &&
+                  remote.purchaseReceipts === state.purchaseReceipts)
+              )
+                throw error;
+              // A full archive cannot authorize a debit. Save unrelated
+              // preferences against the original revision and keep the cart.
+              const independent = {
+                ...state,
+                cart: remote.cart,
+                purchaseReceipts: remote.purchaseReceipts,
+                cartEditReceipts: remote.cartEditReceipts,
+              };
+              if (!differs(remote, independent)) throw error;
+              saved = await upsertCloudState(uid, independent, signal);
+              deferred.add('cart');
+            }
+            if (saved?.replayed) {
+              if (saved.version !== remote.version || ++conflicts > 3)
+                throw new Error('Unconfirmed customer state version');
+              for (const id of saved.replayed.cartEditReceipts) appliedEdits.add(id);
+              for (const number of saved.replayed.purchaseReceipts) appliedOrders.add(number);
+              continue;
+            }
             if (saved?.version !== version) throw new Error('Unconfirmed customer state version');
           } catch (error) {
             if (error.status === 409 && ++conflicts <= 3 && !signal.aborted) continue;
