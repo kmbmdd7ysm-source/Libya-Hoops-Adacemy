@@ -189,6 +189,7 @@ it.each([
   { discountTotal: 'x' },
   { taxTotal: '-1' },
   { refundTotal: '55.0001' },
+  { paymentStatus: 'PARTIALLY_REFUNDED', refundTotal: 'invalid' },
   { paymentStatus: 'REFUNDED', refundTotal: '1' },
   { paymentStatus: 'PARTIALLY_REFUNDED', refundTotal: '55' },
   { discountTotal: '0.01', total: '54.99' },
