@@ -4,6 +4,7 @@ import { useWishlist } from '../hooks/useWishlist';
 import { useUserData } from '../context/UserDataContext';
 import { products } from '../data/products';
 import { onlineTraining } from '../data/onlineTraining';
+import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers';
 import Icon from '../components/icons/Icon';
 import Seo from '../components/common/Seo';
 import ProductCard from '../components/shop/ProductCard';
@@ -15,6 +16,7 @@ export default function FavoritesPage() {
   const userData = useUserData();
   const savedProducts = ids.map((id) => products.find((p) => p.id === id)).filter(Boolean);
   const savedTraining = ids.map((id) => onlineTraining.find((p) => p.id === id)).filter(Boolean);
+  const offers = useTrainingOffers(savedTraining.length > 0);
   const savedCount = savedProducts.length + savedTraining.length;
 
   return (
@@ -75,7 +77,11 @@ export default function FavoritesPage() {
                   </h2>
                   <div className="card-grid card-grid--3">
                     {savedTraining.map((program) => (
-                      <TrainingCard saved key={program.id} program={program} />
+                      <TrainingCard
+                        saved
+                        key={program.id}
+                        program={withTrainingOffer(program, offers)}
+                      />
                     ))}
                   </div>
                 </div>

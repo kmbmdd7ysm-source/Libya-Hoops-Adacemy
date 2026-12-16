@@ -13,6 +13,13 @@ const key = (uid, field) => scopeKey('lha-commerce-edit-' + field, uid);
 const memory = new Map();
 const acknowledgments = new Map();
 
+export function discardPreferenceEdits(uid) {
+  for (const field of fields) {
+    memory.delete(key(uid, field));
+    acknowledgments.delete(key(uid, field));
+  }
+}
+
 function current(uid, field) {
   const name = key(uid, field);
   const edit = memory.get(name) || safeRead(name, null);
@@ -36,6 +43,7 @@ export function createPreferenceSync(uid, status) {
   const controller = new AbortController();
   const { signal } = controller;
   let active;
+  let queued = false;
   const legacy = readPendingCommercePreference(uid);
   for (const field of fields) {
     if (legacy?.[field] && !current(uid, field)) stage({ [field]: legacy[field] });
@@ -81,27 +89,41 @@ export function createPreferenceSync(uid, status) {
       }
     }
   }
+  async function synchronize() {
+    try {
+      do {
+        queued = false;
+        let started = false;
+        if (!navigator.locks?.request) await drain();
+        else {
+          try {
+            await navigator.locks.request('lha-commerce:' + uid, { signal }, () => {
+              started = true;
+              return drain();
+            });
+          } catch (error) {
+            if (started) throw error;
+            if (!signal.aborted) await drain();
+          }
+        }
+      } while (queued && !signal.aborted);
+    } catch (error) {
+      if (!signal.aborted) {
+        status(navigator.onLine ? 'error' : 'offline');
+        throw error;
+      }
+    } finally {
+      active = undefined;
+    }
+  }
   function sync() {
     if (signal.aborted) return Promise.resolve();
     if (!navigator.onLine) {
       status('offline');
       return Promise.resolve();
     }
-    if (!active) {
-      const work = navigator.locks?.request
-        ? navigator.locks.request('lha-commerce:' + uid, { signal }, drain)
-        : drain();
-      active = work
-        .catch((error) => {
-          if (!signal.aborted) {
-            status(navigator.onLine ? 'error' : 'offline');
-            throw error;
-          }
-        })
-        .finally(() => {
-          active = undefined;
-        });
-    }
+    if (active) queued = true;
+    else active = synchronize();
     return active;
   }
   return {

@@ -1,3 +1,10 @@
+import {
+  assertProduct,
+  inventoryFixture,
+  productPath,
+  tee,
+  openCheckoutForm,
+} from './fixtures/catalog.js';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -14,13 +21,16 @@ async function prepare(page, route = '/') {
       JSON.stringify({ essential: true, analytics: false }),
     ),
   );
+  if (route.startsWith('/products/') || route === '/checkout') await inventoryFixture(page);
   await page.goto(route);
+  if (route.startsWith('/products/')) await assertProduct(page, route);
+  if (route === '/checkout') await openCheckoutForm(page);
 }
 
 for (const route of [
   '/',
   '/shop',
-  '/products/core-logo-tee',
+  productPath(tee),
   '/cart',
   '/checkout',
   '/account',
@@ -64,9 +74,9 @@ test('mobile filter groups and sort sheet are accessible', async ({ page }) => {
 
 test('product options and footer are accessible', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await prepare(page, '/products/core-logo-tee');
+  await prepare(page, productPath(tee));
   await assertAxe(page, 'product options');
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.locator('.deferred-footer').scrollIntoViewIfNeeded();
   await expect(page.locator('footer')).toBeVisible({ timeout: 12000 });
   await assertAxe(page, 'footer');
 });
@@ -84,7 +94,10 @@ test('Arabic home, search and footer are accessible', async ({ page }) => {
   await page.getByRole('combobox').fill('تدريب');
   await assertAxe(page, 'Arabic search');
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // Scroll only after the dialog has returned focus and restored the reading position.
+  await expect(page.getByRole('combobox')).toBeHidden();
+  await expect(page.getByRole('button', { name: /فتح البحث/i })).toBeFocused();
+  await page.locator('.deferred-footer').scrollIntoViewIfNeeded();
   await expect(page.locator('footer')).toBeVisible({ timeout: 12000 });
   await assertAxe(page, 'Arabic footer');
 });

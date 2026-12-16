@@ -1,11 +1,8 @@
+import { centerVisionBase } from '../server/center-vision.js';
 // Legacy route name retained for existing clients. Center Vision is the only destination.
 import { inquiryCatalogReference } from '../server/inquiry-catalog.js';
 import { publicReadDelay } from '../src/utils/retryAfter.js';
 import { inquiryEmail } from '../server/inquiry-email.js';
-const CENTER_VISION_API = (
-  process.env.CENTER_VISION_API_BASE_URL ||
-  'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
-).replace(/\/$/, '');
 
 const TYPES = new Set([
   'general',
@@ -118,7 +115,7 @@ export default async function handler(req, res) {
   const inquiry = buildInquiry(payload);
   if (!inquiry) return res.status(400).json({ ok: false, error: 'invalid_inquiry' });
   try {
-    const upstream = await fetch(`${CENTER_VISION_API}/v1/public/inquiries`, {
+    const upstream = await fetch(`${centerVisionBase()}/v1/public/inquiries`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(inquiry),

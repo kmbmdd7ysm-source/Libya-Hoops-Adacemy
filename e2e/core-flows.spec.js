@@ -1,3 +1,10 @@
+import {
+  assertProduct,
+  inventoryFixture,
+  productPath,
+  tee,
+  secondTee,
+} from './fixtures/catalog.js';
 import { test, expect } from '@playwright/test';
 import { getProduct } from '../src/data/products.js';
 
@@ -22,7 +29,7 @@ test.beforeEach(async ({ page }) => {
   await dismissCookie(page);
 });
 
-test('homepage, currency persistence, RTL, deep links and 404', async ({ page }) => {
+test('homepage, currency persistence, RTL and catalog deep links', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: /built to.*hoop/i })).toBeVisible();
   const settings = await openHeaderSettings(page);
   const currency = settings.getByRole('combobox', { name: /currency|عملة/i });
@@ -35,9 +42,16 @@ test('homepage, currency persistence, RTL, deep links and 404', async ({ page })
   await restored.getByRole('button', { name: 'العربية', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
-  await page.goto('/products/core-logo-tee');
+  await inventoryFixture(page);
+  await page.goto(productPath(tee));
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await assertProduct(page, productPath(tee), 'ar');
+});
+
+test('an unknown deep link renders a 404 instead of a product', async ({ page }) => {
   await page.goto('/definitely-not-a-real-route');
+  await expect(page.locator('main .notfound-code')).toHaveText('404');
+  await expect(page.locator('.purchase-primary')).toHaveCount(0);
   await expect(page.locator('main')).toBeVisible();
 });
 
@@ -158,8 +172,11 @@ test('search, comparison, recently viewed and reduced motion', async ({ page }) 
   await page.goto('/search?q=tee');
   await dismissCookie(page);
   await expect(page.locator('#main-content')).toContainText(/tee|تيشيرت/i);
-  await page.goto('/products/core-logo-tee');
-  await page.goto('/products/hoopers-performance-tee');
+  await inventoryFixture(page);
+  await page.goto(productPath(tee));
+  await assertProduct(page, productPath(tee));
+  await page.goto(productPath(secondTee));
+  await assertProduct(page, productPath(secondTee));
   await page.goto('/compare');
   await expect(page.locator('main')).toBeVisible();
 });
@@ -265,7 +282,12 @@ test.describe('mandatory production mobile flows', () => {
       for (const target of ['.header-actions .icon-btn:visible']) {
         const buttons = page.locator(target);
         for (let index = 0; index < (await buttons.count()); index += 1) {
-          const box = await buttons.nth(index).boundingBox();
+          // Firefox reports rounded screen-space edges via Playwright's
+          // protocol. Measure the CSS hit rectangle directly in page space.
+          const box = await buttons.nth(index).evaluate((el) => {
+            const { width, height } = el.getBoundingClientRect();
+            return { width, height };
+          });
           expect(box?.width).toBeGreaterThanOrEqual(44);
           expect(box?.height).toBeGreaterThanOrEqual(44);
         }
@@ -371,4 +393,19 @@ test.describe('mandatory production mobile flows', () => {
     await page.locator('.deferred-footer').scrollIntoViewIfNeeded();
     await expect(page.locator('footer .footer-brand')).toHaveCSS('direction', 'ltr');
   });
+});
+
+test('product rejects an incomplete selection and an unavailable size before adding', async ({
+  page,
+}) => {
+  await inventoryFixture(page);
+  await page.goto(productPath(tee));
+  await assertProduct(page, productPath(tee));
+  await page.locator('.product-detail .purchase-primary').click();
+  await expect(page.locator('.product-detail [role="alert"]')).toBeVisible();
+  await expect(page.locator('.size-pill:enabled').first()).toBeFocused();
+  await expect(page.locator('.cart-drawer')).toHaveCount(0);
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest') || '[]')),
+  ).toEqual([]);
 });

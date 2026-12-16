@@ -180,7 +180,8 @@ test('pending and mismatched returns preserve the bag, then a paid retry settles
   const fixture = await checkout({ page, store }, 'LY');
   // The customer continues shopping in another tab during the hosted payment.
   const other = await context.newPage();
-  await other.goto(store.origin + '/cart');
+  await other.goto(store.origin + '/cart', { waitUntil: 'domcontentloaded' });
+  await expect(other.locator('.site-header[data-hydrated="true"]')).toBeVisible();
   await other.evaluate(
     (items) => localStorage.setItem('lha-cart:guest', JSON.stringify(items)),
     [training, gear],
@@ -218,7 +219,10 @@ test('pending and mismatched returns preserve the bag, then a paid retry settles
   await retry;
   fixture.status = 'paid';
   await expect(page).toHaveURL(new URL('/order-tracking/' + order, store.origin).href);
-  await expect.poll(() => bag(page)).toEqual([gear]);
+  await expect.poll(() => bag(page)).toEqual([{ ...gear, guestDebits: [order] }]);
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('lha-purchased:guest'))))
+    .toEqual([order]);
   await expect
     .poll(() => fixture.events.filter((name) => name === 'order_confirmed'))
     .toHaveLength(1);
@@ -244,7 +248,8 @@ test('international payment settles without analytics when consent is revoked in
 }) => {
   const fixture = await checkout({ page, store }, 'FR');
   const other = await context.newPage();
-  await other.goto(store.origin + '/cart');
+  await other.goto(store.origin + '/cart', { waitUntil: 'domcontentloaded' });
+  await expect(other.locator('.site-header[data-hydrated="true"]')).toBeVisible();
   await other.evaluate(() =>
     localStorage.setItem('lha-cookie-consent', JSON.stringify({ analytics: false })),
   );

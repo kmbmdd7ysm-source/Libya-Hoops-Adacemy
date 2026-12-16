@@ -3,10 +3,10 @@ import { useMemo, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import { SITE } from '../config';
 import Seo from '../components/common/Seo';
+import { collectionSchema } from '../components/common/structuredData';
 import ReleaseHero from '../components/academy/ReleaseHero';
-import { collectionArtwork, releaseCopy } from '../data/sectionReleases';
+import { collectionArtwork, collectionDescription, releaseCopy } from '../data/sectionReleases';
 import { collectionState } from '../data/collectionState';
 import NotFoundPage from './NotFoundPage';
 import PageHero from '../components/common/PageHero';
@@ -207,15 +207,7 @@ export default function ShopPage() {
     );
   if (sub) crumbs.push({ label: pick(sub.name) });
 
-  const jsonLd = [
-    {
-      '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: heading,
-      url: `${SITE.domain}${path}`,
-    },
-    breadcrumbSchema(t.nav.home, crumbs),
-  ];
+  const jsonLd = [collectionSchema(heading, path), breadcrumbSchema(t.nav.home, crumbs)];
 
   if ((category && !cat) || (subcategory && !sub)) return <NotFoundPage />;
   const state = sub || cat ? collectionState(category, subcategory) : 'open';
@@ -247,16 +239,8 @@ export default function ShopPage() {
     <>
       <Seo
         title={heading}
-        description={
-          releaseHeader
-            ? pick(releaseDescription)
-            : sub
-              ? pick(sub.name)
-              : cat
-                ? pick(cat.name)
-                : t.shop.sub
-        }
-        image={releaseHeader ? collectionArt.src : cat?.image}
+        description={collectionDescription(cat, sub, state, pick, t.shop.sub)}
+        image={releaseHeader ? collectionArt.src : sub?.image || cat?.image}
         path={path}
         jsonLd={jsonLd}
       />

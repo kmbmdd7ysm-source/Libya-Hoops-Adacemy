@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
-import { rememberHostedCheckout, watchHostedCheckout } from '../src/services/hostedCheckout.js';
+import {
+  rememberHostedCheckout,
+  watchHostedCheckout,
+  resumeHostedCheckout,
+} from '../src/services/hostedCheckout.js';
 import { completeCheckoutAttempt, retireInactiveOrder } from '../src/services/checkoutSession.js';
 import CheckoutStatusPage from '../src/pages/CheckoutStatusPage.jsx';
 import { initAnalytics, revokeAnalyticsConsent } from '../src/utils/analytics.js';
@@ -71,6 +75,7 @@ beforeEach(() => {
   removePurchased.mockReset();
   onResult.mockReset();
   sessionStorage.clear();
+  localStorage.clear();
 });
 afterEach(() => {
   revokeAnalyticsConsent();
@@ -133,7 +138,7 @@ it('checks only the opaque order reference and account scope and retires a paid 
     }),
   );
   expect(completeCheckoutAttempt).toHaveBeenCalledWith(undefined, expect.objectContaining(attempt));
-  expect(removePurchased).toHaveBeenCalledWith([{ key: items[0].key, quantity: 1 }]);
+  expect(removePurchased).toHaveBeenCalledWith([{ key: items[0].key, quantity: 1 }], order);
   expect(watch()).toBeUndefined();
   expect(transport).toHaveBeenCalledTimes(1);
 });
@@ -211,8 +216,11 @@ it.each(['cancelled', 'expired', 'refunded', 'partially_refunded'])(
     stop();
     expect(removePurchased).not.toHaveBeenCalled();
     expect(completeCheckoutAttempt).not.toHaveBeenCalled();
-    if (status !== 'partially_refunded')
-      expect(retireInactiveOrder).toHaveBeenCalledWith(scope, attempt.id);
+    expect(retireInactiveOrder).toHaveBeenCalledWith(
+      scope,
+      attempt.id,
+      expect.objectContaining(attempt),
+    );
   },
 );
 
@@ -328,7 +336,11 @@ it('keeps the existing empty bag path after an independently verified cancellati
   renderReturn('cancelled');
   await waitFor(() => expect(screen.getByRole('heading')).toHaveTextContent('Cancelled'));
   expect(screen.getByRole('link')).toHaveAttribute('href', '/shop');
-  expect(retireInactiveOrder).toHaveBeenCalledWith(scope, attempt.id);
+  expect(retireInactiveOrder).toHaveBeenCalledWith(
+    scope,
+    attempt.id,
+    expect.objectContaining(attempt),
+  );
   expect(removePurchased).not.toHaveBeenCalled();
 });
 
@@ -423,4 +435,138 @@ it('discards offline listeners and timers when the return is closed or its saved
   expect(transport).toHaveBeenCalledTimes(2);
   expect(onResult).not.toHaveBeenCalled();
   close();
+});
+
+it('rechecks a paid return after interruption during commit and removes only the original lines', async () => {
+  vi.useFakeTimers();
+  store();
+  transport.mockResolvedValueOnce(Response.json(paid)).mockResolvedValueOnce(Response.json(paid));
+  let stop;
+  completeCheckoutAttempt
+    .mockImplementationOnce(async () => {
+      stop();
+      return true;
+    })
+    .mockResolvedValueOnce(false);
+  stop = watch();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(removePurchased).not.toHaveBeenCalled();
+  expect(JSON.parse(sessionStorage.getItem(key)).cleanupPending).toBe(true);
+  const resume = watch();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(transport).toHaveBeenCalledTimes(2);
+  expect(removePurchased).toHaveBeenCalledExactlyOnceWith(
+    [{ key: items[0].key, quantity: 1 }],
+    order,
+  );
+  expect(onResult).toHaveBeenCalledExactlyOnceWith('paid');
+  expect(sessionStorage.getItem(key)).toBeNull();
+  resume();
+});
+
+it('does not treat a paid return journal as authority after the processor reports a refund', async () => {
+  vi.useFakeTimers();
+  store();
+  transport
+    .mockResolvedValueOnce(Response.json(paid))
+    .mockResolvedValueOnce(Response.json({ ...paid, status: 'partially_refunded' }));
+  removePurchased.mockResolvedValueOnce(false);
+  const stop = watch();
+  await vi.advanceTimersByTimeAsync(1);
+  stop();
+  expect(onResult).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem(key)).not.toBeNull();
+  const resume = watch();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(removePurchased).toHaveBeenCalledOnce();
+  expect(retireInactiveOrder).toHaveBeenCalledExactlyOnceWith(
+    scope,
+    attempt.id,
+    expect.objectContaining(attempt),
+  );
+  expect(onResult).toHaveBeenCalledExactlyOnceWith('partially_refunded');
+  expect(sessionStorage.getItem(key)).toBeNull();
+  resume();
+});
+
+const resume = (args = {}) =>
+  resumeHostedCheckout({
+    attempt,
+    active: () => true,
+    removePurchased,
+    ...args,
+  });
+
+it.each(['cancelled', 'expired', 'refunded', 'partially_refunded'])(
+  'retires an abandoned %s session only after a central receipt on the next submission',
+  async (status) => {
+    store();
+    transport.mockResolvedValueOnce(Response.json({ ...paid, status }));
+    expect(await resume()).toEqual({ status, order });
+    expect(retireInactiveOrder).toHaveBeenCalledExactlyOnceWith(
+      scope,
+      attempt.id,
+      expect.objectContaining(attempt),
+    );
+    expect(removePurchased).not.toHaveBeenCalled();
+    expect(completeCheckoutAttempt).not.toHaveBeenCalled();
+    expect(await resume()).toBeUndefined();
+    expect(transport).toHaveBeenCalledOnce();
+  },
+);
+it('resolves interrupted bag cleanup on resubmission even if the completed key rolled over', async () => {
+  store();
+  transport.mockImplementation(async () => Response.json(paid));
+  removePurchased.mockResolvedValueOnce(false);
+  await expect(resume()).rejects.toThrow('payment_status_unknown');
+  expect(JSON.parse(sessionStorage.getItem(key)).cleanupPending).toBe(true);
+  completeCheckoutAttempt.mockResolvedValueOnce(false);
+  const next = { ...attempt, id: '1592d7d5-b95d-4434-858d-123456789def' };
+  expect(await resume({ attempt: next })).toEqual({ status: 'paid', order });
+  expect(transport).toHaveBeenCalledTimes(2);
+  expect(removePurchased).toHaveBeenLastCalledWith([{ key: items[0].key, quantity: 1 }], order);
+  expect(sessionStorage.getItem(key)).toBeNull();
+});
+it('allows same-key continuation only for a matching pending session', async () => {
+  store();
+  const original = sessionStorage.getItem(key);
+  await expect(resume({ userId: 'member' })).rejects.toThrow('payment_scope_changed');
+  expect(await resume({ attempt: { ...attempt, signature: 'a'.repeat(64) } })).toBeUndefined();
+  expect(transport).not.toHaveBeenCalled();
+  transport
+    .mockResolvedValueOnce(Response.json(paid, { status: 202 }))
+    .mockResolvedValueOnce(Response.json({ ...paid, amountMinor: 100 }))
+    .mockResolvedValueOnce(Response.json({ ...paid, status: 'unknown' }))
+    .mockResolvedValueOnce(Response.json(paid))
+    .mockResolvedValueOnce(Response.json({ ...paid, status: 'pending' }));
+  for (let i = 0; i < 3; i++) await expect(resume()).rejects.toThrow('payment_status_unknown');
+  await expect(resume({ active: () => false })).rejects.toThrow('payment_status_unknown');
+  expect(await resume()).toBeUndefined();
+  expect(transport).toHaveBeenCalledTimes(5);
+  expect(sessionStorage.getItem(key)).toBe(original);
+  expect(removePurchased).not.toHaveBeenCalled();
+  expect(retireInactiveOrder).not.toHaveBeenCalled();
+  expect(completeCheckoutAttempt).not.toHaveBeenCalled();
+});
+
+it('does not report a payment if consent was revoked while resuming an abandoned checkout', async () => {
+  rememberHostedCheckout({ ...session, reportable: true }, attempt, items);
+  initAnalytics(true);
+  transport.mockResolvedValueOnce(Response.json(paid));
+  const terminal = resume();
+  revokeAnalyticsConsent();
+  expect(await terminal).toEqual({ order, status: 'paid' });
+  expect(transport).toHaveBeenCalledOnce();
+  expect(removePurchased).toHaveBeenCalledOnce();
+});
+
+it('retains the original cart insertion on a paid hosted return', async () => {
+  const cartGeneration = 'line:1';
+  rememberHostedCheckout(session, attempt, [{ ...items[0], cartGeneration }]);
+  transport.mockResolvedValueOnce(Response.json(paid));
+  await resume();
+  expect(removePurchased).toHaveBeenCalledExactlyOnceWith(
+    [{ key: items[0].key, quantity: 1, cartGeneration }],
+    order,
+  );
 });

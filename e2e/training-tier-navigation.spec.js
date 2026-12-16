@@ -31,6 +31,32 @@ for (const [locale, width] of [
       page.locator('input[name="training-access-plan"][value="three-months"]'),
     ).toBeChecked();
     await expect(page.locator('.training-active-price')).toContainText('40');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text) => {
+            window.copiedPlanUrl = text;
+          },
+        },
+      });
+    });
+    await page.locator('.share-trigger').click();
+    await page.locator('.share-destinations button').first().click();
+    const copied = await page.evaluate(() => window.copiedPlanUrl);
+    expect(copied).toBe(
+      new URL('/online-training/bodyweight-work?plan=three-months', page.url()).href,
+    );
+    const recipient = await page.context().newPage();
+    try {
+      await recipient.goto(copied);
+      await expect(
+        recipient.locator('input[name="training-access-plan"][value="three-months"]'),
+      ).toBeChecked();
+      await expect(recipient.locator('.training-active-price')).toContainText('40');
+    } finally {
+      await recipient.close();
+    }
     await page.reload();
     await expect(
       page.locator('input[name="training-access-plan"][value="three-months"]'),
@@ -65,6 +91,9 @@ test('switching the training duration before a configured checkout replaces the 
   page,
 }) => {
   await configuredPayment(page);
+  await page.route('**/api/customer?action=session', (route) =>
+    route.fulfill({ json: { user: null } }),
+  );
   await page.goto('/online-training/bodyweight-work?plan=three-months');
   await dismissCookie(page);
   await page.locator('.purchase-primary').click();
@@ -87,7 +116,9 @@ test('switching the training duration before a configured checkout replaces the 
   );
   const request = page.waitForRequest('**/api/storefront?action=payment');
   await page.locator('.checkout-form button[type="submit"]').click();
-  expect((await request).postDataJSON().items).toMatchObject([
+  const payment = (await request).postDataJSON();
+  expect(payment.accountScope).toBe('guest');
+  expect(payment.items).toMatchObject([
     { id: 'ot12', purchaseOption: 'six-months', unitPrice: 65, quantity: 1 },
   ]);
   await expect(page.locator('.checkout-form [role="alert"]')).toContainText('not confirmed');

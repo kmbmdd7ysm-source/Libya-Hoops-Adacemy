@@ -32,6 +32,28 @@ for (const width of [390, 1440]) {
         });
         await page.goto(url, { waitUntil: 'commit' });
         await expect(page.locator('#root[data-home-start] .site-header')).toBeVisible();
+        const order = await page.locator('head').evaluate((head) => {
+          const nodes = [...head.children];
+          const posters = nodes.filter(
+            (el) => el.matches('link[rel="preload"][as="image"]') && matchMedia(el.media).matches,
+          );
+          const starter = head.querySelector('script[defer][src="/home-start.js"]');
+          const app = head.querySelector('script[type="module"][src]');
+          return {
+            images: posters.map((el) => el.getAttribute('href')),
+            ready:
+              nodes.indexOf(posters[0]) < nodes.indexOf(starter) &&
+              nodes.indexOf(starter) < nodes.indexOf(app),
+          };
+        });
+        expect(order).toEqual({
+          images: [
+            width === 390
+              ? '/media/hero/lha-hero-poster-mobile.webp'
+              : '/media/hero/lha-hero-poster.webp',
+          ],
+          ready: true,
+        });
         const hero = page.locator('.hero-title');
         const originalHeading = await hero.elementHandle();
         const originalAction = await page
@@ -155,6 +177,128 @@ for (const width of [390, 1440]) {
       } finally {
         resumeApp();
         resumeStyles();
+        await context.close();
+      }
+    },
+  );
+}
+
+test('selecting Arabic before a native navigation survives a pending home download', async ({
+  browser,
+  baseURL,
+}) => {
+  const { context, page, errors, url } = await newVisit(browser, baseURL, 1440);
+  const home = Promise.withResolvers();
+  let first = true;
+  try {
+    await page.route(/\/assets\/index-[\w-]+\.js$/, async (route) => {
+      if (first) {
+        first = false;
+        await home.promise;
+      }
+      await route.continue();
+    });
+    await page.goto(url, { waitUntil: 'commit' });
+    await page.locator('#root[data-home-start] .lang-text-btn').click();
+    expect(await page.evaluate(() => localStorage.getItem('lha-language'))).toBe('ar');
+    await page.locator('.home-v2-hero-actions a[href="/shop"]').click();
+    await expect(page).toHaveURL(new URL('/shop', url).href);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('.lang-text-btn')).toHaveText('English');
+    expect(errors).toEqual([]);
+  } finally {
+    home.resolve();
+    await context.close();
+  }
+});
+
+for (const width of [390, 1440]) {
+  test(
+    'early Arabic and overlays retain their geometry with CSS delayed at ' + width + 'px',
+    async ({ browser, baseURL }, testInfo) => {
+      const { context, page, errors, url } = await newVisit(browser, baseURL, width);
+      const app = Promise.withResolvers();
+
+      try {
+        // A pending stylesheet keeps document.fonts.ready unresolved. Model a
+        // lost first download and restore the unmodified sheet after the capture.
+        let available = false;
+        const attempts = [];
+        await page.addInitScript(() => {
+          window.__sheetMisses = 0;
+          window.addEventListener(
+            'error',
+            (event) => {
+              if (event.target?.id === 'home-sheet') window.__sheetMisses++;
+            },
+            true,
+          );
+        });
+        await page.route(/\/assets\/index-[\w-]+\.css(?:\?.*)?$/, (route) => {
+          const url = new URL(route.request().url());
+          attempts.push(url);
+          return available ? route.continue() : route.abort();
+        });
+        await page.route(/\/assets\/index-[\w-]+\.js$/, async (route) => {
+          await app.promise;
+          await route.continue();
+        });
+        await page.goto(url, { waitUntil: 'commit' });
+        const root = page.locator('#root[data-home-start]');
+        await expect(root.locator('.hero-title')).toBeVisible();
+        await root.locator('.cookie-buttons .btn-secondary').click();
+        if (width === 1440) await root.locator('.lang-text-btn').click();
+        app.resolve();
+        await expect(page.locator('.site-header[data-hydrated="true"]')).toBeVisible();
+        if (width === 390) {
+          await page.locator('.mobile-more-action').click();
+          await page.locator('.menu-language').click();
+          await page.keyboard.press('Escape');
+        }
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(page.locator('.hero-title')).toContainText('طوّر');
+        const title = page.locator('.hero-title');
+        const initial = await title.screenshot({ animations: 'disabled' });
+        const initialBounds = await title.boundingBox();
+        const initialScroll = await page.evaluate(() => window.scrollY);
+        await testInfo.attach('arabic-before-css', { body: initial, contentType: 'image/png' });
+        await page.locator('.cart-btn').click();
+        await expect(page.locator('.cart-drawer.open')).toHaveCSS('position', 'fixed');
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: /فتح البحث/i }).click();
+        const panel = page.locator('.search-overlay.open');
+        await expect(panel).toHaveCSS('position', 'fixed');
+        const bounds = await panel.boundingBox();
+        await expect(page.locator('#home-first')).toHaveCount(1);
+        // Complete the pending failed fetch before reconnecting. Some engines
+        // cache a failed request even if an identical href is set again.
+        await page.waitForLoadState('load');
+        await expect.poll(() => attempts.length).toBe(2);
+        await page.waitForFunction(() => window.__sheetMisses >= 2, null, { timeout: 8000 });
+        available = true;
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        await expect(page.locator('#home-first')).toHaveCount(0);
+        // WebKit can request the successful URL again when print becomes all.
+        // Every navigation must still use exactly the two bounded retry URLs.
+        const original = attempts[0].href;
+        expect([...new Set(attempts.map(({ href }) => href))]).toEqual([
+          original,
+          original + '?lha_css_retry=1',
+          original + '?lha_css_retry=2',
+        ]);
+        expect(attempts.length).toBeLessThanOrEqual(4);
+        expect(attempts.at(-1).href).toBe(original + '?lha_css_retry=2');
+        await expect.poll(() => panel.boundingBox()).toEqual(bounds);
+        await page.keyboard.press('Escape');
+        await expect(panel).toHaveCount(0);
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(initialScroll);
+        await expect.poll(() => title.boundingBox()).toEqual(initialBounds);
+        const complete = await title.screenshot({ animations: 'disabled' });
+        await testInfo.attach('arabic-after-css', { body: complete, contentType: 'image/png' });
+        expect(complete.equals(initial)).toBe(true);
+        expect(errors).toEqual([]);
+      } finally {
+        app.resolve();
         await context.close();
       }
     },

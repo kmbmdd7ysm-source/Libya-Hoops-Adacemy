@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useCatalogInventory, stockOf } from '../../hooks/useCatalogInventory';
-import { productLink, savedChoice, rememberChoice, isUpcoming } from '../../utils/catalog';
+import {
+  catalogPrice,
+  productLink,
+  savedChoice,
+  rememberChoice,
+  isUpcoming,
+} from '../../utils/catalog';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCart, cartKey } from '../../context/CartContext';
@@ -17,7 +23,7 @@ const previews = new Map();
 
 /**
  * @typedef {{en: string, ar: string}} LocalizedText
- * @typedef {{key: string, name: LocalizedText, hex: string, image?: string}} Swatch
+ * @typedef {{key: string, name: LocalizedText, hex: string, image?: string, quoteSize?: string}} Swatch
  * @typedef {{
  *   id: string,
  *   slug: string,
@@ -62,7 +68,7 @@ export default function ProductCard({
   const { has, toggle } = useWishlist();
   const compare = useCompare();
   const userId = useAuth()?.user?.id;
-  const inventory = useCatalogInventory(!editorial);
+  const inventory = useCatalogInventory();
   const remembered = savedList ? savedChoice(savedList, product.id, userId) : {};
   const initialColor = displayColor || remembered.color;
   const entryKey = useLocation().key;
@@ -86,7 +92,8 @@ export default function ProductCard({
   const soldOut = !variants.some((v) => stockOf(v, inventory) > 0);
   const compareFull = !compare.has(product.id) && compare.count >= compare.max;
 
-  const onSale = product.compareAt && product.compareAt > product.price;
+  const price = catalogPrice(product, inventory, color, size || cardColor?.quoteSize);
+  const onSale = product.compareAt && product.compareAt > price;
   const units = variants.reduce((sum, v) => sum + stockOf(v, inventory), 0);
   const low = units > 0 && units <= (product.lowStockThreshold || 3);
   const badges = [
@@ -116,7 +123,7 @@ export default function ProductCard({
       slug: product.slug,
       name: product.name,
       image: cardImage,
-      price: product.price,
+      price,
       size: variant.size,
       color: variant.color,
       sku: variant.sku,
@@ -182,7 +189,7 @@ export default function ProductCard({
           {pick(product.name)}
         </Link>
         <div className="product-card-meta">
-          {!comingSoon && <Price amount={product.price} compareAt={product.compareAt} size="sm" />}
+          {!comingSoon && <Price amount={price} compareAt={product.compareAt} size="sm" />}
         </div>
         {!editorial && cardColor && (
           <span className="catalog-color-name">{pick(cardColor.name)}</span>

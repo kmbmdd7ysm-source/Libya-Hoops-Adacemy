@@ -34,7 +34,7 @@ async function withSessionLock(action, signal, run) {
   }
 }
 
-/** @param {string} action @param {{ body?: any, userId?: string, signal?: AbortSignal }} [options] */
+/** @param {string} action @param {{ body?: any, userId?: string, signal?: AbortSignal, orderPage?: string, nextPage?: (next: string|null) => void }} [options] */
 export async function customerRequest(action, options = {}) {
   const { body, signal } = options;
   const userId = options.userId || (endsSession.has(action) ? confirmedId : undefined);
@@ -56,6 +56,9 @@ export async function customerRequest(action, options = {}) {
         redirect: 'error',
         headers: {
           Accept: 'application/json',
+          ...(action === 'orders' && options.orderPage
+            ? { 'X-LHA-Orders-Page': options.orderPage }
+            : {}),
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(userId ? { 'X-LHA-Customer-Id': userId } : {}),
         },
@@ -83,6 +86,7 @@ export async function customerRequest(action, options = {}) {
       ) {
         throw Object.assign(new Error('Account changed'), { status: 409 });
       }
+      if (action === 'orders') options.nextPage?.(response.headers.get('x-lha-orders-next'));
       return result;
     });
   } finally {

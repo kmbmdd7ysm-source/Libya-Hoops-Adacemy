@@ -1,14 +1,7 @@
-const clean = (value) => String(value ?? '').trim();
-
+import { centerVisionBase } from '../server/center-vision.js';
 async function checkCenterVision() {
-  const target = process.env.CENTER_VISION_API_BASE_URL;
-  const configured = clean(target).replace(/\/$/, '');
-  // An explicit blank or relative root cannot establish which deployment was checked.
-  if (target && !configured) return { status: 'failed', reason: 'unreachable' };
-  const base =
-    configured ||
-    'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api';
   try {
+    const base = centerVisionBase();
     const response = await fetch(`${base}/v1/health/ready`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(8000),

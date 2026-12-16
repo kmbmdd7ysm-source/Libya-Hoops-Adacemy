@@ -1,14 +1,31 @@
 import { expect, test } from '@playwright/test';
+import { inventoryFixture, tee } from './fixtures/catalog.js';
 
-async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
+async function guestCheckout(scope) {
+  // A missing fixture is an unknown identity, not a confirmed guest.
+  await scope.route('**/api/customer?action=session', (route) =>
+    route.fulfill({ json: { user: null } }),
+  );
+  await scope.route('**/api/commerce-settings', (route) =>
+    route.fulfill({ json: { ok: true, usdToLydRate: 9 } }),
+  );
+  await scope.route('**/api/commerce-settings?view=payment-methods', (route) =>
+    route.fulfill({ json: { methods: ['cash_on_delivery'] } }),
+  );
+  await inventoryFixture(scope, [tee]);
+}
+
+async function openGuestTracker(page, baseURL, { previousOwner, capture } = {}) {
   const gear = {
-    key: 'product:fixture:QA-GEAR-L',
+    key: 'product:p014:white-XL',
     type: 'product',
     fulfillmentType: 'physical',
-    id: 'fixture',
-    sku: 'QA-GEAR-L',
-    name: { en: 'Fixture Gear', ar: 'منتج تجريبي' },
-    href: '/shop',
+    id: tee.id,
+    sku: tee.variants.find((v) => v.size === 'XL' && v.color === 'white').sku,
+    size: 'XL',
+    color: 'white',
+    name: tee.name,
+    href: '/products/' + tee.slug,
     price: 20,
     quantity: 1,
   };
@@ -27,13 +44,22 @@ async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   await page.route('**/*', (route) =>
     new URL(route.request().url()).origin === localOrigin ? route.continue() : route.abort(),
   );
+  await guestCheckout(page);
   await page.route('**/api/public-config?*', (route) =>
     route.fulfill({ json: { configured: false } }),
   );
   await page.route('**/api/order-notification', async (route) => {
     const normalized = route.request().postDataJSON();
     submitted.push(JSON.parse(normalized.syncPayload));
-    if (authoritative) return route.fulfill({ json: receipt });
+    if (authoritative) {
+      if (capture)
+        capture.saved = await page.evaluate(() => ({
+          draft: sessionStorage.getItem('lha-checkout-form:guest'),
+          attempts: sessionStorage.getItem('lha-checkout-attempt:guest'),
+          journal: JSON.parse(localStorage.getItem('lha-cash-pending:guest')),
+        }));
+      return route.fulfill({ json: receipt });
+    }
     if (submitted.length === 1) {
       return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' });
     }
@@ -86,7 +112,7 @@ async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   await submit.click();
   await expect(form.getByRole('alert')).toContainText('could not be fully confirmed');
   await expect(page.getByText('Order received')).toHaveCount(0);
-  await expect(page.locator('main')).toContainText('Fixture Gear');
+  await expect(page.locator('main')).toContainText(gear.name.en);
   expect(
     JSON.parse(await page.evaluate(() => localStorage.getItem('lha-cart:guest'))),
   ).toHaveLength(1);
@@ -102,6 +128,9 @@ async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   await expect
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest') || '[]')))
     .toEqual([]);
+  await expect
+    .poll(() => page.evaluate(() => history.state?.usr?.receipt?.number))
+    .toBe(receipt.orderNumber);
   const tracker = page.getByRole('link', { name: 'Track order', exact: true });
   await expect(tracker).toHaveAttribute('href', `/order-tracking/${receipt.orderNumber}`);
   if (previousOwner) {
@@ -115,6 +144,7 @@ async function openGuestTracker(page, baseURL, { previousOwner } = {}) {
   await tracker.click();
   await expect(page.getByRole('heading', { name: receipt.orderNumber, exact: true })).toBeVisible();
   expect(trackedOrder).toEqual({ orderNumber: receipt.orderNumber, email: 'fixture@lha.example' });
+  if (capture) capture.submitted = submitted;
   return receipt;
 }
 
@@ -172,6 +202,7 @@ for (const storageOnly of [false, true]) {
           Object.defineProperty(navigator, 'locks', { value: undefined });
         });
       }
+      await guestCheckout(context);
       const item = {
         key: 'product:p014:white-XL',
         type: 'product',
@@ -234,3 +265,41 @@ for (const storageOnly of [false, true]) {
     },
   );
 }
+
+test('a restored guest journal after durable debit is verified on an empty checkout before retirement', async ({
+  page,
+  baseURL,
+}) => {
+  const capture = {};
+  const receipt = await openGuestTracker(page, baseURL, { capture });
+  const { saved, submitted } = capture;
+  expect(saved.journal).toHaveLength(1);
+  expect(saved.journal[0].attempt.id).toBe(submitted[3].idempotencyKey);
+  const recovery = [];
+  await page.route('**/api/order-notification?action=recover', (route) => {
+    recovery.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...receipt, duplicate: true } });
+  });
+  await page.evaluate(
+    ({ saved, number }) => {
+      saved.journal[0].number = number;
+      localStorage.setItem('lha-cash-pending:guest', JSON.stringify(saved.journal));
+      sessionStorage.setItem('lha-checkout-form:guest', saved.draft);
+      sessionStorage.setItem('lha-checkout-attempt:guest', saved.attempts);
+    },
+    { saved, number: receipt.orderNumber },
+  );
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest')))).toEqual([]);
+  await page.goto('/checkout');
+  await expect(page.locator('.order-confirmed')).toContainText(receipt.orderNumber);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('lha-cash-pending:guest')))
+    .toBe(null);
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('lha-checkout-form:guest')))
+    .toBe(null);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest')))).toEqual([]);
+  expect(recovery).toHaveLength(1);
+  expect(recovery[0].syncPayload.idempotencyKey).toBe(submitted[3].idempotencyKey);
+  expect(submitted).toHaveLength(4);
+});

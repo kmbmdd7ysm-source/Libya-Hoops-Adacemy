@@ -4,21 +4,21 @@ Bilingual (English / Arabic + RTL) basketball academy and lifestyle-commerce web
 
 **Slogan:** Own The Game. / امتلك اللعبة.
 
-Built with React 18, Vite 7, React Router v6 and react-helmet-async. Every page is a real route with its own URL, title, description and structured data — direct links and refreshes work.
+Built with React 18, Vite 7, React Router v7 and react-helmet-async. Every page is a real route with its own URL, title, description and structured data — direct links and refreshes work.
 
 ---
 
 ## 1. Requirements
 
-| Tool    | Version                                      |
-| ------- | -------------------------------------------- |
-| Node.js | **>= 18.18.0** (20 LTS or newer recommended) |
-| npm     | **>= 9**                                     |
+| Tool    | Version  |
+| ------- | -------- |
+| Node.js | **22.x** |
+| npm     | **10.x** |
 
 ## 2. Install & run
 
 ```bash
-npm install        # install dependencies
+npm ci             # use package-lock.json
 npm run dev        # start dev server → http://localhost:5173
 npm run build      # validate data → production build → pre-render SEO pages
 npm run preview    # preview the production build locally
@@ -134,7 +134,7 @@ Both `en` and `ar` are required — `npm run build` fails if one is missing.
 
 ### 6.3 Products — `src/data/products.js`
 
-Variants and inventory are generated automatically from `sizes` × `colors` by the product factory, so you only declare the parts that change:
+Local variant options and fallback stock are generated from `sizes` × `colors` by the product factory, so you only declare the parts that change:
 
 ```js
 {
@@ -208,11 +208,13 @@ The storefront API routes inquiries and explicit newsletter signups into the aca
 
 ## 8. Checkout
 
-Center Vision calculates cash-on-delivery orders for eligible physical goods in Libya. A completed order has a central order number. A guest can track progress using the order number and checkout email. Signed-in customers see their own orders in their account.
+Center Vision calculates cash orders inside Libya for eligible physical goods and approved online training periods when enabled by central policy. Selecting cash does not collect funds or activate the trainee. A completed order has a central order number. A guest can track progress using the order number and checkout email. Signed-in customers see their own orders in their account.
 
-The central commerce settings list the active payment methods. Electronic checkout requires a Center Vision merchant adapter, a verified settlement callback and a server-side redirect allowlist. The production settings currently expose cash on delivery.
+The central commerce settings list the active payment methods. Electronic checkout requires a Center Vision merchant adapter, a verified settlement callback and a server-side redirect allowlist. See [the operations guide](docs/lha-release.md) to verify current settings independently.
 
 ## 9. Deploying to Vercel
+
+The academy already has a managed project. Follow the operations guide before any promotion. The following instructions apply to new, isolated installations only.
 
 1. Push the repo to GitHub/GitLab.
 2. Vercel → **New Project** → import the repo.

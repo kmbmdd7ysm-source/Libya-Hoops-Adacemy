@@ -11,8 +11,10 @@ export function getCompareAction(product, inventory) {
   const available = getPurchasableVariants(product, inventory);
   if (!available.length) return { type: 'unavailable', variant: null };
 
-  const sizes = new Set((product.variants || []).map((variant) => variant.size).filter(Boolean));
-  const colors = new Set((product.variants || []).map((variant) => variant.color).filter(Boolean));
+  // A purchasable variant can only come from the product's variants array.
+  // Count the full catalog, not just the variants that are currently in stock.
+  const sizes = new Set(product.variants.map((variant) => variant.size).filter(Boolean));
+  const colors = new Set(product.variants.map((variant) => variant.color).filter(Boolean));
   const requiresChoice = sizes.size > 1 || colors.size > 1;
 
   return requiresChoice

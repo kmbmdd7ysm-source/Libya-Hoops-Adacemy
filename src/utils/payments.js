@@ -17,7 +17,8 @@ export function hostedPaymentMethod(methods, country, currency) {
   )
     return null;
   if (country === 'LY' && methods.includes('libyan_card')) return 'libyan_card';
-  return methods.includes('international_card') ? 'international_card' : null;
+  if (methods.includes('international_card')) return 'international_card';
+  return methods.includes('digital_wallet') ? 'digital_wallet' : null;
 }
 
 // The legacy cash method covers goods only. Training needs a separate

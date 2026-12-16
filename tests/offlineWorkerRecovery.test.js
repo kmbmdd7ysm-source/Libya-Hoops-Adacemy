@@ -86,7 +86,7 @@ it.each([{ 'Cache-Control': 'no-store' }, { Vary: 'Cookie' }, { 'Cache-Control':
     const w = fixture();
     const pages = await w.cache('PAGES');
     await pages.put('/shop', new Response('old'));
-    await (await w.cache('STATIC')).put('/offline-fallback.html', new Response('safe'));
+    await (await w.cache('STATIC')).put('/offline-fallback', new Response('safe'));
     w.fetch.mockResolvedValueOnce(new Response('current', { headers }));
     expect(await (await w.request('/shop')).text()).toBe('current');
     expect(await (await w.request('/shop')).text()).toBe('safe');
@@ -124,14 +124,14 @@ it.each([
 it('bounds accumulated script generations without evicting the offline shell', async () => {
   const w = fixture();
   const scripts = await w.cache('STATIC');
-  await scripts.put('/offline-fallback.html', new Response('shell'));
+  await scripts.put('/offline-fallback', new Response('shell'));
   const chunk = new Response('chunk');
   for (let index = 0; index < 512; index++)
     await scripts.put('/assets/index-' + String(index).padStart(8, '0') + '.js', chunk);
   await w.lifecycle('activate');
   expect(w.clients.claim).toHaveBeenCalledOnce();
   expect((await scripts.keys()).length).toBeLessThan(512);
-  expect(await (await scripts.match('/offline-fallback.html')).text()).toBe('shell');
+  expect(await (await scripts.match('/offline-fallback')).text()).toBe('shell');
   expect(await scripts.match('/assets/index-00000000.js')).toBeUndefined();
   expect(await (await scripts.match('/assets/index-00000511.js')).text()).toBe('chunk');
 });
@@ -140,11 +140,11 @@ it('purges a previously stored private response instead of leaving it on disk', 
   const w = fixture();
   const scripts = await w.cache('STATIC');
   await scripts.put(
-    '/offline-fallback.html',
+    '/offline-fallback',
     new Response('private', { headers: { Vary: 'Authorization' } }),
   );
   expect((await w.request('/shop')).type).toBe('error');
-  expect(await scripts.match('/offline-fallback.html')).toBeUndefined();
+  expect(await scripts.match('/offline-fallback')).toBeUndefined();
 });
 
 it('does not replace the previous fallback if installing another core asset exhausts quota', async () => {
@@ -154,10 +154,16 @@ it('does not replace the previous fallback if installing another core asset exha
     },
   });
   const scripts = await w.cache('STATIC');
-  await scripts.put('/offline-fallback.html', new Response('working'));
-  w.fetch.mockImplementation(async () => new Response('replacement'));
+  await scripts.put('/offline-fallback', new Response('working'));
+  w.fetch.mockImplementation(
+    async (path) =>
+      new Response(
+        'replacement',
+        path === '/offline-fallback' ? { headers: { 'Content-Type': 'text/html' } } : {},
+      ),
+  );
   await expect(w.lifecycle('install')).rejects.toMatchObject({ name: 'QuotaExceededError' });
-  expect(await (await scripts.match('/offline-fallback.html')).text()).toBe('working');
+  expect(await (await scripts.match('/offline-fallback')).text()).toBe('working');
 });
 
 it('activates the already installed worker even when cache cleanup is temporarily denied', async () => {

@@ -1,0 +1,142 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { publicInventory } from '../src/utils/publicInventory.js';
+import { publicOrderReceipt } from '../server/order-receipt.js';
+import { getMyOrders } from '../src/services/orders.js';
+import customer from '../api/customer.js';
+
+const receipt = {
+  publicId: 'LH-ORD-1234567',
+  orderDate: '2026-12-01T00:00:00Z',
+  currencyCode: 'USD',
+  status: 'CONFIRMED',
+  paymentMethod: 'cash_on_delivery',
+  paymentStatus: 'UNPAID',
+  fulfillmentStatus: 'UNFULFILLED',
+  subtotal: '55',
+  total: '55',
+  shippingTotal: '0',
+  cashTotalLyd: '505',
+  shippingLyd: '0',
+  lines: [
+    {
+      description: 'Training',
+      sku: 'LHA-ONLINE-OT14:STANDARD',
+      type: 'training',
+      quantity: 1,
+      unitPrice: '55',
+      lineTotal: '55',
+      unitLyd: '505',
+      metadata: { private: true },
+    },
+  ],
+};
+afterEach(() => vi.unstubAllGlobals());
+it('reads signed-in history beyond 50 with a stable cursor and original unit tender', async () => {
+  const items = Array.from({ length: 101 }, (_, index) =>
+    publicOrderReceipt({ ...receipt, publicId: 'LH-ORD-' + (2000000 - index) }),
+  );
+  let offset = 0;
+  const fetch = vi.fn(async (_url, init) => {
+    expect(init.headers['X-LHA-Customer-Id']).toBe('customer');
+    if (offset) expect(init.headers['X-LHA-Orders-Page']).toBe(items[offset - 1].publicId);
+    const batch = items.slice(offset, offset + 50);
+    offset += 50;
+    return Response.json(batch, {
+      headers: offset < 101 ? { 'X-LHA-Orders-Next': batch.at(-1).publicId } : {},
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const { orders } = await getMyOrders('customer');
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(orders).toHaveLength(101);
+  expect(orders.at(-1)).toMatchObject({
+    paymentMethod: 'cash_on_delivery',
+    displayCurrency: 'LYD',
+    displayTotal: 505,
+    total: 55,
+    items: [{ type: 'training', displayUnitPrice: 505 }],
+  });
+  expect(JSON.stringify(orders)).not.toContain('private');
+});
+it('refuses repeating history cursors and mixed owner snapshots', async () => {
+  const page = Array.from({ length: 50 }, (_, i) => ({
+    ...receipt,
+    publicId: 'LH-ORD-' + (1000000 + i),
+  }));
+  const fetch = vi.fn(async () =>
+    Response.json(page, { headers: { 'X-LHA-Orders-Next': page.at(-1).publicId } }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  await expect(getMyOrders('customer')).rejects.toThrow('order_history_unavailable');
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+it('keeps API history responses compatible and validates opaque continuation inputs', async () => {
+  const list = Array.from({ length: 50 }, (_, i) => ({
+    ...receipt,
+    publicId: 'LH-ORD-' + (1000000 + i),
+  }));
+  const fetch = vi.fn(async () => Response.json({ orders: list, more: true }));
+  vi.stubGlobal('fetch', fetch);
+  const res = { setHeader: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn() };
+  const req = { method: 'GET', query: { action: 'orders' }, headers: {} };
+  await customer(req, res);
+  expect(res.setHeader).toHaveBeenCalledWith('X-LHA-Orders-Next', list[49].publicId);
+  expect(res.json.mock.calls[0][0]).toHaveLength(50);
+  await customer({ ...req, headers: { 'x-lha-orders-page': 'unrelated' } }, res);
+  expect(res.status).toHaveBeenCalledWith(400);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+it('allowlists shipment fields, payment method and physical and digital lines independently', () => {
+  const row = publicOrderReceipt({
+    ...receipt,
+    paymentMethod: 'libyan_card',
+    cashTotalLyd: undefined,
+    shipment: { status: 'SHIPPED', trackingNumber: '001', secret: 'x' },
+    lines: [{ ...receipt.lines[0], type: 'product' }],
+  });
+  expect(row.shipment).toEqual({ status: 'SHIPPED', trackingNumber: '001' });
+  expect(row.lines[0].type).toBe('product');
+  expect(row.paymentMethod).toBe('libyan_card');
+  expect(
+    publicOrderReceipt({ ...receipt, shipment: { status: 'DELIVERED' } }).shipment.trackingNumber,
+  ).toBeNull();
+  expect(publicOrderReceipt({ ...receipt, shipment: { status: 'bad status' } })).toBeNull();
+  expect(publicOrderReceipt({ ...receipt, paymentMethod: 'unverified' })).toBeNull();
+  expect(publicOrderReceipt({ ...receipt, cashTotalLyd: '495' })).toBeNull();
+  expect(publicOrderReceipt({ ...receipt, cashTotalLyd: '-1' })).toBeNull();
+  expect(
+    publicOrderReceipt({ ...receipt, lines: [{ ...receipt.lines[0], unitLyd: undefined }] }),
+  ).toBeNull();
+});
+it.each([null, 0, -1, '1.23', Infinity, NaN, 1.00001, 1e17])(
+  'rejects invalid central inventory price %s',
+  (price) => {
+    const read = (price) =>
+      publicInventory({
+        authority: 'center-vision',
+        variants: [{ sku: 'TEST', available: 2, price }],
+      });
+    expect(read(price)).toBeNull();
+    expect(read(8.1234).variants[0]).toEqual({ sku: 'TEST', available: 2, price: 8.1234 });
+  },
+);
+
+it.each([
+  { orders: [], more: true },
+  { orders: null, more: false },
+])('does not publish malformed paged history', async (value) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(value)),
+  );
+  const res = { setHeader: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn() };
+  await customer({ method: 'GET', query: { action: 'orders' }, headers: {} }, res);
+  expect(res.status).toHaveBeenCalledWith(502);
+});
+it('selects only configured hosted payment methods', async () => {
+  const { hostedPaymentMethod } = await import('../src/utils/payments');
+  expect(hostedPaymentMethod(['cash_on_delivery'], 'LY', 'USD')).toBeNull();
+  expect(hostedPaymentMethod(['libyan_card'], 'GB', 'USD')).toBeNull();
+  expect(hostedPaymentMethod(['digital_wallet'], 'LY', 'USD')).toBe('digital_wallet');
+  expect(hostedPaymentMethod(['digital_wallet'], 'LY', 'LYD')).toBeNull();
+});

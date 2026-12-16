@@ -46,16 +46,29 @@ export default function AddressesSection({ userId, pick, language }) {
   const focusAfterDelete = useRef(false);
   const [formOpen, setFormOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const readRequest = useRef(null);
+  const original = useRef(null);
+  const defaultChosen = useRef(false);
+  const precondition = (address) => ({
+    expectedUpdatedAt: address?.updated_at,
+    expectedDefaultId: list.find((row) => row.is_default)?.id ?? null,
+  });
   const formRef = useRef(null),
     openerRef = useRef(null),
     draftId = useRef(null);
   const openForm = (address) => {
+    original.current = precondition(address);
+    defaultChosen.current = false;
     draftId.current = crypto.randomUUID();
     setEditing(address?.id || null);
     setForm(
       address
         ? fromDb(address)
-        : { ...EMPTY, isDefault: !list.length, label: language === 'ar' ? 'المنزل' : 'Home' },
+        : {
+            ...EMPTY,
+            isDefault: !loading && !loadError && !list.length,
+            label: language === 'ar' ? 'المنزل' : 'Home',
+          },
     );
     setErrors({});
     setMessage('');
@@ -88,23 +101,30 @@ export default function AddressesSection({ userId, pick, language }) {
     );
   };
   const load = async () => {
+    readRequest.current?.abort();
+    const controller = new AbortController();
+    readRequest.current = controller;
     setLoading(true);
     setLoadError(false);
     try {
-      setList(await listAddresses(userId));
+      const rows = await listAddresses(userId, { signal: controller.signal });
+      if (controller.signal.aborted) return false;
+      setList(rows);
       return true;
     } catch {
-      setLoadError(true);
+      if (!controller.signal.aborted) setLoadError(true);
       return false;
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
   useEffect(() => {
     load();
+    return () => readRequest.current?.abort();
   }, [userId]);
   const submit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     const v = validateAddress(form);
     setErrors(v.errors);
     if (!v.valid) {
@@ -113,11 +133,21 @@ export default function AddressesSection({ userId, pick, language }) {
     }
     setBusy(true);
     try {
-      await saveAddress(userId, form, editing, draftId.current);
+      // The center decides if this is the first address under the customer lock.
+      // A guessed default must never displace another device's selection.
+      const implicit = !editing && !defaultChosen.current;
+      await saveAddress(
+        userId,
+        implicit ? { ...form, isDefault: false } : form,
+        editing,
+        draftId.current,
+        implicit ? {} : original.current,
+      );
       closeForm();
       await load();
       setMessage(pick({ en: 'Address saved.', ar: 'تم حفظ العنوان.' }));
     } catch (e) {
+      if (e.status === 409) await load();
       if (e.savedId) setEditing(e.savedId);
       setMessage(
         e.savedId
@@ -136,12 +166,13 @@ export default function AddressesSection({ userId, pick, language }) {
     setPendingDelete(null);
     setBusy(true);
     try {
-      await deleteAddress(userId, a.id);
+      await deleteAddress(userId, a.id, precondition(a));
       if (editing === a.id) closeForm();
       await load();
       setMessage(pick({ en: 'Address deleted.', ar: 'تم حذف العنوان.' }));
       focusAfterDelete.current = true;
     } catch (e) {
+      if (e.status === 409) await load();
       setMessage(errorText(e, language));
     } finally {
       setBusy(false);
@@ -230,7 +261,7 @@ export default function AddressesSection({ userId, pick, language }) {
                     onClick={async () => {
                       setBusy(true);
                       try {
-                        setList(await setDefaultAddress(userId, a.id));
+                        setList(await setDefaultAddress(userId, a.id, precondition(a)));
                         setMessage(
                           pick({
                             en: 'Default address updated.',
@@ -238,6 +269,7 @@ export default function AddressesSection({ userId, pick, language }) {
                           }),
                         );
                       } catch (e) {
+                        if (e.status === 409) await load();
                         setMessage(errorText(e, language));
                       } finally {
                         setBusy(false);
@@ -391,7 +423,11 @@ export default function AddressesSection({ userId, pick, language }) {
             <input
               type="checkbox"
               checked={form.isDefault}
-              onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
+              onChange={(e) => {
+                defaultChosen.current = true;
+                if (!editing) original.current = precondition(null);
+                setForm({ ...form, isDefault: e.target.checked });
+              }}
             />
             {pick({ en: 'Make this my default address', ar: 'اجعل هذا عنواني الافتراضي' })}
           </label>

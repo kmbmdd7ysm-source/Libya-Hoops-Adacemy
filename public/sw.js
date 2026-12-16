@@ -1,7 +1,8 @@
 // Only cache public Academy documents and packaged assets.
 const VERSION = 'lha-v10-public-cache';
 const STATIC = VERSION + '-static', MEDIA = VERSION + '-media', PAGES = VERSION + '-pages';
-const CORE = ['/', '/offline', '/offline-fallback.html', '/favicon.svg', '/site.webmanifest',
+// Vercel cleanUrls redirects .html. Never follow redirects while installing.
+const CORE = ['/', '/offline', '/offline-fallback', '/favicon.svg', '/site.webmanifest',
   '/brand/lha-mark-black.png', '/brand/lha-mark-white.png', '/brand/lha-wordmark-black.svg',
   '/brand/lha-wordmark-white.svg'];
 const PRIVATE=/\/api(?:\/|\?|$)|\/auth\b|\/account\b|\/checkout\b|\/order-tracking\b|\/(?:orders|cart|favorites|compare)\b/i;
@@ -69,8 +70,13 @@ async function installPublicCore() {
     return { path, response };
   }));
   // Keep the previous worker if the fallback cannot be safely served offline.
-  const fallback = assets.find(asset => asset.path === '/offline-fallback.html');
+  const fallback = assets.find(asset => asset.path === '/offline-fallback');
   if (!cacheable(fallback.response, fallback.path)) throw new Error('Offline fallback is not public');
+  // Reject a successful SPA rewrite: a shell requiring online scripts cannot
+  // replace a working standalone fallback during an upgrade.
+  if (!/^text\/html\b/i.test(fallback.response.headers.get('content-type') || '') ||
+      /<script\b/i.test(await fallback.response.clone().text()))
+    throw new Error('Invalid offline fallback');
   await Promise.all(assets.filter(asset => asset !== fallback && cacheable(asset.response, asset.path))
     .map(({ path, response }) => cache.put(path, response)));
   // Preserve the last working fallback if any other write failed (e.g. quota).
@@ -117,7 +123,7 @@ self.addEventListener('fetch', event => {
         if (!u.search) event.waitUntil(store(PAGES,r,response.clone(),24,epoch));
         return response;
       } catch {
-        return (!u.search && await match(PAGES,r)) || await match(STATIC,'/offline-fallback.html') || Response.error();
+        return (!u.search && await match(PAGES,r)) || await match(STATIC,'/offline-fallback') || Response.error();
       } finally { clearTimeout(timer); }
     })());
     return;
@@ -125,7 +131,9 @@ self.addEventListener('fetch', event => {
   if (r.mode === 'navigate' || u.search) return;
   const media = /^\/(?:media|images|brand|assets)\/.*\.(?:png|jpg|jpeg|webp|avif|svg|woff2?)$/i.test(u.pathname);
   if (!media && !/^\/assets\/[^/]+\.(?:js|css)$/i.test(u.pathname)) return;
-  const name = media ? MEDIA : STATIC;
+  // The disconnected fallback must be able to render its pre-installed mark
+  // even on a new device with an empty media cache.
+  const name = media && !CORE.includes(u.pathname) ? MEDIA : STATIC;
   event.respondWith((async()=>{
     const hit = await match(name,r);
     if (hit && !media) return hit;
@@ -133,7 +141,7 @@ self.addEventListener('fetch', event => {
     // Clone before returning the stream. Persisting it must not delay a lazy
     // script or stylesheet, even when storage or cleanup is slow.
     event.waitUntil(refresh.then(
-      response => store(name,r,response.clone(),media ? 160 : 0,epoch),
+      response => store(name,r,response.clone(),name === MEDIA ? 160 : 0,epoch),
       () => {},
     ));
     return hit || await refresh;

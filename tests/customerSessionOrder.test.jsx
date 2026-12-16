@@ -111,8 +111,34 @@ it('recovers from an unavailable bootstrap and submits account changes using the
   expect(customerRequest.mock.calls.at(-2)[1].userId).toBe('active');
   expect(customerRequest.mock.lastCall[1].userId).toBe('active');
 });
+const recoveryId = 'a'.repeat(64);
+it('does not redirect a newer action or an unrelated route after a delayed link succeeds', async () => {
+  sessionStorage.clear();
+  const link = (token) => ({
+    hash: '#account_action=' + token,
+    href: 'https://academy.example/account?returnTo=%2Fcheckout#account_action=' + token,
+    replace: vi.fn(),
+  });
+  const first = link('first');
+  const second = link('second');
+  const old = deferred();
+  const current = deferred();
+  customerRequest.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
+  const initial = bootstrap(first);
+  const latest = bootstrap(second);
+  old.resolve({ user: user('first') });
+  await initial;
+  const duplicate = bootstrap(second);
+  expect(customerRequest).toHaveBeenCalledTimes(2);
+  second.href = 'https://academy.example/shop?returnTo=%2Fcheckout';
+  current.resolve({ user: user('second') });
+  await Promise.all([latest, duplicate]);
+  expect(first.replace).not.toHaveBeenCalled();
+  expect(second.replace).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem('lha-checkout-sign-in')).toBeNull();
+});
 it.each([
-  [true, '/account?returnTo=%2Fcheckout&mode=reset-password'],
+  [true, '/account?returnTo=%2Fcheckout&mode=reset-password#recovery_id=' + recoveryId],
   [false, '/account?returnTo=%2Fcheckout&verified=1'],
 ])(
   'clears a one-time account action before redirect, reset=%s',
@@ -125,6 +151,7 @@ it.each([
     try {
       customerRequest.mockResolvedValueOnce({
         requiresPassword,
+        recoveryId,
         user: requiresPassword ? null : user('confirmed'),
       });
       const targetLocation = { hash: location.hash, href: location.href, replace };
@@ -143,9 +170,13 @@ it.each([
         await waitFor(() => expect(auth.recovering).toBe(true));
         customerRequest.mockResolvedValueOnce({ user: user('new') });
         await act(async () => {
-          await auth.updatePassword('new password');
+          await auth.updatePassword('new password', recoveryId);
         });
         expect(customerRequest.mock.lastCall[0]).toBe('redeem');
+        expect(customerRequest.mock.lastCall[1].body).toEqual({
+          password: 'new password',
+          recoveryId,
+        });
         expect(auth.recovering).toBe(false);
       }
     } finally {

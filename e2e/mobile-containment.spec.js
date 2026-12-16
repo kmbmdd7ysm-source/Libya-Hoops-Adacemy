@@ -1,3 +1,4 @@
+import { assertProduct, inventoryFixture, productPath, tee, pack } from './fixtures/catalog.js';
 import { test, expect } from '@playwright/test';
 
 const widths = [320, 340, 360, 375, 390, 393, 414, 430, 768, 1024, 1280, 1440];
@@ -6,8 +7,8 @@ const routes = [
   '/shop',
   '/shop/clothing',
   '/shop/accessories',
-  '/products/core-logo-tee',
-  '/products/academy-backpack',
+  productPath(tee),
+  productPath(pack),
   '/online-training/complete-ball-handling',
   '/cart',
   '/favorites',
@@ -79,7 +80,11 @@ for (const width of widths) {
           await page.addInitScript((language) => {
             localStorage.setItem('lha-language', language);
           }, direction);
+          if (route.startsWith('/products/')) await inventoryFixture(page);
           await page.goto(route);
+          if (route.startsWith('/products/')) await assertProduct(page, route, direction);
+          if (route === '/not-a-real-route')
+            await expect(page.locator('main .notfound-code')).toHaveText('404');
           await expect(page.locator('html')).toHaveAttribute(
             'dir',
             direction === 'ar' ? 'rtl' : 'ltr',

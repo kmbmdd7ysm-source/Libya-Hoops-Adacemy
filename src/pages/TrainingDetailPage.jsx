@@ -8,7 +8,9 @@ import { Link, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
 import { SITE } from '../config';
+import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 import Seo from '../components/common/Seo';
+import { courseSchema } from '../components/common/structuredData';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import SmartImage from '../components/common/SmartImage';
 import Price from '../components/common/Price';
@@ -88,7 +90,12 @@ export default function TrainingDetailPage() {
   };
 
   const addToCart = () => {
-    if (comingSoon || !paymentsConfigured) return;
+    if (
+      comingSoon ||
+      !paymentsConfigured ||
+      !isQuotedTrainingPlan(program.id, selectedOption?.id, activePrice, offers)
+    )
+      return;
     addItem({
       key: cartKey('training', program.id, selectedOption?.id || 'default'),
       type: 'training',
@@ -132,12 +139,8 @@ export default function TrainingDetailPage() {
 
   const jsonLd = [
     {
-      '@context': 'https://schema.org',
-      '@type': 'Course',
-      name: pick(program.title),
-      description: pick(program.description),
-      provider: { '@type': 'Organization', name: SITE.name, sameAs: SITE.domain },
-      ...(program.price
+      ...courseSchema(pick(program.title), pick(program.description)),
+      ...(program.centralOffer && program.price
         ? {
             offers: {
               '@type': 'Offer',
@@ -152,6 +155,7 @@ export default function TrainingDetailPage() {
           }
         : {}),
     },
+    breadcrumbSchema(t.nav.home, crumbs),
   ];
 
   return (

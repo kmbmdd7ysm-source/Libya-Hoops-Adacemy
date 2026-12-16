@@ -61,3 +61,24 @@ it.each(['60', new Date('2030-01-01T00:01:00Z').toUTCString(), 'invalid'])(
     expect(fetch).toHaveBeenCalledTimes(2);
   },
 );
+
+it.each([
+  [400, 502, 'invalid_inventory_response'],
+  [503, 503, 'inventory_unavailable'],
+  [504, 503, 'inventory_unavailable'],
+])(
+  'distinguishes a rejected central inventory from temporary %i errors',
+  async (status, code, error) => {
+    const { default: inventory } = await import('../api/center-vision-inventory');
+    const fetch = vi.fn().mockResolvedValue(Response.json({ internal: 'not-public' }, { status }));
+    vi.stubGlobal('fetch', fetch);
+    const read = async () => {
+      const res = { setHeader: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn() };
+      await inventory({ method: 'GET' }, res);
+      expect(res.status).toHaveBeenCalledWith(code);
+      expect(res.json).toHaveBeenCalledWith({ ok: false, error });
+    };
+    await Promise.all([read(), read()]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  },
+);

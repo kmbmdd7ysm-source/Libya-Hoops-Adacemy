@@ -1,14 +1,20 @@
 import { Money, convertPrice } from '../services/money';
+import { deliveryPolicy } from './commerce';
 
 /** Single production source of truth for delivery pricing and eligibility. */
 export const shippingConfig = Object.freeze({
   freeShipping: Object.freeze({
-    countryCode: 'LY',
-    threshold: Object.freeze({ amount: 70, currency: 'USD' }),
+    countryCode: deliveryPolicy.shippingCountry,
+    threshold: Object.freeze({ amount: deliveryPolicy.freeShippingThresholdUsd, currency: 'USD' }),
     reason: 'libya_free_shipping_threshold',
   }),
   countryRates: Object.freeze({
-    LY: Object.freeze({ amount: 20, currency: 'LYD', enabled: true, region: 'Libya' }),
+    [deliveryPolicy.shippingCountry]: Object.freeze({
+      amount: deliveryPolicy.shippingLyd,
+      currency: 'LYD',
+      enabled: true,
+      region: 'Libya',
+    }),
   }),
   fallback: Object.freeze({ status: 'quote_required' }),
 });

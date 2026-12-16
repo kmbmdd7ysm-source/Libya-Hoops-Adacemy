@@ -1,9 +1,6 @@
+import { centerVisionBase } from '../server/center-vision.js';
 import { publicOrderReceipt } from '../server/order-receipt.js';
 import { inquiryEmail } from '../server/inquiry-email.js';
-const CENTER_VISION_API = (
-  process.env.CENTER_VISION_API_BASE_URL ||
-  'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
-).replace(/\/$/, '');
 
 const json = (res, status, body) => {
   res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
@@ -27,7 +24,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const response = await fetch(`${CENTER_VISION_API}/v1/public/store/lha/order-lookup`, {
+    const response = await fetch(`${centerVisionBase()}/v1/public/store/lha/order-lookup`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ orderNumber, email }),

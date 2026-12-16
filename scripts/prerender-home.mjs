@@ -33,6 +33,8 @@ async function renderHome() {
       define: {
         'process.env.NODE_ENV': '"production"',
         'import.meta.env.DEV': 'false',
+        // Lazy client modules are bundled but never fetched by the CJS renderer.
+        'import.meta.url': JSON.stringify(pathToFileURL(outfile).href),
         'navigator.onLine': 'true',
         matchMedia: 'screenQuery',
       },
@@ -60,6 +62,15 @@ function firstStyles(css, markup) {
   const matches = new Map();
   function used(selector) {
     if (!matches.has(selector)) {
+      // The template is English. The visitor can switch language, open
+      // a lazy overlay or start the film before the full stylesheet loads.
+      // Reuse the original declarations in their original cascade order.
+      if (
+        /\[dir=|\[lang|:lang\(|:dir\(|\.(?:search-|cart-|drawer-|hero-film\b|quantity-|product-card|section-label|swatch|size-pill|stock-note)/i.test(
+          selector,
+        )
+      )
+        return true;
       const base = selector
         // A visitor can scroll or open either navigation menu while the
         // full stylesheet is in flight. Keep those original state rules.
@@ -95,19 +106,23 @@ export async function prepareHome(page, dist) {
   const link = page.match(
     /<link rel="stylesheet" crossorigin href="\/(assets\/index-[\w-]+\.css)">/,
   );
-  if (!link || !page.includes('<div id="root"></div>')) throw new Error('Missing home build entry');
+  // Discover the matching poster before the deferred starter. The starter
+  // must still precede the app module so it can capture early actions.
+  const entry = page.match(/<script type="module" crossorigin src="\/assets\/index-[\w-]+\.js">/);
+  if (!link || !entry || !page.includes('<div id="root"></div>'))
+    throw new Error('Missing home build entry');
   const markup = await renderHome();
   const critical = firstStyles(await readFile(join(dist, link[1]), 'utf8'), markup);
   if (/<\/style/i.test(critical)) throw new Error('Invalid first paint stylesheet');
   return page
-    .replace('<meta charset="UTF-8" />', '$&<script defer src="/home-start.js"></script>')
+    .replace(entry[0], '<script fetchpriority="high" defer src="/home-start.js"></script>$&')
     .replace(
       link[0],
       () =>
         '<style id="home-first">' +
         critical +
         '</style>' +
-        link[0].replace('<link ', '<link id="home-sheet" fetchpriority="high" media="print" '),
+        link[0].replace('<link ', '<link id="home-sheet" fetchpriority="low" media="print" '),
     )
     .replace(
       '<div id="root"></div>',

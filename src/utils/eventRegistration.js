@@ -16,6 +16,18 @@ export function validEventPrice(value) {
   );
 }
 
+// Only an explicit free review can be pending without an order. Missing
+// amounts, empty strings and values rounded to zero are not a free receipt.
+export function isFreeEventReview({ reviewPending, status, orderPublicId, price, currencyCode }) {
+  return (
+    reviewPending === true &&
+    status === 'PENDING' &&
+    orderPublicId === null &&
+    (price === null || (validEventPrice(price) && Number(price) === 0)) &&
+    (currencyCode == null || (typeof currencyCode === 'string' && /^[A-Z]{3}$/.test(currencyCode)))
+  );
+}
+
 // A central registration represents one place, even in older carts with different line keys.
 export function normalizeEventLines(items) {
   if (!items.some((item) => item?.type === 'event')) return items;

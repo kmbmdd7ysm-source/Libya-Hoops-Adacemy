@@ -73,3 +73,16 @@ export const releaseCopy = {
     ar: 'شوف قطع المجموعة قبل نزولها. يفتح الطلب وقت تتوفّر.',
   },
 };
+
+// Distinguish shared collections (e.g. socks) in both static and live metadata.
+export function collectionDescription(category, sub, state, pick, summary) {
+  if (!category) return summary;
+  const name = [pick(category.name), sub && pick(sub.name)].filter(Boolean).join(' · ');
+  const detail =
+    state === 'open'
+      ? summary
+      : pick(releaseCopy.soon) +
+        '. ' +
+        pick(state === 'empty' ? releaseCopy.emptyCollection : releaseCopy.previewCollection);
+  return name + '. ' + detail;
+}

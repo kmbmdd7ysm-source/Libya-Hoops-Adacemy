@@ -9,9 +9,14 @@ const tabbable = 'a[href], button, input, select, textarea, summary, [tabindex]'
  * @param {boolean} open
  * @param {{current: HTMLElement | null}} panelRef
  * @param {() => void} onClose
- * @param {{initial?: string, trigger?: {current: HTMLElement | null} | null}} [options]
+ * @param {{initial?: string, restoreScroll?: boolean, trigger?: {current: HTMLElement | null} | null}} [options]
  */
-export function useDialogFocus(open, panelRef, onClose, { initial, trigger } = {}) {
+export function useDialogFocus(
+  open,
+  panelRef,
+  onClose,
+  { initial, trigger, restoreScroll = false } = {},
+) {
   const close = useRef(onClose);
   useLayoutEffect(() => {
     close.current = onClose;
@@ -22,6 +27,7 @@ export function useDialogFocus(open, panelRef, onClose, { initial, trigger } = {
     if (!open || !panel) return;
     const opener = trigger?.current || /** @type {DialogTarget | null} */ (document.activeElement);
     const openedAt = window.location.href;
+    const origin = restoreScroll ? { left: window.scrollX, top: window.scrollY } : null;
     if (!dialogs.length) {
       previousOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -74,7 +80,16 @@ export function useDialogFocus(open, panelRef, onClose, { initial, trigger } = {
         !opener.closest('[inert]')
       ) {
         opener.focus?.({ preventScroll: true });
+        // Mobile WebKit can scroll the locked document when a sheet finishes
+        // loading over a focused search input. Preserve the original reading
+        // position only when returning to the same page and opener.
+        if (
+          origin &&
+          !dialogs.length &&
+          (window.scrollX !== origin.left || window.scrollY !== origin.top)
+        )
+          window.scrollTo({ ...origin, behavior: 'instant' });
       }
     };
-  }, [open, panelRef, initial, trigger]);
+  }, [open, panelRef, initial, trigger, restoreScroll]);
 }

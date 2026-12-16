@@ -1,10 +1,8 @@
+import { centerVisionBase } from '../server/center-vision.js';
+import { createHash } from 'node:crypto';
 import { publicOrderReceipt } from '../server/order-receipt.js';
 import { SESSION, BINDING, ACTION, readCookie, customerCookie } from '../server/customer-cookie.js';
 
-const base = (
-  process.env.CENTER_VISION_API_BASE_URL ||
-  'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
-).replace(/\/$/, '');
 const routes = {
   status: ['GET', 'status'],
   'logout-all': ['POST', 'logout-all'],
@@ -38,6 +36,7 @@ const profileFields = [
   'preferred_categories',
   'preferred_colors',
   'marketing_consent',
+  'marketing_version',
   'firstName',
   'lastName',
   'displayName',
@@ -71,6 +70,8 @@ function pickFields(record, fields) {
     const value = record[field];
     if (field === 'marketing_consent' || field === 'is_default') {
       if (typeof value !== 'boolean') return null;
+    } else if (field === 'marketing_version') {
+      if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) return null;
     } else if (field === 'preferred_categories' || field === 'preferred_colors') {
       if (
         !Array.isArray(value) ||
@@ -89,6 +90,17 @@ function stateReceipt(result, expected, write) {
   if (write)
     return result.version === expected && result.version > 0 ? { version: result.version } : null;
   const state = { version: result.version };
+  if (Object.hasOwn(result, 'purchaseReceipts')) {
+    const receipts = result.purchaseReceipts;
+    if (
+      !Array.isArray(receipts) ||
+      receipts.length > 128 ||
+      receipts.some((id) => typeof id !== 'string' || !/^LH-ORD-\d{7,}$/.test(id)) ||
+      new Set(receipts).size !== receipts.length
+    )
+      return null;
+    state.purchaseReceipts = receipts;
+  }
   for (const key of ['cart', 'compare', 'wishlist', 'recentlyViewed']) {
     if (result.version === 0 && !Object.hasOwn(result, key)) continue;
     if (!Array.isArray(result[key])) return null;
@@ -127,6 +139,10 @@ function publicCustomer(user) {
 }
 
 const validProof = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+// The cookie is shared by every tab. Bind each password form to the link
+// that opened it without returning the credential or the Center's token hash.
+const recoveryId = (token) =>
+  createHash('sha256').update('lha-recovery-form:').update(token).digest('hex');
 const invalidResponse = (res) => res.status(502).json({ error: 'invalid_center_vision_response' });
 
 export default async function handler(req, res) {
@@ -148,15 +164,20 @@ export default async function handler(req, res) {
   const pending = readCookie(req, ACTION);
   if (action === 'session' && (!token || pending))
     return res.status(200).json({ user: null, requiresPassword: Boolean(pending) });
+  if (action === 'logout' && !token) {
+    if (pending)
+      res.setHeader('Set-Cookie', [customerCookie(ACTION, ''), customerCookie(BINDING, '')]);
+    return res.status(200).json({});
+  }
   const requiresAccount = path.startsWith('data/') || action === 'change-email';
   if (pending && requiresAccount)
     return res.status(401).json({ error: 'Invalid credentials or expired session' });
   let body = req.body || {};
   if (Buffer.byteLength(JSON.stringify(body)) > (action === 'profile' ? 285000 : 90000))
     return res.status(413).json({ error: 'request_too_large' });
-  const checkoutSignup =
-    (action === 'register' || action === 'resend') && body.returnTo === '/checkout';
-  if (action === 'register' || action === 'resend') {
+  const accountLink = ['register', 'resend', 'recover'].includes(action);
+  const checkoutReturn = accountLink && body.returnTo === '/checkout';
+  if (accountLink) {
     const { returnTo: _returnTo, ...fields } = body;
     body = fields;
   }
@@ -169,21 +190,32 @@ export default async function handler(req, res) {
         Buffer.byteLength(body.password) > 72)
     )
       return res.status(400).json({ error: 'Account request failed' });
+    if (
+      body.password != null &&
+      (body.token !== undefined || !pending || body.recoveryId !== recoveryId(pending))
+    )
+      return res.status(409).json({ error: 'Expired session' });
     body = {
-      token: body.token || pending,
+      token: body.password != null ? pending : body.token,
       binding: readCookie(req, BINDING) || undefined,
       password: body.password,
     };
   }
   const headers = { accept: 'application/json' };
-  if (checkoutSignup) headers['x-lha-checkout-return'] = '1';
+  if (action === 'orders') {
+    const after = req.headers['x-lha-orders-page'] ?? 'first';
+    if (typeof after !== 'string' || (after !== 'first' && !/^LH-ORD-\d{7,20}$/.test(after)))
+      return res.status(400).json({ error: 'Invalid order page' });
+    headers['x-lha-orders-page'] = after;
+  }
+  if (checkoutReturn) headers['x-lha-checkout-return'] = '1';
   if (token && (requiresAccount || ['session', 'logout', 'logout-all'].includes(action)))
     headers.authorization = 'Bearer ' + token;
   if (req.headers['x-lha-customer-id'])
     headers['x-lha-customer-id'] = req.headers['x-lha-customer-id'];
   if (req.method === 'POST') headers['content-type'] = 'application/json';
   try {
-    const upstream = await fetch(base + '/v1/lha/customer/' + path, {
+    const upstream = await fetch(centerVisionBase() + '/v1/lha/customer/' + path, {
       method: req.method,
       headers,
       body: req.method === 'POST' ? JSON.stringify(body) : undefined,
@@ -202,7 +234,9 @@ export default async function handler(req, res) {
       return res.status(upstream.status).json({
         error:
           upstream.status === 401
-            ? 'Invalid credentials or expired session'
+            ? action === 'login'
+              ? 'Invalid credentials'
+              : 'Expired session'
             : upstream.status === 409
               ? 'Record changed. Refresh and try again.'
               : 'Account request failed',
@@ -221,16 +255,30 @@ export default async function handler(req, res) {
           : action === 'state'
             ? stateReceipt(result, body.version, req.method === 'POST')
             : addressReceipt(result, req.method === 'POST' && body.op === 'save');
+      if (
+        action === 'profile' &&
+        req.method === 'POST' &&
+        body.marketing_version !== undefined &&
+        (!receipt?.marketing_version || receipt.marketing_consent !== body.marketing_consent)
+      )
+        return invalidResponse(res);
       return receipt ? res.status(200).json(receipt) : invalidResponse(res);
     }
     if (action === 'orders') {
-      const orders = Array.isArray(result) ? result.map(publicOrderReceipt) : null;
+      const paged = !Array.isArray(result);
+      if (paged && typeof result?.more !== 'boolean') return invalidResponse(res);
+      const batch = paged ? result.orders : result;
+      const orders = Array.isArray(batch) ? batch.map(publicOrderReceipt) : null;
       if (
         !orders ||
         orders.some((order) => !order) ||
         new Set(orders.map((order) => order.publicId)).size !== orders.length
       ) {
         return invalidResponse(res);
+      }
+      if (paged && result.more) {
+        if (orders.length !== 50) return invalidResponse(res);
+        res.setHeader('X-LHA-Orders-Next', orders.at(-1).publicId);
       }
       return res.status(200).json(orders);
     }
@@ -245,9 +293,9 @@ export default async function handler(req, res) {
       return res.status(200).json({ accepted: true });
     }
     if (action === 'redeem' && result?.requiresPassword === true) {
-      if (!validProof(body.token)) return invalidResponse(res);
+      if (!validProof(body.token) || body.password != null) return invalidResponse(res);
       res.setHeader('Set-Cookie', [customerCookie(ACTION, body.token, 1800)]);
-      return res.status(200).json({ requiresPassword: true });
+      return res.status(200).json({ requiresPassword: true, recoveryId: recoveryId(body.token) });
     }
     if (action === 'login' || action === 'password' || action === 'redeem') {
       const user = publicCustomer(result?.user);
@@ -280,7 +328,11 @@ export default async function handler(req, res) {
       return res.status(200).json({ user });
     }
     const deletion = action === 'delete-account';
-    if (deletion ? result?.deleted !== true : !['logout', 'logout-all'].includes(action))
+    if (
+      deletion
+        ? result?.deleted !== true
+        : !['logout', 'logout-all'].includes(action) || upstream.status !== 204
+    )
       return invalidResponse(res);
     res.setHeader(
       'Set-Cookie',

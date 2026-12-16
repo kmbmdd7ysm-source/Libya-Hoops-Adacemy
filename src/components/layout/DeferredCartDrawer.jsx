@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { recoverableLazy as lazy } from '../../utils/recoverableLazy';
+import { Suspense } from 'react';
 import { useCart } from '../../context/CartContext';
 
 const CartDrawer = lazy(() => import('./CartDrawer'));

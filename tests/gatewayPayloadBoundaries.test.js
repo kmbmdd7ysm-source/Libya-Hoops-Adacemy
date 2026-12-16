@@ -99,14 +99,23 @@ it.each([
   ['recover', { accepted: true }],
   ['change-email', { accepted: true }],
   ['delete-account', { deleted: true }],
-  ['logout', {}],
 ])('does not echo provider credentials in the %s acknowledgement', async (action, ack) => {
   upstream.mockResolvedValueOnce(Response.json({ ...ack, token, binding: proof }));
   const res = await request(customer, action, { token: proof });
   expect(res.code).toBe(200);
-  expect(res.body).toEqual(ack);
+  expect(res.body).toEqual(
+    action === 'redeem' ? { ...ack, recoveryId: expect.stringMatching(/^[a-f0-9]{64}$/) } : ack,
+  );
   if (action === 'redeem')
     expect(res.headers['Set-Cookie'][0]).toContain('__Host-lha-action=' + proof);
+});
+
+it('rejects an unexpected logout body without echoing provider credentials or expiring the cookie', async () => {
+  upstream.mockResolvedValueOnce(Response.json({ token, binding: proof }));
+  const res = await request(customer, 'logout', { token: proof });
+  expect(res.code).toBe(502);
+  expect(res.body).toEqual({ error: 'invalid_center_vision_response' });
+  expect(res.headers['Set-Cookie']).toBeUndefined();
 });
 
 const training = { id: 'training', type: 'training', quantity: 1 };

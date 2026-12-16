@@ -18,7 +18,7 @@ export default function EventsPage() {
     <>
       <Seo
         title={t.events.title}
-        description={description}
+        description={hasContent ? description : pick(releaseCopy.soon) + '. ' + description}
         path="/events"
         image={releaseArt.events.src}
       />

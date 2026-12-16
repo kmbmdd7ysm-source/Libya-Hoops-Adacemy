@@ -1,3 +1,4 @@
+import { centerVisionBase } from '../server/center-vision.js';
 import { retryAfterMs } from '../src/utils/retryAfter.js';
 import { eventPublicId, isEventRegistrationId } from '../src/utils/eventRegistration.js';
 import { eventReceipt } from '../server/event-registration.js';
@@ -11,10 +12,6 @@ import {
   statusRequest,
   statusReceipt,
 } from '../server/hosted-payment.js';
-const base = (
-  process.env.CENTER_VISION_API_BASE_URL ||
-  'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
-).replace(/\/$/, '');
 function paymentLine(item) {
   if (
     item.type === 'event' ||
@@ -157,7 +154,11 @@ export default async function handler(req, res) {
       }
       lines.push(line);
     }
-    merchantOrigins = (process.env.CENTER_VISION_CHECKOUT_ORIGINS || '')
+    const wallet = body.method === 'digital_wallet';
+    const allowed = wallet
+      ? process.env.CENTER_VISION_WALLET_ORIGINS
+      : process.env.CENTER_VISION_CHECKOUT_ORIGINS;
+    merchantOrigins = (allowed || '')
       .split(',')
       .map((value) => value.trim())
       .filter(
@@ -170,7 +171,8 @@ export default async function handler(req, res) {
       )
     ) {
       payload = hostedPayment(body, lines, email);
-      if (!payload) return res.status(400).json({ ok: false });
+      if (!payload || (wallet && !merchantOrigins.length))
+        return res.status(400).json({ ok: false });
       if (!merchantOrigins.length) return res.status(503).json({ ok: false });
     } else {
       // Retained clients may query the original identifiers-only contract. The
@@ -201,6 +203,7 @@ export default async function handler(req, res) {
     };
   } else return res.status(400).json({ ok: false });
   try {
+    const base = centerVisionBase();
     const signal = AbortSignal.timeout(12000);
     const scoped = action === 'payment' || action === 'payment-status' || action === 'event';
     const token = scoped ? readCookie(req, SESSION) : '';

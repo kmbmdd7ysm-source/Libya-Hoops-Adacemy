@@ -1,5 +1,8 @@
-import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, act } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import { LanguageProvider } from '../src/context/LanguageContext';
+import PurchaseActions from '../src/components/shop/PurchaseActions';
 import fs from 'node:fs';
 import Icon from '../src/components/icons/Icon';
 
@@ -67,13 +70,51 @@ describe('mandatory final correction contracts', () => {
     expect(css).toMatch(/\.search-overlay mark[\s\S]*background:\s*transparent/);
   });
 
-  it('keeps product purchase actions full width and guarded against duplicate add', () => {
+  it('keeps product purchase actions full width and the size guide reachable', () => {
     const product = read('src/pages/ProductPage.jsx');
     const css = read('src/styles/global.css');
-    expect(product).toContain('aria-busy={adding}');
-    expect(product).toContain('disabled={adding || !matchedVariant');
     expect(product).toContain('<Icon name="ruler"');
     expect(css).toMatch(/\.purchase-primary,[\s\S]*\.favorite-product[\s\S]*width:\s*100%/);
     expect(css).toMatch(/\.size-pill[\s\S]*min-height:\s*58px/);
   });
+});
+
+it('prevents unavailable purchases and ignores repeated presses during an unfinished add', async () => {
+  const pending = Promise.withResolvers();
+  const add = vi.fn(() => pending.promise);
+  function Fixture({ unavailable }) {
+    const [adding, setAdding] = useState(false);
+    return (
+      <LanguageProvider>
+        <PurchaseActions
+          quantity={1}
+          showQuantity={false}
+          addDisabled={unavailable}
+          adding={adding}
+          favorite={false}
+          onFavorite={() => {}}
+          onAdd={async () => {
+            setAdding(true);
+            await add();
+            setAdding(false);
+          }}
+        />
+      </LanguageProvider>
+    );
+  }
+  const view = render(<Fixture unavailable />);
+  const purchase = screen.getByTestId('purchase-actions').querySelector('.purchase-primary');
+  expect(purchase).toBeDisabled();
+  fireEvent.click(purchase);
+  expect(add).not.toHaveBeenCalled();
+  view.rerender(<Fixture unavailable={false} />);
+  expect(purchase).toBeEnabled();
+  fireEvent.click(purchase);
+  expect(purchase).toHaveAttribute('aria-busy', 'true');
+  expect(purchase).toBeDisabled();
+  fireEvent.click(purchase);
+  expect(add).toHaveBeenCalledTimes(1);
+  await act(async () => pending.resolve());
+  expect(purchase).toHaveAttribute('aria-busy', 'false');
+  expect(purchase).toBeEnabled();
 });

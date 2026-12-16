@@ -25,6 +25,25 @@ function response() {
 }
 afterEach(() => vi.restoreAllMocks());
 describe('central commerce settings', () => {
+  it.each([
+    [undefined, []],
+    ['http://test.invalid,broken,https://test.invalid/pay', []],
+    [' https://test.invalid ', ['digital_wallet']],
+  ])('offers a central wallet only with an approved secure origin %j', async (origin, methods) => {
+    vi.stubEnv('CENTER_VISION_WALLET_ORIGINS', origin);
+    try {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        Response.json({ ...valid, paymentMethods: ['digital_wallet', 'digital_wallet'] }),
+      );
+      const res = response();
+      await handler({ method: 'GET', query: { view: 'payment-methods' } }, res);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.methods).toEqual(methods);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('only reads settings from the central service and exposes the validated rate', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json(valid));
     const res = response();
@@ -34,16 +53,20 @@ describe('central commerce settings', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0][0]).toMatch(/\/v1\/public\/store\/lha\/commerce-settings$/);
   });
-  it.each([{ usdToLydRate: 0 }, { shippingLyd: 0 }, { shippingCountry: 'US' }])(
-    'rejects a mismatched central policy: %j',
-    async (patch) => {
-      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ ...valid, ...patch }));
-      const res = response();
-      await handler({ method: 'GET' }, res);
-      expect(res.statusCode).toBe(503);
-      expect(res.body.ok).toBe(false);
-    },
-  );
+  it.each([
+    { usdToLydRate: 0 },
+    { shippingLyd: 0 },
+    { shippingCountry: 'US' },
+    { shippingLyd: 21 },
+    { freeShippingThresholdUsd: 69.99 },
+    { currency: 'LYD' },
+  ])('rejects a mismatched central policy: %j', async (patch) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ ...valid, ...patch }));
+    const res = response();
+    await handler({ method: 'GET' }, res);
+    expect(res.statusCode).toBe(503);
+    expect(res.body.ok).toBe(false);
+  });
   it('uses the same-origin endpoint rather than Supabase', async () => {
     const fetch = vi
       .spyOn(globalThis, 'fetch')

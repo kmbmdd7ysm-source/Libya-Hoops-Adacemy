@@ -36,6 +36,33 @@ export function publicOrderReceipt(row) {
   )
     return null;
 
+  const methods = [
+    'cash_on_delivery',
+    'libyan_card',
+    'international_card',
+    'digital_wallet',
+    'hosted',
+  ];
+  const whole = (value) => decimal(value, /^\d{1,16}$/) && Number.isSafeInteger(Number(value));
+  const cash = row.cashTotalLyd !== undefined;
+  if (
+    (row.paymentMethod !== undefined && !methods.includes(row.paymentMethod)) ||
+    (cash &&
+      (row.paymentMethod !== 'cash_on_delivery' ||
+        row.currencyCode !== 'USD' ||
+        !whole(row.cashTotalLyd) ||
+        !whole(row.shippingLyd) ||
+        !row.lines.length))
+  )
+    return null;
+  const shipment = row.shipment;
+  if (
+    shipment != null &&
+    (!status(shipment.status) ||
+      (shipment.trackingNumber != null &&
+        (typeof shipment.trackingNumber !== 'string' || shipment.trackingNumber.length > 200)))
+  )
+    return null;
   const lines = [];
   for (const line of row.lines) {
     if (
@@ -49,7 +76,20 @@ export function publicOrderReceipt(row) {
     )
       return null;
     const { description, sku, quantity, unitPrice, lineTotal } = line;
-    lines.push({ description, sku, quantity, unitPrice, lineTotal });
+    if (cash && (!whole(line.unitLyd) || !Number.isSafeInteger(Number(quantity)))) return null;
+    lines.push({
+      description,
+      sku,
+      quantity,
+      unitPrice,
+      lineTotal,
+      ...(line.type === 'training'
+        ? { type: 'training', fulfillmentType: 'digital_training' }
+        : line.type === 'product'
+          ? { type: 'product' }
+          : {}),
+      ...(cash ? { unitLyd: line.unitLyd } : {}),
+    });
   }
   const {
     publicId,
@@ -62,7 +102,21 @@ export function publicOrderReceipt(row) {
     total,
     orderDate,
   } = row;
+  if (
+    cash &&
+    Number(row.cashTotalLyd) !==
+      lines.reduce(
+        (sum, l) => sum + Number(l.quantity) * Number(l.unitLyd),
+        Number(row.shippingLyd),
+      )
+  )
+    return null;
   return {
+    ...(cash ? { cashTotalLyd: row.cashTotalLyd, shippingLyd: row.shippingLyd } : {}),
+    ...(row.paymentMethod ? { paymentMethod: row.paymentMethod } : {}),
+    ...(shipment
+      ? { shipment: { status: shipment.status, trackingNumber: shipment.trackingNumber ?? null } }
+      : {}),
     publicId,
     status: orderStatus,
     paymentStatus,

@@ -207,7 +207,7 @@ function OrderDetail({ orderNumber, auth }) {
     <>
       <Seo
         title={pick({ en: 'Order Details', ar: 'تفاصيل الطلب' })}
-        path={`/order-tracking/${encodeURIComponent(orderNumber)}`}
+        path="/order-tracking"
         noindex
       />
       <section className="section">

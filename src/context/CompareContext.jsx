@@ -57,7 +57,13 @@ export function CompareProvider({ children }) {
     if (auth.loading) return;
     const saved = readScoped(STORAGE_KEYS.compare, scope, []);
     received.current = Array.isArray(saved) ? saved.slice(0, MAX) : [];
+    const early = hydratedFor === undefined && changes.current.size > 0;
     setHydratedFor(scope);
+    if (early) {
+      show(guestCompare(changes.current, current.current, received.current));
+      ready.current = true;
+      return;
+    }
     show(received.current);
     ready.current = false;
     changes.current.clear();
@@ -89,7 +95,7 @@ export function CompareProvider({ children }) {
       ready.current = true;
       return;
     }
-    if (auth.loading || !ready.current) return;
+    if (auth.loading || hydratedFor !== scope || !ready.current) return;
     const stored = !scope && readGuestList(STORAGE_KEYS.compare);
     if (stored === null) return;
     const next = scope || reset.current ? ids : guestCompare(changes.current, ids, stored);
@@ -102,7 +108,7 @@ export function CompareProvider({ children }) {
     if (changed) show(next);
     if (!scope && write)
       channel.current?.post('compare', next, { scope: 'guest', version: Date.now() });
-  }, [ids, scope]);
+  }, [ids, scope, auth.loading, hydratedFor]);
   const remove = useCallback(
     (id) => {
       if (!current.current.includes(id)) return;
@@ -126,10 +132,10 @@ export function CompareProvider({ children }) {
         if (!sameIds(current.current, latest)) show(latest);
         return;
       }
-      if (show([...latest, id])) {
-        changes.current.add(id);
-        captureActivity('comparison_add')?.();
-      }
+      // The owner has been checked at entry. No asynchronous work occurs here.
+      show([...latest, id]);
+      changes.current.add(id);
+      captureActivity('comparison_add')?.();
     },
     [remove, show, scope, isCurrent],
   );

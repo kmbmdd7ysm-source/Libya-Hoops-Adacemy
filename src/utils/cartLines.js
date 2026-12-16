@@ -1,7 +1,42 @@
 import { normalizeEventLines } from './eventRegistration';
+import { canonicalVariantSku } from './variantSku';
+import { validTrainingPeriods } from './trainingLine';
 
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
 const optionalText = (value) => value == null || typeof value === 'string';
+export const cartSku = (line) =>
+  canonicalVariantSku(typeof line.sku === 'string' ? line.sku.toUpperCase() : '');
+export const positiveQuantity = (value) => Number.isSafeInteger(value) && value > 0;
+export function quantityLimit(line) {
+  if (line.type === 'training' || line.type === 'event') return 1;
+  if (line.maxStock == null) return 99;
+  return validAmount(line.maxStock, true) ? Math.min(Number(line.maxStock), 99) : 0;
+}
+
+// A recoverable identity is not a quote. Keep missing prices out of Money,
+// which accepts null as zero when coerced directly.
+export function quotedPrice(value) {
+  if (
+    !['string', 'number'].includes(typeof value) ||
+    !/^\d{1,16}(?:\.\d{1,4})?$/.test(String(value)) ||
+    !(Number(value) > 0) ||
+    !Number.isSafeInteger(Math.round(Number(value) * 100))
+  )
+    return null;
+  return Number(value);
+}
+export function trainingPrice(line, offers) {
+  const offer = offers?.get('LHA-ONLINE-' + line.id.toUpperCase());
+  const period = line.purchaseOption ?? 'standard';
+  if (
+    offer?.currency !== 'USD' ||
+    typeof period !== 'string' ||
+    !validTrainingPeriods(offer.availablePeriods, offer.tiers ?? {}) ||
+    (offer.availablePeriods && !offer.availablePeriods.includes(period))
+  )
+    return null;
+  return quotedPrice(offer.tiers?.[period]);
+}
 function validAmount(value, whole = false) {
   if (value == null) return true;
   if (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value)) value = Number(value);
@@ -18,6 +53,9 @@ export function validCartLine(line) {
   return (
     text(line?.key) &&
     text(line.id) &&
+    (line.cartGeneration === undefined ||
+      (typeof line.cartGeneration === 'string' &&
+        /^[a-zA-Z0-9_:-]{1,128}$/.test(line.cartGeneration))) &&
     Number.isSafeInteger(line.quantity) &&
     line.quantity > 0 &&
     (line.type !== 'product' || line.quantity <= 99) &&
@@ -44,6 +82,12 @@ export function readCartLines(saved) {
         ? { ...entry, quantity: Number(entry.quantity) }
         : entry;
     if (validCartLine(line)) lines.push(line);
+    else if (line && (cartSku(line) || line.type === 'training')) {
+      // An obsolete price can be replaced from the exact central SKU or tier.
+      // Do not repair a damaged identity, quantity or label by guessing.
+      const restored = { ...line, price: null };
+      if (validCartLine(restored)) lines.push(restored);
+    }
   }
   return normalizeEventLines(lines);
 }

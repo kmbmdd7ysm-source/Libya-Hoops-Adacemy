@@ -247,10 +247,69 @@ test('recovery keeps checkout as the return destination and handles a provider r
   await form.locator('[type=submit]').click();
   await expect(form.locator('[role=status]')).toContainText('receive a reset link');
   expect(requests).toHaveLength(2);
-  expect(requests[1]).toEqual({ email: 'buyer@example.test' });
+  expect(requests[1]).toEqual({ email: 'buyer@example.test', returnTo: '/checkout' });
   await expect(page).toHaveURL(/returnTo=%2Fcheckout/);
   await page.goto('/account?mode=reset-password');
   await expect(page.locator('main h1')).toHaveText('Request a new reset link');
+
+  // Simulate opening the mail in a fresh tab without transferring guest data
+  // or any draft belonging to the prior account on the receiving browser.
+  const recipient = await page.context().newPage();
+  try {
+    await setup(recipient, baseURL);
+    const token = 't'.repeat(43);
+    const recoveryId = 'd'.repeat(64);
+    const user = { id: 'recovered', email: requests[1].email, profile: {} };
+    let recovering = false;
+    let signedIn = false;
+    await recipient.addInitScript(() => {
+      sessionStorage.setItem(
+        'lha-checkout-form:previous',
+        JSON.stringify({
+          expires: Date.now() + 60000,
+          form: { address: 'Previous customer' },
+        }),
+      );
+    });
+    await recipient.route('**/api/customer?*', (route) => {
+      const action = new URL(route.request().url()).searchParams.get('action');
+      if (action === 'redeem') {
+        const body = route.request().postDataJSON();
+        if (body.token === token) {
+          recovering = true;
+          return route.fulfill({ json: { requiresPassword: true, recoveryId } });
+        }
+        expect(recovering).toBe(true);
+        expect(body).toEqual({ password: 'Fixture-password-2026', recoveryId });
+        signedIn = true;
+        recovering = false;
+        return route.fulfill({ json: { user } });
+      }
+      if (action === 'session')
+        return route.fulfill({
+          json: { user: signedIn ? user : null, requiresPassword: recovering },
+        });
+      return route.fulfill({
+        json:
+          action === 'state' ? { version: 0 } : ['orders', 'addresses'].includes(action) ? [] : {},
+      });
+    });
+    await recipient.goto(
+      '/account?returnTo=' + encodeURIComponent(requests[1].returnTo) + '#account_action=' + token,
+    );
+    await expect(recipient.locator('main h1')).toHaveText('Choose a new password');
+    expect(recipient.url()).not.toContain(token);
+    for (const input of await recipient.locator('.auth-form input[type=password]').all())
+      await input.fill('Fixture-password-2026');
+    await recipient.locator('.auth-form [type=submit]').click();
+    await expect(recipient).toHaveURL(/\/checkout$/);
+    expect(signedIn).toBe(true);
+    expect(
+      await recipient.evaluate(() => sessionStorage.getItem('lha-checkout-form:recovered') || ''),
+    ).not.toContain('Previous customer');
+  } finally {
+    await recipient.close();
+  }
 });
 
 for (const lang of ['en', 'ar']) {

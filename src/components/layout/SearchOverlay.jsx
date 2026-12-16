@@ -9,7 +9,8 @@ import {
 } from '../../utils/search';
 import { trackEvent } from '../../utils/analytics';
 import SmartImage from '../common/SmartImage';
-import { isUpcoming, productLink } from '../../utils/catalog';
+import { catalogPrice, isUpcoming, productLink } from '../../utils/catalog';
+import { useCatalogInventory } from '../../hooks/useCatalogInventory';
 import Price from '../common/Price';
 import Icon from '../icons/Icon';
 
@@ -40,6 +41,7 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
   const dialogRef = useRef(null);
   const listId = useId();
   const results = useMemo(() => searchSite(query, 6), [query]);
+  const stock = useCatalogInventory(Boolean(open && query.trim() && results.products.length));
   const suggestions = useMemo(() => getSearchSuggestions(query, 7), [query]);
 
   const replace = Boolean(location.state?.lhaSearchOverlay);
@@ -47,7 +49,11 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
     trackEvent('search_cancel', { source });
     onClose();
   }
-  useDialogFocus(open, dialogRef, () => close('escape'), { initial: 'input', trigger: triggerRef });
+  useDialogFocus(open, dialogRef, () => close('escape'), {
+    initial: 'input',
+    trigger: triggerRef,
+    restoreScroll: true,
+  });
   useEffect(() => {
     if (!open) return;
     setQuery('');
@@ -251,7 +257,15 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
                         {isUpcoming(product) ? (
                           <span>{pick({ en: 'Coming soon', ar: 'قريباً' })}</span>
                         ) : (
-                          <Price amount={product.price} compareAt={product.compareAt} size="sm" />
+                          <Price
+                            amount={catalogPrice(
+                              product,
+                              stock,
+                              searchColor(product, query)?.key || product.colors[0]?.key,
+                            )}
+                            compareAt={product.compareAt}
+                            size="sm"
+                          />
                         )}
                       </Link>
                     ))}

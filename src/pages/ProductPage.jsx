@@ -1,6 +1,6 @@
 import { useAuth } from '../context/AuthContext';
 import { useCatalogInventory, stockOf } from '../hooks/useCatalogInventory';
-import { rememberChoice, isUpcoming } from '../utils/catalog';
+import { catalogQuote, productLink, rememberChoice, isUpcoming } from '../utils/catalog';
 import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { SITE } from '../config';
 import { useStorefrontView } from '../hooks/usePageTracking';
 import Seo from '../components/common/Seo';
+import { productSchema } from '../components/common/structuredData';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import SmartImage from '../components/common/SmartImage';
 import Price from '../components/common/Price';
@@ -58,6 +59,15 @@ export default function ProductPage() {
   const canSaveHistory = !loading && sessionConfirmed;
   const userId = user?.id;
   const stock = useCatalogInventory(Boolean(product && !isUpcoming(product)));
+  // Keep the local shopping experience, but stop advertising a public
+  // offer on disconnect until a new inventory snapshot arrives.
+  const [withdrawnStock, withdraw] = useState(null);
+  useEffect(() => {
+    const offline = () => withdraw(stock);
+    if (!navigator.onLine) offline();
+    window.addEventListener('offline', offline);
+    return () => window.removeEventListener('offline', offline);
+  }, [stock]);
   const effectiveStock = (variant) => stockOf(variant, stock);
 
   useStorefrontView('view_item', product?.id);
@@ -131,7 +141,8 @@ export default function ProductPage() {
     .reduce((sum, v) => sum + effectiveStock(v), 0);
   const shownStock = matchedVariant ? effectiveStock(matchedVariant) : colorStock;
   const low = shownStock > 0 && shownStock <= (product.lowStockThreshold || 3);
-  const onSale = product.compareAt && product.compareAt > product.price;
+  const { price, variant, quoted } = catalogQuote(product, stock, color, size);
+  const onSale = product.compareAt && product.compareAt > price;
   const maxStock = matchedVariant ? effectiveStock(matchedVariant) : 1;
 
   const toggleFavorite = () => {
@@ -175,7 +186,7 @@ export default function ProductPage() {
       slug: product.slug,
       name: product.name,
       image: gallery[0],
-      price: product.price,
+      price,
       size: matchedVariant.size,
       color: matchedVariant.color,
       sku: matchedVariant.sku,
@@ -228,22 +239,22 @@ export default function ProductPage() {
 
   const jsonLd = [
     {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: pick(product.name),
-      description: pick(product.description),
-      sku: product.sku,
-      image: `${SITE.domain}${gallery[0]}`,
-      brand: { '@type': 'Brand', name: SITE.name },
-      ...(!comingSoon && {
-        offers: {
-          '@type': 'Offer',
-          priceCurrency: product.currency || SITE.currency,
-          price: product.price,
-          availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
-          url: `${SITE.domain}/products/${product.slug}`,
-        },
-      }),
+      ...productSchema(product, pick, gallery[0]),
+      ...(!comingSoon &&
+        quoted &&
+        stock !== withdrawnStock && {
+          sku: variant.sku,
+          offers: {
+            '@type': 'Offer',
+            priceCurrency: product.currency || SITE.currency,
+            price,
+            availability:
+              effectiveStock(variant) > 0
+                ? 'https://schema.org/InStock'
+                : 'https://schema.org/OutOfStock',
+            url: SITE.domain + productLink(product, variant.color, variant.size),
+          },
+        }),
     },
     breadcrumbSchema(t.nav.home, crumbs),
   ];
@@ -271,7 +282,7 @@ export default function ProductPage() {
               {comingSoon ? (
                 <span className="status-pill">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
               ) : (
-                <Price amount={product.price} compareAt={product.compareAt} size="lg" />
+                <Price amount={price} compareAt={product.compareAt} size="lg" />
               )}
               <span className="product-sku">
                 {t.product.sku}: {product.sku}

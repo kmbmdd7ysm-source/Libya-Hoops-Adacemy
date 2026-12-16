@@ -1,6 +1,13 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { createCustomerSync } from '../src/services/sync/customerSync';
-import { pendingCustomerEdits } from '../src/services/sync/customerEdits';
+import { createCustomerSync, planStateWrite } from '../src/services/sync/customerSync';
+import {
+  pendingCustomerEdits,
+  rememberPurchase,
+  rememberClear,
+  bindClear,
+  discardCustomerEdits,
+} from '../src/services/sync/customerEdits';
+import { applyPurchase, deductPurchase } from '../src/services/sync/customerSnapshot';
 import { fetchCloudState, upsertCloudState } from '../src/services/sync/cloudState';
 import { enqueueMutation, queueRead } from '../src/services/sync/offlineQueue';
 import { prepareCheckoutSignIn, readCheckoutCart } from '../src/services/checkoutSession';
@@ -45,6 +52,184 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.restoreAllMocks());
+
+it('applies the explicit guest quantity and training tier to an uncached remote bag', async () => {
+  const basic = { type: 'training', id: 'ot1', key: 'ot1:basic', quantity: 1 };
+  const full = { ...basic, key: 'ot1:full' };
+  central.cart = [line(), basic];
+  writeScoped('lha-cart', null, [line(3), full]);
+  prepareCheckoutSignIn();
+  readCheckoutCart('one');
+  await mount().sync();
+  expect(central.cart).toEqual([line(3), full]);
+  expect(pendingCustomerEdits('one').edits).toHaveLength(0);
+});
+
+it('acknowledges one confirmed purchase after a concurrent increment and lost response', async () => {
+  const receipt = 'LH-ORD-0000009';
+  central.cart = [line()];
+  expect(rememberPurchase('one', receipt, [line()], central.cart)).toBe(true);
+  const client = mount(snapshot({ cart: [line()] }));
+  client.stage(snapshot(), true);
+  upsertCloudState
+    .mockImplementationOnce(async () => {
+      central = { ...central, cart: [line(2)], version: 2 };
+      throw Object.assign(Error('other device'), { status: 409 });
+    })
+    .mockImplementationOnce(async (_id, state) => {
+      central = structuredClone(state);
+      throw Error('lost');
+    });
+  await expect(client.sync()).rejects.toThrow('lost');
+  expect(central.cart).toEqual([line()]);
+  expect(central.purchaseReceipts).toEqual([receipt]);
+  await client.sync();
+  expect(central.cart).toEqual([line()]);
+  expect(upsertCloudState).toHaveBeenCalledTimes(2);
+  expect(pendingCustomerEdits('one').edits).toEqual([]);
+});
+
+it('reopens a new offline account with one already locally applied purchase', async () => {
+  central = { version: 0 };
+  rememberPurchase('one', 'LH-ORD-0000007', [line()], [line(3)]);
+  await mount(snapshot({ cart: [line(2)] })).sync();
+  expect(central.cart).toEqual([line(2)]);
+  expect(central.purchaseReceipts).toEqual(['LH-ORD-0000007']);
+});
+
+it('deducts at most the confirmed number of units even in a legacy duplicate bag', () => {
+  expect(deductPurchase([line(), line()], [line(), line(2), { ...line(), key: 'other' }])).toEqual([
+    line(),
+    { ...line(), key: 'other' },
+  ]);
+  expect(deductPurchase([null, line(-1)], [line()])).toEqual([line()]);
+  for (const purchase of [
+    { number: 'bad' },
+    ...[null, [], [{}], [null], [line(-1)]].map((lines) => ({ number: 'LH-ORD-1234567', lines })),
+  ])
+    expect(() => applyPurchase(central, purchase)).toThrow('purchase');
+});
+
+it('never applies a delayed account receipt to a replacement with the same SKU and quantity', async () => {
+  const old = { ...line(), cartGeneration: 'original' };
+  const current = { ...line(), cartGeneration: 'replacement' };
+  central.cart = [current];
+  rememberPurchase('one', 'LH-ORD-0000724', [old], [old]);
+  await mount().sync();
+  expect(central.cart).toEqual([current]);
+  expect(central.purchaseReceipts).toEqual(['LH-ORD-0000724']);
+  expect(deductPurchase([line()], [current])).toEqual([current]);
+  expect(deductPurchase([old], [{ ...old, quantity: 2 }])).toEqual([old]);
+});
+
+it('binds clear to the first revision and preserves subsequent additions through retries', async () => {
+  central.wishlist = [
+    'old',
+    { id: 're-added', updatedAt: new Date(0).toISOString() },
+    { id: 'new', updatedAt: new Date(Date.now() + 60000).toISOString() },
+  ];
+  central.recentlyViewed = [{ id: 'seen', viewedAt: new Date(0).toISOString() }];
+  const client = mount();
+  client.clearPersonalization();
+  upsertCloudState.mockImplementationOnce(async () => {
+    central = {
+      ...central,
+      wishlist: [
+        'old',
+        central.wishlist[2],
+        'other-device',
+        { id: 're-added', updatedAt: new Date().toISOString() },
+      ],
+      version: 2,
+    };
+    throw Object.assign(Error('other device'), { status: 409 });
+  });
+  await client.sync();
+  expect(central.wishlist).toEqual([
+    expect.objectContaining({ id: 'new' }),
+    'other-device',
+    expect.objectContaining({ id: 're-added' }),
+  ]);
+  expect(central.recentlyViewed).toEqual([]);
+});
+
+it('can purge only one owner’s memory-only clear when persistence was denied', () => {
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw Error('full');
+  });
+  rememberClear('one');
+  rememberClear('two');
+  bindClear('one', pendingCustomerEdits('one').edits[0], {});
+  discardCustomerEdits('one');
+  expect(pendingCustomerEdits('one').edits).toEqual([]);
+  expect(pendingCustomerEdits('two').edits).toHaveLength(1);
+  discardCustomerEdits('two');
+  full.mockRestore();
+});
+
+it('does not truncate line 100 or stall independent list writes, and resumes at 99 lines', async () => {
+  const cart = Array.from({ length: 100 }, (_, i) => ({ ...line(), key: 'size:' + i }));
+  const client = mount();
+  client.stage(snapshot({ cart }));
+  client.stage(snapshot({ cart, wishlist: ['saved'] }));
+  await client.sync();
+  expect(central.wishlist).toEqual(['saved']);
+  expect(central.cart).toHaveLength(0);
+  expect(pendingCustomerEdits('one').edits).toHaveLength(1);
+  expect(client.status).toHaveBeenLastCalledWith('error');
+  await client.sync();
+  expect(upsertCloudState).toHaveBeenCalledTimes(1);
+  client.stage(snapshot({ cart: cart.slice(0, 99), wishlist: ['saved'] }));
+  await client.sync();
+  expect(central.cart).toHaveLength(99);
+  expect(pendingCustomerEdits('one').edits).toEqual([]);
+});
+
+it('re-reads exactly once when an oversized edit is corrected during a partial write', async () => {
+  const wishlist = Array.from({ length: 257 }, (_, i) => String(i));
+  const client = mount();
+  client.stage(snapshot({ wishlist }));
+  client.stage(snapshot({ wishlist, compare: ['item'] }));
+  upsertCloudState.mockImplementationOnce(async (_id, state) => {
+    central = structuredClone(state);
+    client.stage(snapshot({ wishlist: wishlist.slice(0, 256), compare: ['item'] }));
+    void client.sync();
+    return { version: state.version };
+  });
+  await client.sync();
+  expect(central.wishlist).toEqual(wishlist.slice(0, 256));
+  expect(central.compare).toEqual(['item']);
+  expect(fetchCloudState).toHaveBeenCalledTimes(2);
+  expect(upsertCloudState).toHaveBeenCalledTimes(2);
+  expect(pendingCustomerEdits('one').edits).toEqual([]);
+});
+
+it('retains an oversized cold-start account in the journal even after a partial import', async () => {
+  central = { version: 0 };
+  const wishlist = Array.from({ length: 257 }, (_, i) => String(i));
+  const client = mount(snapshot({ wishlist, compare: ['saved'] }));
+  await client.sync();
+  expect(central.compare).toEqual(['saved']);
+  expect(central.wishlist).toEqual([]);
+  expect(pendingCustomerEdits('one').edits[0].payload.wishlist).toEqual(wishlist);
+});
+
+it('matches the 80000-byte wire limit including Arabic and preserves the central purchase receipts', () => {
+  const model = snapshot({ version: 2, cart: [{ ...line(), name: 'كرة السلة' }] });
+  const padding = 80000 - new TextEncoder().encode(JSON.stringify(model)).length;
+  model.cart[0].name += 'a'.repeat(padding);
+  expect(planStateWrite(central, model).deferred.size).toBe(0);
+  model.cart[0].name += 'ب';
+  expect([...planStateWrite(central, model).deferred]).toEqual(['cart']);
+  central.purchaseReceipts = ['LH-ORD-0000007'];
+  expect(planStateWrite(central, model).state.purchaseReceipts).toEqual(central.purchaseReceipts);
+  const oversized = snapshot({ version: 1, cart: model.cart });
+  expect(() => planStateWrite(oversized, oversized)).toThrow('central limit');
+  expect(
+    planStateWrite(central, snapshot({ wishlist: ['a'.repeat(80000)] })).deferred.has('wishlist'),
+  ).toBe(true);
+  expect(planStateWrite({ version: 0 }, { cart: model.cart }).state.cart).toEqual([]);
+});
 
 it('reads an existing account repeatedly without posting a new revision', async () => {
   central.compare = [{ id: 'tee', updatedAt: '2026-01-01' }];

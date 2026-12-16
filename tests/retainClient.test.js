@@ -3,7 +3,11 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { retainedRevisions, retainFiles } from '../scripts/retain-client.mjs';
+import {
+  compatibleClientLocks,
+  retainedRevisions,
+  retainFiles,
+} from '../scripts/retain-client.mjs';
 
 it('keeps the merged client available through a multi-commit preview', () => {
   expect(retainedRevisions(['active', 'preview2', 'preview1'], ['release2', 'release1'])).toEqual([
@@ -66,4 +70,10 @@ it('keeps pages, service workers, maps, mutable assets and other paths out of th
     ),
   ).toBe(0);
   expect(readdirSync(root)).toEqual(['assets']);
+});
+
+it('keeps unknown dependency changes outside previous client rebuilds', () => {
+  const source = Buffer.from('lock');
+  expect(compatibleClientLocks(source, Buffer.from('lock'))).toBe(true);
+  expect(compatibleClientLocks(source, Buffer.from('different'))).toBe(false);
 });

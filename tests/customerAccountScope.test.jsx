@@ -224,7 +224,7 @@ it('coordinates account change messages, recovery and local identity cleanup', a
   });
   expect(customer.profile.marketingConsent).toBe(false);
   act(() => notify('user-data', 'alice', 'auth-signout'));
-  expect(auth.signOut).toHaveBeenCalledTimes(1);
+  expect(auth.signOut).not.toHaveBeenCalled(); // Only the session coordinator can change cookies.
   act(() => customer.clearAuthenticatedState());
   expect(customer.profile).toEqual({});
   expect(bag.count).toBe(0);

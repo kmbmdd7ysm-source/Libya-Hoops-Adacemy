@@ -1,14 +1,31 @@
 import { trackEvent } from './analytics';
+import { getTraining } from '../data/onlineTraining';
 
 // Share the public route and validated catalog choices only.
 /**
  * @param {string} origin
- * @param {{pathname: string}} location
+ * @param {{pathname: string, search?: string}} location
  * @param {{color?: string, size?: string}} [choice]
  */
 export function publicShareUrl(origin, location, { color, size } = {}) {
   const url = new URL(origin);
+  url.search = '';
+  url.hash = '';
   url.pathname = location.pathname;
+  const training = /^\/online-training\/([^/]+)\/?$/.exec(location.pathname);
+  if (training) {
+    const plans = new URLSearchParams(location.search).getAll('plan');
+    const program = getTraining(training[1]);
+    if (
+      plans.length === 1 &&
+      program &&
+      'purchaseOptions' in program &&
+      program.purchaseOptions.some((option) => option.id === plans[0])
+    ) {
+      url.searchParams.set('plan', plans[0]);
+    }
+    return url.href;
+  }
   if (color) url.searchParams.set('color', color);
   if (size) url.searchParams.set('size', size);
   return url.href;

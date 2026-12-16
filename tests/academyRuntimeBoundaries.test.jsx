@@ -184,3 +184,31 @@ it('does not overwrite a newer language preference on mount and saves explicit c
   });
   expect(document.documentElement.dir).toBe('rtl');
 });
+
+it.each(['blocked', 'newer'])(
+  'consumes early Arabic once with %s storage without a second toggle',
+  (mode) => {
+    const root = document.createElement('div');
+    root.id = 'root';
+    root.setAttribute('data-home-language', 'ar');
+    document.body.append(root);
+    try {
+      if (mode === 'newer') localStorage.setItem('lha-language', 'en');
+      else
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+          throw Error('blocked');
+        });
+      const write = vi.spyOn(Storage.prototype, 'setItem');
+      render(
+        <LanguageProvider>
+          <Current />
+        </LanguageProvider>,
+      );
+      expect(language.lang).toBe(mode === 'newer' ? 'en' : 'ar');
+      expect(root.hasAttribute('data-home-language')).toBe(false);
+      expect(write.mock.calls.filter(([key]) => key === 'lha-language')).toHaveLength(0);
+    } finally {
+      root.remove();
+    }
+  },
+);

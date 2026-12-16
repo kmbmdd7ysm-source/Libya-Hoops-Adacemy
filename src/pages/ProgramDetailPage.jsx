@@ -1,7 +1,8 @@
 import { useParams, Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import { SITE } from '../config';
+import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 import Seo from '../components/common/Seo';
+import { courseSchema } from '../components/common/structuredData';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import SmartImage from '../components/common/SmartImage';
 import ShareButtons from '../components/common/ShareButtons';
@@ -47,27 +48,8 @@ export default function ProgramDetailPage() {
   ].filter(Boolean);
 
   const jsonLd = [
-    {
-      '@context': 'https://schema.org',
-      '@type': 'Course',
-      name: pick(program.name),
-      description: pick(program.summary),
-      provider: { '@type': 'Organization', name: SITE.name, sameAs: SITE.domain },
-    },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { name: t.nav.home, url: SITE.domain },
-        { name: t.programs.title, url: `${SITE.domain}/programs` },
-        { name: pick(program.name) },
-      ].map((c, i) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        name: c.name,
-        ...(c.url ? { item: c.url } : {}),
-      })),
-    },
+    courseSchema(pick(program.name), pick(program.summary)),
+    breadcrumbSchema(t.nav.home, crumbs),
   ];
 
   return (

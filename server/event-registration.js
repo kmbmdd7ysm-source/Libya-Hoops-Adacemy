@@ -1,6 +1,7 @@
 import {
   isOrderNumber,
   isEventRegistrationId,
+  isFreeEventReview,
   validEventPrice,
 } from '../src/utils/eventRegistration.js';
 import { publicOrderReceipt } from './order-receipt.js';
@@ -15,6 +16,17 @@ function canonicalAmount(value) {
 export async function eventReceipt(base, result, email, signal) {
   if (!isEventRegistrationId(result?.registrationPublicId)) return null;
   const { registrationPublicId, status, price, currencyCode, orderPublicId } = result;
+  if (Object.hasOwn(result, 'reviewPending')) {
+    if (!isFreeEventReview(result)) return null;
+    return {
+      registrationPublicId,
+      status,
+      price,
+      currencyCode,
+      orderPublicId,
+      reviewPending: true,
+    };
+  }
   if (orderPublicId != null && !isOrderNumber(orderPublicId)) return null;
   if (status === 'WAITLISTED' || status === 'CONFIRMED') {
     if (status === 'WAITLISTED' && orderPublicId != null) return null;

@@ -350,3 +350,29 @@ it('fails closed if a legacy order transport rejects without an error object', a
     new Set(upstream.mock.calls.map(([, options]) => JSON.parse(options.body).idempotencyKey)),
   ).toEqual(new Set([key]));
 });
+
+it('correlates a lost response and delayed confirmation without recording customer or order data', async () => {
+  vi.useFakeTimers();
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+  upstream
+    .mockRejectedValueOnce(new Error(email))
+    .mockResolvedValueOnce(Response.json({ publicId, duplicate: true }));
+  const reply = send(cod, { body: order(), extra: { 'x-request-id': 'unsafe-caller-reference' } });
+  await vi.runAllTimersAsync();
+  const response = await reply;
+  expect(response.code).toBe(200);
+  const requestId = response.headers['X-Request-Id'];
+  expect(requestId).toMatch(/^[a-f\d-]{36}$/);
+  expect(upstream.mock.calls.map(([, args]) => args.headers['x-request-id'])).toEqual([
+    requestId,
+    requestId,
+  ]);
+  expect(log).toHaveBeenCalledWith('LHA_ORDER_CONFIRMED', {
+    requestId,
+    duplicate: true,
+    recovery: false,
+    durationMs: expect.any(Number),
+  });
+  for (const sensitive of [key, email, publicId, 'unsafe-caller-reference'])
+    expect(JSON.stringify(log.mock.calls)).not.toContain(sensitive);
+});

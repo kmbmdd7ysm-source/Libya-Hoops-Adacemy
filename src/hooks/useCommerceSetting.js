@@ -1,74 +1,108 @@
 import { useEffect, useState } from 'react';
 import { publicReadRecovery } from '../utils/retryAfter';
 
-// Public settings must recover after reconnection and stop authorizing purchases
-// when the upstream no longer confirms them.
-export function useCommerceSetting(view, parse, empty, enabled = true) {
-  const [value, setValue] = useState(empty);
-  useEffect(() => {
-    if (!enabled) {
-      setValue(empty);
-      return;
-    }
-    let request;
-    let offline = navigator.onLine === false;
-    const recovery = publicReadRecovery(() => refresh(true));
-    async function refresh(isRetry = false) {
-      if (offline || document.visibilityState === 'hidden' || !recovery.ready()) return;
-      request?.abort();
-      const controller = new AbortController();
-      request = controller;
-      const timer = setTimeout(() => {
-        controller.abort();
-        setValue(empty);
-      }, 10000);
-      controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
-      try {
-        const response = await fetch('/api/commerce-settings?view=' + view, {
-          credentials: 'omit',
-          referrerPolicy: 'no-referrer',
-          redirect: 'error',
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        if (controller.signal.aborted) return;
-        if (!response.ok) {
-          recovery.defer(response, isRetry);
-          setValue(empty);
-          return;
-        }
-        const data = parse(await response.json());
-        if (!controller.signal.aborted) setValue(data);
-      } catch {
-        if (request === controller) setValue(empty);
-      } finally {
-        clearTimeout(timer);
-        if (request === controller) request = null;
+// The bag and the current route may need the same public training price table.
+// Keep one reader per polled parser. Drop its quote when the last listener leaves.
+const catalogs = new WeakMap();
+
+function settingReader(view, parse, empty, refreshMs) {
+  const listeners = new Set();
+  let current = empty;
+  let request;
+  let offline;
+  let poll;
+  const recovery = publicReadRecovery(() => refresh(true));
+  function publish(next) {
+    current = next;
+    listeners.forEach((notify) => notify(next));
+  }
+  async function refresh(isRetry = false) {
+    if (offline || document.visibilityState === 'hidden' || !recovery.ready()) return;
+    if (refreshMs && request && !request.signal.aborted) return;
+    request?.abort();
+    const controller = new AbortController();
+    request = controller;
+    const timer = setTimeout(() => {
+      controller.abort();
+      publish(empty);
+    }, 10000);
+    controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    try {
+      const response = await fetch('/api/commerce-settings?view=' + view, {
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        redirect: 'error',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        recovery.defer(response, isRetry);
+        publish(empty);
+        return;
       }
+      const data = parse(await response.json());
+      if (!controller.signal.aborted) publish(data);
+    } catch {
+      if (request === controller) publish(empty);
+    } finally {
+      clearTimeout(timer);
+      if (request === controller) request = null;
     }
-    const onVisible = () => refresh();
-    const onOnline = () => {
-      offline = false;
-      void refresh();
-    };
-    const onOffline = () => {
-      offline = true;
-      request?.abort();
-      request = null;
-      setValue(empty);
-    };
+  }
+  const onVisible = () => refresh();
+  const onOnline = () => {
+    offline = false;
     void refresh();
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    document.addEventListener('visibilitychange', onVisible);
+  };
+  const onOffline = () => {
+    offline = true;
+    request?.abort();
+    request = null;
+    publish(empty);
+  };
+
+  return (notify) => {
+    listeners.add(notify);
+    notify(current);
+    if (listeners.size === 1) {
+      offline = navigator.onLine === false;
+      recovery.resume();
+      void refresh();
+      if (refreshMs) poll = setInterval(onVisible, refreshMs);
+      window.addEventListener('online', onOnline);
+      window.addEventListener('offline', onOffline);
+      document.addEventListener('visibilitychange', onVisible);
+    }
     return () => {
+      listeners.delete(notify);
+      if (listeners.size) return;
+      clearInterval(poll);
       recovery.stop();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', onVisible);
       request?.abort();
       request = null;
+      current = empty;
     };
-  }, [view, parse, empty, enabled]);
+  };
+}
+
+export function useCommerceSetting(view, parse, empty, enabled = true, refreshMs = 0) {
+  const [value, setValue] = useState(empty);
+  useEffect(() => {
+    if (!enabled) {
+      setValue(empty);
+      return;
+    }
+    if (!refreshMs) return settingReader(view, parse, empty, refreshMs)(setValue);
+    let subscribe = catalogs.get(parse);
+    if (!subscribe) {
+      subscribe = settingReader(view, parse, empty, refreshMs);
+      catalogs.set(parse, subscribe);
+    }
+    return subscribe(setValue);
+  }, [view, parse, empty, enabled, refreshMs]);
   return enabled ? value : empty;
 }

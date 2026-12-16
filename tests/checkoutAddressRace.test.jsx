@@ -114,3 +114,15 @@ it('keeps a restored contact while filling the default address', async () => {
   expect(form.input.value).toBe('0920000000');
   expect(form.street.value).toBe(saved.address_line_1);
 });
+
+it('replaces a stale saved email from the signed-in identity and rejects a subsequent mismatch before sending', async () => {
+  saveCheckoutDraft('test-user', { email: 'previous@example.invalid' });
+  const form = checkout();
+  await form.resolve();
+  const email = document.querySelector('[type=email]');
+  expect(email.value).toBe('test@example.invalid');
+  expect(readCheckoutDraft('test-user').email).toBe(email.value);
+  fireEvent.change(email, { target: { value: 'other@example.invalid' } });
+  fireEvent.click(form.submit);
+  expect(email.getAttribute('aria-invalid')).toBe('true');
+});

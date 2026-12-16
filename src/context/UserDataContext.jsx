@@ -26,6 +26,7 @@ import { fetchProfile, upsertProfile } from '../services/sync/cloudState';
 import { MAX_COMPARE, MAX_RECENT } from '../services/sync/protocol';
 import { sameCustomerList } from '../services/sync/customerSnapshot';
 import { createCustomerSync } from '../services/sync/customerSync';
+import { pendingCustomerEdits } from '../services/sync/customerEdits';
 import { readCheckoutCart } from '../services/checkoutSession';
 const C = createContext(null),
   BASES = [
@@ -67,13 +68,19 @@ export function UserDataProvider({ children }) {
     saveTimer = useRef();
   // Reflect batched toggles immediately, without side effects in a React updater.
   const currentWishlist = useRef(wishlist);
+  const earlyWishlist = useRef(new Set());
   const setWishlist = useCallback((next) => {
     currentWishlist.current = next;
     renderWishlist(next);
   }, []);
   const snapshot = useMemo(
-    () => ({ cart: cart.items, wishlist, compare: compare.ids, recentlyViewed: recent }),
-    [cart.items, wishlist, compare.ids, recent],
+    () => ({
+      cart: cart.rawItems,
+      wishlist,
+      compare: compare.ids,
+      recentlyViewed: recent,
+    }),
+    [cart.rawItems, wishlist, compare.ids, recent],
   );
 
   const apply = useCallback(
@@ -113,7 +120,12 @@ export function UserDataProvider({ children }) {
     skipRender.current = true;
     setProfile({});
     setNotices([]);
-    setWishlist(local.wishlist);
+    const early = earlyWishlist.current;
+    if (early.size) {
+      setWishlist(guestList('wishlist', early, currentWishlist.current, local.wishlist));
+      scope.pending.wishlist = early;
+      earlyWishlist.current = new Set();
+    } else setWishlist(local.wishlist);
     setRecent(local.recentlyViewed);
     if (uid) {
       scope.sync = createCustomerSync(uid, local, {
@@ -157,7 +169,6 @@ export function UserDataProvider({ children }) {
       }
       if (message.type === 'wishlist') receiveGuestList(STORAGE_KEYS.wishlist, message.payload);
       if (message.type === 'recent') receiveGuestList(STORAGE_KEYS.recentlyViewed, message.payload);
-      if (message.type === 'auth-signout' && uid) auth.signOut();
     });
     return () => {
       if (unwatch) unwatch();
@@ -197,7 +208,7 @@ export function UserDataProvider({ children }) {
       }
       if (!uid && changed) channel.current?.post(event, next, { scope: 'guest' });
     }
-    const staged = scope.sync?.stage(snapshot);
+    const staged = scope.sync?.stage(snapshot, cart.purchaseApplied);
     if (scope.needsInitialRead) {
       scope.needsInitialRead = false;
       scope.sync.sync().catch(() => {});
@@ -206,7 +217,7 @@ export function UserDataProvider({ children }) {
       clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => scope.sync.sync().catch(() => {}), 750);
     }
-  }, [snapshot, uid, auth.loading, cart.hydratedFor, compare.hydratedFor]);
+  }, [snapshot, uid, auth.loading, cart.hydratedFor, compare.hydratedFor, cart.purchaseApplied]);
 
   const retrySync = useCallback(async () => {
     const scope = active.current;
@@ -243,6 +254,7 @@ export function UserDataProvider({ children }) {
   const toggleWishlist = useCallback(
       (id) => {
         if (!isCurrent() || typeof id !== 'string' || !id.trim()) return;
+        if (!active.current) earlyWishlist.current.add(id);
         if (!uid) active.current?.pending.wishlist.add(id);
         const list = currentWishlist.current;
         const remove = list.some((entry) => entry.id === id);
@@ -301,10 +313,21 @@ export function UserDataProvider({ children }) {
       setRecent([]);
     }, [setWishlist]),
     clearPersonalization = useCallback(() => {
-      if (!isCurrent()) return;
+      if (!isCurrent()) return false;
+      const scope = active.current;
+      scope?.sync?.clearPersonalization();
       const hadFavorites = currentWishlist.current.length > 0;
       clearLists();
       if (hadFavorites) captureActivity('wishlist_cleared')?.();
+      if (!scope?.sync) return true;
+      if (!navigator.onLine) return false;
+      return scope.sync.sync().then(
+        () =>
+          !scope.sync.signal.aborted &&
+          navigator.onLine &&
+          !pendingCustomerEdits(scope.uid).edits.some((edit) => edit.clear),
+        () => false,
+      );
     }, [isCurrent, clearLists]),
     clearAuthenticatedState = useCallback(() => {
       if (!isCurrent()) return;

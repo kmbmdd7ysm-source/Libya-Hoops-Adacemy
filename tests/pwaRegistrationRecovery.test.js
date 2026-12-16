@@ -102,6 +102,29 @@ it('claims a one-shot prompt before awaiting it and preserves a later prompt', a
   expect(await mod.promptInstall()).toBe(true);
   expect(next).toHaveBeenCalledOnce();
 });
+it.each([false, true])(
+  'retries failed installation only without an active worker (active %s)',
+  async (active) => {
+    const mod = await import('../src/utils/registerPwa.js');
+    const worker = { state: 'installing', addEventListener: vi.fn() };
+    const first = {
+      ...reg,
+      active: active ? {} : null,
+      installing: worker,
+      removeEventListener: vi.fn(),
+    };
+    sw.register.mockResolvedValueOnce(first);
+    mod.registerPwa();
+    await vi.waitFor(() => expect(worker.addEventListener).toHaveBeenCalledOnce());
+    const stateChange = worker.addEventListener.mock.calls[0][1];
+    worker.state = 'redundant';
+    stateChange();
+    stateChange();
+    mod.registerPwa();
+    expect(sw.register).toHaveBeenCalledTimes(active ? 1 : 2);
+    expect(first.removeEventListener).toHaveBeenCalledTimes(active ? 0 : 1);
+  },
+);
 it('retires a prompt rejected by the browser without throwing to the caller', async () => {
   const mod = await import('../src/utils/registerPwa.js');
   mod.registerPwa();

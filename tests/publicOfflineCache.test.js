@@ -117,6 +117,6 @@ it('keeps existing network-only responses and redirects intact', async () => {
 });
 it('does not fetch both homepage posters while installing the offline worker', () => {
   const core = source.match(/const CORE = (\[[^;]+\]);/)[1];
-  expect(core).toContain('/offline-fallback.html');
+  expect(core).toContain('/offline-fallback');
   expect(core).not.toContain('lha-hero-poster');
 });

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCatalogInventory, stockOf } from '../hooks/useCatalogInventory';
-import { savedChoice, productLink, isUpcoming } from '../utils/catalog';
+import { catalogPrice, savedChoice, productLink, isUpcoming } from '../utils/catalog';
 import { getCategory } from '../data/categories';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useCompare } from '../context/CompareContext';
@@ -118,6 +118,7 @@ export default function ComparePage() {
                       const color = p.colors.find((v) => v.key === choice.color);
                       const image = color?.image || p.image;
                       const to = productLink(p, color?.key, choice.size);
+                      const price = catalogPrice(p, stock, color?.key, choice.size);
                       return (
                         <th key={p.id}>
                           <button
@@ -142,7 +143,7 @@ export default function ComparePage() {
                           {isUpcoming(p) ? (
                             <span>{pick({ en: 'Coming soon', ar: 'قريباً' })}</span>
                           ) : (
-                            <Price amount={p.price} compareAt={p.compareAt} />
+                            <Price amount={price} compareAt={p.compareAt} />
                           )}
                           {(() => {
                             const action = getCompareAction(p, stock);
@@ -175,7 +176,7 @@ export default function ComparePage() {
                                     image,
                                     colorName: p.colors.find((vColor) => vColor.key === v.color)
                                       ?.name,
-                                    price: p.price,
+                                    price: catalogPrice(p, stock, v.color, v.size),
                                     size: v.size,
                                     color: v.color,
                                     sku: v.sku,

@@ -1,6 +1,7 @@
 // An open tab can request a lazy chunk for the first time after a deployment.
 // Keep two preceding client generations under their immutable names. The
 // active HTML, worker, server code and media always come from today's build.
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -47,13 +48,30 @@ export async function retainClient(destination = resolve('dist')) {
   return count;
 }
 
+// The semver advisory update changed two dev-only records. This pair was
+// checked against both prior deployments' generated JS/CSS. Other dependency
+// changes still require independent verification before reusing client output.
+export function compatibleClientLocks(previous, current) {
+  if (previous.equals(current)) return true;
+  const hash = (lock) => createHash('sha256').update(lock).digest('hex');
+  return (
+    hash(previous) === '7f4553dec91ebab379e1e0673dc8832a3f23d87371e2d4cab5d1dd5282864d5a' &&
+    hash(current) === '9f7522ffcb73f69e8bd85a3b5ed209b35563f334fc8ac4190069b5611bf0bdf4'
+  );
+}
+
 async function retainRevision(git, previous, destination) {
   if (
     !previous ||
     /^(?!100(?:644|755) blob )/m.test(
       git('ls-tree', '-r', previous, '--', 'src', 'index.html').toString().trimEnd(),
     ) ||
-    git('diff', '--name-only', previous, 'HEAD', '--', 'package-lock.json', 'vite.config.js').length
+    git('diff', '--name-only', previous, 'HEAD', '--', 'vite.config.js').length ||
+    !git('ls-tree', previous, '--', 'package-lock.json').length ||
+    !compatibleClientLocks(
+      git('show', previous + ':package-lock.json'),
+      readFileSync(resolve('package-lock.json')),
+    )
   ) {
     console.warn('No compatible previous client source available in this checkout.');
     return 0;

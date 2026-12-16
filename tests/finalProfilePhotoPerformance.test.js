@@ -10,8 +10,9 @@ describe('final profile photo and quality corrections', () => {
     expect(account).toContain('src={photoPreview || profile.avatarUrl}');
     expect(account).toContain('accept="image/*"');
     expect(account).toContain('URL.createObjectURL(file)');
-    expect(account).toContain('data.saveProfile(nextProfile)');
-    expect(account).toContain('auth.updateMetadata({ avatar_url: avatarUrl })');
+    expect(account).toContain('data.saveProfile({ avatarUrl })');
+    expect(account).toContain('auth.applyProfileReceipt(receipt)');
+    expect(account).not.toContain('auth.updateMetadata(');
   });
 
   it.each([
@@ -42,8 +43,9 @@ describe('final profile photo and quality corrections', () => {
 
   it('removes the avatar from both profile storage and auth metadata', () => {
     const account = read('src/pages/AccountPage.jsx');
-    expect(account).toContain('auth.updateMetadata({ avatar_url: null })');
-    expect(account).toMatch(/avatarUrl: '',\s*avatar_url: null/);
+    expect(account).toContain("data.saveProfile({ avatarUrl: '' })");
+    expect(account).toContain('receipt.avatar_url !== null');
+    expect(account).not.toContain('data.saveProfile(nextProfile)');
   });
 
   it('does not load the large hero video from a synthetic initial scroll event', () => {

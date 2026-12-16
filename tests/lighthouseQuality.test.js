@@ -1,0 +1,93 @@
+// @vitest-environment node
+import { expect, it } from 'vitest';
+import { assess } from '../scripts/lighthouse/quality.mjs';
+
+const runs = () =>
+  [0.89, 0.94, 1].map((performance, index) => ({
+    fetchTime: new Date(Date.now() - 1000 * (index + 1)).toISOString(),
+    finalDisplayedUrl: 'http://localhost:4173/',
+    lighthouseVersion: '13',
+    academyBuild: 'fixture',
+    configSettings: { formFactor: 'mobile', throttling: { rttMs: 150 } },
+    categories: {
+      performance: { score: performance },
+      accessibility: { score: 1 },
+      seo: { score: 1 },
+      'best-practices': { score: 1 },
+    },
+    audits: {
+      'largest-contentful-paint': { numericValue: 1400 + (2 - index) * 100 },
+      'cumulative-layout-shift': { numericValue: 0 },
+      'total-blocking-time': { numericValue: 19 },
+    },
+  }));
+
+it('uses independent medians from three identical profiles', () => {
+  expect(assess('mobile', runs(), 'fixture')).toMatchObject({
+    scores: { performance: 94 },
+    lcp: 1500,
+  });
+});
+
+it.each([
+  ['missing', (r) => r.pop()],
+  [
+    'duplicated',
+    (r) => {
+      r[2] = r[1];
+    },
+  ],
+  [
+    'different build',
+    (r) => {
+      r[1].academyBuild = 'old';
+    },
+  ],
+  [
+    'stale',
+    (r) => {
+      r[0].fetchTime = '2020-01-01';
+    },
+  ],
+  [
+    'different throttle',
+    (r) => {
+      r[0].configSettings.throttling.rttMs = 0;
+    },
+  ],
+  [
+    'wrong device',
+    (r) => {
+      r[0].configSettings.formFactor = 'desktop';
+    },
+  ],
+  [
+    'zero',
+    (r) => {
+      r[0].categories.performance.score = 0;
+    },
+  ],
+  [
+    'slow median',
+    (r) => {
+      r[1].categories.performance.score = 0.89;
+    },
+  ],
+  [
+    'missing measurement',
+    (r) => {
+      delete r[1].audits['largest-contentful-paint'];
+    },
+  ],
+  [
+    'blocking time',
+    (r) =>
+      r.forEach((row) => {
+        row.audits['total-blocking-time'].numericValue = 201;
+      }),
+  ],
+])('rejects Lighthouse evidence with %s', (_, modify) => {
+  const reports = runs();
+  modify(reports);
+  expect(() => assess('mobile', reports, 'fixture')).toThrow();
+});

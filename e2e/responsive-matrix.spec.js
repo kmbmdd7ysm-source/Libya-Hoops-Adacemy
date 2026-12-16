@@ -1,3 +1,10 @@
+import {
+  assertProduct,
+  inventoryFixture,
+  productPath,
+  tee,
+  openCheckoutForm,
+} from './fixtures/catalog.js';
 import { test, expect } from '@playwright/test';
 const widths = [320, 375, 390, 430, 768, 1024, 1440, 1920];
 const routes = [
@@ -6,7 +13,7 @@ const routes = [
   '/online-training',
   '/programs',
   '/events',
-  '/products/core-logo-tee',
+  productPath(tee),
   '/account',
   '/cart',
   '/checkout',
@@ -23,9 +30,12 @@ for (const width of widths) {
         test.setTimeout(150_000);
         await page.setViewportSize({ width, height: 900 });
         await page.addInitScript((locale) => localStorage.setItem('lha-language', locale), lang);
+        await inventoryFixture(page);
         const failures = [];
         for (const path of routes) {
-          await page.goto(path, { waitUntil: 'domcontentloaded' });
+          if (path === '/checkout') await openCheckoutForm(page);
+          else await page.goto(path, { waitUntil: 'domcontentloaded' });
+          if (path.startsWith('/products/')) await assertProduct(page, path, lang);
           await page.locator('main').first().waitFor({ state: 'visible' });
           const snap = await page.evaluate(() => {
             const vw = document.documentElement.clientWidth;

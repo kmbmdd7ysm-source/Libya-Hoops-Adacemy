@@ -8,6 +8,56 @@ const prefix = (uid) => 'lha-customer-edit-v1:' + encodeURIComponent(uid) + ':';
 const volatileEdits = new Map();
 let sequence = 0;
 
+export function discardCustomerEdits(uid) {
+  for (const key of volatileEdits.keys())
+    if (key.startsWith(prefix(uid))) volatileEdits.delete(key);
+}
+
+// Keep receipt and quantity together across lost responses and 409 retries.
+export function rememberPurchase(uid, number, lines, cart) {
+  const id = mutationId();
+  return safeWrite(prefix(uid) + id, {
+    id,
+    createdAt: Date.now(),
+    sequence: ++sequence,
+    base: { cart },
+    payload: { cart: [] },
+    purchase: {
+      number,
+      lines: lines.map(({ key, quantity, cartGeneration }) => ({ key, quantity, cartGeneration })),
+    },
+  });
+}
+
+export function rememberClear(uid) {
+  const id = mutationId();
+  const edit = {
+    id,
+    createdAt: Date.now(),
+    sequence: ++sequence,
+    clear: true,
+    base: {},
+    payload: {},
+  };
+  const key = prefix(uid) + id;
+  if (!safeWrite(key, edit)) volatileEdits.set(key, edit);
+}
+
+export function bindClear(uid, edit, state) {
+  if (edit.bound) return;
+  // Freeze the target set on first read. A new revision must not widen it.
+  const before = (item) => !(Date.parse(item.updatedAt || item.viewedAt) > edit.createdAt);
+  const wishlist = (state.wishlist ?? []).filter(before);
+  const recentlyViewed = (state.recentlyViewed ?? []).filter(before);
+  Object.assign(edit, {
+    base: { wishlist, recentlyViewed },
+    payload: { wishlist: [], recentlyViewed: [] },
+    bound: true,
+  });
+  const key = prefix(uid) + edit.id;
+  if (!safeWrite(key, edit)) volatileEdits.set(key, edit);
+}
+
 export function rememberCustomerEdit(uid, previous, next) {
   const fields = customerLists.filter(
     (field) => !sameCustomerList(field, previous[field], next[field]),
@@ -41,6 +91,7 @@ export function rememberGuestTransfer(uid, existing, guest) {
   const id = mutationId();
   return safeWrite(prefix(uid) + id, {
     id,
+    guestTransfer: true,
     createdAt: Date.now(),
     sequence: ++sequence,
     base: { cart: base },

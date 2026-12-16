@@ -112,3 +112,37 @@ it('starts the country lookup on direct checkout navigation', async () => {
   await waitFor(() => expect(result.current.currency).toBe('LYD'));
   expect(fetch.mock.calls.some(([url]) => url === '/api/geo')).toBe(true);
 });
+
+it.each([
+  [true, false, 317, true],
+  [true, false, 0, false],
+  [false, false, 317, false],
+  [true, true, 317, false],
+])(
+  'restores only the displaced search opener on the same route (%s, %s, %s)',
+  (restoreScroll, navigated, displacement, expected) => {
+    const panel = document.createElement('section');
+    const opener = document.createElement('button');
+    panel.innerHTML = '<input>';
+    document.body.append(opener, panel);
+    const scroll = vi.fn();
+    vi.stubGlobal('scrollTo', scroll);
+    vi.stubGlobal('scrollY', 245);
+    const trigger = { current: opener };
+    const ref = { current: panel };
+    try {
+      const { unmount } = renderHook(() =>
+        useDialogFocus(true, ref, () => {}, { initial: 'input', restoreScroll, trigger }),
+      );
+      expect(document.activeElement).toBe(panel.firstElementChild);
+      vi.stubGlobal('scrollY', 245 + displacement);
+      if (navigated) window.history.replaceState({}, '', '/search');
+      unmount();
+      expect(scroll).toHaveBeenCalledTimes(expected ? 1 : 0);
+      if (expected) expect(scroll).toHaveBeenCalledWith({ top: 245, left: 0, behavior: 'instant' });
+    } finally {
+      opener.remove();
+      panel.remove();
+    }
+  },
+);

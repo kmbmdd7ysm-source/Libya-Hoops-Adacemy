@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { addStaticSchema, publicSitemap } from './static-metadata.mjs';
 import { prepareHome } from './prerender-home.mjs';
 import { SITE } from '../src/config.js';
 import { academyStory, storyCover } from '../src/data/academyStory.js';
@@ -19,9 +20,24 @@ import { products } from '../src/data/products.js';
 import { programs } from '../src/data/programs.js';
 import { onlineTraining, suppliedTrainingPrograms } from '../src/data/onlineTraining.js';
 import { availableCoaches } from '../src/data/coaches.js';
-import { categories } from '../src/data/categories.js';
+import { categories, getCategory, getSubcategory } from '../src/data/categories.js';
+import { allFaqs } from '../src/data/faqs.js';
+import { translations } from '../src/data/translations.js';
+import { breadcrumbSchema } from '../src/utils/breadcrumbSchema.js';
+import {
+  collectionSchema,
+  courseSchema,
+  faqSchema,
+  organizationSchema,
+  productSchema,
+} from '../src/components/common/structuredData.js';
 import { collectionState } from '../src/data/collectionState.js';
-import { collectionArtwork, releaseArt, releaseCopy } from '../src/data/sectionReleases.js';
+import {
+  collectionArtwork,
+  collectionDescription,
+  releaseArt,
+  releaseCopy,
+} from '../src/data/sectionReleases.js';
 import { publishedEvents } from '../src/data/events.js';
 import { legal } from '../src/data/legal.js';
 
@@ -44,6 +60,21 @@ const esc = (s = '') =>
 const en = (v) => (v && typeof v === 'object' ? (v.en ?? '') : (v ?? ''));
 const ABS = (p) => `${SITE.domain}${p === '/' ? '' : p}`;
 const OG = SITE.defaultOg.startsWith('http') ? SITE.defaultOg : `${SITE.domain}${SITE.defaultOg}`;
+
+const t = translations.en;
+function shopTrail(category, sub, product) {
+  const crumbs = [{ label: t.nav.shop, to: '/shop' }];
+  if (category) crumbs.push({ label: en(category.name), to: '/shop/' + category.slug });
+  if (sub) crumbs.push({ label: en(sub.name), to: '/shop/' + category.slug + '/' + sub.slug });
+  if (product) crumbs.push({ label: en(product.name) });
+  return breadcrumbSchema(t.nav.home, crumbs);
+}
+function courseData(title, description, parent, to) {
+  return [
+    courseSchema(title, description),
+    breadcrumbSchema(t.nav.home, [{ label: parent, to }, { label: title }]),
+  ];
+}
 
 function render(route) {
   const title = route.title.includes(SITE.name) ? route.title : `${route.title} | ${SITE.name}`;
@@ -73,11 +104,11 @@ function render(route) {
   }
 
   // <title>
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`);
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${esc(title)}</title>`);
   // description
   html = html.replace(
     /<meta\s+name="description"[^>]*>/i,
-    `<meta name="description" content="${desc}">`,
+    () => `<meta name="description" content="${desc}">`,
   );
   // canonical
   if (/rel="canonical"/i.test(html))
@@ -88,22 +119,27 @@ function render(route) {
   const set = (attr, key, value) => {
     const re = new RegExp(`<meta\\s+${attr}="${key}"[^>]*>`, 'i');
     const tag = `<meta ${attr}="${key}" content="${value}">`;
-    html = re.test(html) ? html.replace(re, tag) : html.replace('</head>', `  ${tag}\n</head>`);
+    html = re.test(html)
+      ? html.replace(re, () => tag)
+      : html.replace('</head>', () => `  ${tag}\n</head>`);
   };
   set('property', 'og:title', esc(title));
   set('property', 'og:description', desc);
   set('property', 'og:url', url);
   set('property', 'og:image', esc(image));
   set('property', 'og:type', route.type || 'website');
+  set('property', 'og:locale', SITE.locale.en.replace('-', '_'));
+  set('property', 'og:locale:alternate', SITE.locale.ar.replace('-', '_'));
   set('name', 'twitter:title', esc(title));
   set('name', 'twitter:description', desc);
   set('name', 'twitter:image', esc(image));
 
   // Let Helmet replace these static values when the language or route changes.
-  return html.replace(
+  html = html.replace(
     /<(?:meta\s+(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")|link\s+rel="canonical")[^>]*>/gi,
     (tag) => tag.replace(/\s*\/?>(?=$)/, ' data-rh="true">'),
   );
+  return addStaticSchema(html, route.jsonLd);
 }
 
 async function emit(route) {
@@ -119,7 +155,8 @@ const routes = [
   {
     path: '/',
     title: `${SITE.name} — ${en(SITE.slogan)}`,
-    description: 'Basketball academy, programs, events and premium gear. Own the game.',
+    description: t.home.heroText,
+    jsonLd: organizationSchema(),
   },
   {
     path: '/about',
@@ -129,8 +166,9 @@ const routes = [
   },
   {
     path: '/shop',
-    title: 'Shop',
-    description: 'Premium basketball apparel and accessories built for the game.',
+    title: t.shop.allTitle,
+    description: t.shop.sub,
+    jsonLd: [collectionSchema(t.shop.allTitle, '/shop'), shopTrail()],
   },
   {
     path: '/programs',
@@ -140,26 +178,26 @@ const routes = [
   },
   {
     path: '/events',
-    title: 'Academy events',
+    title: t.events.title,
     description: publishedEvents().length
-      ? 'Academy events, dates and details.'
-      : 'Coming soon. ' + releaseCopy.events.description.en,
+      ? t.events.sub
+      : releaseCopy.soon.en + '. ' + releaseCopy.events.description.en,
     image: releaseArt.events.src,
   },
   {
     path: '/online-training',
-    title: 'Online Training',
-    description: 'Structured digital basketball training you can follow anywhere.',
+    title: t.training.title,
+    description: t.training.sub,
   },
   {
     path: '/coaches',
-    title: 'Coaches',
+    title: t.coaches.title,
     description: availableCoaches().length
-      ? 'Meet the academy coaches.'
-      : 'Coming soon. ' + releaseCopy.coaches.description.en,
+      ? t.coaches.sub
+      : releaseCopy.soon.en + '. ' + releaseCopy.coaches.description.en,
     image: releaseArt.coaches.src,
   },
-  { path: '/contact', title: 'Contact', description: 'Get in touch with Libya Hoops Academy.' },
+  { path: '/contact', title: t.contact.title, description: t.contact.sub },
   {
     path: '/help',
     title: 'Help',
@@ -167,13 +205,14 @@ const routes = [
   },
   {
     path: '/faq',
-    title: 'FAQ',
-    description: 'Answers to common questions about programs, orders and events.',
+    title: t.faq.title,
+    description: t.faq.sub,
+    jsonLd: [faqSchema(allFaqs, en)],
   },
   {
     path: '/size-guide',
-    title: 'Size Guide',
-    description: 'Measurements and fit guidance for Libya Hoops Academy apparel.',
+    title: t.sizeGuide.title,
+    description: t.sizeGuide.sub,
   },
   {
     path: '/order-tracking',
@@ -193,16 +232,12 @@ for (const category of categories) {
   for (const sub of [null, ...category.subcategories]) {
     const state = collectionState(category.slug, sub?.slug);
     const title = (sub || category).name.en;
+    const path = '/shop/' + [category.slug, sub?.slug].filter(Boolean).join('/');
     routes.push({
-      path: '/shop/' + [category.slug, sub?.slug].filter(Boolean).join('/'),
+      path,
       title,
-      description:
-        state === 'open'
-          ? `Explore ${title.toLowerCase()} at Libya Hoops Academy.`
-          : 'Coming soon. ' +
-            (state === 'preview'
-              ? releaseCopy.previewCollection.en
-              : releaseCopy.emptyCollection.en),
+      jsonLd: [collectionSchema(title, path), shopTrail(category, sub)],
+      description: collectionDescription(category, sub, state, en, t.shop.sub),
       image:
         state === 'open'
           ? (sub || category).image
@@ -233,6 +268,10 @@ for (const p of products)
     description: en(p.seoDescription) || en(p.description),
     image: p.socialImage || p.image,
     type: 'product',
+    jsonLd: [
+      productSchema(p, en, p.colors[0].image || p.image),
+      shopTrail(getCategory(p.category), getSubcategory(p.category, p.subcategory), p),
+    ],
   });
 for (const p of programs.filter((x) => x.enabled))
   routes.push({
@@ -240,6 +279,7 @@ for (const p of programs.filter((x) => x.enabled))
     title: en(p.name),
     description: en(p.summary),
     image: p.image,
+    jsonLd: courseData(en(p.name), en(p.summary), t.programs.title, '/programs'),
   });
 for (const t of [...onlineTraining, ...suppliedTrainingPrograms])
   routes.push({
@@ -247,6 +287,12 @@ for (const t of [...onlineTraining, ...suppliedTrainingPrograms])
     title: en(t.title),
     description: en(t.description),
     image: t.coverImage,
+    jsonLd: courseData(
+      en(t.title),
+      en(t.description),
+      translations.en.training.title,
+      '/online-training',
+    ),
   });
 for (const e of publishedEvents())
   routes.push({
@@ -268,26 +314,22 @@ for (const [path, title] of [
   ['/compare', 'Compare products'],
   ['/favorites', 'Favorites'],
   ['/search', 'Search'],
+  ['/offline', 'Offline'],
 ]) {
   routes.push({ path, title, description: title, noindex: true });
 }
 
-let count = 0;
+const paths = new Set();
 for (const route of routes) {
+  if (paths.has(route.path) || !/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(route.path))
+    throw new Error('Invalid or duplicate static route: ' + route.path);
+  paths.add(route.path);
   await emit(route);
-  count++;
 }
 
-// Include public collection and detail URLs in the same build that creates their page metadata.
+// Only emitted, indexable routes belong in this build's sitemap. Preserve
+// individual frequency/priority hints without carrying removed URLs forward.
 const sitemapFile = join(DIST, 'sitemap.xml');
 const sitemap = await readFile(sitemapFile, 'utf8');
-const known = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]));
-const newUrls = routes
-  .filter((route) =>
-    /^\/(shop|products|programs|online-training|events|coaches)\//.test(route.path),
-  )
-  .map((route) => ABS(route.path))
-  .filter((url) => !known.has(url))
-  .map((url) => `  <url><loc>${esc(url)}</loc></url>`);
-await writeFile(sitemapFile, sitemap.replace('</urlset>', newUrls.join('\n') + '\n</urlset>'));
-console.log(`\n✓ Pre-rendered ${count} static HTML pages into dist/.\n`);
+await writeFile(sitemapFile, publicSitemap(sitemap, routes));
+console.log(`\n✓ Pre-rendered ${paths.size} static HTML pages into dist/.\n`);

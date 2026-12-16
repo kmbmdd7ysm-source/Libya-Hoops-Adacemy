@@ -33,6 +33,59 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it('rejects stale preference broadcasts, resamples on visibility and isolates old setters', async () => {
+  const hook = shop();
+  const send = (type, payload, version) =>
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: '__bc__:lha-commerce',
+        newValue: JSON.stringify({
+          messageId: crypto.randomUUID(),
+          originTabId: 'other',
+          scope: 'guest',
+          type,
+          payload,
+          version,
+        }),
+      }),
+    );
+  await act(async () => {
+    send('currency', 'bad', 999);
+    send('country', 'XXYY', 999);
+    send('country', 'TN', 300);
+    send('country', 'LY', 200);
+    send('currency', 'LYD', 500);
+    send('currency', 'USD', 100);
+  });
+  expect(hook.result.current).toMatchObject({ countryCode: 'TN', currency: 'LYD' });
+  localStorage.setItem('lha-commerce-version-country:guest', '600');
+  localStorage.setItem('lha-commerce-version-currency:guest', '610');
+  localStorage.setItem('lha-display-currency:guest', '"USD"');
+  act(() => send('currency', 'LYD', 550));
+  localStorage.setItem('lha-checkout-country:guest', '"EG"');
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(hook.result.current.countryCode).toBe('EG');
+  expect(hook.result.current.currency).toBe('USD');
+  const quota = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw Error('full');
+  });
+  act(() => hook.result.current.setCurrency('LYD'));
+  expect(hook.result.current.currency).toBe('LYD');
+  quota.mockRestore();
+  const old = hook.result.current;
+  auth.user = { id: 'alice' };
+  auth.profile.mockResolvedValue({ preferred_currency: 'USD', preferred_country: 'LY' });
+  hook.rerender();
+  await waitFor(() => expect(hook.result.current.preferenceStatus).toBe('synced'));
+  act(() => {
+    old.setCurrency('LYD');
+    old.setCountryCode('TN');
+  });
+  expect(hook.result.current).toMatchObject({ countryCode: 'LY', currency: 'USD' });
+});
+
 // Model a deferred event bridge that has already captured the callback before
 // cleanup. Use the real subscriptions and verify that future events detach too.
 function queuedDelivery(subscriptions, type) {

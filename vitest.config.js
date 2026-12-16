@@ -11,6 +11,7 @@ export default defineConfig({
       reporter: ['text', 'json', 'json-summary', 'html'],
       include: [
         'src/{services,hooks,context,utils}/**/*.{js,jsx}',
+        'src/config/{commerce,shipping}.js',
         'api/**/*.js',
         'server/**/*.{js,mjs}',
       ],
