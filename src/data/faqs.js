@@ -54,8 +54,8 @@ export const faqCategories = [
       {
         q: { en: 'How do I register for an event?', ar: 'كيف أسجّل في فعالية؟' },
         a: {
-          en: 'When an event opens for registration, its page lists the date, places and how to register. For paid events, review the registration in your bag before checkout.',
-          ar: 'لما يفتح التسجيل، تلقى في صفحة الفعالية الموعد والأماكن المتاحة وطريقة التسجيل. لو الفعالية برسوم، تراجع تسجيلك في الحقيبة قبل الدفع.',
+          en: 'When an event opens for registration, its page lists the date, places and how to register. Paid registration requires confirmed payment when available.',
+          ar: 'لما يفتح التسجيل، تلقى في صفحة الفعالية الموعد والأماكن المتاحة وطريقة التسجيل. لما يتاح التسجيل برسوم، يتطلب تأكيد الدفع.',
         },
       },
     ],
@@ -83,8 +83,8 @@ export const faqCategories = [
           ar: 'كيف أصل إلى البرنامج بعد الشراء؟',
         },
         a: {
-          en: 'After payment is confirmed, check your order and the email you used at checkout for access instructions.',
-          ar: 'بعد تأكيد الدفع، راجع تفاصيل طلبك والبريد اللي استعملته عند الشراء باش تلقى تعليمات الوصول.',
+          en: 'Access requires verified payment and activation. For help, contact us with your order number.',
+          ar: 'الوصول يتطلب تأكيد الدفع وتفعيل الاشتراك. لو احتجت مساعدة، تواصل معنا برقم طلبك.',
         },
       },
     ],
@@ -135,15 +135,15 @@ export const faqCategories = [
       {
         q: { en: 'Which payment methods are accepted?', ar: 'ما وسائل الدفع المقبولة؟' },
         a: {
-          en: 'Checkout shows the payment methods available for your order. Eligible deliveries within Libya also have a cash-on-delivery option.',
-          ar: 'تلقى عند الدفع الوسائل المتاحة لطلبك. والطلبات المؤهّلة للتوصيل داخل ليبيا فيها خيار الدفع عند الاستلام.',
+          en: 'Pay cash on delivery for eligible products or in cash for eligible online training in Libya only.',
+          ar: 'تقدر تدفع نقدًا للمنتجات عند الاستلام ولبرامج التدريب أونلاين المؤهلة داخل ليبيا فقط.',
         },
       },
       {
         q: { en: 'Is my payment secure?', ar: 'هل الدفع آمن؟' },
         a: {
-          en: 'Payments are processed through a secure, hosted checkout. We never store your card details on this website.',
-          ar: 'تتم معالجة المدفوعات عبر صفحة دفع مستضافة وآمنة. لا نخزّن تفاصيل بطاقتك على هذا الموقع أبداً.',
+          en: 'Card and wallet payments are currently unavailable. Do not send us your card details.',
+          ar: 'الدفع بالبطاقات والمحافظ الإلكترونية غير متاح حاليًا. ما ترسلش لنا بيانات بطاقتك.',
         },
       },
     ],

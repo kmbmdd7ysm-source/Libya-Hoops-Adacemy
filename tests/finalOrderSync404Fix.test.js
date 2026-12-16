@@ -1,15 +1,60 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { render } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { LanguageProvider } from '../src/context/LanguageContext';
+import OrderCard from '../src/components/account/OrderCard';
 import { getMyOrders } from '../src/services/orders';
 import { readFileSync } from 'node:fs';
 
 const read = (file) => readFileSync(file, 'utf8');
 
 describe('final cross-device order, total, and refresh fixes', () => {
-  it('uses the saved display total on every order card', () => {
-    const card = read('src/components/account/OrderCard.jsx');
-    expect(card).toContain('(order.displayTotal ?? order.total).toFixed(2)');
-    expect(card).not.toContain('{order.total.toFixed(2)} {order.displayCurrency}');
-  });
+  it.each([
+    [true, 'en'],
+    [false, 'en'],
+    [true, 'ar'],
+    [false, 'ar'],
+  ])(
+    'renders the historical tender and amount even when zero, compact=%s, locale=%s',
+    (compact, locale) => {
+      localStorage.setItem('lha-language', locale);
+      const card = (displayTotal) =>
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(
+            LanguageProvider,
+            null,
+            createElement(OrderCard, {
+              compact,
+              order: {
+                orderNumber: 'LH-ORD-0000042',
+                createdAt: '2026-12-12T00:00:00Z',
+                items: [],
+                orderStatus: 'confirmed',
+                paymentStatus: 'paid',
+                total: 32.25,
+                displayTotal,
+                displayCurrency: displayTotal === undefined ? 'USD' : 'LYD',
+              },
+            }),
+          ),
+        );
+      try {
+        const { getByText, queryByText, rerender } = render(card(295));
+        expect(getByText('295.00 LYD')).toBeVisible();
+        expect(queryByText('32.25 LYD')).not.toBeInTheDocument();
+        expect(getByText(locale === 'ar' ? 'الإجمالي' : 'Total')).toBeVisible();
+        rerender(card(0));
+        expect(getByText('0.00 LYD')).toBeVisible();
+        rerender(card(undefined));
+        expect(getByText('32.25 USD')).toBeVisible();
+      } finally {
+        localStorage.removeItem('lha-language');
+      }
+    },
+  );
 
   it('reads order history from the central customer session', async () => {
     const order = { publicId: 'LH-ORD-0000042', currencyCode: 'USD', total: '24.00' };

@@ -44,7 +44,15 @@ for (const lang of ['ar', 'en']) {
         lang === 'ar' ? 'أبيض' : 'White',
       );
       const number = await page.locator('.order-detail-head h2').innerText();
-      await page.locator('.receipt-page > .link-btn').click();
+      expect(number).toBe(orders.at(-1).publicId);
+      const back = page.locator('.receipt-page > .link-btn');
+      await expect(back).toHaveAttribute('href', '/order-tracking');
+      // On phones the link starts below the fold while the route animates.
+      // Finish the scroll before Playwright performs its actionability checks.
+      await back.scrollIntoViewIfNeeded();
+      await expect(back).toBeInViewport();
+      await back.click();
+      await expect(page).toHaveURL(new URL('/order-tracking', baseURL).href);
       await expect(page.locator('[name=orderNumber]')).toHaveValue(number);
       session.signOut();
       await page.goto('/order-tracking/LH-ORD-9999999');

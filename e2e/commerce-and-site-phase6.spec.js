@@ -1,7 +1,7 @@
 import { configuredPayment } from './fixtures/centralPayment.js';
 import { test, expect } from '@playwright/test';
 
-test('digital training checkout never presents physical cash-on-delivery as payment', async ({
+test('training checkout without a central cash grant only presents the approved electronic method', async ({
   page,
 }) => {
   await configuredPayment(page);
@@ -27,7 +27,7 @@ test('digital training checkout never presents physical cash-on-delivery as paym
     0,
   );
   await expect(methods).toContainText(
-    /Cash on delivery is for physical goods|الدفع عند الاستلام للمنتجات المادية/i,
+    /Cash payment is unavailable for this selection\. Eligible training plans support cash only in Libya|الدفع النقدي غير متاح لهذا الاختيار\. تقبل خطط التدريب المؤهلة الدفع النقدي داخل ليبيا فقط/i,
   );
   await expect(
     methods.getByRole('radio', { name: /online payment|الدفع الإلكتروني/i }),

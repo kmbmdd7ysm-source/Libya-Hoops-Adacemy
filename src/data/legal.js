@@ -36,8 +36,8 @@ export const legal = {
       S(
         'Payments',
         'المدفوعات',
-        'Payments are handled by a secure third-party payment processor. We do not store your full card details on this website.',
-        'تتم معالجة المدفوعات عبر معالج دفع خارجي آمن. لا نخزّن تفاصيل بطاقتك كاملةً على هذا الموقع.',
+        'Eligible orders in Libya can be paid in cash. We do not collect card details on this website.',
+        'يمكن سداد الطلبات المؤهلة داخل ليبيا نقدًا. لا نجمع بيانات البطاقات على هذا الموقع.',
       ),
       S(
         'Your Rights',
@@ -122,21 +122,21 @@ export const legal = {
   'shipping-returns': {
     title: { en: 'Shipping & Returns', ar: 'الشحن والإرجاع' },
     intro: {
-      en: 'Everything you need to know about delivery and returns. Carrier details are confirmed at checkout once configured.',
-      ar: 'كل ما تحتاج معرفته عن التوصيل والإرجاع. تُؤكَّد تفاصيل شركة الشحن عند الدفع بعد إعدادها.',
+      en: 'Check delivery options for your order at checkout. Contact us for help with delivery or returns.',
+      ar: 'راجع خيارات التوصيل لطلبك عند الدفع. تواصل معنا للاستفسار عن التوصيل أو الإرجاع.',
     },
     sections: [
       S(
         'Processing Time',
         'وقت المعالجة',
-        'Orders are prepared for dispatch after payment is confirmed. Processing times will be shown at checkout.',
-        'تُجهَّز الطلبات للإرسال بعد تأكيد الدفع. ستظهر أوقات المعالجة عند الدفع.',
+        'For an update on preparation or dispatch, contact us with your order number.',
+        'للاستفسار عن وقت تجهيز الطلب أو إرساله، تواصل معنا واذكر رقم الطلب.',
       ),
       S(
         'Delivery',
         'التوصيل',
-        'Available destinations, costs and estimated delivery times are calculated at checkout based on your address and the configured carrier.',
-        'تُحتسب الوجهات المتاحة والتكاليف وأوقات التوصيل المقدّرة عند الدفع بناءً على عنوانك وشركة الشحن المُهيّأة.',
+        'Checkout shows shipping costs for eligible orders in Libya. Contact us for a quote to other destinations.',
+        'تظهر رسوم توصيل الطلبات المؤهلة داخل ليبيا عند الدفع. تواصل معنا لطلب عرض سعر للوجهات الأخرى.',
       ),
       S(
         'Returns',
@@ -168,8 +168,8 @@ export const legal = {
       S(
         'Digital Programs',
         'البرامج الرقمية',
-        'Because digital content is delivered immediately, online training purchases may be non-refundable unless required by law.',
-        'نظراً لتسليم المحتوى الرقمي فوراً، قد تكون مشتريات التدريب عبر الإنترنت غير قابلة للاسترداد ما لم يقتضِ القانون خلاف ذلك.',
+        'Online training purchases may be non-refundable unless required by law. Contact us with questions about your order.',
+        'قد تكون مشتريات التدريب عبر الإنترنت غير قابلة للاسترداد ما لم يقتضِ القانون خلاف ذلك. تواصل معنا للاستفسار عن طلبك.',
       ),
       S(
         'Events',

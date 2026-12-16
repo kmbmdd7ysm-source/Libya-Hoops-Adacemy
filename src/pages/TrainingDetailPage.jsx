@@ -140,7 +140,7 @@ export default function TrainingDetailPage() {
   const jsonLd = [
     {
       ...courseSchema(pick(program.title), pick(program.description)),
-      ...(program.centralOffer && program.price
+      ...(program.centralOffer && activePrice
         ? {
             offers: {
               '@type': 'Offer',
@@ -212,7 +212,7 @@ export default function TrainingDetailPage() {
                   {program.purchaseOptions.map((option) => {
                     const before =
                       option.compareAt > option.price ? convert(option.compareAt) : null;
-                    const now = convert(option.price);
+                    const now = option.price == null ? null : convert(option.price);
                     const saving = before != null && now != null ? before - now : 0;
                     return (
                       <label
@@ -291,8 +291,8 @@ export default function TrainingDetailPage() {
             {!comingSoon && (
               <p className="training-delivery-note">
                 {pick({
-                  en: 'Access details follow payment confirmation.',
-                  ar: 'تلقى تعليمات الوصول بعد تأكيد الدفع.',
+                  en: 'Access requires payment and activation.',
+                  ar: 'يلزم تأكيد الدفع وتفعيل الاشتراك.',
                 })}{' '}
                 <Link
                   className="inline-link training-contact-link"

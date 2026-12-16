@@ -446,3 +446,19 @@ it('rejects a late merchant response that would overwrite a different receipt af
   expect(await resume(attempt)).toEqual({ order, status: 'paid' });
   expect(removePurchased.mock.calls[1]).toEqual(removePurchased.mock.calls[0]);
 });
+
+it('does not overwrite an unreadable shared claim even if writes appear healthy', async () => {
+  vi.stubGlobal('indexedDB', undefined);
+  vi.stubGlobal('navigator', { locks: { request: (_key, _options, work) => work() } });
+  const first = await claim();
+  expect(first.uncoordinated).toBeUndefined();
+  sessionStorage.clear();
+  const read = Storage.prototype.getItem;
+  const denied = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (key) {
+    if (this === localStorage && key.startsWith('lha-checkout-shared:')) throw new Error('blocked');
+    return read.call(this, key);
+  });
+  expect((await claim()).uncoordinated).toBe(true);
+  denied.mockRestore();
+  expect((await claim()).id).toBe(first.id);
+});

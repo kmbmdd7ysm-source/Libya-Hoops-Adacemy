@@ -209,7 +209,7 @@ export function CartProvider({ children }) {
     const requested = new Map();
     const display = rawItems.map((item) => {
       const sku = cartSku(item);
-      if (item.type === 'training' && offers) {
+      if (item.type === 'training' && /^ot\d+$/i.test(item.id)) {
         return { ...item, price: trainingPrice(item, offers) };
       }
       if (item.type !== 'product' || !sku || inventoryState(stock) === 'unknown') return item;

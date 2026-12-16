@@ -19,6 +19,7 @@ export function upsertCloudState(userId, state, signal = undefined) {
       compare: state.compare || [],
       recentlyViewed: state.recentlyViewed || [],
       ...(state.purchaseReceipts ? { purchaseReceipts: state.purchaseReceipts } : {}),
+      ...(state.cartEditReceipts ? { cartEditReceipts: state.cartEditReceipts } : {}),
       version: Number(state.version || 1),
     },
     signal,

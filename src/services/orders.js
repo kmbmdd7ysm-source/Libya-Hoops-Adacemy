@@ -71,6 +71,8 @@ export function normalizeOrder(order = {}) {
           fulfillmentType: item.fulfillmentType || item.fulfillment_type || null,
           registrationId: item.registrationId || item.registration_id || null,
           sku: item.sku || null,
+          ...(item.period && { period: item.period }),
+          ...(item.durationDays && { durationDays: item.durationDays }),
           name:
             item.name && typeof item.name === 'object'
               ? item.name.en || item.name.ar || ''
@@ -135,6 +137,7 @@ export function normalizeOrder(order = {}) {
         order.total,
       ),
     ),
+    ...(order.refundTotal !== undefined && { refundTotal: safeNumber(order.refundTotal) }),
     paymentMethod: clean(order.paymentMethod || order.payment_method || 'cash_on_delivery'),
     paymentStatus: clean(order.paymentStatus || order.payment_status || 'pending').toLowerCase(),
     orderStatus: clean(order.orderStatus || order.order_status || 'received').toLowerCase(),
@@ -263,7 +266,10 @@ function normalizeCentralOrder(row, email = undefined) {
     subtotal: row.subtotal,
     shippingTotal: row.shippingTotal,
     total: row.total,
-    paymentMethod: row.paymentMethod || 'cash_on_delivery',
+    taxTotal: row.taxTotal,
+    discountTotal: row.discountTotal,
+    refundTotal: row.refundTotal,
+    paymentMethod: row.paymentMethod || 'unknown',
     paymentStatus: row.paymentStatus,
     orderStatus: row.status,
     fulfillmentStatus: row.fulfillmentStatus,
@@ -281,7 +287,12 @@ function normalizeCentralOrder(row, email = undefined) {
             : {}),
           type: line.type,
           fulfillmentType: line.fulfillmentType,
-          name: line.description,
+          period: line.period,
+          durationDays: line.durationDays,
+          name:
+            line.period && !line.description.endsWith(' / ' + line.period)
+              ? line.description + ' / ' + line.period
+              : line.description,
           quantity: Number(line.quantity),
           unitPrice: Number(line.unitPrice),
           lineTotal: Number(line.lineTotal),

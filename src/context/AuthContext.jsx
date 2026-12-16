@@ -71,6 +71,9 @@ export function AuthProvider({ children }) {
   const sessionRevision = useRef(0);
   const changeRevision = useRef(0);
   const sessionWrites = useRef(Promise.resolve());
+  // A revoked permanent customer ID cannot be reused. Retain the tombstone
+  // for this mounted app, including while an earlier login reply is in flight.
+  const removedIds = useRef(new Set());
   const events = useRef(null);
   const previousUser = useRef(null);
   useLayoutEffect(() => {
@@ -81,6 +84,7 @@ export function AuthProvider({ children }) {
     selectTrackingScope(user?.id);
   }, [loading, user?.id]);
   const confirmSession = useCallback((nextUser, requiresPassword = false) => {
+    if (removedIds.current.has(nextUser?.id)) return;
     setUser(nextUser);
     setRecovering(Boolean(requiresPassword));
     setSessionConfirmed(true);
@@ -104,6 +108,7 @@ export function AuthProvider({ children }) {
         ++sessionRevision.current;
         confirmSession(null);
       }
+      if (message.type === 'delete-account') removedIds.current.add(id);
       clearCustomerStorage(id, message.type === 'delete-account');
       if (previousUser.current === id || !previousUser.current) refresh().catch(() => {});
     });
@@ -129,7 +134,11 @@ export function AuthProvider({ children }) {
         if (active) setLoading(false);
       });
     const sync = () => {
-      if (document.visibilityState === 'visible') refresh().catch(() => {});
+      if (document.visibilityState === 'visible') {
+        // A privacy lock may have blocked physical removal at deletion time.
+        for (const id of removedIds.current) clearCustomerStorage(id, true);
+        refresh().catch(() => {});
+      }
     };
     document.addEventListener('visibilitychange', sync);
     return () => {
@@ -164,6 +173,7 @@ export function AuthProvider({ children }) {
           throw new Error('Account deletion unconfirmed');
         if (user?.id && ['logout', 'logout-all', 'delete-account'].includes(action)) {
           const removed = action === 'delete-account';
+          if (removed) removedIds.current.add(user.id);
           clearCustomerStorage(user.id, removed);
           events.current?.post(removed ? 'delete-account' : 'logout', null, { scope: user.id });
         }
@@ -171,6 +181,7 @@ export function AuthProvider({ children }) {
         if (changesSession && change !== changeRevision.current) throw new Error('Account changed');
         let next = null;
         if (result.user) {
+          if (removedIds.current.has(result.user.id)) throw new Error('Account changed');
           ++sessionRevision.current;
           next = sessionUser(result.user);
           confirmSession(next);

@@ -1,5 +1,9 @@
-import { configuredPayment } from './fixtures/centralPayment.js';
+import { configuredPayment, trainingPrices } from './fixtures/centralPayment.js';
 import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ context }) => {
+  await trainingPrices(context);
+});
 
 async function dismissCookie(page) {
   const cookie = page.locator('.cookie-banner .btn-secondary').first();

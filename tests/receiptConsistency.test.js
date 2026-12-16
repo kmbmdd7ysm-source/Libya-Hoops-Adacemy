@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { publicInventory } from '../src/utils/publicInventory.js';
 import { publicOrderReceipt } from '../server/order-receipt.js';
+import { receiptAmount } from '../src/services/orderStatus.js';
 import { getMyOrders } from '../src/services/orders.js';
 import customer from '../api/customer.js';
 
@@ -139,4 +140,92 @@ it('selects only configured hosted payment methods', async () => {
   expect(hostedPaymentMethod(['libyan_card'], 'GB', 'USD')).toBeNull();
   expect(hostedPaymentMethod(['digital_wallet'], 'LY', 'USD')).toBe('digital_wallet');
   expect(hostedPaymentMethod(['digital_wallet'], 'LY', 'LYD')).toBeNull();
+});
+
+it('preserves the historical training term, charge adjustments and refunded currency without mixing LYD or internal fields', async () => {
+  const historical = {
+    ...receipt,
+    cashTotalLyd: undefined,
+    shippingLyd: undefined,
+    paymentMethod: 'international_card',
+    paymentStatus: 'PARTIALLY_REFUNDED',
+    discountTotal: '2.7777',
+    taxTotal: '0.0001',
+    refundTotal: '4.50',
+    total: '52.2224',
+    lines: [{ ...receipt.lines[0], period: 'standard', durationDays: 123 }],
+  };
+  const row = publicOrderReceipt(historical);
+  expect(row).toMatchObject({
+    discountTotal: '2.7777',
+    taxTotal: '0.0001',
+    refundTotal: '4.50',
+    total: '52.2224',
+    lines: [{ period: 'standard', durationDays: 123 }],
+  });
+  expect(JSON.stringify(row)).not.toContain('private');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([row])),
+  );
+  const { orders } = await getMyOrders('customer');
+  expect(orders[0]).toMatchObject({
+    discountTotal: 2.7777,
+    taxTotal: 0.0001,
+    refundTotal: 4.5,
+    total: 52.2224,
+    displayCurrency: 'USD',
+    items: [{ period: 'standard', durationDays: 123 }],
+  });
+  expect(orders[0].items[0].name).toBe('Training / standard');
+  const legacy = publicOrderReceipt({ ...historical, paymentMethod: undefined });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([legacy])),
+  );
+  expect((await getMyOrders('customer')).orders[0].paymentMethod).toBe('unknown');
+});
+it.each([
+  { discountTotal: 'x' },
+  { taxTotal: '-1' },
+  { refundTotal: '55.0001' },
+  { paymentStatus: 'REFUNDED', refundTotal: '1' },
+  { paymentStatus: 'PARTIALLY_REFUNDED', refundTotal: '55' },
+  { discountTotal: '0.01', total: '54.99' },
+  { taxTotal: '2' },
+  { refundTotal: '0.01' },
+  { lines: [{ ...receipt.lines[0], period: 'three-months' }] },
+  { lines: [{ ...receipt.lines[0], period: 'standard', durationDays: 0 }] },
+  { lines: [{ ...receipt.lines[0], period: 'test here' }] },
+  { lines: [{ ...receipt.lines[0], durationDays: 3651 }] },
+])('rejects incoherent saved adjustments or training evidence %o', (fields) => {
+  expect(publicOrderReceipt({ ...receipt, ...fields })).toBeNull();
+});
+it('retains the charge and divides nothing when a refund has a different display currency', async () => {
+  const row = publicOrderReceipt({
+    ...receipt,
+    paymentStatus: 'PARTIALLY_REFUNDED',
+    refundTotal: '25.01',
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([row])),
+  );
+  const { orders } = await getMyOrders('customer');
+  expect(orders[0]).toMatchObject({
+    total: 55,
+    displayTotal: 505,
+    displayCurrency: 'LYD',
+    refundTotal: 25.01,
+    currency: 'USD',
+  });
+});
+
+it.each([
+  [0.0001, '0.0001'],
+  [1.005, '1.005'],
+  [523.09, '523.09'],
+  [5000, '5000.00'],
+])('keeps saved decimal precision on receipts %s', (amount, label) => {
+  expect(receiptAmount(amount)).toBe(label);
 });

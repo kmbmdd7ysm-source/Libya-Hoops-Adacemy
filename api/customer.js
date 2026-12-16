@@ -20,6 +20,7 @@ const routes = {
   state: ['GET POST', 'data/state'],
   addresses: ['GET POST', 'data/addresses'],
   orders: ['GET', 'data/orders'],
+  training: ['GET', 'data/training'],
 };
 
 // Only documented fields can enter the browser. Keep legacy aliases read by AccountPage.
@@ -90,6 +91,17 @@ function stateReceipt(result, expected, write) {
   if (write)
     return result.version === expected && result.version > 0 ? { version: result.version } : null;
   const state = { version: result.version };
+  if (Object.hasOwn(result, 'cartEditReceipts')) {
+    const edits = result.cartEditReceipts;
+    if (
+      !Array.isArray(edits) ||
+      edits.length > 128 ||
+      edits.some((id) => typeof id !== 'string' || !/^[a-zA-Z0-9_:-]{1,128}$/.test(id)) ||
+      new Set(edits).size !== edits.length
+    )
+      return null;
+    state.cartEditReceipts = edits;
+  }
   if (Object.hasOwn(result, 'purchaseReceipts')) {
     const receipts = result.purchaseReceipts;
     if (
@@ -263,6 +275,36 @@ export default async function handler(req, res) {
       )
         return invalidResponse(res);
       return receipt ? res.status(200).json(receipt) : invalidResponse(res);
+    }
+    if (action === 'training') {
+      if (!Array.isArray(result) || result.length > 50) return invalidResponse(res);
+      const fields = [
+        'enrollmentPublicId',
+        'programPublicId',
+        'startDate',
+        'endDate',
+        'nameAr',
+        'nameEn',
+        'materialAr',
+        'materialEn',
+      ];
+      const plans = result.map((item) => pickFields(item, fields));
+      if (
+        plans.some(
+          (item) =>
+            !item ||
+            fields.some(
+              (key) =>
+                typeof item[key] !== 'string' || !item[key].trim() || item[key].length > 8000,
+            ) ||
+            !/^LHA-E-\d+$/.test(item.enrollmentPublicId) ||
+            !/^LHA-ONLINE-OT9\d{12}$/.test(item.programPublicId) ||
+            !(Date.parse(item.startDate) <= Date.now() && Date.now() < Date.parse(item.endDate)),
+        ) ||
+        new Set(plans.map((item) => item.programPublicId)).size !== plans.length
+      )
+        return invalidResponse(res);
+      return res.status(200).json(plans);
     }
     if (action === 'orders') {
       const paged = !Array.isArray(result);

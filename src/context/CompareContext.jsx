@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { captureActivity } from '../utils/analytics';
 import { useAuth } from './AuthContext';
-import { useShoppingScope } from './useShoppingScope';
+import { useShoppingScope, useGuestWriteRetry } from './useShoppingScope';
 import { MAX_COMPARE as MAX } from '../services/sync/protocol';
 import { STORAGE_KEYS } from '../config';
 import {
@@ -44,6 +44,10 @@ export function CompareProvider({ children }) {
     reset = useRef(false),
     channel = useRef(null);
   const isCurrent = useShoppingScope(scope);
+  const retry = useGuestWriteRetry(
+    !scope && !auth.loading,
+    useCallback(() => reset.current || changes.current.size > 0, []),
+  );
   const show = useCallback(
     (next) => {
       if (!isCurrent()) return false;
@@ -108,7 +112,7 @@ export function CompareProvider({ children }) {
     if (changed) show(next);
     if (!scope && write)
       channel.current?.post('compare', next, { scope: 'guest', version: Date.now() });
-  }, [ids, scope, auth.loading, hydratedFor]);
+  }, [ids, scope, auth.loading, hydratedFor, retry]);
   const remove = useCallback(
     (id) => {
       if (!current.current.includes(id)) return;

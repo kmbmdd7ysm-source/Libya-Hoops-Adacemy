@@ -662,3 +662,21 @@ it('locks claim selection through both fallback publication and database recover
   expect(left.createdWithoutDb).toBe(true);
   expect(right.createdWithoutDb).not.toBe(true);
 });
+
+it('relays only the original policy version from a #73 checkout while issuing the current policy to new clients', async () => {
+  const previous = 'sha256:b80105da4883e2c52fdc4e757a6335da2a4c78d28baedb993a9bc7ec15631189';
+  const current = checkoutTerms(true, 'ar');
+  expect(current.version).not.toBe(previous);
+  const terms = { ...current, version: previous };
+  await serve(cash(terms));
+  expect(JSON.parse(center.mock.calls[0][1].body).checkoutTerms).toEqual(terms);
+  expect(
+    hostedPayment({ ...options(), checkoutTerms: terms }, [training], form.email).checkoutTerms,
+  ).toEqual(terms);
+  const unknown = { ...terms, version: 'sha256:' + 'f'.repeat(64) };
+  expect((await serve(cash(unknown))).status).toBe(400);
+  expect(
+    hostedPayment({ ...options(), checkoutTerms: unknown }, [training], form.email),
+  ).toBeNull();
+  expect(center).toHaveBeenCalledOnce();
+});

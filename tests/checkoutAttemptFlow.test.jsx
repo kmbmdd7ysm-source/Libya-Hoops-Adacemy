@@ -50,7 +50,7 @@ const offers = new Map([
     },
   ],
 ]);
-let enabled, auth, mismatch, empty, cartItem;
+let enabled, auth, mismatch, empty, cartItem, locale;
 const removePurchased = vi.fn();
 const transport = vi.fn();
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => auth }));
@@ -76,7 +76,7 @@ vi.mock('../src/context/CommerceContext', () => ({
 }));
 vi.mock('../src/context/LanguageContext', async () => {
   const { translations } = await import('../src/data/translations');
-  return { useLanguage: () => ({ t: translations.en, lang: 'en', pick: (o) => o.en }) };
+  return { useLanguage: () => ({ t: translations[locale], lang: locale, pick: (o) => o[locale] }) };
 });
 vi.mock('../src/services/account/addressService', () => ({ listAddresses: async () => [] }));
 vi.mock('../src/services/trainingOffers', async (original) => ({
@@ -97,6 +97,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', transport.mockReset());
   removePurchased.mockReset();
   enabled = true;
+  locale = 'en';
   mismatch = false;
   empty = false;
   cartItem = training;
@@ -371,4 +372,116 @@ it('recovers an outstanding receipt after restart between an emptying debit and 
   ]);
   expect(readCheckoutDraft(null)).toBeNull();
   interrupted.resolve(false);
+});
+
+it.each([false, true])(
+  'verifies the owner through the real form after tab loss with an empty bag (offline on return %s)',
+  async (offline) => {
+    const interrupted = Promise.withResolvers();
+    removePurchased.mockReturnValueOnce(interrupted.promise).mockResolvedValueOnce(undefined);
+    transport.mockResolvedValueOnce(Response.json(receipt));
+    if (offline) transport.mockRejectedValueOnce(new TypeError('offline'));
+    transport.mockResolvedValueOnce(Response.json({ ...receipt, duplicate: true }));
+    const page = show();
+    submit();
+    await waitFor(() => expect(removePurchased).toHaveBeenCalledOnce());
+    const original = request(0).idempotencyKey;
+    page.unmount();
+    empty = true;
+    sessionStorage.clear();
+    show();
+    expect(transport).toHaveBeenCalledOnce();
+    expect(screen.queryByText(number)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Checkout as Guest' }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Place Cash Order/ })).toBeNull();
+    const update = (name, value) =>
+      fireEvent.change(document.querySelector('[autocomplete=' + name + ']'), {
+        target: { value },
+      });
+    for (const [name, value] of Object.entries({
+      email: buyer.email,
+      tel: buyer.phone,
+      'given-name': buyer.firstName,
+      'family-name': buyer.lastName,
+      'address-level2': buyer.city,
+      'address-line1': 'Wrong address',
+    }))
+      update(name, value);
+    const check = () => fireEvent.click(screen.getByRole('button', { name: 'Track Order' }));
+    check();
+    await screen.findByRole('alert');
+    expect(transport).toHaveBeenCalledOnce();
+    expect(screen.queryByText(number)).toBeNull();
+    update('address-line1', buyer.address);
+    check();
+    if (offline) {
+      await waitFor(() => expect(transport).toHaveBeenCalledTimes(2));
+      await screen.findByRole('alert');
+      expect(hasPendingCashAttempt('guest')).toBe(true);
+      check();
+    }
+    await screen.findByText(number);
+    await waitFor(() => expect(hasPendingCashAttempt('guest')).toBe(false));
+    expect(removePurchased.mock.calls.map(([, reference]) => reference)).toEqual([number, number]);
+    for (const [url, options] of transport.mock.calls.slice(1)) {
+      expect(url).toBe('/api/order-notification?action=recover');
+      expect(JSON.parse(options.body).syncPayload.idempotencyKey).toBe(original);
+    }
+    expect(transport).toHaveBeenCalledTimes(offline ? 3 : 2);
+    expect(readCheckoutDraft(null)).toBeNull();
+    interrupted.resolve(false);
+  },
+);
+
+it.each(['no locks', 'no storage'])(
+  'blocks an irreversible order when the database and shared claim fail (%s)',
+  async (mode) => {
+    vi.stubGlobal('indexedDB', undefined);
+    if (mode === 'no storage') {
+      vi.stubGlobal('navigator', { locks: { request: async (_, __, f) => f() } });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw Error('storage denied');
+      });
+    }
+    show();
+    submit();
+    await screen.findByRole('alert');
+    expect(transport).not.toHaveBeenCalled();
+    expect(removePurchased).not.toHaveBeenCalled();
+  },
+);
+
+it('requires fresh acceptance before submitting checkout in a different policy language', async () => {
+  const rerender = show().rerender;
+  const change = (lang) => {
+    locale = lang;
+    rerender(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <CheckoutPage />
+      </MemoryRouter>,
+    );
+  };
+  const agree = () => fireEvent.click(screen.getByRole('checkbox'));
+  agree();
+  change('ar');
+  expect(screen.getByRole('checkbox')).not.toBeChecked();
+  change('en');
+  expect(screen.getByRole('checkbox')).not.toBeChecked();
+  change('ar');
+  transport.mockResolvedValueOnce(Response.json(receipt));
+  const submitCash = () =>
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد الطلب نقداً/ }));
+  submitCash();
+  expect(screen.getByRole('checkbox')).toHaveAttribute('aria-invalid', 'true');
+  expect(transport).not.toHaveBeenCalled();
+  agree();
+  submitCash();
+  await screen.findByText(number);
+  expect(request(0).checkoutTerms).toEqual({
+    version: checkoutTermsVersion,
+    accepted: true,
+    locale: 'ar',
+  });
+  await waitFor(() => expect(hasPendingCashAttempt('guest')).toBe(false));
 });

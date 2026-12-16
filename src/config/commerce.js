@@ -9,6 +9,7 @@ export const commerceConfig = Object.freeze({
 // The public delivery terms supported by this storefront release. The
 // gateway must confirm the same terms with Center Vision before using them.
 export const deliveryPolicy = Object.freeze({
+  contractVersion: 1,
   shippingCountry: 'LY',
   shippingLyd: 20,
   freeShippingThresholdUsd: 70,

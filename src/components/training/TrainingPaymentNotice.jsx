@@ -9,8 +9,8 @@ export default function TrainingPaymentNotice({ children }) {
       <p>
         <strong>
           {pick({
-            en: 'Online training payments are not available yet.',
-            ar: 'الدفع للتدريب أونلاين مش متاح توا.',
+            en: 'Payment is not available yet for this selection.',
+            ar: 'الدفع مش متاح توا لهذا الاختيار.',
           })}
         </strong>
       </p>

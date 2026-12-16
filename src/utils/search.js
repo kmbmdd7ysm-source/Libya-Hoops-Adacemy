@@ -239,6 +239,7 @@ export function getSearchSuggestions(query, limit = 8) {
 // Keep an exact catalog group when available. Otherwise match intersecting
 // inclusive numeric ranges. Team-based and All ages are distinct labels.
 function ageRange(value) {
+  if (typeof value !== 'string') return null;
   const match = /^(?:ages\s+|الأعمار\s+)?(\d{1,3})(?:(\+)|\s*[-–—]\s*(\d{1,3}))$/i.exec(
     value.trim().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660)),
   );
@@ -250,10 +251,11 @@ function ageRange(value) {
 
 function ageMatches(programs, ages) {
   const matches = new Set();
-  const ranges = programs.map((item) => ageRange(item.ages.en));
+  const ranges = programs.map((item) => ageRange(item.ages?.en) ?? ageRange(item.ages?.ar));
   for (const age of new Set(ages)) {
     const selected = ageRange(age);
     if (!selected) {
+      if (!['All ages', 'جميع الأعمار', 'Team-based', 'حسب الفريق'].includes(age)) continue;
       for (const item of programs) {
         if (localizedValues(item.ages).includes(age)) matches.add(item);
       }

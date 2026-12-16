@@ -1,4 +1,4 @@
-import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { describe, beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { createCustomerSync, planStateWrite } from '../src/services/sync/customerSync';
 import {
   pendingCustomerEdits,
@@ -502,4 +502,170 @@ it('rejects a bad revision and accepts a later valid snapshot under a browser lo
     if (previous) Object.defineProperty(navigator, 'locks', previous);
     else delete navigator.locks;
   }
+});
+
+describe('product edits on independent devices', () => {
+  const unit = (quantity, cartGeneration = 'first') => ({
+    ...line(quantity),
+    cartGeneration,
+    type: 'product',
+    sku: 'TEE-M',
+  });
+  it.each([
+    [1, 2, 2, 3],
+    [4, 2, 5, 3],
+    [4, 2, 2, 0],
+    [4, 0, 6, 2],
+    [4, 6, 0, 2],
+    [2, 1, 0, 0],
+    [5, 6, 99, 99],
+  ])(
+    'rebases the observed change from %i to %i on %i, yielding %i',
+    async (original, desired, other, expected) => {
+      const client = mount(snapshot({ cart: [unit(original)] }));
+      client.stage(snapshot({ cart: desired ? [unit(desired)] : [] }));
+      central.cart = other ? [unit(other)] : [];
+      await client.sync();
+      expect(central.cart.map((x) => x.quantity)).toEqual(expected ? [expected] : []);
+    },
+  );
+  it('does not let an old decrease change a new insertion or backfill stale price and stock', async () => {
+    const client = mount(snapshot({ cart: [unit(3)] }));
+    client.stage(snapshot({ cart: [unit(1)] }));
+    central.cart = [unit(4, 'new')];
+    await client.sync();
+    expect(central.cart).toEqual([unit(4, 'new')]);
+    client.stage(snapshot({ cart: [unit(6, 'new')] }));
+    central.cart = [{ ...unit(5, 'new'), price: 101, maxStock: 6 }];
+    await client.sync();
+    expect(central.cart).toEqual([{ ...unit(6, 'new'), price: 101, maxStock: 6 }]);
+  });
+  it('keeps an independent simultaneous first addition after a lost write and a new remote change', async () => {
+    const client = mount();
+    client.stage(snapshot({ cart: [unit(2)] }));
+    central.cart = [unit(1, 'remote')];
+    upsertCloudState.mockImplementationOnce(async (_id, state) => {
+      central = structuredClone(state);
+      throw Error('lost');
+    });
+    await expect(client.sync()).rejects.toThrow('lost');
+    expect(central.cart).toEqual([unit(3, 'remote')]);
+    central = { ...central, version: 3, cart: [unit(4, 'remote')] };
+    await client.sync();
+    expect(central.cart).toEqual([unit(4, 'remote')]);
+    expect(pendingCustomerEdits('one').edits).toHaveLength(0);
+    expect(upsertCloudState).toHaveBeenCalledTimes(1);
+  });
+  it('does not reapply an increment to an offline cache before the first write', async () => {
+    central = { version: 0 };
+    const client = mount(snapshot({ cart: [unit(1)] }));
+    client.stage(snapshot({ cart: [unit(2)] }));
+    client.stage(snapshot({ cart: [unit(3)] }));
+    client.close();
+    await mount(snapshot({ cart: [unit(3)] })).sync();
+    expect(central.cart).toEqual([unit(3)]);
+  });
+  it('gives a changed remote duration priority over a competing stale duration', async () => {
+    const program = (key) => ({ id: 'ot1', type: 'training', key, quantity: 1 });
+    const client = mount(snapshot({ cart: [program('basic')] }));
+    client.stage(snapshot({ cart: [program('medium')] }));
+    central.cart = [program('full')];
+    await client.sync();
+    expect(central.cart).toEqual([program('full')]);
+    expect(client.apply).toHaveBeenCalledWith(expect.objectContaining({ cart: [program('full')] }));
+  });
+});
+
+it('defers operation ids with a deferred cart while allowing other edits', () => {
+  const old = { ...central, cartEditReceipts: ['accepted'] };
+  const cart = Array.from({ length: 100 }, (_, index) => ({ ...line(), key: 'T' + index }));
+  const { state, deferred } = planStateWrite(old, {
+    ...old,
+    cart,
+    cartEditReceipts: ['accepted', 'pending'],
+    wishlist: ['working'],
+  });
+  expect([...deferred]).toEqual(['cart']);
+  expect(state.cartEditReceipts).toEqual(['accepted']);
+  expect(state.wishlist).toEqual(['working']);
+});
+
+it('does not reapply an identical insertion, or an old increment to a different product', async () => {
+  const initial = { ...line(), type: 'product', cartGeneration: 'unit1' };
+  const client = mount();
+  client.stage(snapshot({ cart: [initial] }));
+  central.cart = [initial];
+  await client.sync();
+  expect(central.cart).toEqual([initial]);
+  client.stage(snapshot({ cart: [{ ...initial, quantity: 3 }] }));
+  central.cart = [{ ...initial, id: 'other' }];
+  await client.sync();
+  expect(central.cart).toEqual([{ ...initial, id: 'other' }]);
+});
+
+it('does not overwrite another device after a guest transfer was committed but its reply was lost', async () => {
+  writeScoped('lha-cart', null, [line(2)]);
+  prepareCheckoutSignIn();
+  readCheckoutCart('one');
+  const client = mount();
+  central = { version: 0 };
+  upsertCloudState.mockImplementationOnce(async (_id, state) => {
+    central = structuredClone(state);
+    throw Error('lost');
+  });
+  await expect(client.sync()).rejects.toThrow('lost');
+  expect(central.cart).toEqual([line(2)]);
+  central = { ...central, cart: [line(4)], version: 2 };
+  await client.sync();
+  expect(central.cart).toEqual([line(4)]);
+  expect(client.apply).toHaveBeenLastCalledWith(expect.objectContaining({ cart: [line(4)] }));
+  expect(upsertCloudState).toHaveBeenCalledTimes(1);
+});
+
+it('does not evict its own unacknowledged edit ids in a long offline queue', async () => {
+  const client = mount();
+  const product = (index, quantity) => ({
+    ...line(quantity),
+    type: 'product',
+    cartGeneration: 'line' + index,
+    key: 'tee' + index,
+  });
+  const bag = [product(0, 1), product(1, 1)];
+  client.stage(snapshot({ cart: structuredClone(bag) }));
+  for (let i = 1; i <= 130; i++) {
+    const index = i % 2;
+    bag[index] = { ...bag[index], quantity: bag[index].quantity + 1 };
+    client.stage(snapshot({ cart: structuredClone(bag) }));
+  }
+  upsertCloudState.mockImplementationOnce(async (_id, state) => {
+    central = structuredClone(state);
+    throw Error('lost');
+  });
+  await expect(client.sync()).rejects.toThrow('lost');
+  await client.sync();
+  expect(central.cart.map((x) => x.quantity)).toEqual([66, 66]);
+  expect(pendingCustomerEdits('one').edits).toHaveLength(0);
+});
+
+it('preserves replacement insertions and conflicting legacy lines when mixed with generated products', async () => {
+  const base = { ...line(), type: 'product', cartGeneration: 'old' };
+  const initial = snapshot({ cart: [base, { ...line(), key: 'legacy' }] });
+  const client = mount(initial);
+  client.stage(
+    snapshot({
+      cart: [
+        { ...base, cartGeneration: 'local' },
+        { ...line(2), key: 'legacy' },
+      ],
+    }),
+  );
+  central.cart = [
+    { ...base, cartGeneration: 'remote' },
+    { ...line(3), key: 'legacy' },
+  ];
+  await client.sync();
+  expect(central.cart).toEqual([
+    { ...base, cartGeneration: 'remote' },
+    { ...line(3), key: 'legacy' },
+  ]);
 });

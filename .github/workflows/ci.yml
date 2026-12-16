@@ -111,7 +111,8 @@ jobs:
           if [ -n "$ENGINE" ]; then
             npx playwright test --config="playwright.$ENGINE.config.js" --project="$BROWSER_PROJECT" --workers=2 \
               e2e/home-start.spec.js e2e/core-flows.spec.js e2e/chunk-recovery.spec.js \
-              e2e/offline-cache-policy.spec.js e2e/accessibility.spec.js
+              e2e/offline-cache-policy.spec.js e2e/accessibility.spec.js \
+              e2e/order-history-recovery.spec.js e2e/language-recovery.spec.js e2e/checkout-empty-recovery.spec.js
           else
             npx playwright test --project="$BROWSER_PROJECT" --workers=2
           fi

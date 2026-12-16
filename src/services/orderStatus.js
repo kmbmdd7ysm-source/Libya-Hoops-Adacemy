@@ -80,3 +80,12 @@ export const ALLOWED_ORDER_STATUSES = {
   fulfillment: Object.keys(STATUS_MAP.fulfillment),
   shipment: Object.keys(STATUS_MAP.shipment),
 };
+
+// Keep the historical precision of Decimal(20,4) amounts. Rounding a line
+// a second time can make an otherwise correct receipt appear inconsistent.
+const amountFormat = new Intl.NumberFormat('en', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+  useGrouping: false,
+});
+export const receiptAmount = (value) => amountFormat.format(value);

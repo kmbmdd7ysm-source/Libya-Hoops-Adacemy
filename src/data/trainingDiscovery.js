@@ -80,7 +80,7 @@ export function trainingOption(program, id) {
 export function trainingSelection(program, option) {
   return {
     duration: option?.duration || option?.label || program.duration,
-    price: option?.price ?? program.price,
+    price: option ? option.price : program.price,
     compareAt: option ? option.compareAt : program.compareAt,
     sessions: option ? option.sessions : program.sessions,
     resources: option?.includedResources || program.includedResources,

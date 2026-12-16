@@ -1,6 +1,7 @@
 import { fetchCloudState, upsertCloudState } from './cloudState';
 import {
   applyPurchase,
+  cartEditWindow,
   customerLists,
   reconcileCustomerEdits,
   sameCustomerList,
@@ -34,6 +35,8 @@ export function planStateWrite(remote, next) {
     if (field === 'cart') {
       if (remote.purchaseReceipts) state.purchaseReceipts = remote.purchaseReceipts;
       else delete state.purchaseReceipts;
+      if (remote.cartEditReceipts) state.cartEditReceipts = remote.cartEditReceipts;
+      else delete state.cartEditReceipts;
     }
     deferred.add(field);
   }
@@ -46,7 +49,9 @@ export function planStateWrite(remote, next) {
     for (const field of [...customerLists].sort((a, b) => growth(b) - growth(a))) {
       if (
         growth(field) > 0 ||
-        (field === 'cart' && state.purchaseReceipts !== remote.purchaseReceipts)
+        (field === 'cart' &&
+          (state.purchaseReceipts !== remote.purchaseReceipts ||
+            state.cartEditReceipts !== remote.cartEditReceipts))
       )
         defer(field);
       if (byteSize(state) <= 80000) break;
@@ -87,6 +92,9 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
       while (!signal.aborted) {
         refreshQueued = false;
         const batch = pendingCustomerEdits(uid);
+        // One write must not evict its own replay markers. A long offline
+        // journal drains in ordered, individually acknowledged revisions.
+        batch.edits = batch.edits.slice(0, cartEditWindow);
         const remote = await fetchCloudState(uid, signal);
         if (signal.aborted) return;
         if (!validState(remote)) {
@@ -98,7 +106,9 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
         if (old?.base) next = reconcileCustomerEdits(old.base, old.payload, next);
         else if (old && !remote.version) next = { ...next, ...old.payload };
         if (guest.length) next.cart = mergeCartSnapshots(guest, next.cart);
-        let firstPurchase = !remote.version;
+        // When the cache already contains offline changes, replay from the
+        // journal's original cart, not from the already-updated quantity.
+        let firstCart = !remote.version;
         for (const edit of batch.edits) {
           // The edit journal stores paired, partial lists. A damaged or
           // missing list must not be interpreted as an intentional deletion.
@@ -111,24 +121,31 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
           )
             throw new Error('Invalid customer state');
           if (edit.clear) bindClear(uid, edit, next);
+          if (firstCart && edit.base.cart) {
+            if (!edit.guestTransfer) next.cart = edit.base.cart;
+            firstCart = false;
+          }
           if (edit.purchase) {
-            // The local cache may already reflect this purchase on a new
-            // account. The first receipt carries the pre-purchase base.
-            if (firstPurchase) next.cart = edit.base.cart;
-            firstPurchase = false;
             next = applyPurchase(next, edit.purchase);
           } else if (edit.guestTransfer) {
             // The guest's explicit checkout selection wins on the same SKU or
             // program. Matching lines are replaced once, never summed.
-            next.cart = mergeCartSnapshots(edit.payload.cart, next.cart);
-          } else next = reconcileCustomerEdits(edit.base, edit.payload, next, edit.clear);
+            // A retry must not replace a newer quantity from a second device.
+            const receipts = next.cartEditReceipts ?? [];
+            if (!receipts.includes(edit.id)) {
+              next.cart = mergeCartSnapshots(edit.payload.cart, next.cart);
+              next.cartEditReceipts = [...receipts, edit.id].slice(-cartEditWindow);
+            }
+          } else next = reconcileCustomerEdits(edit.base, edit.payload, next, edit.clear, edit.id);
         }
         if (Array.isArray(next.cart)) next.cart = normalizeEventLines(next.cart);
         if (!validState({ ...next, version: remote.version }))
           throw new Error('Invalid customer state');
         const { state, deferred } = planStateWrite(remote, next);
         const changed =
-          differs(remote, state) || remote.purchaseReceipts !== state.purchaseReceipts;
+          differs(remote, state) ||
+          remote.purchaseReceipts !== state.purchaseReceipts ||
+          remote.cartEditReceipts !== state.cartEditReceipts;
         if (changed) {
           try {
             const version = remote.version + 1;

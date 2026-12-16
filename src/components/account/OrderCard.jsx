@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
 import OrderItemVariant from './OrderItemVariant';
-import { presentOrderStatus } from '../../services/orderStatus';
+import { presentOrderStatus, receiptAmount } from '../../services/orderStatus';
 
 export default function OrderCard({ order, compact = false }) {
   const { pick, lang } = useLanguage();
@@ -41,6 +41,8 @@ export default function OrderCard({ order, compact = false }) {
           <dd>
             <span className={`status-badge status-${paymentStatus.category}`}>
               {paymentStatus.label}
+              {order.refundTotal > 0 &&
+                ' · ' + receiptAmount(order.refundTotal) + ' ' + order.currency}
             </span>
           </dd>
         </div>
@@ -48,7 +50,7 @@ export default function OrderCard({ order, compact = false }) {
           <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
           <dd>
             <bdi>
-              {(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}
+              {receiptAmount(order.displayTotal ?? order.total)} {order.displayCurrency}
             </bdi>
           </dd>
         </div>
@@ -57,7 +59,11 @@ export default function OrderCard({ order, compact = false }) {
         <ul>
           {order.items.map((item, index) => (
             <li key={`${item.id || item.sku}-${index}`}>
-              <bdi>{item.quantity} ×</bdi> <bdi>{item.name}</bdi>
+              <bdi>{item.quantity} ×</bdi>{' '}
+              <bdi>
+                {item.name}
+                {item.durationDays && ' · ' + item.durationDays + pick({ en: ' days', ar: ' يوم' })}
+              </bdi>
               <OrderItemVariant item={item} />
             </li>
           ))}

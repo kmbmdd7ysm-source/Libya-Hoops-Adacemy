@@ -338,7 +338,15 @@ it('validates preference versions and scoped shopping receipts', async () => {
   expect((await send('profile', profile)).data).toEqual(profile);
   transport.mockResolvedValueOnce(Response.json({ ...profile, marketing_version: 'invalid' }));
   expect((await send('profile')).code).toBe(502);
-  const state = { version: 0, purchaseReceipts: ['LH-ORD-1000001'] };
+  const state = {
+    version: 0,
+    purchaseReceipts: ['LH-ORD-1000001'],
+    cartEditReceipts: [crypto.randomUUID()],
+  };
+  for (const cartEditReceipts of [{}, ['bad data'], [22], Array(129).fill('id'), ['a', 'a']]) {
+    transport.mockResolvedValueOnce(Response.json({ ...state, cartEditReceipts }));
+    expect((await send('state')).code).toBe(502);
+  }
   transport.mockResolvedValueOnce(Response.json(state));
   expect((await send('state')).data).toEqual(state);
   for (const purchaseReceipts of [
@@ -394,4 +402,57 @@ it('still rejects an expired account response without AbortSignal.throwIfAborted
   gate.resolve({ first_name: 'Old' });
   await expect(read).rejects.toMatchObject({ name: 'AbortError' });
   expect(transport).toHaveBeenCalledOnce();
+});
+
+it('returns only current private training material and binds the request to the active account', async () => {
+  const fields = {
+    enrollmentPublicId: 'LHA-E-000123',
+    programPublicId: 'LHA-ONLINE-OT9000000000001',
+    nameEn: 'Test',
+    nameAr: 'تدريب',
+    materialEn: 'Sample plan',
+    materialAr: 'خطة تجريبية',
+    startDate: '2020-01-01T00:00:00Z',
+    endDate: '2099-01-01T00:00:00Z',
+  };
+  transport.mockResolvedValueOnce(
+    Response.json([{ ...fields, personId: 'internal', reference: 'private' }]),
+  );
+  const response = await send('training', undefined, active, { 'x-lha-customer-id': user.id });
+  expect(response.code).toBe(200);
+  expect(response.data).toEqual([fields]);
+  expect(response.headers['Cache-Control']).toBe('private, no-store');
+  expect(transport).toHaveBeenCalledWith(
+    expect.stringMatching(/\/v1\/lha\/customer\/data\/training$/),
+    expect.objectContaining({
+      cache: 'no-store',
+      headers: expect.objectContaining({
+        'x-lha-customer-id': user.id,
+        authorization: 'Bearer ' + token,
+      }),
+    }),
+  );
+  expect((await send('training', undefined, recovering)).code).toBe(401);
+  expect((await send('training', {})).code).toBe(405);
+  for (const body of [
+    {},
+    Array(51).fill(fields),
+    [null],
+    [fields, fields],
+    ...[
+      { nameEn: '' },
+      { nameAr: null },
+      { programPublicId: 'other' },
+      { enrollmentPublicId: 'invalid' },
+      { startDate: '2100-01-01T00:00:00Z' },
+      { endDate: '2019-01-01T00:00:00Z' },
+      { materialEn: 'a'.repeat(8001) },
+      { materialAr: undefined },
+    ].map((change) => [{ ...fields, ...change }]),
+  ]) {
+    transport.mockResolvedValueOnce(Response.json(body));
+    expect((await send('training')).code).toBe(502);
+  }
+  transport.mockResolvedValueOnce(Response.json([]));
+  expect((await send('training')).data).toEqual([]);
 });
