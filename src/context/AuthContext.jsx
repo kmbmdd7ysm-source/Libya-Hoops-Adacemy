@@ -84,18 +84,17 @@ export function AuthProvider({ children }) {
     selectTrackingScope(user?.id);
   }, [loading, user?.id]);
   const confirmSession = useCallback((nextUser, requiresPassword = false) => {
-    if (removedIds.current.has(nextUser?.id)) return;
+    if (removedIds.current.has(nextUser?.id)) return false;
     setUser(nextUser);
     setRecovering(Boolean(requiresPassword));
     setSessionConfirmed(true);
+    return true;
   }, []);
   const refresh = useCallback(async () => {
     const revision = ++sessionRevision.current;
     const data = await customerRequest('session');
-    if (sessionRevision.current === revision) {
-      confirmSession(sessionUser(data.user), data.requiresPassword);
-    }
-    return data;
+    if (sessionRevision.current !== revision) return { user: null };
+    return confirmSession(sessionUser(data.user), data.requiresPassword) ? data : { user: null };
   }, [confirmSession]);
   useEffect(() => {
     const channel = createChannel('lha-customer-lifecycle', (message) => {
