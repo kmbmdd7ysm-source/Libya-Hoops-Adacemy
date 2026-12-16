@@ -76,7 +76,7 @@ test('product options and footer are accessible', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await prepare(page, productPath(tee));
   await assertAxe(page, 'product options');
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.locator('.deferred-footer').scrollIntoViewIfNeeded();
   await expect(page.locator('footer')).toBeVisible({ timeout: 12000 });
   await assertAxe(page, 'footer');
 });
@@ -94,7 +94,10 @@ test('Arabic home, search and footer are accessible', async ({ page }) => {
   await page.getByRole('combobox').fill('تدريب');
   await assertAxe(page, 'Arabic search');
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // Scroll only after the dialog has returned focus and restored the reading position.
+  await expect(page.getByRole('combobox')).toBeHidden();
+  await expect(page.getByRole('button', { name: /فتح البحث/i })).toBeFocused();
+  await page.locator('.deferred-footer').scrollIntoViewIfNeeded();
   await expect(page.locator('footer')).toBeVisible({ timeout: 12000 });
   await assertAxe(page, 'Arabic footer');
 });
