@@ -740,3 +740,24 @@ it.each(['pagehide', 'visibilitychange'])(
     expect(view.current.data.status).toBe('offline');
   },
 );
+
+it('does not checkpoint or contact the account while session ownership is unresolved', async () => {
+  const session = Promise.withResolvers();
+  customerRequest.mockReturnValueOnce(session.promise);
+  const view = start();
+  expect(view.current.auth.loading).toBe(true);
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('prerender');
+  const requests = customerRequest.mock.calls.length;
+  const before = Object.entries(localStorage);
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    visibility.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  expect(Object.entries(localStorage)).toEqual(before);
+  expect(customerRequest).toHaveBeenCalledTimes(requests);
+  visibility.mockReturnValue('visible');
+  await act(async () => session.resolve({ user: account('restored') }));
+  await waitFor(() => expect(view.current.data.status).toBe('synced'));
+});
