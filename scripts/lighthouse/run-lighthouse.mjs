@@ -1,6 +1,6 @@
 import { assess, buildId, rounds } from './quality.mjs';
-import { spawn } from 'node:child_process';
-import net from 'node:net';
+import { preview } from 'vite';
+import { anonymousApi } from './anonymous-api.mjs';
 import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import lighthouse from 'lighthouse';
 import * as chromeLauncher from 'chrome-launcher';
@@ -12,17 +12,6 @@ let server;
 let chrome;
 let stopping = false;
 
-const freePort = () =>
-  new Promise((resolve, reject) => {
-    const socket = net.createServer();
-    socket.unref();
-    socket.on('error', reject);
-    socket.listen(0, '127.0.0.1', () => {
-      const { port } = socket.address();
-      socket.close(() => resolve(port));
-    });
-  });
-
 const stop = async () => {
   if (stopping) return;
   stopping = true;
@@ -31,19 +20,7 @@ const stop = async () => {
       await chrome.kill();
     } catch {}
   }
-  if (server && !server.killed) {
-    server.kill('SIGTERM');
-    await new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        server.kill('SIGKILL');
-        resolve();
-      }, 3000);
-      server.once('exit', () => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
-  }
+  if (server) await server.close();
 };
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, async () => {
@@ -80,26 +57,21 @@ const reports = [];
 let auditUrl = externalUrl;
 try {
   if (!auditUrl) {
-    const port = await freePort();
-    auditUrl = `http://127.0.0.1:${port}`;
-    server = spawn(
-      process.execPath,
-      [
-        './node_modules/vite/bin/vite.js',
-        'preview',
-        '--host',
-        '127.0.0.1',
-        '--port',
-        String(port),
-        '--strictPort',
+    server = await preview({
+      configFile: false,
+      envFile: false,
+      preview: { host: '127.0.0.1', port: 0, cors: false },
+      plugins: [
+        {
+          name: 'lighthouse-anonymous-home',
+          configurePreviewServer({ middlewares }) {
+            middlewares.use(anonymousApi);
+          },
+        },
       ],
-      {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: process.env,
-      },
-    );
-    server.stdout.on('data', (chunk) => process.stdout.write(`[preview] ${chunk}`));
-    server.stderr.on('data', (chunk) => process.stderr.write(`[preview] ${chunk}`));
+    });
+    auditUrl = 'http://127.0.0.1:' + server.httpServer.address().port;
+    console.log('Local static build with synthetic guest session and commerce settings');
   }
   await waitReady(auditUrl);
   chrome = await chromeLauncher.launch({
@@ -137,7 +109,11 @@ try {
     }
     const [html, json] = result.report;
     if (!html || !json) throw new Error('Lighthouse did not generate both HTML and JSON reports');
-    const tagged = { ...JSON.parse(json), academyBuild: revision };
+    const tagged = {
+      ...JSON.parse(json),
+      academyBuild: revision,
+      academyApi: externalUrl ? 'external' : 'synthetic-guest',
+    };
     reports.push(tagged);
     await writeFile(`reports/lighthouse-${mode}-${i}.html`, html);
     await writeFile(`reports/lighthouse-${mode}-${i}.json`, JSON.stringify(tagged));

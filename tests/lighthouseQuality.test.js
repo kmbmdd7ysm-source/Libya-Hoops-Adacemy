@@ -1,3 +1,4 @@
+import { anonymousApi } from '../scripts/lighthouse/anonymous-api.mjs';
 // @vitest-environment node
 import { expect, it } from 'vitest';
 import { assess } from '../scripts/lighthouse/quality.mjs';
@@ -90,4 +91,30 @@ it.each([
   const reports = runs();
   modify(reports);
   expect(() => assess('mobile', reports, 'fixture')).toThrow();
+});
+
+it('provides only the two anonymous home reads for local Lighthouse runs', () => {
+  const read = (url, method = 'GET') => {
+    const headers = {};
+    return anonymousApi(
+      { url, method },
+      {
+        setHeader: (key, value) => {
+          headers[key] = value;
+        },
+        end: (body) => {
+          expect(headers['Cache-Control']).toBe('private, no-store');
+          expect(headers['Content-Type']).toBe('application/json');
+          return JSON.parse(body);
+        },
+      },
+      () => 'unhandled',
+    );
+  };
+  expect(read('/api/customer?action=session')).toEqual({ user: null, requiresPassword: false });
+  expect(read('/api/commerce-settings')).toEqual({ ok: true, usdToLydRate: 9 });
+  expect(read('/api/customer?action=orders')).toBe('unhandled');
+  expect(read('/api/commerce-settings?view=payment-methods')).toBe('unhandled');
+  expect(read('/api/customer?action=session', 'POST')).toBe('unhandled');
+  expect(read('/')).toBe('unhandled');
 });
