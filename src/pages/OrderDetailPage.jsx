@@ -9,7 +9,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { getOrderDetails } from '../services/orders';
-import { presentOrderStatus, receiptAmount } from '../services/orderStatus';
+import { presentOrderStatus, receiptField } from '../services/orderStatus';
 import OrderItemVariant from '../components/account/OrderItemVariant';
 import Seo from '../components/common/Seo';
 import Breadcrumbs from '../components/common/Breadcrumbs';
@@ -338,7 +338,7 @@ function OrderDetail({ orderNumber, auth }) {
                   <dd>
                     {payment.label}
                     {order.refundTotal > 0 &&
-                      ' · ' + receiptAmount(order.refundTotal) + ' ' + order.currency}
+                      ' · ' + receiptField(order, 'refundTotal') + ' ' + order.currency}
                   </dd>
                 </div>
                 <div>
@@ -403,13 +403,13 @@ function OrderDetail({ orderNumber, auth }) {
                     </div>
                     <span>
                       <bdi>
-                        {item.quantity} × {receiptAmount(item.displayUnitPrice ?? item.unitPrice)}{' '}
+                        {item.quantity} × {receiptField(item, 'displayUnitPrice', 'unitPrice')}{' '}
                         {order.displayCurrency}
                       </bdi>
                     </span>
                     <strong>
                       <bdi>
-                        {receiptAmount(item.displayLineTotal ?? item.lineTotal)}{' '}
+                        {receiptField(item, 'displayLineTotal', 'lineTotal')}{' '}
                         {order.displayCurrency}
                       </bdi>
                     </strong>
@@ -421,16 +421,15 @@ function OrderDetail({ orderNumber, auth }) {
                   <dt>{pick({ en: 'Subtotal', ar: 'المجموع الفرعي' })}</dt>
                   <dd>
                     <bdi>
-                      {receiptAmount(order.displaySubtotal ?? order.subtotal)}{' '}
-                      {order.displayCurrency}
+                      {receiptField(order, 'displaySubtotal', 'subtotal')} {order.displayCurrency}
                       {order.discountTotal > 0 &&
                         pick({ en: ' · Discount ', ar: ' · الخصم ' }) +
-                          receiptAmount(order.discountTotal) +
+                          receiptField(order, 'discountTotal') +
                           ' ' +
                           order.currency}
                       {order.taxTotal > 0 &&
                         pick({ en: ' · Tax ', ar: ' · الضريبة ' }) +
-                          receiptAmount(order.taxTotal) +
+                          receiptField(order, 'taxTotal') +
                           ' ' +
                           order.currency}
                     </bdi>
@@ -441,7 +440,7 @@ function OrderDetail({ orderNumber, auth }) {
                     <dt>{pick({ en: 'Shipping', ar: 'الشحن' })}</dt>
                     <dd>
                       <bdi>
-                        {receiptAmount(order.displayShippingTotal ?? order.shippingTotal)}{' '}
+                        {receiptField(order, 'displayShippingTotal', 'shippingTotal')}{' '}
                         {order.displayCurrency}
                       </bdi>
                     </dd>
@@ -451,7 +450,7 @@ function OrderDetail({ orderNumber, auth }) {
                   <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
                   <dd>
                     <bdi>
-                      {receiptAmount(order.displayTotal ?? order.total)} {order.displayCurrency}
+                      {receiptField(order, 'displayTotal', 'total')} {order.displayCurrency}
                     </bdi>
                   </dd>
                 </div>

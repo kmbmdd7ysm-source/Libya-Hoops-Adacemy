@@ -246,9 +246,19 @@ async function lookupCenterVisionOrder(orderNumber, email) {
   return normalizeCentralOrder(row, email);
 }
 
+// Decimal(20,4) has up to 20 significant digits. Retain the original text
+// once four fractional places plus the integer part could exceed 15 digits.
+// The numeric contract remains unchanged for arithmetic and existing callers.
+function preserveReceiptDecimal(target, field, value) {
+  if (typeof value === 'string' && /^\d{12,16}(?:\.\d{1,4})?$/.test(value)) {
+    target.receiptDecimals ??= {};
+    target.receiptDecimals[field] = value;
+  }
+}
+
 function normalizeCentralOrder(row, email = undefined) {
   const cash = row.cashTotalLyd !== undefined;
-  return normalizeOrder({
+  const order = normalizeOrder({
     ...(cash
       ? {
           displayCurrency: 'LYD',
@@ -301,6 +311,21 @@ function normalizeCentralOrder(row, email = undefined) {
     source: 'center-vision',
     syncState: 'synced',
   });
+  for (const key of ['discountTotal', 'taxTotal', 'refundTotal']) {
+    preserveReceiptDecimal(order, key, row[key]);
+  }
+  // For cash, the displayed tender is a separately validated whole LYD
+  // amount. Never replace it with the canonical USD amount on the receipt.
+  if (!cash) {
+    preserveReceiptDecimal(order, 'displayTotal', row.total);
+    preserveReceiptDecimal(order, 'displaySubtotal', row.subtotal);
+    preserveReceiptDecimal(order, 'displayShippingTotal', row.shippingTotal);
+    order.items.forEach((item, index) => {
+      preserveReceiptDecimal(item, 'displayUnitPrice', row.lines[index].unitPrice);
+      preserveReceiptDecimal(item, 'displayLineTotal', row.lines[index].lineTotal);
+    });
+  }
+  return order;
 }
 
 export async function lookupGuestOrder(orderNumber, email) {

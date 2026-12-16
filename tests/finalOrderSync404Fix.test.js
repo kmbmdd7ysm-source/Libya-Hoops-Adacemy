@@ -19,7 +19,7 @@ describe('final cross-device order, total, and refresh fixes', () => {
     'renders the historical tender and amount even when zero, compact=%s, locale=%s',
     (compact, locale) => {
       localStorage.setItem('lha-language', locale);
-      const card = (displayTotal) =>
+      const card = (displayTotal, receiptDecimals) =>
         createElement(
           MemoryRouter,
           null,
@@ -36,6 +36,7 @@ describe('final cross-device order, total, and refresh fixes', () => {
                 paymentStatus: 'paid',
                 total: 32.25,
                 displayTotal,
+                receiptDecimals,
                 displayCurrency: displayTotal === undefined ? 'USD' : 'LYD',
               },
             }),
@@ -50,6 +51,10 @@ describe('final cross-device order, total, and refresh fixes', () => {
         expect(getByText('0.00 LYD')).toBeVisible();
         rerender(card(undefined));
         expect(getByText('32.25 USD')).toBeVisible();
+        const total = '9999999999999999.1234';
+        rerender(card(Number(total), { displayTotal: total }));
+        expect(getByText(total + ' LYD')).toBeVisible();
+        expect(queryByText('10000000000000000.00 LYD')).not.toBeInTheDocument();
       } finally {
         localStorage.removeItem('lha-language');
       }

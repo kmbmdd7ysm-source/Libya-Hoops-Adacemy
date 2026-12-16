@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
 import OrderItemVariant from './OrderItemVariant';
-import { presentOrderStatus, receiptAmount } from '../../services/orderStatus';
+import { presentOrderStatus, receiptField } from '../../services/orderStatus';
 
 export default function OrderCard({ order, compact = false }) {
   const { pick, lang } = useLanguage();
@@ -42,7 +42,7 @@ export default function OrderCard({ order, compact = false }) {
             <span className={`status-badge status-${paymentStatus.category}`}>
               {paymentStatus.label}
               {order.refundTotal > 0 &&
-                ' · ' + receiptAmount(order.refundTotal) + ' ' + order.currency}
+                ' · ' + receiptField(order, 'refundTotal') + ' ' + order.currency}
             </span>
           </dd>
         </div>
@@ -50,7 +50,7 @@ export default function OrderCard({ order, compact = false }) {
           <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
           <dd>
             <bdi>
-              {receiptAmount(order.displayTotal ?? order.total)} {order.displayCurrency}
+              {receiptField(order, 'displayTotal', 'total')} {order.displayCurrency}
             </bdi>
           </dd>
         </div>

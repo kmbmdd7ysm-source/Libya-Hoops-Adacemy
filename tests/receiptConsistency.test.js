@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { publicInventory } from '../src/utils/publicInventory.js';
 import { publicOrderReceipt } from '../server/order-receipt.js';
-import { receiptAmount } from '../src/services/orderStatus.js';
-import { getMyOrders } from '../src/services/orders.js';
+import { receiptAmount, receiptField } from '../src/services/orderStatus.js';
+import { getMyOrders, lookupGuestOrder } from '../src/services/orders.js';
 import customer from '../api/customer.js';
 
 const receipt = {
@@ -229,4 +229,58 @@ it.each([
   [5000, '5000.00'],
 ])('keeps saved decimal precision on receipts %s', (amount, label) => {
   expect(receiptAmount(amount)).toBe(label);
+});
+
+it('displays exact high-value Prisma decimals across the guest and account receipt paths', async () => {
+  const subtotal = '9999999999999999.1234';
+  const refundTotal = '8000000000000000.0099';
+  const row = publicOrderReceipt({
+    ...receipt,
+    cashTotalLyd: undefined,
+    shippingLyd: undefined,
+    paymentMethod: 'international_card',
+    paymentStatus: 'PARTIALLY_REFUNDED',
+    subtotal,
+    total: '9999999999999999.1200',
+    discountTotal: '9000000000000000.0101',
+    taxTotal: '9000000000000000.0067',
+    refundTotal,
+    lines: [{ ...receipt.lines[0], unitPrice: subtotal, lineTotal: subtotal }],
+  });
+  expect(row).not.toBeNull();
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json([row]))
+      .mockResolvedValueOnce(Response.json({ order: row })),
+  );
+  const [account] = (await getMyOrders('customer')).orders;
+  const guest = (await lookupGuestOrder(receipt.publicId, 'guest@example.invalid')).order;
+  for (const order of [account, guest]) {
+    expect(typeof order.displayTotal).toBe('number');
+    expect(receiptField(order, 'displayTotal', 'total')).toBe('9999999999999999.12');
+    expect(receiptField(order, 'displaySubtotal', 'subtotal')).toBe(subtotal);
+    expect(receiptField(order, 'discountTotal')).toBe('9000000000000000.0101');
+    expect(receiptField(order, 'taxTotal')).toBe('9000000000000000.0067');
+    expect(receiptField(order, 'refundTotal')).toBe(refundTotal);
+    expect(receiptField(order.items[0], 'displayUnitPrice', 'unitPrice')).toBe(subtotal);
+    expect(receiptField(order.items[0], 'displayLineTotal', 'lineTotal')).toBe(subtotal);
+  }
+});
+
+it('preserves decimal digits when formatting strings and still uses the original cash tender', async () => {
+  expect(receiptAmount('9999999999999999.1234')).toBe('9999999999999999.1234');
+  expect(receiptAmount('0000000000000098.0100')).toBe('98.01');
+  expect(receiptAmount('9007199254740993')).toBe('9007199254740993.00');
+  expect(receiptAmount('0000.0000')).toBe('0.00');
+  const row = publicOrderReceipt(receipt);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([row])),
+  );
+  const [order] = (await getMyOrders('customer')).orders;
+  expect(receiptField(order, 'displayTotal', 'total')).toBe('505.00');
+  expect(receiptField(order, 'displayShippingTotal', 'shippingTotal')).toBe('0.00');
+  expect(receiptField(order.items[0], 'displayUnitPrice', 'unitPrice')).toBe('505.00');
 });
