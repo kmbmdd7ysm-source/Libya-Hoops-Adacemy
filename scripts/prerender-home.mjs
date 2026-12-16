@@ -111,7 +111,10 @@ export async function prepareHome(page, dist) {
   const critical = firstStyles(await readFile(join(dist, link[1]), 'utf8'), markup);
   if (/<\/style/i.test(critical)) throw new Error('Invalid first paint stylesheet');
   return page
-    .replace('<meta charset="UTF-8" />', '$&<script fetchpriority="high" defer src="/home-start.js"></script>')
+    .replace(
+      '<meta charset="UTF-8" />',
+      '$&<script fetchpriority="high" defer src="/home-start.js"></script>',
+    )
     .replace(
       link[0],
       () =>
