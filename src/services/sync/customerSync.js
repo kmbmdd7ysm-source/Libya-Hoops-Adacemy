@@ -9,6 +9,7 @@ import {
 import {
   rememberCustomerEdit,
   pendingCustomerEdits,
+  persistVolatileEdits,
   acknowledgeCustomerEdits,
   bindClear,
   rememberClear,
@@ -284,9 +285,13 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
       status(navigator.onLine ? 'syncing' : 'offline');
       return true;
     },
+    checkpoint() {
+      if (!signal.aborted) persistVolatileEdits(uid);
+    },
     sync() {
       if (signal.aborted) return Promise.resolve();
       if (!navigator.onLine) {
+        persistVolatileEdits(uid);
         status('offline');
         return Promise.resolve();
       }

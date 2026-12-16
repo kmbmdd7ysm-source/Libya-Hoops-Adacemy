@@ -710,3 +710,54 @@ it('persists a blocked guest wishlist and comparison edit after storage is resto
     expect(readScoped(key, null, []).map((x) => x.id)).toEqual(['tee', 'other']);
   }
 });
+
+it.each(['pagehide', 'visibilitychange'])(
+  'saves the pending account edit on %s after quota recovery without a network request',
+  async (event) => {
+    customerRequest.mockResolvedValueOnce({ user: account('lifecycle') });
+    const view = start();
+    await waitFor(() => expect(view.current.data.status).toBe('synced'));
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const original = Storage.prototype.setItem;
+    const quota = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+      if (key.startsWith('lha-customer-edit-v1:'))
+        throw new DOMException('Full', 'QuotaExceededError');
+      return original.call(this, key, value);
+    });
+    act(() => view.current.data.toggleWishlist('tee'));
+    const [edit] = pendingCustomerEdits('lifecycle').edits;
+    const key = 'lha-customer-edit-v1:lifecycle:' + edit.id;
+    expect(localStorage.getItem(key)).toBeNull();
+    quota.mockRestore();
+    const calls = customerRequest.mock.calls.length;
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const target = event === 'pagehide' ? window : document;
+    act(() => {
+      target.dispatchEvent(new Event(event));
+    });
+    expect(JSON.parse(localStorage.getItem(key))).toEqual(edit);
+    expect(customerRequest).toHaveBeenCalledTimes(calls);
+    expect(view.current.data.status).toBe('offline');
+  },
+);
+
+it('does not checkpoint or contact the account while session ownership is unresolved', async () => {
+  const session = Promise.withResolvers();
+  customerRequest.mockReturnValueOnce(session.promise);
+  const view = start();
+  expect(view.current.auth.loading).toBe(true);
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('prerender');
+  const requests = customerRequest.mock.calls.length;
+  const before = Object.entries(localStorage);
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    visibility.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  expect(Object.entries(localStorage)).toEqual(before);
+  expect(customerRequest).toHaveBeenCalledTimes(requests);
+  visibility.mockReturnValue('visible');
+  await act(async () => session.resolve({ user: account('restored') }));
+  await waitFor(() => expect(view.current.data.status).toBe('synced'));
+});

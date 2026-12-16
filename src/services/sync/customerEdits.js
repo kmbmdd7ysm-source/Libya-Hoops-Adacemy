@@ -99,6 +99,20 @@ export function rememberGuestTransfer(uid, existing, guest) {
   });
 }
 
+// Lifecycle checkpoints only visit volatile keys. Never scan the whole origin
+// or trigger a network write while the browser is suspending this document.
+/** @param {Map<string, any>} [entries] */
+export function persistVolatileEdits(uid, entries) {
+  const start = prefix(uid);
+  for (const [key, edit] of volatileEdits) {
+    if (!key.startsWith(start)) continue;
+    entries?.set(key, edit);
+    // The browser may have unlocked storage while the API was still offline.
+    // Reuse the original key and sequence so the edit can survive a reload.
+    if (safeWrite(key, edit)) volatileEdits.delete(key);
+  }
+}
+
 export function pendingCustomerEdits(uid) {
   const legacy = queueRead(uid).filter(
     (row) => row.type === 'state' && row.userId === uid && row.payload,
@@ -117,13 +131,7 @@ export function pendingCustomerEdits(uid) {
   } catch {
     /* Storage can be unavailable until the browser is unlocked. */
   }
-  for (const [key, edit] of volatileEdits) {
-    if (!key.startsWith(start)) continue;
-    entries.set(key, edit);
-    // The browser may have unlocked storage while the API was still offline.
-    // Reuse the original key and sequence so the edit can survive a reload.
-    if (safeWrite(key, edit)) volatileEdits.delete(key);
-  }
+  persistVolatileEdits(uid, entries);
   const edits = [...entries.values()].sort(
     (a, b) => a.createdAt - b.createdAt || a.sequence - b.sequence || a.id.localeCompare(b.id),
   );
