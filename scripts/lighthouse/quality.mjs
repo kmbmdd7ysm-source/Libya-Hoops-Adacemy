@@ -75,5 +75,19 @@ export function assess(mode, reports, expectedBuild, now = Date.now()) {
   const tbt = measured('total-blocking-time');
   if (lcp > 2500 || cls > 0.1 || tbt > 200)
     throw new Error(mode + ' exceeded Lighthouse budgets: ' + JSON.stringify({ lcp, cls, tbt }));
-  return { scores, lcp, cls, tbt };
+  // Keep a slow first load visible even if the median passes the release gate.
+  const samples = reports.map((report, index) => ({
+    round: index + 1,
+    performance: Math.round(report.categories.performance.score * 100),
+    tbt: metric(report, 'total-blocking-time'),
+    cls: metric(report, 'cumulative-layout-shift'),
+    lcp: metric(report, 'largest-contentful-paint'),
+    benchmark: Number.isFinite(report.environment?.benchmarkIndex)
+      ? report.environment.benchmarkIndex
+      : null,
+  }));
+  const outliers = samples.filter(
+    ({ performance, tbt, lcp, cls }) => performance < 95 || tbt > 200 || lcp > 2500 || cls > 0.1,
+  );
+  return { scores, lcp, cls, tbt, samples, outliers };
 }

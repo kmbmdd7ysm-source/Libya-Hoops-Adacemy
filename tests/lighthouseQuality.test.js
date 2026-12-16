@@ -118,3 +118,18 @@ it('provides only the two anonymous home reads for local Lighthouse runs', () =>
   expect(read('/api/customer?action=session', 'POST')).toBe('unhandled');
   expect(read('/')).toBe('unhandled');
 });
+
+it('keeps the first-load stall and machine speed in the record despite a healthy median', () => {
+  const a = runs();
+  for (const report of a) report.categories.performance.score = 1;
+  a[0].environment = { benchmarkIndex: 1812.5 };
+  a[0].categories.performance.score = 0.74;
+  a[0].audits['total-blocking-time'].numericValue = 1438.5;
+  const result = assess('mobile', a, 'fixture');
+  expect(result.scores.performance).toBe(100);
+  expect(result.samples.map((s) => s.performance)).toEqual([74, 100, 100]);
+  expect(result.outliers).toEqual([
+    expect.objectContaining({ round: 1, tbt: 1438.5, benchmark: 1812.5 }),
+  ]);
+  expect(result.samples[1].benchmark).toBeNull();
+});
