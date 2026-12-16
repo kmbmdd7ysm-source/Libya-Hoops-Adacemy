@@ -32,6 +32,28 @@ for (const width of [390, 1440]) {
         });
         await page.goto(url, { waitUntil: 'commit' });
         await expect(page.locator('#root[data-home-start] .site-header')).toBeVisible();
+        const order = await page.locator('head').evaluate((head) => {
+          const nodes = [...head.children];
+          const posters = nodes.filter(
+            (el) => el.matches('link[rel="preload"][as="image"]') && matchMedia(el.media).matches,
+          );
+          const starter = head.querySelector('script[defer][src="/home-start.js"]');
+          const app = head.querySelector('script[type="module"][src]');
+          return {
+            images: posters.map((el) => el.getAttribute('href')),
+            ready:
+              nodes.indexOf(posters[0]) < nodes.indexOf(starter) &&
+              nodes.indexOf(starter) < nodes.indexOf(app),
+          };
+        });
+        expect(order).toEqual({
+          images: [
+            width === 390
+              ? '/media/hero/lha-hero-poster-mobile.webp'
+              : '/media/hero/lha-hero-poster.webp',
+          ],
+          ready: true,
+        });
         const hero = page.locator('.hero-title');
         const originalHeading = await hero.elementHandle();
         const originalAction = await page

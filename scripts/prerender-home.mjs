@@ -106,15 +106,16 @@ export async function prepareHome(page, dist) {
   const link = page.match(
     /<link rel="stylesheet" crossorigin href="\/(assets\/index-[\w-]+\.css)">/,
   );
-  if (!link || !page.includes('<div id="root"></div>')) throw new Error('Missing home build entry');
+  // Discover the matching poster before the deferred starter. The starter
+  // must still precede the app module so it can capture early actions.
+  const entry = page.match(/<script type="module" crossorigin src="\/assets\/index-[\w-]+\.js">/);
+  if (!link || !entry || !page.includes('<div id="root"></div>'))
+    throw new Error('Missing home build entry');
   const markup = await renderHome();
   const critical = firstStyles(await readFile(join(dist, link[1]), 'utf8'), markup);
   if (/<\/style/i.test(critical)) throw new Error('Invalid first paint stylesheet');
   return page
-    .replace(
-      '<meta charset="UTF-8" />',
-      '$&<script fetchpriority="high" defer src="/home-start.js"></script>',
-    )
+    .replace(entry[0], '<script fetchpriority="high" defer src="/home-start.js"></script>$&')
     .replace(
       link[0],
       () =>
