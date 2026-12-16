@@ -328,6 +328,50 @@ it.each(['return', 'resubmit', 'rolled-over claim'])(
   },
 );
 
+it.each(['unavailable', 'quota'])(
+  'keeps a paid attempt open when shared storage fails before tab loss (%s)',
+  async (failure) => {
+    const attempt = await checkoutAttempt(request(product, 'online'), scope);
+    expect(rememberHostedCheckout(merchant, attempt, [product])).toBe(true);
+    const clone = { ...sessionStorage };
+    const storage = localStorage;
+    const key = 'lha-hosted-retry:guest';
+    const before = storage.getItem(key);
+    transport.mockResolvedValueOnce(payment('paid')).mockResolvedValueOnce(payment('paid'));
+    if (failure === 'unavailable') vi.stubGlobal('localStorage', undefined);
+    else {
+      const write = Storage.prototype.setItem;
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (name, value) {
+        if (this === storage) throw new DOMException('full', 'QuotaExceededError');
+        write.call(this, name, value);
+      });
+    }
+    await expect(resume(attempt)).rejects.toThrow('payment_status_unknown');
+    expect(removePurchased).not.toHaveBeenCalled();
+    expect(storage.getItem(key)).toBe(before);
+
+    vi.restoreAllMocks();
+    vi.stubGlobal('localStorage', storage);
+    vi.resetModules();
+    sessionStorage.clear();
+    for (const [name, value] of Object.entries(clone)) sessionStorage.setItem(name, value);
+    const hosted = await import('../src/services/hostedCheckout.js');
+    const done = Promise.withResolvers();
+    const stop = hosted.watchHostedCheckout({ order, removePurchased, onResult: done.resolve });
+    expect(await done.promise).toBe('paid');
+    stop();
+    expect(transport.mock.calls.map(([path]) => path)).toEqual(
+      Array(2).fill('/api/storefront?action=payment-status'),
+    );
+    expect(removePurchased).toHaveBeenCalledExactlyOnceWith(
+      [{ key: product.key, quantity: 1, cartGeneration: 'first' }],
+      order,
+    );
+    expect(storage.getItem(key)).toBeNull();
+    expect(sessionStorage.getItem('lha-hosted-checkout:guest:' + order)).toBeNull();
+  },
+);
+
 it('leaves the bag untouched on a cloned merchant return after a successful debit', async () => {
   const attempt = await checkoutAttempt(request(product, 'online'), scope);
   expect(rememberHostedCheckout(merchant, attempt, [product])).toBe(true);

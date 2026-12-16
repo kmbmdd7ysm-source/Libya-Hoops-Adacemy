@@ -34,6 +34,5 @@ export function updateHostedBackup(record, remove = false) {
       cleanupPending: cleanupPending === true,
       generations: hostedGenerations(lines),
     });
-  if (rows.length) safeWrite(key, rows.slice(0, 8));
-  else safeRemove(key);
+  return rows.length ? safeWrite(key, rows.slice(0, 8)) : safeRemove(key);
 }

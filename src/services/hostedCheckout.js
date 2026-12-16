@@ -184,8 +184,10 @@ async function reconcile(saved, status, { userId, active, removePurchased, confi
     // A resumed return must still pass the remote payment check above.
     const retryDebit = cleanupPending(saved);
     const pending = { ...saved, cleanupPending: true };
+    // A cloned tab can see the completed attempt in IndexedDB but not this
+    // tab's session. Publish the unfinished debit before committing the ID.
+    if (!updateHostedBackup(pending)) return;
     sessionStorage.setItem(recordKey(scope, order), JSON.stringify(pending));
-    updateHostedBackup(pending);
     const first = await completeCheckoutAttempt(userId, saved.attempt);
     if (active() && (first || retryDebit)) {
       if ((await removePurchased(saved.lines, order)) === false) return;
