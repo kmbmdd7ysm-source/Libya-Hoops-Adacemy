@@ -15,19 +15,22 @@ import Offline from './pages/OfflinePage';
 import { recoverableLazy } from './utils/recoverableLazy';
 
 const lazy = (load) => recoverableLazy(load, Offline);
+// These four lazy pages share ReleaseHero's single stylesheet.
+const heroStyles = {};
+const heroPage = (load) => recoverableLazy(load, Offline, heroStyles);
 const About = lazy(() => import('./pages/AboutPage'));
-const Shop = lazy(() => import('./pages/ShopPage'));
+const Shop = heroPage(() => import('./pages/ShopPage'));
 const Product = lazy(() => import('./pages/ProductPage'));
 const Cart = lazy(() => import('./pages/CartPage'));
 const Checkout = lazy(() => import('./pages/CheckoutPage'));
 const CheckoutStatus = lazy(() => import('./pages/CheckoutStatusPage'));
-const Programs = lazy(() => import('./pages/ProgramsPage'));
+const Programs = heroPage(() => import('./pages/ProgramsPage'));
 const ProgramDetail = lazy(() => import('./pages/ProgramDetailPage'));
-const Events = lazy(() => import('./pages/EventsPage'));
+const Events = heroPage(() => import('./pages/EventsPage'));
 const EventDetail = lazy(() => import('./pages/EventDetailPage'));
 const OnlineTraining = lazy(() => import('./pages/OnlineTrainingPage'));
 const TrainingDetail = lazy(() => import('./pages/TrainingDetailPage'));
-const Coaches = lazy(() => import('./pages/CoachesPage'));
+const Coaches = heroPage(() => import('./pages/CoachesPage'));
 const CoachProfile = lazy(() => import('./pages/CoachProfilePage'));
 const Contact = lazy(() => import('./pages/ContactPage'));
 const Faq = lazy(() => import('./pages/FaqPage'));

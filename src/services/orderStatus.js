@@ -80,3 +80,25 @@ export const ALLOWED_ORDER_STATUSES = {
   fulfillment: Object.keys(STATUS_MAP.fulfillment),
   shipment: Object.keys(STATUS_MAP.shipment),
 };
+
+// Keep the historical precision of Decimal(20,4) amounts. Rounding a line
+// a second time can make an otherwise correct receipt appear inconsistent.
+const amountFormat = new Intl.NumberFormat('en', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+  useGrouping: false,
+});
+export function receiptAmount(value) {
+  // Some older engines coerce Intl string arguments through Number first.
+  if (typeof value === 'string' && /^\d{1,16}(?:\.\d{1,4})?$/.test(value)) {
+    const [whole, fraction = ''] = value.split('.');
+    return whole.replace(/^0+(?=\d)/, '') + '.' + fraction.replace(/0+$/, '').padEnd(2, '0');
+  }
+  return amountFormat.format(value);
+}
+
+// The normalized number remains available for legacy consumers. The receipt
+// can carry the exact decimal as well when Number would discard digits.
+export function receiptField(record, field, fallback = field) {
+  return receiptAmount(record.receiptDecimals?.[field] ?? record[field] ?? record[fallback]);
+}

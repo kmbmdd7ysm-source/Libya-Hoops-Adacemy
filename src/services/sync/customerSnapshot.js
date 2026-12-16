@@ -1,7 +1,8 @@
 import { MAX_COMPARE, MAX_RECENT } from './protocol';
 import { isOrderNumber } from '../../utils/eventRegistration';
-import { positiveQuantity } from '../../utils/cartLines';
+import { positiveQuantity, quantityLimit } from '../../utils/cartLines';
 
+export const cartEditWindow = 128;
 export const customerLists = ['cart', 'wishlist', 'compare', 'recentlyViewed'];
 const itemKey = (item, field) =>
   typeof item === 'string'
@@ -72,10 +73,50 @@ export function applyPurchase(state, purchase) {
   };
 }
 
-export function reconcileCustomerEdits(base, edited, remote, clear = false) {
+// Only a durable operation ID permits additive rebasing. Without it a lost
+// response could add the same quantity again. Old snapshots remain conditional
+// replacements. A checkout receipt has its own independent deduplication key.
+function rebaseUnits(initial, edited, remote) {
+  const anchor = initial ?? edited;
+  if (
+    anchor.type !== 'product' ||
+    !anchor.cartGeneration ||
+    (initial && edited && initial.cartGeneration !== edited.cartGeneration) ||
+    (remote &&
+      (remote.type !== 'product' ||
+        remote.id !== anchor.id ||
+        (initial && initial.cartGeneration !== remote.cartGeneration)))
+  )
+    return remote;
+  const delta = (edited?.quantity ?? 0) - (initial?.quantity ?? 0);
+  if (!remote) return delta > 0 ? { ...edited, quantity: delta } : undefined;
+  // Concurrent first insertions of the same product have different generations.
+  // An identical generation is a cache replay, not a second insertion.
+  if (!initial && remote.cartGeneration === edited.cartGeneration) return remote;
+  const limit = Math.max(remote.quantity, quantityLimit(remote));
+  const quantity = Math.min(limit, remote.quantity + delta);
+  return quantity > 0 ? { ...remote, quantity } : undefined;
+}
+
+export function reconcileCustomerEdits(
+  base,
+  edited,
+  remote,
+  clear = false,
+  cartEditId = undefined,
+) {
   const result = { ...remote };
   for (const field of customerLists) {
     if (sameCustomerList(field, base?.[field], edited?.[field])) continue;
+    const rebase =
+      field === 'cart' &&
+      cartEditId &&
+      [...base.cart, ...edited.cart].some((line) => line.type === 'product' && line.cartGeneration);
+    if (rebase) {
+      const receipts = remote.cartEditReceipts ?? [];
+      if (receipts.includes(cartEditId)) continue;
+      result.cartEditReceipts = [...receipts, cartEditId].slice(-cartEditWindow);
+    }
     const index = (values) => {
       const indexed = new Map();
       for (const item of list(values)) {
@@ -91,9 +132,12 @@ export function reconcileCustomerEdits(base, edited, remote, clear = false) {
       // Re-adding a cleared favorite creates a new timestamp under the same ID.
       if (clear && !equal(before.get(key), latest.get(key))) continue;
       const old = valueOf(before.get(key), field);
-      const change = local.get(key);
-      if (equal(old, valueOf(change, field)) || !equal(old, valueOf(latest.get(key), field)))
-        continue;
+      let change = local.get(key);
+      if (equal(old, valueOf(change, field))) continue;
+      if (!equal(old, valueOf(latest.get(key), field))) {
+        if (!rebase) continue;
+        change = rebaseUnits(old, change, latest.get(key));
+      }
       if (change === undefined) latest.delete(key);
       else latest.set(key, change);
     }

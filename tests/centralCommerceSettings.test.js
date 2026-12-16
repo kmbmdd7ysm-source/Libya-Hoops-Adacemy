@@ -45,7 +45,9 @@ describe('central commerce settings', () => {
   });
 
   it('only reads settings from the central service and exposes the validated rate', async () => {
-    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json(valid));
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ ...valid, contractVersion: 1 }));
     const res = response();
     await handler({ method: 'GET' }, res);
     expect(res.statusCode).toBe(200);
@@ -55,6 +57,8 @@ describe('central commerce settings', () => {
   });
   it.each([
     { usdToLydRate: 0 },
+    { contractVersion: 2 },
+    { contractVersion: '1' },
     { shippingLyd: 0 },
     { shippingCountry: 'US' },
     { shippingLyd: 21 },
@@ -80,4 +84,44 @@ describe('central commerce settings', () => {
     );
     await expect(fetchUsdToLydRate()).rejects.toThrow('commerce_settings_unavailable');
   });
+});
+
+it('projects only reviewed public fields for managed training and refuses incomplete or malformed publications', async () => {
+  const publication = {
+    nameAr: 'تدريب',
+    nameEn: 'Training',
+    eligibility: 'Adults',
+    durationDays: 30,
+    revision: 2,
+  };
+  const offer = {
+    publicId: 'LHA-ONLINE-OT9000000000001',
+    currency: 'USD',
+    price: 10,
+    tiers: { standard: 10 },
+  };
+  const fetch = vi.spyOn(globalThis, 'fetch');
+  const read = async (fields) => {
+    fetch.mockResolvedValueOnce(Response.json({ offers: [{ ...offer, publication: fields }] }));
+    const res = response();
+    await handler({ method: 'GET', query: { view: 'training-offers' } }, res);
+    return res;
+  };
+  expect(
+    (await read({ ...publication, materialEn: 'private', contentReference: 'internal' })).body,
+  ).toEqual({ offers: [{ ...offer, publication }] });
+  for (const patch of [
+    undefined,
+    { nameAr: 'bad' },
+    { nameEn: '<bad>' },
+    { nameEn: '22' },
+    { eligibility: '' },
+    { durationDays: 0 },
+    { durationDays: 3651 },
+    { durationDays: 1.2 },
+    { revision: 0 },
+    { revision: '1' },
+  ]) {
+    expect((await read(patch && { ...publication, ...patch })).statusCode).toBe(503);
+  }
 });

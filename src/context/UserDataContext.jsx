@@ -13,7 +13,7 @@ import { captureActivity } from '../utils/analytics';
 import { useAuth } from './AuthContext';
 import { useCart } from './CartContext';
 import { useCompare } from './CompareContext';
-import { useShoppingScope } from './useShoppingScope';
+import { useShoppingScope, useGuestWriteRetry } from './useShoppingScope';
 import {
   readScoped,
   readGuestList,
@@ -67,6 +67,16 @@ export function UserDataProvider({ children }) {
     channel = useRef(null),
     saveTimer = useRef();
   // Reflect batched toggles immediately, without side effects in a React updater.
+  const retry = useGuestWriteRetry(
+    !uid && !auth.loading,
+    useCallback(() => {
+      const scope = active.current;
+      return (
+        scope &&
+        (scope.pending.wishlist.size || scope.pending.recentlyViewed.size || scope.reset.size)
+      );
+    }, []),
+  );
   const currentWishlist = useRef(wishlist);
   const earlyWishlist = useRef(new Set());
   const setWishlist = useCallback((next) => {
@@ -217,7 +227,15 @@ export function UserDataProvider({ children }) {
       clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => scope.sync.sync().catch(() => {}), 750);
     }
-  }, [snapshot, uid, auth.loading, cart.hydratedFor, compare.hydratedFor, cart.purchaseApplied]);
+  }, [
+    snapshot,
+    uid,
+    auth.loading,
+    cart.hydratedFor,
+    compare.hydratedFor,
+    cart.purchaseApplied,
+    retry,
+  ]);
 
   const retrySync = useCallback(async () => {
     const scope = active.current;

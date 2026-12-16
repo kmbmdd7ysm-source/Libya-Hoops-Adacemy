@@ -32,10 +32,51 @@ const application = (
 
 const root = document.getElementById('root');
 const sheet = /** @type {HTMLLinkElement | null} */ (document.getElementById('home-sheet'));
+// Non-home static pages use Vite's normal blocking stylesheet, without
+// home-start.js. By the time this module executes that request has settled.
+// Recover its exact same-origin build asset once and on reconnect, never
+// replace the document or a form while waiting for network access.
+if (!sheet) {
+  const link = /** @type {HTMLLinkElement | null} */ (
+    document.querySelector('link[rel="stylesheet"][href^="/assets/index-"]')
+  );
+  if (link && /^\/assets\/index-[\w-]+\.css$/.test(link.getAttribute('href'))) {
+    const target = new URL(link.href);
+    if (target.origin === location.origin) {
+      let attempt = 0;
+      let pending = false;
+      const finish = () => {
+        pending = false;
+        window.removeEventListener('online', retry);
+        link.removeEventListener('error', failed);
+        link.removeEventListener('load', finish);
+      };
+      const failed = () => {
+        pending = false;
+      };
+      function retry() {
+        if (pending || !navigator.onLine) return;
+        try {
+          if (link.sheet?.cssRules.length) return finish();
+        } catch {
+          // A rejected stylesheet can be present but unreadable.
+        }
+        pending = true;
+        target.searchParams.set('lha_css_retry', String(++attempt));
+        link.href = target.href;
+      }
+      link.addEventListener('load', finish, { once: true });
+      link.addEventListener('error', failed);
+      window.addEventListener('online', retry);
+      retry();
+    }
+  }
+}
 // Ordinary navigation, saved state and a missing home initializer all use
 // the regular client render. Never hydrate leftover or unrelated markup.
 if (root.hasAttribute('data-home-start')) {
   root.removeAttribute('data-home-start');
+  root.setAttribute('data-home-hydrating', '');
   hydrateRoot(root, application);
 } else {
   if (sheet) {

@@ -570,3 +570,33 @@ it('retains the original cart insertion on a paid hosted return', async () => {
     order,
   );
 });
+
+it('does not redirect into a hosted session with no recoverable backup after a closed tab', () => {
+  const set = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (name, value) {
+    if (name.startsWith('lha-hosted-retry:')) throw Error('quota');
+    set.call(this, name, value);
+  });
+  expect(store()).toBe(false);
+  expect(transport).not.toHaveBeenCalled();
+});
+
+it.each([408, 502, 504])(
+  'rechecks a lost hosted status after an intermittent HTTP %s without resubmission',
+  async (status) => {
+    vi.useFakeTimers();
+    expect(store()).toBe(true);
+    transport
+      .mockResolvedValueOnce(new Response(null, { status }))
+      .mockResolvedValueOnce(Response.json(paid));
+    const stop = watch();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(removePurchased).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2);
+    stop();
+    expect(transport.mock.calls.map(([path]) => path)).toEqual(
+      Array(2).fill('/api/storefront?action=payment-status'),
+    );
+    expect(removePurchased).toHaveBeenCalledOnce();
+  },
+);

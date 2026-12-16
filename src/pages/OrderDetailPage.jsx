@@ -9,7 +9,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { getOrderDetails } from '../services/orders';
-import { presentOrderStatus } from '../services/orderStatus';
+import { presentOrderStatus, receiptField } from '../services/orderStatus';
 import OrderItemVariant from '../components/account/OrderItemVariant';
 import Seo from '../components/common/Seo';
 import Breadcrumbs from '../components/common/Breadcrumbs';
@@ -335,7 +335,11 @@ function OrderDetail({ orderNumber, auth }) {
                 </div>
                 <div>
                   <dt>{pick({ en: 'Payment status', ar: 'حالة الدفع' })}</dt>
-                  <dd>{payment.label}</dd>
+                  <dd>
+                    {payment.label}
+                    {order.refundTotal > 0 &&
+                      ' · ' + receiptField(order, 'refundTotal') + ' ' + order.currency}
+                  </dd>
                 </div>
                 <div>
                   <dt>{pick({ en: 'Fulfillment status', ar: 'حالة التنفيذ' })}</dt>
@@ -358,9 +362,11 @@ function OrderDetail({ orderNumber, auth }) {
                 <div>
                   <dt>{pick({ en: 'Payment method', ar: 'طريقة الدفع' })}</dt>
                   <dd>
-                    {order.paymentMethod === 'cash_on_delivery'
-                      ? pick({ en: 'Cash on Delivery', ar: 'الدفع عند الاستلام' })
-                      : pick({ en: 'Online payment', ar: 'الدفع الإلكتروني' })}
+                    {order.paymentMethod === 'unknown'
+                      ? pick({ en: 'Not recorded', ar: 'غير مسجلة' })
+                      : order.paymentMethod === 'cash_on_delivery'
+                        ? pick({ en: 'Cash on Delivery', ar: 'الدفع عند الاستلام' })
+                        : pick({ en: 'Online payment', ar: 'الدفع الإلكتروني' })}
                   </dd>
                 </div>
               </dl>
@@ -371,8 +377,8 @@ function OrderDetail({ orderNumber, auth }) {
                     {order.paymentStatus === 'paid' &&
                     !['cancelled', 'refunded'].includes(order.orderStatus)
                       ? pick({
-                          en: 'Use your order email for training access details.',
-                          ar: 'راجع بريد الطلب للاطلاع على تفاصيل الوصول إلى التدريب.',
+                          en: 'Training access follows verification and recorded delivery by the academy.',
+                          ar: 'يُفعّل التدريب بعد التحقق وتوثيق التسليم من الأكاديمية.',
                         })
                       : pick({
                           en: 'Training access requires confirmed payment.',
@@ -387,19 +393,23 @@ function OrderDetail({ orderNumber, auth }) {
                   <li key={`${item.id || item.sku}-${index}`}>
                     <div>
                       <strong>
-                        <bdi>{item.name}</bdi>
+                        <bdi>
+                          {item.name}
+                          {item.durationDays &&
+                            ' · ' + item.durationDays + pick({ en: ' days', ar: ' يوم' })}
+                        </bdi>
                       </strong>
                       <OrderItemVariant item={item} />
                     </div>
                     <span>
                       <bdi>
-                        {item.quantity} × {(item.displayUnitPrice ?? item.unitPrice).toFixed(2)}{' '}
+                        {item.quantity} × {receiptField(item, 'displayUnitPrice', 'unitPrice')}{' '}
                         {order.displayCurrency}
                       </bdi>
                     </span>
                     <strong>
                       <bdi>
-                        {(item.displayLineTotal ?? item.lineTotal).toFixed(2)}{' '}
+                        {receiptField(item, 'displayLineTotal', 'lineTotal')}{' '}
                         {order.displayCurrency}
                       </bdi>
                     </strong>
@@ -411,7 +421,17 @@ function OrderDetail({ orderNumber, auth }) {
                   <dt>{pick({ en: 'Subtotal', ar: 'المجموع الفرعي' })}</dt>
                   <dd>
                     <bdi>
-                      {(order.displaySubtotal ?? order.subtotal).toFixed(2)} {order.displayCurrency}
+                      {receiptField(order, 'displaySubtotal', 'subtotal')} {order.displayCurrency}
+                      {order.discountTotal > 0 &&
+                        pick({ en: ' · Discount ', ar: ' · الخصم ' }) +
+                          receiptField(order, 'discountTotal') +
+                          ' ' +
+                          order.currency}
+                      {order.taxTotal > 0 &&
+                        pick({ en: ' · Tax ', ar: ' · الضريبة ' }) +
+                          receiptField(order, 'taxTotal') +
+                          ' ' +
+                          order.currency}
                     </bdi>
                   </dd>
                 </div>
@@ -420,7 +440,7 @@ function OrderDetail({ orderNumber, auth }) {
                     <dt>{pick({ en: 'Shipping', ar: 'الشحن' })}</dt>
                     <dd>
                       <bdi>
-                        {(order.displayShippingTotal ?? order.shippingTotal).toFixed(2)}{' '}
+                        {receiptField(order, 'displayShippingTotal', 'shippingTotal')}{' '}
                         {order.displayCurrency}
                       </bdi>
                     </dd>
@@ -430,7 +450,7 @@ function OrderDetail({ orderNumber, auth }) {
                   <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
                   <dd>
                     <bdi>
-                      {(order.displayTotal ?? order.total).toFixed(2)} {order.displayCurrency}
+                      {receiptField(order, 'displayTotal', 'total')} {order.displayCurrency}
                     </bdi>
                   </dd>
                 </div>

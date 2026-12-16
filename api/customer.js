@@ -20,6 +20,7 @@ const routes = {
   state: ['GET POST', 'data/state'],
   addresses: ['GET POST', 'data/addresses'],
   orders: ['GET', 'data/orders'],
+  training: ['GET', 'data/training'],
 };
 
 // Only documented fields can enter the browser. Keep legacy aliases read by AccountPage.
@@ -85,11 +86,57 @@ function pickFields(record, fields) {
   return result;
 }
 
-function stateReceipt(result, expected, write) {
+// An archived operation is a read-only conflict, never an acknowledgement
+// of the requested revision. Return only proof for ids this client submitted.
+function replayReceipt({ version, replayed }, body) {
+  if (version < 1 || version + 1 !== body.version || !replayed) return null;
+  const confirmed = {};
+  let count = 0;
+  for (const [key, pattern] of Object.entries({
+    cartEditReceipts: /^[a-zA-Z0-9_:-]{1,128}$/,
+    purchaseReceipts: /^LH-ORD-\d{7,}$/,
+  })) {
+    const list = replayed[key];
+    if (
+      !Array.isArray(list) ||
+      list.length > 128 ||
+      new Set(list).size !== list.length ||
+      list.some(
+        (id) =>
+          typeof id !== 'string' ||
+          !pattern.test(id) ||
+          !Array.isArray(body[key]) ||
+          !body[key].includes(id),
+      )
+    )
+      return null;
+    confirmed[key] = list;
+    count += list.length;
+  }
+  return count ? { version, replayed: confirmed } : null;
+}
+
+function stateReceipt(result, body, write) {
+  const expected = body.version;
   if (!Number.isSafeInteger(result?.version) || result.version < 0) return null;
   if (write)
-    return result.version === expected && result.version > 0 ? { version: result.version } : null;
+    return Object.hasOwn(result, 'replayed')
+      ? replayReceipt(result, body)
+      : result.version === expected && result.version > 0
+        ? { version: result.version }
+        : null;
   const state = { version: result.version };
+  if (Object.hasOwn(result, 'cartEditReceipts')) {
+    const edits = result.cartEditReceipts;
+    if (
+      !Array.isArray(edits) ||
+      edits.length > 128 ||
+      edits.some((id) => typeof id !== 'string' || !/^[a-zA-Z0-9_:-]{1,128}$/.test(id)) ||
+      new Set(edits).size !== edits.length
+    )
+      return null;
+    state.cartEditReceipts = edits;
+  }
   if (Object.hasOwn(result, 'purchaseReceipts')) {
     const receipts = result.purchaseReceipts;
     if (
@@ -202,6 +249,12 @@ export default async function handler(req, res) {
     };
   }
   const headers = { accept: 'application/json' };
+  if (action === 'training') {
+    const page = req.headers['x-lha-training-page'] ?? 'first';
+    if (typeof page !== 'string' || (page !== 'first' && !/^LHA-E-\d{1,20}$/.test(page)))
+      return res.status(400).json({ error: 'Invalid training page' });
+    headers['x-lha-training-page'] = page;
+  }
   if (action === 'orders') {
     const after = req.headers['x-lha-orders-page'] ?? 'first';
     if (typeof after !== 'string' || (after !== 'first' && !/^LH-ORD-\d{7,20}$/.test(after)))
@@ -253,7 +306,7 @@ export default async function handler(req, res) {
         action === 'profile'
           ? pickFields(result, profileFields)
           : action === 'state'
-            ? stateReceipt(result, body.version, req.method === 'POST')
+            ? stateReceipt(result, body, req.method === 'POST')
             : addressReceipt(result, req.method === 'POST' && body.op === 'save');
       if (
         action === 'profile' &&
@@ -263,6 +316,49 @@ export default async function handler(req, res) {
       )
         return invalidResponse(res);
       return receipt ? res.status(200).json(receipt) : invalidResponse(res);
+    }
+    if (action === 'training') {
+      const legacy = Array.isArray(result);
+      const batch = legacy ? result : result?.plans;
+      const next = legacy ? null : result?.next;
+      if (
+        !Array.isArray(batch) ||
+        batch.length > 50 ||
+        (legacy && headers['x-lha-training-page'] !== 'first') ||
+        (next !== null &&
+          (typeof next !== 'string' ||
+            !/^LHA-E-\d{1,20}$/.test(next) ||
+            next === headers['x-lha-training-page']))
+      )
+        return invalidResponse(res);
+      const fields = [
+        'enrollmentPublicId',
+        'programPublicId',
+        'startDate',
+        'endDate',
+        'nameAr',
+        'nameEn',
+        'materialAr',
+        'materialEn',
+      ];
+      const plans = batch.map((item) => pickFields(item, fields));
+      if (
+        plans.some(
+          (item) =>
+            !item ||
+            fields.some(
+              (key) =>
+                typeof item[key] !== 'string' || !item[key].trim() || item[key].length > 8000,
+            ) ||
+            !/^LHA-E-\d+$/.test(item.enrollmentPublicId) ||
+            !/^LHA-ONLINE-OT9\d{12}$/.test(item.programPublicId) ||
+            !(Date.parse(item.startDate) <= Date.now() && Date.now() < Date.parse(item.endDate)),
+        ) ||
+        new Set(plans.map((item) => item.programPublicId)).size !== plans.length
+      )
+        return invalidResponse(res);
+      if (next) res.setHeader('X-LHA-Training-Next', next);
+      return res.status(200).json(plans);
     }
     if (action === 'orders') {
       const paged = !Array.isArray(result);

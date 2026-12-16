@@ -1,6 +1,7 @@
 import { fetchCloudState, upsertCloudState } from './cloudState';
 import {
   applyPurchase,
+  cartEditWindow,
   customerLists,
   reconcileCustomerEdits,
   sameCustomerList,
@@ -34,6 +35,8 @@ export function planStateWrite(remote, next) {
     if (field === 'cart') {
       if (remote.purchaseReceipts) state.purchaseReceipts = remote.purchaseReceipts;
       else delete state.purchaseReceipts;
+      if (remote.cartEditReceipts) state.cartEditReceipts = remote.cartEditReceipts;
+      else delete state.cartEditReceipts;
     }
     deferred.add(field);
   }
@@ -46,7 +49,9 @@ export function planStateWrite(remote, next) {
     for (const field of [...customerLists].sort((a, b) => growth(b) - growth(a))) {
       if (
         growth(field) > 0 ||
-        (field === 'cart' && state.purchaseReceipts !== remote.purchaseReceipts)
+        (field === 'cart' &&
+          (state.purchaseReceipts !== remote.purchaseReceipts ||
+            state.cartEditReceipts !== remote.cartEditReceipts))
       )
         defer(field);
       if (byteSize(state) <= 80000) break;
@@ -84,21 +89,31 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
     status('syncing');
     try {
       let conflicts = 0;
+      const appliedEdits = new Set();
+      const appliedOrders = new Set();
       while (!signal.aborted) {
         refreshQueued = false;
         const batch = pendingCustomerEdits(uid);
+        // One write must not evict its own replay markers. A long offline
+        // journal drains in ordered, individually acknowledged revisions.
+        batch.edits = batch.edits.slice(0, cartEditWindow);
         const remote = await fetchCloudState(uid, signal);
         if (signal.aborted) return;
         if (!validState(remote)) {
           throw new Error('Invalid customer state');
         }
+        // Preserve the initial proof even if this batch itself displaces it.
+        for (const id of remote.cartEditReceipts ?? []) appliedEdits.add(id);
+        for (const number of remote.purchaseReceipts ?? []) appliedOrders.add(number);
         const guest = pendingGuestCart(uid);
         let next = importingLocal && !remote.version ? { ...initial } : { ...remote };
         const old = batch.legacy.at(-1);
         if (old?.base) next = reconcileCustomerEdits(old.base, old.payload, next);
         else if (old && !remote.version) next = { ...next, ...old.payload };
         if (guest.length) next.cart = mergeCartSnapshots(guest, next.cart);
-        let firstPurchase = !remote.version;
+        // When the cache already contains offline changes, replay from the
+        // journal's original cart, not from the already-updated quantity.
+        let firstCart = !remote.version;
         for (const edit of batch.edits) {
           // The edit journal stores paired, partial lists. A damaged or
           // missing list must not be interpreted as an intentional deletion.
@@ -111,28 +126,70 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
           )
             throw new Error('Invalid customer state');
           if (edit.clear) bindClear(uid, edit, next);
+          if (firstCart && edit.base.cart) {
+            if (!edit.guestTransfer) next.cart = edit.base.cart;
+            firstCart = false;
+          }
           if (edit.purchase) {
-            // The local cache may already reflect this purchase on a new
-            // account. The first receipt carries the pre-purchase base.
-            if (firstPurchase) next.cart = edit.base.cart;
-            firstPurchase = false;
-            next = applyPurchase(next, edit.purchase);
+            if (!appliedOrders.has(edit.purchase.number)) next = applyPurchase(next, edit.purchase);
+          } else if (appliedEdits.has(edit.id)) {
+            // Only the cart was acknowledged. The edit can hold other lists.
+            next = reconcileCustomerEdits(
+              edit.base,
+              { ...edit.payload, cart: edit.base.cart },
+              next,
+            );
           } else if (edit.guestTransfer) {
             // The guest's explicit checkout selection wins on the same SKU or
             // program. Matching lines are replaced once, never summed.
+            // A retry must not replace a newer quantity from a second device.
+            const receipts = next.cartEditReceipts ?? [];
             next.cart = mergeCartSnapshots(edit.payload.cart, next.cart);
-          } else next = reconcileCustomerEdits(edit.base, edit.payload, next, edit.clear);
+            next.cartEditReceipts = [...receipts, edit.id].slice(-cartEditWindow);
+          } else next = reconcileCustomerEdits(edit.base, edit.payload, next, edit.clear, edit.id);
         }
         if (Array.isArray(next.cart)) next.cart = normalizeEventLines(next.cart);
         if (!validState({ ...next, version: remote.version }))
           throw new Error('Invalid customer state');
         const { state, deferred } = planStateWrite(remote, next);
         const changed =
-          differs(remote, state) || remote.purchaseReceipts !== state.purchaseReceipts;
+          differs(remote, state) ||
+          remote.purchaseReceipts !== state.purchaseReceipts ||
+          remote.cartEditReceipts !== state.cartEditReceipts;
         if (changed) {
           try {
             const version = remote.version + 1;
-            const saved = await upsertCloudState(uid, state, signal);
+            let saved;
+            try {
+              saved = await upsertCloudState(uid, state, signal);
+            } catch (error) {
+              if (
+                error.status !== 503 ||
+                !remote.version ||
+                deferred.has('cart') ||
+                (remote.cartEditReceipts === state.cartEditReceipts &&
+                  remote.purchaseReceipts === state.purchaseReceipts)
+              )
+                throw error;
+              // A full archive cannot authorize a debit. Save unrelated
+              // preferences against the original revision and keep the cart.
+              const independent = {
+                ...state,
+                cart: remote.cart,
+                purchaseReceipts: remote.purchaseReceipts,
+                cartEditReceipts: remote.cartEditReceipts,
+              };
+              if (!differs(remote, independent)) throw error;
+              saved = await upsertCloudState(uid, independent, signal);
+              deferred.add('cart');
+            }
+            if (saved?.replayed) {
+              if (saved.version !== remote.version || ++conflicts > 3)
+                throw new Error('Unconfirmed customer state version');
+              for (const id of saved.replayed.cartEditReceipts) appliedEdits.add(id);
+              for (const number of saved.replayed.purchaseReceipts) appliedOrders.add(number);
+              continue;
+            }
             if (saved?.version !== version) throw new Error('Unconfirmed customer state version');
           } catch (error) {
             if (error.status === 409 && ++conflicts <= 3 && !signal.aborted) continue;

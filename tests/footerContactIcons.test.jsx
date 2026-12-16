@@ -100,3 +100,14 @@ describe('Footer contact icons', () => {
     }
   });
 });
+
+it.each([
+  ['en', 'Card and wallet payments are currently unavailable'],
+  ['ar', 'الدفع بالبطاقات والمحافظ الإلكترونية غير متاح حاليًا'],
+])('labels the preserved payment logos without promising live checkout in %s', (locale, notice) => {
+  renderFooter(locale);
+  const group = screen.getByRole('group', { name: notice });
+  expect(group).toHaveAttribute('title', notice);
+  expect(within(group).getAllByRole('img')).toHaveLength(5);
+  expect(within(group).queryByRole('link')).toBeNull();
+});

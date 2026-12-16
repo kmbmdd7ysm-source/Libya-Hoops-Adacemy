@@ -13,6 +13,28 @@ const publicPeriods = new Set([
 ]);
 const validPrice = (value) => Number.isFinite(value) && value >= 0;
 
+function publishedFields({ publicId, publication }) {
+  if (!/^LHA-ONLINE-OT9\d{12}$/.test(publicId)) return {};
+  const { nameAr, nameEn, eligibility, durationDays, revision } = publication ?? {};
+  const text = (value, limit) =>
+    typeof value === 'string' && value.trim() && value.length <= limit && !/[<>\0]/.test(value);
+  if (
+    !text(nameAr, 160) ||
+    !/\p{Script=Arabic}/u.test(nameAr) ||
+    !text(nameEn, 160) ||
+    !/[a-z]/i.test(nameEn) ||
+    !text(eligibility, 240) ||
+    !Number.isInteger(durationDays) ||
+    durationDays < 1 ||
+    durationDays > 3650 ||
+    !Number.isSafeInteger(revision) ||
+    revision < 1
+  )
+    throw new Error('invalid_training_publication');
+  // Staff references, course materials and entitlement details are private.
+  return { publication: { nameAr, nameEn, eligibility, durationDays, revision } };
+}
+
 function publicTrainingOffers(data) {
   if (!Array.isArray(data?.offers)) throw new Error('invalid_training_catalog');
   const seen = new Set();
@@ -38,6 +60,7 @@ function publicTrainingOffers(data) {
     const { availablePeriods } = offer;
     if (!validTrainingPeriods(availablePeriods, tiers)) throw new Error('invalid_training_window');
     return {
+      ...publishedFields(offer),
       publicId: offer.publicId,
       currency: offer.currency,
       price: offer.price,
@@ -73,6 +96,8 @@ const readSettings = sharePublicRead(
     const settings = await upstream.json();
     if (
       settings?.currency !== commerceConfig.baseCurrency ||
+      (settings.contractVersion !== undefined &&
+        settings.contractVersion !== deliveryPolicy.contractVersion) ||
       settings.shippingCountry !== deliveryPolicy.shippingCountry ||
       typeof settings.usdToLydRate !== 'number' ||
       !Number.isFinite(settings.usdToLydRate) ||

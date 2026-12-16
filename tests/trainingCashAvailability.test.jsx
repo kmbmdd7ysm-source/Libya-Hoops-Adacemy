@@ -223,6 +223,8 @@ it('preserves all central prices but never authorizes a duration outside the pro
   expect(isCashTrainingPlan('ot12', 'six-months', 65, catalog)).toBe(false);
   expect(canSubmitCodCart([plan], 'LY', catalog)).toBe(false);
   expect(canSubmitCodCart([product, plan], 'LY', catalog)).toBe(false);
+  const missingTier = new Map([[standard.publicId, { ...standard, tiers: undefined }]]);
+  expect(isCashTrainingPlan('ot01', null, 20, missingTier)).toBe(false);
   const standardOnly = { ...standard, availablePeriods: ['standard'] };
   expect(canSubmitCodCart([plain], 'LY', new Map([[standard.publicId, standardOnly]]))).toBe(true);
   expect(

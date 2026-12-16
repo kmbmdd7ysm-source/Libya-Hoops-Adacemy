@@ -50,8 +50,8 @@ export const onlineTraining = [
     category: 'performance',
     title: { en: 'LHA Flight', ar: 'برنامج LHA Flight' },
     description: {
-      en: 'A complete advanced vertical-jump, speed and explosiveness system built around four progressive phases: Base, Load & Redirect, Explode and Spring. Includes structured weekly progressions, recovery guidance and performance tracking.',
-      ar: 'نظام متكامل ومتقدم لتطوير القفزة العمودية والسرعة والانفجار عبر أربع مراحل متدرجة: الأساس، التحميل وإعادة التوجيه، الانفجار، والمرونة الارتدادية. يشمل تقدمات أسبوعية وإرشادات الاستشفاء وتتبع الأداء.',
+      en: 'A complete advanced vertical-jump, speed and explosiveness system with progressive phases covering strength, agility and plyometrics. Includes structured weekly progressions, recovery guidance and performance tracking.',
+      ar: 'نظام متكامل ومتقدم لتطوير القفزة العمودية والسرعة والانفجار عبر مراحل متدرجة تجمع القوة والرشاقة والبليومتريكس. يشمل تقدمات أسبوعية وإرشادات الاستشفاء وتتبع الأداء.',
     },
     marketingCaption: {
       en: 'Build your bounce. Train for explosive takeoffs, faster direction changes and athletic control through progressive strength, plyometrics and mobility.',
@@ -531,8 +531,8 @@ export const onlineTraining = [
       },
     ],
     includedResources: {
-      en: ['Downloadable drill sheet', 'Progress tracker', 'Lifetime access'],
-      ar: ['ورقة تمارين للتحميل', 'متتبع التقدم', 'وصول مدى الحياة'],
+      en: ['Downloadable drill sheet', 'Progress tracker', 'Program access'],
+      ar: ['ورقة تمارين للتحميل', 'متتبع التقدم', 'الوصول للبرنامج'],
     },
     deliveryType: { en: 'On-demand video + PDF', ar: 'فيديو عند الطلب + PDF' },
     coach: null,
@@ -594,8 +594,8 @@ export const onlineTraining = [
       },
     ],
     includedResources: {
-      en: ['Form checklist', 'Shot-tracking sheet', 'Lifetime access'],
-      ar: ['قائمة فحص الشكل', 'ورقة تتبع التسديد', 'وصول مدى الحياة'],
+      en: ['Form checklist', 'Shot-tracking sheet', 'Program access'],
+      ar: ['قائمة فحص الشكل', 'ورقة تتبع التسديد', 'الوصول للبرنامج'],
     },
     deliveryType: { en: 'On-demand video + PDF', ar: 'فيديو عند الطلب + PDF' },
     coach: null,
@@ -645,8 +645,8 @@ export const onlineTraining = [
       },
     ],
     includedResources: {
-      en: ['Finishing checklist', 'Lifetime access'],
-      ar: ['قائمة الإنهاء', 'وصول مدى الحياة'],
+      en: ['Finishing checklist', 'Program access'],
+      ar: ['قائمة الإنهاء', 'الوصول للبرنامج'],
     },
     deliveryType: { en: 'On-demand video', ar: 'فيديو عند الطلب' },
     coach: null,
@@ -692,8 +692,8 @@ export const onlineTraining = [
       },
     ],
     includedResources: {
-      en: ['Footwork drills PDF', 'Lifetime access'],
-      ar: ['PDF تمارين القدمين', 'وصول مدى الحياة'],
+      en: ['Footwork drills PDF', 'Program access'],
+      ar: ['PDF تمارين القدمين', 'الوصول للبرنامج'],
     },
     deliveryType: { en: 'On-demand video + PDF', ar: 'فيديو عند الطلب + PDF' },
     coach: null,
@@ -739,8 +739,8 @@ export const onlineTraining = [
       },
     ],
     includedResources: {
-      en: ['Concept guide', 'Lifetime access'],
-      ar: ['دليل المفاهيم', 'وصول مدى الحياة'],
+      en: ['Concept guide', 'Program access'],
+      ar: ['دليل المفاهيم', 'الوصول للبرنامج'],
     },
     deliveryType: { en: 'On-demand video', ar: 'فيديو عند الطلب' },
     coach: null,
@@ -792,8 +792,8 @@ export const onlineTraining = [
       },
     ],
     includedResources: {
-      en: ['8-week plan PDF', 'Home & gym tracks', 'Lifetime access'],
-      ar: ['خطة 8 أسابيع PDF', 'مسارا المنزل والنادي', 'وصول مدى الحياة'],
+      en: ['8-week plan PDF', 'Home & gym tracks', 'Program access'],
+      ar: ['خطة 8 أسابيع PDF', 'مسارا المنزل والنادي', 'الوصول للبرنامج'],
     },
     deliveryType: { en: 'On-demand video + PDF', ar: 'فيديو عند الطلب + PDF' },
     coach: null,

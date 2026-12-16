@@ -52,6 +52,7 @@
       location.hash ||
       root.hasChildNodes() ||
       localStorage.length ||
+      sessionStorage.getItem('lha-language') ||
       !navigator.onLine ||
       matchMedia('(display-mode: standalone)').matches ||
       navigator.standalone
@@ -76,7 +77,11 @@
           try {
             localStorage.setItem('lha-language', 'ar');
           } catch {
-            // Storage may be refused. Keep the choice for this document.
+            try {
+              sessionStorage.setItem('lha-language', 'ar:');
+            } catch {
+              // Storage may be refused. Keep the choice for this document.
+            }
           }
         }
         return;

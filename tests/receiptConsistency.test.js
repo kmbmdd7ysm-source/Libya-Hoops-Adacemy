@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { publicInventory } from '../src/utils/publicInventory.js';
 import { publicOrderReceipt } from '../server/order-receipt.js';
-import { getMyOrders } from '../src/services/orders.js';
+import { receiptAmount, receiptField } from '../src/services/orderStatus.js';
+import { getMyOrders, lookupGuestOrder } from '../src/services/orders.js';
 import customer from '../api/customer.js';
 
 const receipt = {
@@ -139,4 +140,147 @@ it('selects only configured hosted payment methods', async () => {
   expect(hostedPaymentMethod(['libyan_card'], 'GB', 'USD')).toBeNull();
   expect(hostedPaymentMethod(['digital_wallet'], 'LY', 'USD')).toBe('digital_wallet');
   expect(hostedPaymentMethod(['digital_wallet'], 'LY', 'LYD')).toBeNull();
+});
+
+it('preserves the historical training term, charge adjustments and refunded currency without mixing LYD or internal fields', async () => {
+  const historical = {
+    ...receipt,
+    cashTotalLyd: undefined,
+    shippingLyd: undefined,
+    paymentMethod: 'international_card',
+    paymentStatus: 'PARTIALLY_REFUNDED',
+    discountTotal: '2.7777',
+    taxTotal: '0.0001',
+    refundTotal: '4.50',
+    total: '52.2224',
+    lines: [{ ...receipt.lines[0], period: 'standard', durationDays: 123 }],
+  };
+  const row = publicOrderReceipt(historical);
+  expect(row).toMatchObject({
+    discountTotal: '2.7777',
+    taxTotal: '0.0001',
+    refundTotal: '4.50',
+    total: '52.2224',
+    lines: [{ period: 'standard', durationDays: 123 }],
+  });
+  expect(JSON.stringify(row)).not.toContain('private');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([row])),
+  );
+  const { orders } = await getMyOrders('customer');
+  expect(orders[0]).toMatchObject({
+    discountTotal: 2.7777,
+    taxTotal: 0.0001,
+    refundTotal: 4.5,
+    total: 52.2224,
+    displayCurrency: 'USD',
+    items: [{ period: 'standard', durationDays: 123 }],
+  });
+  expect(orders[0].items[0].name).toBe('Training / standard');
+  const legacy = publicOrderReceipt({ ...historical, paymentMethod: undefined });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([legacy])),
+  );
+  expect((await getMyOrders('customer')).orders[0].paymentMethod).toBe('unknown');
+});
+it.each([
+  { discountTotal: 'x' },
+  { taxTotal: '-1' },
+  { refundTotal: '55.0001' },
+  { paymentStatus: 'PARTIALLY_REFUNDED', refundTotal: 'invalid' },
+  { paymentStatus: 'REFUNDED', refundTotal: '1' },
+  { paymentStatus: 'PARTIALLY_REFUNDED', refundTotal: '55' },
+  { discountTotal: '0.01', total: '54.99' },
+  { taxTotal: '2' },
+  { refundTotal: '0.01' },
+  { lines: [{ ...receipt.lines[0], period: 'three-months' }] },
+  { lines: [{ ...receipt.lines[0], period: 'standard', durationDays: 0 }] },
+  { lines: [{ ...receipt.lines[0], period: 'test here' }] },
+  { lines: [{ ...receipt.lines[0], durationDays: 3651 }] },
+])('rejects incoherent saved adjustments or training evidence %o', (fields) => {
+  expect(publicOrderReceipt({ ...receipt, ...fields })).toBeNull();
+});
+it('retains the charge and divides nothing when a refund has a different display currency', async () => {
+  const row = publicOrderReceipt({
+    ...receipt,
+    paymentStatus: 'PARTIALLY_REFUNDED',
+    refundTotal: '25.01',
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([row])),
+  );
+  const { orders } = await getMyOrders('customer');
+  expect(orders[0]).toMatchObject({
+    total: 55,
+    displayTotal: 505,
+    displayCurrency: 'LYD',
+    refundTotal: 25.01,
+    currency: 'USD',
+  });
+});
+
+it.each([
+  [0.0001, '0.0001'],
+  [1.005, '1.005'],
+  [523.09, '523.09'],
+  [5000, '5000.00'],
+])('keeps saved decimal precision on receipts %s', (amount, label) => {
+  expect(receiptAmount(amount)).toBe(label);
+});
+
+it('displays exact high-value Prisma decimals across the guest and account receipt paths', async () => {
+  const subtotal = '9999999999999999.1234';
+  const refundTotal = '8000000000000000.0099';
+  const row = publicOrderReceipt({
+    ...receipt,
+    cashTotalLyd: undefined,
+    shippingLyd: undefined,
+    paymentMethod: 'international_card',
+    paymentStatus: 'PARTIALLY_REFUNDED',
+    subtotal,
+    total: '9999999999999999.1200',
+    discountTotal: '9000000000000000.0101',
+    taxTotal: '9000000000000000.0067',
+    refundTotal,
+    lines: [{ ...receipt.lines[0], unitPrice: subtotal, lineTotal: subtotal }],
+  });
+  expect(row).not.toBeNull();
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json([row]))
+      .mockResolvedValueOnce(Response.json({ order: row })),
+  );
+  const [account] = (await getMyOrders('customer')).orders;
+  const guest = (await lookupGuestOrder(receipt.publicId, 'guest@example.invalid')).order;
+  for (const order of [account, guest]) {
+    expect(typeof order.displayTotal).toBe('number');
+    expect(receiptField(order, 'displayTotal', 'total')).toBe('9999999999999999.12');
+    expect(receiptField(order, 'displaySubtotal', 'subtotal')).toBe(subtotal);
+    expect(receiptField(order, 'discountTotal')).toBe('9000000000000000.0101');
+    expect(receiptField(order, 'taxTotal')).toBe('9000000000000000.0067');
+    expect(receiptField(order, 'refundTotal')).toBe(refundTotal);
+    expect(receiptField(order.items[0], 'displayUnitPrice', 'unitPrice')).toBe(subtotal);
+    expect(receiptField(order.items[0], 'displayLineTotal', 'lineTotal')).toBe(subtotal);
+  }
+});
+
+it('preserves decimal digits when formatting strings and still uses the original cash tender', async () => {
+  expect(receiptAmount('9999999999999999.1234')).toBe('9999999999999999.1234');
+  expect(receiptAmount('0000000000000098.0100')).toBe('98.01');
+  expect(receiptAmount('9007199254740993')).toBe('9007199254740993.00');
+  expect(receiptAmount('0000.0000')).toBe('0.00');
+  const row = publicOrderReceipt(receipt);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([row])),
+  );
+  const [order] = (await getMyOrders('customer')).orders;
+  expect(receiptField(order, 'displayTotal', 'total')).toBe('505.00');
+  expect(receiptField(order, 'displayShippingTotal', 'shippingTotal')).toBe('0.00');
+  expect(receiptField(order.items[0], 'displayUnitPrice', 'unitPrice')).toBe('505.00');
 });

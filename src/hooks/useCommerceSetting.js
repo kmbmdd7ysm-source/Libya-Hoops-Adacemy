@@ -11,8 +11,13 @@ function settingReader(view, parse, empty, refreshMs) {
   let request;
   let offline;
   let poll;
+  let expiry;
   const recovery = publicReadRecovery(() => refresh(true));
   function publish(next) {
+    clearTimeout(expiry);
+    // A hidden tab may skip polling. Expire its quote independently, even
+    // when a refresh is blocked by visibility or provider backoff.
+    if (refreshMs && next !== empty) expiry = setTimeout(() => publish(empty), refreshMs + 10000);
     current = next;
     listeners.forEach((notify) => notify(next));
   }
@@ -78,6 +83,7 @@ function settingReader(view, parse, empty, refreshMs) {
       listeners.delete(notify);
       if (listeners.size) return;
       clearInterval(poll);
+      clearTimeout(expiry);
       recovery.stop();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);

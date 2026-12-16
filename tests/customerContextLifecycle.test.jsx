@@ -688,3 +688,25 @@ it('defers an ambiguous legacy debit when an edit matches neither side of the pu
   expect(view.current.cart.items).toEqual([current]);
   expect(readScoped('lha-purchased', null, [])).toEqual([]);
 });
+
+it('persists a blocked guest wishlist and comparison edit after storage is restored, without losing another tab', async () => {
+  const view = start();
+  await waitFor(() => expect(view.current.auth.loading).toBe(false));
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw Error('full');
+  });
+  act(() => {
+    view.current.data.toggleWishlist('tee');
+    view.current.compare.toggle('tee');
+    view.current.data.recordViewed('tee');
+  });
+  full.mockRestore();
+  writeScoped('lha-wishlist', null, ['other']);
+  writeScoped('lha-recently-viewed', null, ['other']);
+  writeScoped('lha-compare', null, ['other']);
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  await waitFor(() => expect(readScoped('lha-compare', null, [])).toEqual(['other', 'tee']));
+  for (const key of ['lha-wishlist', 'lha-recently-viewed']) {
+    expect(readScoped(key, null, []).map((x) => x.id)).toEqual(['tee', 'other']);
+  }
+});

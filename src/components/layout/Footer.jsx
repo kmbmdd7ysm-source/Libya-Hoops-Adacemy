@@ -75,7 +75,12 @@ export default function Footer() {
       </div>
 
       <div className="container footer-mid">
-        <div className="footer-payments" aria-label={t.footer.payments}>
+        <div
+          className="footer-payments"
+          role="group"
+          aria-label={t.footer.payments}
+          title={t.footer.payments}
+        >
           {[
             ['visa', 'Visa', 443, 148],
             ['mastercard', 'Mastercard', 435, 260],

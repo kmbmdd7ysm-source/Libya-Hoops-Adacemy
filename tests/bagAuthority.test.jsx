@@ -205,3 +205,34 @@ it('uses the freshest central ceiling for another addition even if the caller ho
   act(() => result.current.cart.addItem({ ...shirt, price: 21, quantity: 1 }));
   expect(result.current.cart.count).toBe(7);
 });
+
+it('keeps the selected program without charging its old cart price when central availability is lost', async () => {
+  const plan = {
+    type: 'training',
+    id: 'ot1',
+    key: 'ot1-annual',
+    purchaseOption: 'annual',
+    price: 400,
+    quantity: 1,
+  };
+  writeScoped('lha-cart', null, [plan]);
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      offers: [
+        {
+          publicId: 'LHA-ONLINE-OT1',
+          currency: 'USD',
+          price: 19,
+          tiers: { monthly: 19, annual: 99 },
+        },
+      ],
+    }),
+  );
+  const { result } = mount();
+  expect(result.current.quote.priced).toBe(false);
+  await waitFor(() => expect(result.current.quote.displayTotal).toBe(99));
+  act(() => window.dispatchEvent(new Event('offline')));
+  expect(result.current.cart.items[0].price).toBeNull();
+  expect(result.current.quote.priced).toBe(false);
+  expect(result.current.cart.rawItems).toEqual([plan]);
+});

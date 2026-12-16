@@ -5,6 +5,50 @@ const decimal = (value, pattern) =>
   (typeof value === 'number' || typeof value === 'string') && pattern.test(String(value));
 const amount = (value) => decimal(value, /^\d{1,16}(?:\.\d{1,4})?$/);
 
+// Compare original Prisma amounts as decimal ten-thousandths, before
+// converting to JS numbers for presentation. Refunds are separate facts.
+function scaled(value) {
+  const [whole, decimal = ''] = String(value).split('.');
+  return BigInt(whole + decimal.padEnd(4, '0'));
+}
+
+function validAdjustments(row, cash) {
+  const { discountTotal = 0, taxTotal = 0, refundTotal } = row;
+  if (!amount(discountTotal) || !amount(taxTotal)) return false;
+  const discount = scaled(discountTotal),
+    tax = scaled(taxTotal),
+    total = scaled(row.total);
+  if (
+    (discount || tax) &&
+    (cash || scaled(row.subtotal) + scaled(row.shippingTotal) - discount + tax !== total)
+  )
+    return false;
+  if (refundTotal === undefined) return true;
+  if (!amount(refundTotal)) return false;
+  const refund = scaled(refundTotal);
+  return (
+    refund > 0n &&
+    refund <= total &&
+    row.paymentStatus.toUpperCase() === (refund === total ? 'REFUNDED' : 'PARTIALLY_REFUNDED')
+  );
+}
+
+function validTerm(line) {
+  const { period, durationDays } = line;
+  if (
+    period !== undefined &&
+    (typeof period !== 'string' ||
+      period.length > 30 ||
+      !/^[a-z]+(?:-[a-z]+)*$/.test(period) ||
+      (line.sku?.includes(':') && !line.sku.endsWith(':' + period.toUpperCase())))
+  )
+    return false;
+  return (
+    durationDays === undefined ||
+    (Number.isInteger(durationDays) && durationDays > 0 && durationDays <= 3650)
+  );
+}
+
 const status = (value) => typeof value === 'string' && /^[a-z][a-z0-9_]*$/i.test(value);
 
 function validOrderDate(value) {
@@ -46,6 +90,7 @@ export function publicOrderReceipt(row) {
   const whole = (value) => decimal(value, /^\d{1,16}$/) && Number.isSafeInteger(Number(value));
   const cash = row.cashTotalLyd !== undefined;
   if (
+    !validAdjustments(row, cash) ||
     (row.paymentMethod !== undefined && !methods.includes(row.paymentMethod)) ||
     (cash &&
       (row.paymentMethod !== 'cash_on_delivery' ||
@@ -76,6 +121,7 @@ export function publicOrderReceipt(row) {
     )
       return null;
     const { description, sku, quantity, unitPrice, lineTotal } = line;
+    if (line.type === 'training' && !validTerm(line)) return null;
     if (cash && (!whole(line.unitLyd) || !Number.isSafeInteger(Number(quantity)))) return null;
     lines.push({
       description,
@@ -84,7 +130,12 @@ export function publicOrderReceipt(row) {
       unitPrice,
       lineTotal,
       ...(line.type === 'training'
-        ? { type: 'training', fulfillmentType: 'digital_training' }
+        ? {
+            type: 'training',
+            fulfillmentType: 'digital_training',
+            ...(line.period !== undefined && { period: line.period }),
+            ...(line.durationDays !== undefined && { durationDays: line.durationDays }),
+          }
         : line.type === 'product'
           ? { type: 'product' }
           : {}),
@@ -112,6 +163,9 @@ export function publicOrderReceipt(row) {
   )
     return null;
   return {
+    ...(row.discountTotal !== undefined && { discountTotal: row.discountTotal }),
+    ...(row.taxTotal !== undefined && { taxTotal: row.taxTotal }),
+    ...(row.refundTotal !== undefined && { refundTotal: row.refundTotal }),
     ...(cash ? { cashTotalLyd: row.cashTotalLyd, shippingLyd: row.shippingLyd } : {}),
     ...(row.paymentMethod ? { paymentMethod: row.paymentMethod } : {}),
     ...(shipment

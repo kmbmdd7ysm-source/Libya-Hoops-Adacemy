@@ -356,7 +356,7 @@ function sharedAttempt(scope, intent, signature) {
     return record;
 }
 function mirrorAttempt({ id, scope, signature, intent, generations, createdWithoutDb = false }) {
-  safeWrite(sharedKey(scope, intent, signature), {
+  return safeWrite(sharedKey(scope, intent, signature), {
     id,
     scope,
     signature,
@@ -377,7 +377,7 @@ async function claimCheckout(key, claim) {
     try {
       return await locks.request(key, { signal: AbortSignal.timeout(4000) }, () => {
         entered = true;
-        return claim();
+        return claim(true);
       });
     } catch (error) {
       // A held lock must not be bypassed by creating an unrelated second key.
@@ -432,7 +432,7 @@ export async function checkoutAttempt(
   // Serialize the entire identity claim, including an IndexedDB timeout,
   // fallback selection and mirror publication. Another tab may open the
   // database successfully while the earlier tab is switching to fallback.
-  async function claim() {
+  async function claim(locked = false) {
     const retired = retiredIds(scope);
     const recent = savedAttempts(key, scope).filter((a) => !retired.includes(a.id));
     if (
@@ -451,9 +451,10 @@ export async function checkoutAttempt(
       const legacySignature = await digest(previousRequest);
       last = recent.find((a) => !(intent && a.intent) && a.signature === legacySignature);
     }
-    function sharedClaim() {
+    function sharedClaim(known) {
       const mirrored = sharedAttempt(scope, intent, signature);
       if (mirrored && !retired.includes(mirrored.id)) return mirrored;
+      if (known) return known;
       // A quota error can spare the small journal but lose the mirror.
       // Reuse the original ID only for an exact match of the owner and cart.
       if (!intent) {
@@ -487,6 +488,7 @@ export async function checkoutAttempt(
       : cartItems && (intent ? cashGenerations(cartItems) : hostedGenerations(cartItems));
     const recordKey = key + ':' + (matches && intent && last.intent ? last.signature : signature);
     let attempt;
+    let transactional = true;
     try {
       attempt = await updateAttempt(
         recordKey,
@@ -520,11 +522,12 @@ export async function checkoutAttempt(
         },
       );
     } catch {
+      transactional = false;
       // A concurrent call may have saved the same intent during the failed open.
       const fallback =
+        (shared ? sharedClaim(last) : null) ??
         last ??
-        savedAttempts(key, scope).find((a) => !retired.includes(a.id) && sameAttempt(a)) ??
-        (shared ? sharedClaim() : null);
+        savedAttempts(key, scope).find((a) => !retired.includes(a.id) && sameAttempt(a));
       attempt = {
         signature: fallback?.signature ?? recordKey.slice(key.length + 1),
         id: fallback?.id ?? candidate,
@@ -534,7 +537,23 @@ export async function checkoutAttempt(
       };
     }
     const scoped = { ...attempt, scope };
-    if (shared) mirrorAttempt(scoped);
+    if (shared) {
+      // Some WebViews reject reads but accept writes. Preserve any unseen
+      // claim and verify a fallback ID can actually be read from another tab.
+      const unreadable = Symbol();
+      const mirrored =
+        (transactional ||
+          safeRead(sharedKey(scope, intent, signature), null, unreadable) !== unreadable) &&
+        mirrorAttempt(scoped);
+      // A tab-local key cannot serialize two purchases during a storage
+      // outage. Keep it available for recovery, but do not authorize a new
+      // write until IDB or a lock-protected shared mirror has accepted it.
+      if (
+        !transactional &&
+        (!locked || !mirrored || sharedAttempt(scope, intent, signature)?.id !== scoped.id)
+      )
+        scoped.uncoordinated = true;
+    }
     const others = savedAttempts(key, scope).filter((a) => a.id !== scoped.id);
     persistAttempts(key, [scoped, ...others]);
     return scoped;

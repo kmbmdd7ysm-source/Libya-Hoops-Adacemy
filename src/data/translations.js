@@ -226,8 +226,7 @@ export const translations = {
       care: 'Care Instructions',
       features: 'Features',
       shipping: 'Delivery & Returns',
-      shippingText:
-        'Delivery costs and times are calculated at checkout. Returns available on eligible items.',
+      shippingText: 'Review delivery charges at checkout. Eligible items may qualify for a return.',
       related: 'You May Also Like',
       recentlyViewed: 'Recently Viewed',
       share: 'Share this product',
@@ -518,7 +517,7 @@ export const translations = {
       legal: 'Legal',
       newsletter: 'Newsletter',
       rights: 'All rights reserved.',
-      payments: 'Payment methods',
+      payments: 'Card and wallet payments are currently unavailable',
       language: 'Language',
       socialLinks: 'Social and contact links',
       socialLabels: {
@@ -779,7 +778,7 @@ export const translations = {
       care: 'تعليمات العناية',
       features: 'المميزات',
       shipping: 'التوصيل والإرجاع',
-      shippingText: 'تُحتسب تكاليف وأوقات التوصيل عند الدفع. الإرجاع متاح على العناصر المؤهلة.',
+      shippingText: 'راجع تكاليف التوصيل عند الدفع. قد تقبل العناصر المؤهلة للإرجاع.',
       related: 'قد يعجبك أيضاً',
       recentlyViewed: 'شوهد مؤخراً',
       share: 'شارك هذا المنتج',
@@ -1068,7 +1067,7 @@ export const translations = {
       legal: 'قانوني',
       newsletter: 'النشرة',
       rights: 'جميع الحقوق محفوظة.',
-      payments: 'وسائل الدفع',
+      payments: 'الدفع بالبطاقات والمحافظ الإلكترونية غير متاح حاليًا',
       language: 'اللغة',
       socialLinks: 'روابط التواصل والاتصال',
       socialLabels: {

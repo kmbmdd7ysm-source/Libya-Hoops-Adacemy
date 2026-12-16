@@ -177,3 +177,67 @@ it('retries only the key in the trusted loader even when the network error names
   }).rejects.toThrow(/Fixture-1b2c3d4E\.js\?lha_retry=1/);
   expect(load).toHaveBeenCalledOnce();
 });
+it('gates shared styles across routes, coalesces retries, and releases listeners after failure or timeout', async () => {
+  vi.useFakeTimers();
+  const link = document.createElement('link');
+  const href = '/assets/ReleaseHero-abcDEF12.css';
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.append(link);
+  const first = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('Unable to preload CSS for ' + href))
+    .mockResolvedValue(resolved);
+  const second = vi.fn().mockResolvedValue(resolved);
+  const styles = {};
+  try {
+    const A = recoverableLazy(first, fallback, styles);
+    const B = recoverableLazy(second, fallback, styles);
+    let view;
+    await act(async () => {
+      view = mount(A);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(link.getAttribute('href')).toBe(location.origin + href + '?lha_css_retry=1');
+    await act(async () => {
+      mount(B);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(second).not.toHaveBeenCalled();
+    expect(link.href).toBe(location.origin + href + '?lha_css_retry=1');
+    await act(async () => link.dispatchEvent(new Event('error')));
+    view.unmount();
+    await act(async () => window.dispatchEvent(new Event('online')));
+    expect(link.href).toBe(location.origin + href + '?lha_css_retry=2');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(second).not.toHaveBeenCalled();
+    await act(async () => window.dispatchEvent(new Event('online')));
+    expect(link.href).toBe(location.origin + href + '?lha_css_retry=3');
+    await act(async () => link.dispatchEvent(new Event('load')));
+    expect(screen.getByText('restored')).toBeVisible();
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+    expect(styles.retry).toBeUndefined();
+  } finally {
+    link.remove();
+  }
+});
+it.each(['https://example.invalid/Remote-deadbeef.css', '/assets/Missing-deadbeef.css'])(
+  'does not create links from an untrusted or missing style path %s',
+  async (path) => {
+    const styles = {};
+    const load = vi.fn().mockRejectedValue(new Error('Unable to preload CSS for ' + path));
+    const Panel = recoverableLazy(load, fallback, styles);
+    await act(async () => {
+      mount(Panel);
+    });
+    expect(styles.retry).toBeUndefined();
+    expect(screen.getByText('temporarily unavailable')).toBeVisible();
+  },
+);

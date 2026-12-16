@@ -112,3 +112,63 @@ it('cancels only on the final unsubscribe and ignores a late busy reply after a 
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(withTrainingOffer(program, resumed.result.current).price).toBe(33);
 });
+
+it('drops every local price after an interrupted read, expiry or clock rollback', async () => {
+  const stale = { ...program, price: 99, compareAt: 199 };
+  const hidden = { centralOffer: false, price: null, compareAt: null };
+  fetch.mockResolvedValueOnce(offers(30));
+  const tab = read();
+  expect(withTrainingOffer(stale, tab.result.current)).toMatchObject(hidden);
+  await advance();
+  const snapshot = tab.result.current;
+  expect(withTrainingOffer(stale, snapshot)).toMatchObject({ price: 30, compareAt: null });
+  const clock = Date.now();
+  vi.setSystemTime(clock - 1000);
+  expect(withTrainingOffer(stale, snapshot)).toMatchObject(hidden);
+  vi.setSystemTime(clock);
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  await advance(130001);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(tab.result.current).toBeNull();
+  expect(withTrainingOffer(stale, snapshot)).toMatchObject(hidden);
+});
+
+it('keeps published prices independent of seat availability and never shows a stale discount', () => {
+  const item = {
+    ...program,
+    purchaseOptions: [
+      { id: 'monthly', price: 20, compareAt: 50 },
+      { id: 'annual', price: 100, compareAt: 125 },
+    ],
+  };
+  const offer = {
+    currency: 'USD',
+    price: 30,
+    tiers: { monthly: 30, annual: 100 },
+    availablePeriods: ['annual'],
+  };
+  const view = (quote) => withTrainingOffer(item, new Map([['LHA-ONLINE-OT01', quote]]));
+  expect(view(offer).purchaseOptions).toEqual([
+    { id: 'monthly', price: 30, compareAt: null },
+    { id: 'annual', price: 100, compareAt: 125 },
+  ]);
+  for (const invalid of [
+    { ...offer, price: 0 },
+    { ...offer, price: 0.00001 },
+    { ...offer, availablePeriods: ['unknown'] },
+    { ...offer, tiers: { monthly: 30 } },
+  ]) {
+    const result = view(invalid);
+    expect(result.centralOffer).toBe(false);
+    expect(result.price).toBeNull();
+    expect(result.purchaseOptions.every((o) => o.price == null && o.compareAt == null)).toBe(true);
+  }
+  expect(
+    withTrainingOffer(
+      program,
+      new Map([
+        ['LHA-ONLINE-OT01', { ...offer, tiers: { standard: 10 }, availablePeriods: ['standard'] }],
+      ]),
+    ).price,
+  ).toBeNull();
+});

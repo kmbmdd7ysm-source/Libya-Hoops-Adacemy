@@ -201,3 +201,69 @@ it('refreshes an already visible tab without repeating a logout or clearing anot
     Array(2).fill('/api/customer?action=session'),
   );
 });
+
+it('invalidates an in-flight bootstrap when a different tab deletes the same account while offline', async () => {
+  const original = Promise.withResolvers();
+  fetch.mockImplementationOnce(() => original.promise).mockRejectedValueOnce(Error('offline'));
+  const { result } = renderHook(useAuth, { wrapper: AuthProvider });
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  act(() =>
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: '__bc__:lha-customer-lifecycle',
+        newValue: JSON.stringify({
+          scope: 'buyer',
+          messageId: crypto.randomUUID(),
+          originTabId: 'other',
+          type: 'delete-account',
+        }),
+      }),
+    ),
+  );
+  await act(async () => original.resolve(Response.json({ user })));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.user).toBeNull();
+  expect(sessionStorage.getItem('lha-checkout-form:buyer')).toBeNull();
+});
+
+it('never returns a deleted identity from a different tab’s late sign-in response', async () => {
+  const active = await session();
+  const original = Promise.withResolvers();
+  fetch.mockImplementationOnce(() => original.promise).mockRejectedValueOnce(Error('offline'));
+  const request = active.current.signIn(user.email, 'test-only');
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  await act(async () =>
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: '__bc__:lha-customer-lifecycle',
+        newValue: JSON.stringify({
+          scope: 'buyer',
+          messageId: crypto.randomUUID(),
+          originTabId: 'other',
+          type: 'delete-account',
+        }),
+      }),
+    ),
+  );
+  await act(async () => original.resolve(Response.json({ user })));
+  expect((await request).data).toBeNull();
+  expect(active.current.user).toBeNull();
+});
+
+it('retries cleanup on resume and never returns stale session data for a deleted identity', async () => {
+  const active = await session();
+  fetch.mockResolvedValueOnce(Response.json({ deleted: true }));
+  await act(async () => active.current.deleteAccount());
+  expect(active.current.user).toBeNull();
+  // A suspended tab finished its previous write after this tab processed deletion.
+  localStorage.setItem(deleted[0], 'stale');
+  fetch.mockResolvedValueOnce(Response.json({ user }));
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  expect(localStorage.getItem(deleted[0])).toBeNull();
+  expect(localStorage.getItem('lha-cart:guest')).toBe('saved');
+  expect(active.current.user).toBeNull();
+  fetch.mockResolvedValueOnce(Response.json({ user }));
+  await act(async () => {
+    await expect(active.current.refresh()).resolves.toEqual({ user: null });
+  });
+});

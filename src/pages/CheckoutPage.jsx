@@ -101,11 +101,14 @@ function CheckoutFlow() {
     ...restored,
   }));
   const [agree, setAgree] = useState(false);
+  // A previously checked box is not evidence for the other language.
+  useLayoutEffect(() => setAgree(false), [lang]);
   const [preferredMethod, setPaymentMethod] = useState('');
   const [eligibilityNotice, setEligibilityNotice] = useState('');
   const [orderConfirmed, setOrderConfirmed] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const [verification, setVerification] = useState(null);
   const [failed, setFailed] = useState('');
   const [checkoutMode, setCheckoutMode] = useState(auth.user ? 'account' : restored ? 'guest' : '');
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -135,20 +138,21 @@ function CheckoutFlow() {
   const draftRef = useRef(null);
   const hasItems = items.length > 0;
   const ownerReady = !auth.loading && !auth.recovering && auth.sessionConfirmed !== false;
+  const scope = auth.user?.id || 'guest';
+  // An interrupted cart debit can outlive both the tab and its private
+  // draft. Reuse checkout's existing owner fields as a read-only path.
+  // The journal alone never authorizes showing the order or buying again.
+  const recoveryOnly = ownerReady && !hasItems && !orderConfirmed && hasPendingCashAttempt(scope);
   const ownerReadyRef = useRef(ownerReady);
   useLayoutEffect(() => {
     ownerReadyRef.current = ownerReady;
   }, [ownerReady]);
   useLayoutEffect(() => {
-    // An interruption can occur after the cart debit but before retiring
-    // its ID. Resume that receipt even though the bag is now empty.
-    const unfinished =
-      !draftRef.current && restored && hasPendingCashAttempt(auth.user?.id || 'guest');
-    if (checkoutMode && (hasItems || unfinished) && !orderConfirmed) {
+    if (checkoutMode && (hasItems || recoveryOnly) && !orderConfirmed) {
       const revision = saveCheckoutDraft(auth.user?.id, form);
       draftRef.current = { form, revision };
     }
-  }, [form, checkoutMode, hasItems, orderConfirmed, auth.user?.id, restored]);
+  }, [form, checkoutMode, hasItems, orderConfirmed, auth.user?.id, recoveryOnly]);
 
   // Storage may be locked, so also guard the in-memory generation of the
   // form. A late receipt must not navigate away from a newer destination.
@@ -197,7 +201,7 @@ function CheckoutFlow() {
   const configured = Boolean(hostedMethod) && validTrainingSelection(items, trainingOffers);
   const paymentMethod =
     codEligible && !(configured && preferredMethod === 'online') ? 'cash' : 'online';
-  const needsAddress = !digitalOnly || paymentMethod === 'cash';
+  const needsAddress = recoveryOnly || !digitalOnly || paymentMethod === 'cash';
   const showAddress = needsAddress || (hasTrainingItems && cashBag && !isLibyaAddress);
   const hasNonCodItems = requiresNonCodCheckout(items);
 
@@ -283,7 +287,10 @@ function CheckoutFlow() {
   const total = subtotal + shippingEstimate;
 
   const lastReceipt = location.state?.receipt;
-  const scope = auth.user?.id || 'guest';
+  const unverified = pick({
+    en: 'We could not verify this order. Check the original details or contact support.',
+    ar: 'تعذر التحقق من الطلب. راجع بيانات الطلب الأصلية أو تواصل مع الدعم.',
+  });
   const blocked = quote.priced === false || (hasTrainingItems && !cashBag);
   // Do not require a currently purchasable tier for a receipt from an older
   // submission. This route has no write path, even when the order is absent.
@@ -304,6 +311,9 @@ function CheckoutFlow() {
       (auth.user && draft.form.email.trim().toLowerCase() !== auth.user.email?.trim().toLowerCase())
     )
       return;
+    // Keep automatic resumption for a surviving checkout draft. For a
+    // fresh empty-bag form wait for an explicit verification request.
+    if (recoveryOnly && !restored && verification?.form !== form) return;
     let controller;
     async function resume() {
       if (submitting.current || !ownsDraft(draft)) return;
@@ -319,7 +329,11 @@ function CheckoutFlow() {
         blocked: blocked || !attemptRef.current,
         signal,
       });
-      if (!saved || signal.aborted || submitting.current || !ownsDraft(draft)) return;
+      if (signal.aborted || submitting.current || !ownsDraft(draft)) return;
+      if (!saved) {
+        if (recoveryOnly && verification?.form === form) setFailed(unverified);
+        return;
+      }
       const { attempt, lines, number } = saved;
       rememberTrackingEmail(auth.user?.id, number, draft.form.email);
       const receipt = { number, scope };
@@ -333,6 +347,7 @@ function CheckoutFlow() {
     const refresh = () => {
       void resume().catch(() => {
         // A failed lookup does not authorize any new order or identity change.
+        if (recoveryOnly && verification?.form === form && ownsDraft(draft)) setFailed(unverified);
       });
     };
     const unsubscribe = watchCashSubmission(scope, refresh);
@@ -343,6 +358,10 @@ function CheckoutFlow() {
     };
   }, [
     form,
+    verification,
+    unverified,
+    restored,
+    recoveryOnly,
     hasItems,
     auth.loading,
     auth.recovering,
@@ -368,7 +387,7 @@ function CheckoutFlow() {
     return <Navigate replace to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`} />;
   }
 
-  if (orderConfirmed || items.length === 0) {
+  if (orderConfirmed || (!hasItems && !recoveryOnly)) {
     return (
       <>
         <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
@@ -474,8 +493,8 @@ function CheckoutFlow() {
     }
     if (paymentMethod === 'cash' && !codEligible) {
       e.payment = pick({
-        en: 'Cash on delivery requires physical products with valid SKUs and a Libya delivery address.',
-        ar: 'الدفع عند الاستلام يتطلب منتجات مادية بأكواد صحيحة وعنوان توصيل داخل ليبيا.',
+        en: 'Cash payment requires eligible items and an address in Libya.',
+        ar: 'يتطلب الدفع النقدي عناصر مؤهلة وعنوانًا داخل ليبيا.',
       });
     }
     if (!rateReady && (currency === 'LYD' || hasPhysical)) {
@@ -499,6 +518,19 @@ function CheckoutFlow() {
     ar: 'ما قدرناش نفتح صفحة الدفع الآمن. طلبك ما تأكدش. جرّب مرة ثانية.',
   });
   const submit = async () => {
+    if (!hasItems) {
+      if (recoveryOnly) {
+        setFailed('');
+        if (
+          !isLibyaAddress ||
+          !EMAIL_RE.test(form.email.trim()) ||
+          (auth.user && form.email.trim().toLowerCase() !== auth.user.email?.trim().toLowerCase())
+        )
+          setFailed(unverified);
+        else setVerification({ form });
+      }
+      return;
+    }
     if (
       submitting.current ||
       !rateReady ||
@@ -595,6 +627,7 @@ function CheckoutFlow() {
       );
       if (!ownsDraft(submittedDraft)) return;
       attemptRef.current = attempt;
+      if (attempt.uncoordinated) throw new Error('checkout_storage_unavailable');
       if (paymentMethod === 'cash') {
         if (!codEligible) {
           setFailed(
@@ -821,7 +854,7 @@ function CheckoutFlow() {
 
       <section className="checkout-section">
         <div className="container checkout-grid">
-          <CheckoutSummary quote={quote} />
+          {!recoveryOnly && <CheckoutSummary quote={quote} />}
           <div className="checkout-main">
             {!auth.user && !checkoutMode && (
               <section className="checkout-entry" aria-labelledby="checkout-entry-title">
@@ -868,10 +901,17 @@ function CheckoutFlow() {
             )}
             {(auth.user || checkoutMode) && (
               <>
-                {!configured && paymentMethod === 'online' && (
+                {(recoveryOnly || (!configured && paymentMethod === 'online')) && (
                   <div className="notice notice--info" role="status">
-                    <h2>{t.checkout.notConfiguredTitle}</h2>
-                    <p>{t.checkout.notConfigured}</p>
+                    <h2>{recoveryOnly ? t.orderTracking.title : t.checkout.notConfiguredTitle}</h2>
+                    <p>
+                      {recoveryOnly
+                        ? pick({
+                            en: 'Enter the original order details to verify your receipt. No new order will be placed.',
+                            ar: 'أدخل بيانات الطلب الأصلية للتحقق من الإيصال. لن يتم إنشاء طلب جديد.',
+                          })
+                        : t.checkout.notConfigured}
+                    </p>
                     <Link to="/contact" className="btn-primary block">
                       {t.checkout.contactToOrder}
                     </Link>
@@ -927,15 +967,15 @@ function CheckoutFlow() {
                       {items.some((i) => i.type === 'training') && (
                         <p>
                           {lang === 'ar'
-                            ? 'نرسل تفاصيل الوصول إلى بريد الطلب بعد تأكيد الدفع.'
-                            : 'Digital delivery by email after payment is confirmed.'}
+                            ? 'يتطلب الوصول للتدريب تأكيد الدفع وتفعيل الاشتراك.'
+                            : 'Training access requires confirmed payment and activation.'}
                         </p>
                       )}
                       {items.some((i) => i.type === 'event') && (
                         <p>
                           {lang === 'ar'
-                            ? 'سيصلك تأكيد التسجيل في الفعالية عبر البريد الإلكتروني.'
-                            : 'Event registration confirmation by email.'}
+                            ? 'تحقق من حالة التسجيل للتأكد من حجزك.'
+                            : 'Check your registration status for confirmation.'}
                         </p>
                       )}
                     </div>
@@ -990,16 +1030,16 @@ function CheckoutFlow() {
                       {hasPhysical && isLibyaAddress && (
                         <p className="field-help">
                           {pick({
-                            en: 'Estimated delivery: 24–48 hours',
-                            ar: 'مدة التوصيل المتوقعة: 24–48 ساعة',
+                            en: 'Delivery time varies by address',
+                            ar: 'مدة التوصيل تختلف حسب العنوان',
                           })}
                         </p>
                       )}
                       {hasPhysical && !digitalOnly && items.some((i) => i.type !== 'product') && (
                         <p className="notice notice--muted">
                           {pick({
-                            en: 'Only gear ships to this address. Digital delivery uses your checkout email.',
-                            ar: 'نوصّل المنتجات لهذا العنوان. التسليم الرقمي يكون على بريد الطلب.',
+                            en: 'Only gear ships to this address. Digital access requires activation.',
+                            ar: 'نوصّل المنتجات لهذا العنوان. يتطلب الوصول الرقمي التفعيل.',
                           })}
                         </p>
                       )}
@@ -1138,112 +1178,115 @@ function CheckoutFlow() {
                     </fieldset>
                   )}
 
-                  <fieldset className="form-block payment-methods">
-                    <legend>{lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}</legend>
-                    {codEligible ? (
-                      <label
-                        className={`payment-choice ${paymentMethod === 'cash' ? 'active' : ''}`}
-                      >
+                  {!recoveryOnly && (
+                    <>
+                      <fieldset className="form-block payment-methods">
+                        <legend>{lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}</legend>
+                        {codEligible ? (
+                          <label
+                            className={`payment-choice ${paymentMethod === 'cash' ? 'active' : ''}`}
+                          >
+                            <input
+                              type="radio"
+                              checked={paymentMethod === 'cash'}
+                              onChange={() => setPaymentMethod('cash')}
+                            />
+                            <span>
+                              <strong>
+                                {lang === 'ar' ? 'الدفع نقداً عند الاستلام' : 'Cash on Delivery'}
+                              </strong>
+                              <small>
+                                {lang === 'ar'
+                                  ? 'متاح لعناوين التوصيل داخل ليبيا فقط'
+                                  : 'Available for delivery addresses in Libya only'}
+                              </small>
+                            </span>
+                          </label>
+                        ) : (
+                          <p className="notice notice--muted" role="status">
+                            {hasNonCodItems
+                              ? pick({
+                                  en: 'Cash payment is unavailable for this selection. Eligible training plans support cash only in Libya.',
+                                  ar: 'الدفع النقدي غير متاح لهذا الاختيار. تقبل خطط التدريب المؤهلة الدفع النقدي داخل ليبيا فقط.',
+                                })
+                              : pick({
+                                  en: 'Cash payment is available only for eligible physical products delivered within Libya.',
+                                  ar: 'الدفع النقدي متاح فقط للمنتجات المادية المؤهلة للتوصيل داخل ليبيا.',
+                                })}
+                          </p>
+                        )}
+                        <label
+                          className={`payment-choice ${configured && paymentMethod === 'online' ? 'active' : ''}`}
+                        >
+                          <input
+                            type="radio"
+                            disabled={!configured}
+                            checked={configured && paymentMethod === 'online'}
+                            onChange={() => setPaymentMethod('online')}
+                          />
+                          <span>
+                            <strong>{lang === 'ar' ? 'الدفع الإلكتروني' : 'Online payment'}</strong>
+                            <small>
+                              {configured
+                                ? pick({
+                                    en: 'Continue to secure payment',
+                                    ar: 'المتابعة إلى الدفع الآمن',
+                                  })
+                                : pick({ en: 'Currently unavailable', ar: 'غير متاح حالياً' })}
+                            </small>
+                          </span>
+                        </label>
+                      </fieldset>
+
+                      {eligibilityNotice && (
+                        <div className="notice notice--info" role="status">
+                          {eligibilityNotice}
+                        </div>
+                      )}
+                      {errors.payment && (
+                        <div className="form-error" role="alert">
+                          {errors.payment}
+                        </div>
+                      )}
+
+                      <label className="field-check">
                         <input
-                          type="radio"
-                          checked={paymentMethod === 'cash'}
-                          onChange={() => setPaymentMethod('cash')}
+                          type="checkbox"
+                          checked={agree}
+                          onChange={(e) => {
+                            setAgree(e.target.checked);
+                            setErrors((current) => ({ ...current, agree: undefined }));
+                          }}
+                          aria-describedby={errors.agree ? 'checkout-agree-error' : undefined}
+                          aria-invalid={!!errors.agree}
                         />
                         <span>
-                          <strong>
-                            {lang === 'ar' ? 'الدفع نقداً عند الاستلام' : 'Cash on Delivery'}
-                          </strong>
-                          <small>
-                            {lang === 'ar'
-                              ? 'متاح لعناوين التوصيل داخل ليبيا فقط'
-                              : 'Available for delivery addresses in Libya only'}
-                          </small>
+                          {pick({ en: 'I agree to the', ar: 'أوافق على' })}{' '}
+                          <Link to="/terms" className="inline-link">
+                            {t.nav.terms}
+                          </Link>{' '}
+                          {pick({ en: 'and', ar: 'و' })}{' '}
+                          <Link to="/refund-policy" className="inline-link">
+                            {pick({ en: 'Refund Policy', ar: 'سياسة الاسترداد' })}
+                          </Link>
                         </span>
                       </label>
-                    ) : (
-                      <p className="notice notice--muted" role="status">
-                        {hasNonCodItems
-                          ? pick({
-                              en: 'Cash on delivery is for physical goods. Training and event entries require online payment.',
-                              ar: 'الدفع عند الاستلام للمنتجات المادية. التدريب وتسجيل الفعاليات يحتاجان إلى الدفع الإلكتروني.',
-                            })
-                          : pick({
-                              en: 'Cash payment is available only for eligible physical products delivered within Libya.',
-                              ar: 'الدفع النقدي متاح فقط للمنتجات المادية المؤهلة للتوصيل داخل ليبيا.',
-                            })}
-                      </p>
-                    )}
-                    <label
-                      className={`payment-choice ${configured && paymentMethod === 'online' ? 'active' : ''}`}
-                    >
-                      <input
-                        type="radio"
-                        disabled={!configured}
-                        checked={configured && paymentMethod === 'online'}
-                        onChange={() => setPaymentMethod('online')}
-                      />
-                      <span>
-                        <strong>{lang === 'ar' ? 'الدفع الإلكتروني' : 'Online payment'}</strong>
-                        <small>
-                          {configured
-                            ? pick({
-                                en: 'Continue to secure payment',
-                                ar: 'المتابعة إلى الدفع الآمن',
-                              })
-                            : pick({ en: 'Currently unavailable', ar: 'غير متاح حالياً' })}
-                        </small>
-                      </span>
-                    </label>
-                  </fieldset>
+                      {errors.agree && (
+                        <span id="checkout-agree-error" className="form-error">
+                          {errors.agree}
+                        </span>
+                      )}
 
-                  {eligibilityNotice && (
-                    <div className="notice notice--info" role="status">
-                      {eligibilityNotice}
-                    </div>
+                      {shippingQuoteRequired && (
+                        <div className="notice notice--info" role="status">
+                          <p>{pick(SHIPPING_MESSAGES.quoteRequired)}</p>
+                          <Link to="/contact" className="btn-secondary block">
+                            {t.checkout.contactToOrder}
+                          </Link>
+                        </div>
+                      )}
+                    </>
                   )}
-                  {errors.payment && (
-                    <div className="form-error" role="alert">
-                      {errors.payment}
-                    </div>
-                  )}
-
-                  <label className="field-check">
-                    <input
-                      type="checkbox"
-                      checked={agree}
-                      onChange={(e) => {
-                        setAgree(e.target.checked);
-                        setErrors((current) => ({ ...current, agree: undefined }));
-                      }}
-                      aria-describedby={errors.agree ? 'checkout-agree-error' : undefined}
-                      aria-invalid={!!errors.agree}
-                    />
-                    <span>
-                      {pick({ en: 'I agree to the', ar: 'أوافق على' })}{' '}
-                      <Link to="/terms" className="inline-link">
-                        {t.nav.terms}
-                      </Link>{' '}
-                      {pick({ en: 'and', ar: 'و' })}{' '}
-                      <Link to="/refund-policy" className="inline-link">
-                        {pick({ en: 'Refund Policy', ar: 'سياسة الاسترداد' })}
-                      </Link>
-                    </span>
-                  </label>
-                  {errors.agree && (
-                    <span id="checkout-agree-error" className="form-error">
-                      {errors.agree}
-                    </span>
-                  )}
-
-                  {shippingQuoteRequired && (
-                    <div className="notice notice--info" role="status">
-                      <p>{pick(SHIPPING_MESSAGES.quoteRequired)}</p>
-                      <Link to="/contact" className="btn-secondary block">
-                        {t.checkout.contactToOrder}
-                      </Link>
-                    </div>
-                  )}
-
                   {failed && (
                     <div className="notice notice--info" role="alert">
                       <p>{failed}</p>
@@ -1261,18 +1304,21 @@ function CheckoutFlow() {
                     className="btn-primary block"
                     disabled={
                       busy ||
-                      !rateReady ||
-                      shippingQuoteRequired ||
-                      (paymentMethod === 'online' && !configured)
+                      (!recoveryOnly &&
+                        (!rateReady ||
+                          shippingQuoteRequired ||
+                          (paymentMethod === 'online' && !configured)))
                     }
                   >
                     {busy
                       ? t.checkout.processing
-                      : paymentMethod === 'cash'
-                        ? `${lang === 'ar' ? 'تأكيد الطلب نقداً' : 'Place Cash Order'} · ${quote.totalLabel}`
-                        : configured
-                          ? `${t.checkout.pay} · ${quote.totalLabel}`
-                          : t.checkout.placeOrder}
+                      : recoveryOnly
+                        ? t.orderTracking.track
+                        : paymentMethod === 'cash'
+                          ? `${lang === 'ar' ? 'تأكيد الطلب نقداً' : 'Place Cash Order'} · ${quote.totalLabel}`
+                          : configured
+                            ? `${t.checkout.pay} · ${quote.totalLabel}`
+                            : t.checkout.placeOrder}
                   </button>
 
                   <Link to="/cart" className="link-btn">

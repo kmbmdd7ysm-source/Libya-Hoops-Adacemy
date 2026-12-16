@@ -1,3 +1,4 @@
+import { trainingPrices } from './fixtures/centralPayment.js';
 import { expect, test } from '@playwright/test';
 import { onlineTraining } from '../src/data/onlineTraining.js';
 import { programs } from '../src/data/programs.js';
@@ -17,6 +18,7 @@ async function setup(page, baseURL, lang, width) {
     if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { configured: false } });
     return route.continue();
   });
+  await trainingPrices(page);
 }
 for (const lang of ['ar', 'en'])
   for (const width of [320, 390, 768, 1440]) {

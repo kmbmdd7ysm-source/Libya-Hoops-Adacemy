@@ -135,7 +135,9 @@ export function rememberHostedCheckout(session, attempt, items) {
   }
   try {
     sessionStorage.setItem(recordKey(scope, order), JSON.stringify(record));
-    updateHostedBackup(record);
+    // A session-only return record disappears with the merchant tab.
+    // Leave the intent in place for a same-key retry, without redirecting.
+    if (!updateHostedBackup(record)) return false;
     rememberTrackingEmail(scope, order, session.email);
     return true;
   } catch {
@@ -278,6 +280,10 @@ export function watchHostedCheckout({ order, userId, removePurchased, onResult }
     if (response.status === 429 || response.status === 503) {
       const wait = retryAfterMs(response.headers.get('Retry-After'));
       if (wait !== null) defer(wait);
+      return;
+    }
+    if ([408, 502, 504].includes(response.status)) {
+      defer(retryAfterMs(response.headers.get('Retry-After')) ?? 0);
       return;
     }
     if (response.status !== 200) return;
