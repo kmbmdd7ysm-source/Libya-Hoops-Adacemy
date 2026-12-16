@@ -237,6 +237,8 @@ for (const width of [390, 1440]) {
         await expect(page.locator('.hero-title')).toContainText('طوّر');
         const title = page.locator('.hero-title');
         const initial = await title.screenshot({ animations: 'disabled' });
+        const initialBounds = await title.boundingBox();
+        const initialScroll = await page.evaluate(() => window.scrollY);
         await testInfo.attach('arabic-before-css', { body: initial, contentType: 'image/png' });
         await page.locator('.cart-btn').click();
         await expect(page.locator('.cart-drawer.open')).toHaveCSS('position', 'fixed');
@@ -267,6 +269,8 @@ for (const width of [390, 1440]) {
         await expect.poll(() => panel.boundingBox()).toEqual(bounds);
         await page.keyboard.press('Escape');
         await expect(panel).toHaveCount(0);
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(initialScroll);
+        await expect.poll(() => title.boundingBox()).toEqual(initialBounds);
         const complete = await title.screenshot({ animations: 'disabled' });
         await testInfo.attach('arabic-after-css', { body: complete, contentType: 'image/png' });
         expect(complete.equals(initial)).toBe(true);

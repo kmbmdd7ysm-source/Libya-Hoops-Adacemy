@@ -49,7 +49,11 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
     trackEvent('search_cancel', { source });
     onClose();
   }
-  useDialogFocus(open, dialogRef, () => close('escape'), { initial: 'input', trigger: triggerRef });
+  useDialogFocus(open, dialogRef, () => close('escape'), {
+    initial: 'input',
+    trigger: triggerRef,
+    restoreScroll: true,
+  });
   useEffect(() => {
     if (!open) return;
     setQuery('');
