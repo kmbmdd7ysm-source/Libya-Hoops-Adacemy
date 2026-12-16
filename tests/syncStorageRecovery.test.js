@@ -275,3 +275,44 @@ it('keeps a late answer linked to the original COD after a second purchase with 
   expect(await completeCheckoutAttempt('alice', late)).toBe(false);
   expect((await attempt()).id).toBe(second.id);
 });
+
+it('recovers the original journal offline, even after another denied checkpoint, without touching another owner', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  const quota = denyEditWrites();
+  const client = account();
+  client.stage({ ...empty, cart });
+  rememberCustomerEdit('other', empty, { ...empty, cart });
+  const batch = pendingCustomerEdits('buyer');
+  const key = 'lha-customer-edit-v1:buyer:' + batch.edits[0].id;
+  await client.sync();
+  expect(localStorage.getItem(key)).toBeNull();
+  quota.mockRestore();
+  await client.sync();
+  expect(JSON.parse(localStorage.getItem(key))).toEqual(batch.edits[0]);
+  expect(localStorage.length).toBe(1);
+  await client.sync();
+  expect(pendingCustomerEdits('buyer')).toEqual(batch);
+  expect(fetchCloudState).not.toHaveBeenCalled();
+  expect(upsertCloudState).not.toHaveBeenCalled();
+  acknowledgeCustomerEdits('buyer', batch);
+  acknowledgeCustomerEdits('other', pendingCustomerEdits('other'));
+  client.close();
+});
+
+it('checkpoints before backgrounding without a network write and ignores closed sessions', () => {
+  const client = account();
+  const first = denyEditWrites();
+  client.stage({ ...empty, cart });
+  first.mockRestore();
+  client.checkpoint();
+  expect(JSON.parse(localStorage.getItem(localStorage.key(0))).payload.cart).toEqual(cart);
+  const second = denyEditWrites();
+  client.stage({ ...empty, cart: [] });
+  second.mockRestore();
+  client.close();
+  client.checkpoint();
+  expect(localStorage.length).toBe(1);
+  expect(fetchCloudState).not.toHaveBeenCalled();
+  expect(upsertCloudState).not.toHaveBeenCalled();
+  acknowledgeCustomerEdits('buyer', pendingCustomerEdits('buyer'));
+});

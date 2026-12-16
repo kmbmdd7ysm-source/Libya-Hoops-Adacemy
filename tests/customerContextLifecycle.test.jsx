@@ -710,3 +710,33 @@ it('persists a blocked guest wishlist and comparison edit after storage is resto
     expect(readScoped(key, null, []).map((x) => x.id)).toEqual(['tee', 'other']);
   }
 });
+
+it.each(['pagehide', 'visibilitychange'])(
+  'saves the pending account edit on %s after quota recovery without a network request',
+  async (event) => {
+    customerRequest.mockResolvedValueOnce({ user: account('lifecycle') });
+    const view = start();
+    await waitFor(() => expect(view.current.data.status).toBe('synced'));
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const original = Storage.prototype.setItem;
+    const quota = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+      if (key.startsWith('lha-customer-edit-v1:'))
+        throw new DOMException('Full', 'QuotaExceededError');
+      return original.call(this, key, value);
+    });
+    act(() => view.current.data.toggleWishlist('tee'));
+    const [edit] = pendingCustomerEdits('lifecycle').edits;
+    const key = 'lha-customer-edit-v1:lifecycle:' + edit.id;
+    expect(localStorage.getItem(key)).toBeNull();
+    quota.mockRestore();
+    const calls = customerRequest.mock.calls.length;
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const target = event === 'pagehide' ? window : document;
+    act(() => {
+      target.dispatchEvent(new Event(event));
+    });
+    expect(JSON.parse(localStorage.getItem(key))).toEqual(edit);
+    expect(customerRequest).toHaveBeenCalledTimes(calls);
+    expect(view.current.data.status).toBe('offline');
+  },
+);

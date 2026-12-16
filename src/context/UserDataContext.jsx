@@ -251,7 +251,11 @@ export function UserDataProvider({ children }) {
     const offline = () => {
       if (uid) setStatus('offline');
     };
+    const checkpoint = () => {
+      if (active.current?.uid === uid) active.current?.sync?.checkpoint();
+    };
     const visible = () => {
+      if (document.visibilityState === 'hidden') return checkpoint();
       if (
         document.visibilityState === 'visible' &&
         active.current?.uid === uid &&
@@ -260,10 +264,12 @@ export function UserDataProvider({ children }) {
         active.current?.sync?.sync().catch(() => {});
     };
     document.addEventListener('visibilitychange', visible);
+    addEventListener('pagehide', checkpoint);
     addEventListener('online', online);
     addEventListener('offline', offline);
     return () => {
       document.removeEventListener('visibilitychange', visible);
+      removeEventListener('pagehide', checkpoint);
       removeEventListener('online', online);
       removeEventListener('offline', offline);
     };
