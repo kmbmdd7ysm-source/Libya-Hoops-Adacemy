@@ -7,12 +7,17 @@ export { isUpcoming };
 // A price belongs to the same SKU as the size and colour on the card. The
 // previous inventory contract supplied only quantities. Retain its display
 // price until a validated USD quote for the selected SKU is available.
-export function catalogPrice(product, stock, color = '', size = '') {
+export function catalogQuote(product, stock, color, size) {
   const variants = product.variants.filter(
     (variant) => (!color || variant.color === color) && (!size || variant.size === size),
   );
   const variant = variants.find((item) => stockOf(item, stock) > 0) || variants[0];
-  return inventoryPrice(variant, stock) ?? product.price;
+  const quote = inventoryPrice(variant, stock);
+  return { variant, price: quote ?? product.price, quoted: quote != null };
+}
+
+export function catalogPrice(product, stock, color = '', size = '') {
+  return catalogQuote(product, stock, color, size).price;
 }
 
 export function productLink(product, color, size) {

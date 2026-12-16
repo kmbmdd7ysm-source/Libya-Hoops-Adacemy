@@ -25,10 +25,20 @@ export function publicReadDelay(response) {
 export function publicReadRecovery(retry) {
   let until = 0;
   let timer;
+  let automatic = false;
+  function schedule(wait) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      until = 0;
+      retry();
+    }, wait);
+  }
   return {
     ready() {
       if (performance.now() < until) return false;
       clearTimeout(timer);
+      until = 0;
+      automatic = false;
       return true;
     },
     defer(response, isRetry) {
@@ -37,12 +47,14 @@ export function publicReadRecovery(retry) {
       // Spread client retries after the deadline, never before it.
       const wait = delay + Math.floor(Math.random() * 1000);
       until = performance.now() + wait;
-      if (!isRetry) {
-        timer = setTimeout(() => {
-          until = 0;
-          retry();
-        }, wait);
-      }
+      automatic = !isRetry;
+      if (automatic) schedule(wait);
+    },
+    // A public view can briefly have no listeners during navigation. Restore
+    // only its original one-shot retry and keep the deadline unchanged.
+    resume() {
+      const remaining = until - performance.now();
+      if (automatic && remaining > 0) schedule(remaining);
     },
     stop() {
       clearTimeout(timer);

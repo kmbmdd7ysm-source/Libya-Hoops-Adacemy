@@ -34,9 +34,12 @@ const clean = (s) =>
     .slice(0, 100);
 export default function AccountPage() {
   const auth = useAuth();
-  return <AccountView key={auth.user?.id || 'guest'} />;
+  const { hash } = useLocation();
+  const recoveryId = new URLSearchParams(hash.slice(1)).get('recovery_id');
+  const scope = JSON.stringify([auth.user?.id, auth.recovering, recoveryId]);
+  return <AccountView key={scope} recoveryId={recoveryId} />;
 }
-function AccountView() {
+function AccountView({ recoveryId }) {
   const { pick, lang } = useLanguage(),
     auth = useAuth(),
     data = useUserData(),
@@ -285,7 +288,7 @@ function AccountView() {
           return;
         }
         r = await auth.reset(normalizedEmail, returnTo);
-      } else if (mode === 'reset-password') r = await auth.updatePassword(password);
+      } else if (mode === 'reset-password') r = await auth.updatePassword(password, recoveryId);
       else r = await auth.signIn(normalizedEmail, password);
       if (r?.error) throw r.error;
       if (mode === 'reset-password') {
@@ -350,7 +353,7 @@ function AccountView() {
         {fieldError.message}
       </span>
     );
-  if (!auth.user && !auth.recovering && mode === 'reset-password') {
+  if (mode === 'reset-password' && (!auth.recovering || !/^[a-f0-9]{64}$/.test(recoveryId))) {
     return (
       <section className="container account-link-state">
         <h1>{pick({ en: 'Request a new reset link', ar: 'اطلب رابط استرجاع جديد' })}</h1>
@@ -674,7 +677,11 @@ function AccountView() {
           throw Object.assign(new Error('Preference unconfirmed'), { status: 409 });
         auth.applyProfileReceipt(receipt);
         acknowledge('preferredSize');
-        consentVersion.current = acknowledge('marketingConsent') ? null : receipt.marketing_version;
+        // A size-only response cannot advance a choice edited during that save.
+        if (changesConsent)
+          consentVersion.current = acknowledge('marketingConsent')
+            ? null
+            : receipt.marketing_version;
         setMsg(pick({ en: 'Preferences saved.', ar: 'تم حفظ التفضيلات.' }));
         return;
       }
@@ -708,8 +715,7 @@ function AccountView() {
       }
     } catch (x) {
       if (section === 'preferences' && x.status === 409) {
-        dirty.current.delete('marketingConsent');
-        consentVersion.current = null;
+        if (acknowledge('marketingConsent')) consentVersion.current = null;
         await data.retrySync().catch(() => {});
       }
       setMsg(errorText(x, lang));

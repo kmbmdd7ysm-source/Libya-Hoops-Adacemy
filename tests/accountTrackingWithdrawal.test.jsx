@@ -99,6 +99,35 @@ it('retains the refusal in this tab when storage silently ignores writes and rem
   vi.restoreAllMocks();
   expect(mount().result.current.analyticsAllowed).toBe(false);
 });
+it.each(['denied', 'ignored'])(
+  'keeps refusal through stale storage notifications and a remount when all writes are %s',
+  (failure) => {
+    const ui = mount();
+    const delayed = captureActivity('order_confirmed');
+    const block = () => {
+      if (failure === 'denied') throw new DOMException('Denied', 'SecurityError');
+    };
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(block);
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(block);
+    act(() => ui.result.current.save(false));
+    fetch.mockClear();
+    expect(JSON.parse(localStorage.getItem(key)).analytics).toBe(true);
+    expect(sessionStorage.getItem(key + ':refused')).toBeNull();
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key })));
+    expect(ui.result.current.analyticsAllowed).toBe(false);
+    ui.unmount();
+    vi.restoreAllMocks();
+    const resumed = mount();
+    expect(resumed.result.current.analyticsAllowed).toBe(false);
+    expect(captureActivity('order_confirmed')).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
+    act(() => resumed.result.current.save(true));
+    expect(resumed.result.current.analyticsAllowed).toBe(true);
+    fetch.mockClear();
+    delayed();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
 it.each(['revision', 'updatedAt'])(
   'requires a matching %s before accepting the opt-in receipt',
   (field) => {

@@ -218,7 +218,10 @@ test('pending and mismatched returns preserve the bag, then a paid retry settles
   await retry;
   fixture.status = 'paid';
   await expect(page).toHaveURL(new URL('/order-tracking/' + order, store.origin).href);
-  await expect.poll(() => bag(page)).toEqual([gear]);
+  await expect.poll(() => bag(page)).toEqual([{ ...gear, guestDebits: [order] }]);
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('lha-purchased:guest'))))
+    .toEqual([order]);
   await expect
     .poll(() => fixture.events.filter((name) => name === 'order_confirmed'))
     .toHaveLength(1);

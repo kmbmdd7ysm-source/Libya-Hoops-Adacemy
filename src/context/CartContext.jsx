@@ -55,18 +55,33 @@ const validLegacyEntry = (entry) =>
   positiveQuantity(entry[1]) &&
   (entry[2] === null || typeof entry[2] === 'string') &&
   (entry[3] === null || typeof entry[3] === 'string');
-// Previous clients kept an array of pre-debit identities. Only purchased
-// lines can indicate a debit. An edit to a different item proves nothing.
-function legacyDebitChanged(prior, previous, lines) {
-  const target = ([key, , , generation]) =>
-    lines.some((line) => line.key === key && (line.cartGeneration ?? null) === generation);
-  const current = previous.map(({ key, quantity, updatedAt, cartGeneration }) => [
+// Previous clients kept only a pre-debit snapshot. Compare the purchased
+// insertions with both possible states, independently of cart order. A later
+// edit that fits neither state cannot prove whether the debit was applied.
+function legacyDebitState(prior, previous, lines) {
+  const before = prior.map(([key, quantity, updatedAt, cartGeneration]) => ({
     key,
     quantity,
     updatedAt,
-    cartGeneration ?? null,
-  ]);
-  return JSON.stringify(prior.filter(target)) !== JSON.stringify(current.filter(target));
+    cartGeneration,
+  }));
+  const snapshot = (cart) =>
+    JSON.stringify(
+      cart
+        .filter(({ key, cartGeneration }) =>
+          lines.some(
+            (line) =>
+              line.key === key && (line.cartGeneration ?? null) === (cartGeneration ?? null),
+          ),
+        )
+        .map(({ key, quantity, updatedAt, cartGeneration }) =>
+          JSON.stringify([key, quantity, updatedAt, cartGeneration]),
+        )
+        .sort(),
+    );
+  const current = snapshot(previous);
+  if (current === snapshot(before)) return 'pending';
+  return current === snapshot(deductPurchase(lines, before)) ? 'applied' : 'unknown';
 }
 // Only explicit shopper actions count. Checkout cleanup and synchronization
 // also change the bag, but do not represent manual removals or additions.
@@ -308,11 +323,12 @@ export function CartProvider({ children }) {
             return false;
           // A preparation alone is never proof. If the entire bag was
           // removed, any new insertion has a different cartGeneration.
-          if (
-            debits.includes(receipt) ||
-            (Array.isArray(prior) && legacyDebitChanged(prior, previous, action.lines))
-          )
-            return acknowledge();
+          if (debits.includes(receipt)) return acknowledge();
+          if (Array.isArray(prior)) {
+            const state = legacyDebitState(prior, previous, action.lines);
+            if (state === 'unknown') return false;
+            if (state === 'applied') return acknowledge();
+          }
           if (!writeScoped(pending, null, true)) return false;
         }
         const next = normalizeEventLines(reducer(previous, action));

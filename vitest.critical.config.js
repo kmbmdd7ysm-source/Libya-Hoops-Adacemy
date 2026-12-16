@@ -14,7 +14,7 @@ export default defineConfig({
       include: [
         'src/services/sync/**',
         'src/services/account/**',
-        'src/services/{cashJournal,cashRecovery,checkoutSession,hostedCheckout}.js',
+        'src/services/{cashJournal,cashRecovery,checkoutSession,hostedCheckout,hostedJournal}.js',
         'src/utils/{publicInventory,recoverableLazy,checkoutTerms}.js',
         'src/services/money.js',
         'src/services/commercePreferences.js',

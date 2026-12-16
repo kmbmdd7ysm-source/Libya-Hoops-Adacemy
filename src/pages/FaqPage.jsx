@@ -2,6 +2,7 @@ import { useSectionAnchor } from '../hooks/useSectionAnchor';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
+import { faqSchema } from '../components/common/structuredData';
 import ServiceHeading from '../components/common/ServiceHeading';
 import Accordion from '../components/common/Accordion';
 import EmptyState from '../components/common/EmptyState';
@@ -20,17 +21,7 @@ export default function FaqPage() {
   const { t, pick } = useLanguage();
   useSectionAnchor('faq-');
 
-  const jsonLd = [
-    {
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: allFaqs.map((item) => ({
-        '@type': 'Question',
-        name: pick(item.q),
-        acceptedAnswer: { '@type': 'Answer', text: pick(item.a) },
-      })),
-    },
-  ];
+  const jsonLd = faqSchema(allFaqs, pick);
 
   return (
     <>

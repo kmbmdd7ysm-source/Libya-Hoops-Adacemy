@@ -1,0 +1,167 @@
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { LanguageProvider } from '../src/context/LanguageContext';
+import CinematicHero from '../src/components/experience/CinematicHero';
+
+let observer, frames, play, pause;
+function mount() {
+  const view = render(
+    <MemoryRouter>
+      <LanguageProvider>
+        <CinematicHero />
+      </LanguageProvider>
+    </MemoryRouter>,
+  );
+  return { ...view, video: view.container.querySelector('video') };
+}
+function sample(isIntersecting) {
+  observer.callback([{ isIntersecting }]);
+}
+function frame() {
+  const [id, callback] = frames.entries().next().value;
+  frames.delete(id);
+  callback();
+}
+beforeEach(() => {
+  observer = null;
+  frames = new Map();
+  let id = 0;
+  vi.stubGlobal('requestAnimationFrame', (callback) => {
+    frames.set(++id, callback);
+    return id;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (key) => frames.delete(key));
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback) {
+        observer = this;
+        this.callback = callback;
+        this.observe = vi.fn();
+        this.disconnect = vi.fn();
+      }
+    },
+  );
+  play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it.each([undefined, () => null])(
+  'keeps the poster when motion settings are unavailable %#',
+  (query) => {
+    vi.stubGlobal('matchMedia', query);
+    const view = mount();
+    expect(view.container.querySelector('picture img')).toHaveAttribute(
+      'src',
+      '/media/hero/lha-hero-poster.webp',
+    );
+    expect(view.video).not.toHaveAttribute('src');
+    expect(observer).toBeNull();
+    expect(frames.size).toBe(0);
+  },
+);
+
+it('honors a legacy motion listener, a read-only saveData flag and teardown after a queued frame', () => {
+  const motion = { matches: false, addListener: vi.fn(), removeListener: vi.fn() };
+  const connection = { saveData: true, addEventListener: vi.fn() };
+  vi.stubGlobal('matchMedia', () => motion);
+  vi.stubGlobal('navigator', { connection });
+  const view = mount();
+  expect(observer.observe).toHaveBeenCalledWith(view.video);
+  sample(true);
+  expect(frames.size).toBe(0);
+  expect(connection.addEventListener).not.toHaveBeenCalled();
+  const update = motion.addListener.mock.calls[0][0];
+  connection.saveData = false;
+  update();
+  expect(frames.size).toBe(1);
+  motion.matches = true;
+  update();
+  frame();
+  expect(play).not.toHaveBeenCalled();
+  motion.matches = false;
+  update();
+  expect(frames.size).toBe(1);
+  view.unmount();
+  expect(motion.removeListener).toHaveBeenCalledWith(update);
+  expect(observer.disconnect).toHaveBeenCalledOnce();
+  expect(frames.size).toBe(0);
+  sample(true);
+  expect(frames.size).toBe(0);
+  expect(play).not.toHaveBeenCalled();
+});
+
+it('withdraws playback on visibility changes and removes the exact modern subscriptions', () => {
+  const motion = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  const connection = { saveData: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  vi.stubGlobal('matchMedia', () => motion);
+  vi.stubGlobal('navigator', { connection });
+  const view = mount();
+  sample(true);
+  sample(false);
+  frame();
+  expect(view.video).not.toHaveAttribute('src');
+  sample(true);
+  frame();
+  expect(play).toHaveBeenCalledOnce();
+  fireEvent.playing(view.video);
+  expect(view.video).toHaveClass('is-visible');
+  connection.saveData = true;
+  connection.addEventListener.mock.calls[0][1]();
+  expect(view.video).not.toHaveClass('is-visible');
+  connection.saveData = false;
+  sample(true);
+  frame();
+  view.video.currentTime = 4.5;
+  fireEvent.timeUpdate(view.video);
+  sample(true);
+  expect(frames.size).toBe(0);
+  view.unmount();
+  for (const source of [motion, connection])
+    expect(source.removeEventListener).toHaveBeenCalledWith(
+      'change',
+      source.addEventListener.mock.calls[0][1],
+    );
+  pause.mockClear();
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(pause).not.toHaveBeenCalled();
+});
+
+it('supports static media preferences without an observer or a playback promise', () => {
+  vi.stubGlobal('IntersectionObserver', undefined);
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  play.mockReturnValueOnce(undefined);
+  const view = mount();
+  frame();
+  fireEvent.error(view.video);
+  expect(view.video).not.toHaveClass('is-visible');
+  expect(play).toHaveBeenCalledOnce();
+});
+
+it('coalesces visibility callbacks and can recover from a denied autoplay request', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  play.mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'));
+  const { video } = mount();
+  sample(true);
+  sample(true);
+  expect(frames.size).toBe(1);
+  frame();
+  await Promise.resolve();
+  expect(video).not.toHaveClass('is-visible');
+  sample(false);
+  sample(true);
+  frame();
+  fireEvent.playing(video);
+  expect(play).toHaveBeenCalledTimes(2);
+  expect(video).toHaveClass('is-visible');
+  pause.mockClear();
+  video.currentTime = 1;
+  fireEvent.timeUpdate(video);
+  expect(pause).not.toHaveBeenCalled();
+});

@@ -1,3 +1,4 @@
+import { centerVisionBase } from '../server/center-vision.js';
 import { retryAfterMs } from '../src/utils/retryAfter.js';
 import { eventPublicId, isEventRegistrationId } from '../src/utils/eventRegistration.js';
 import { eventReceipt } from '../server/event-registration.js';
@@ -11,10 +12,6 @@ import {
   statusRequest,
   statusReceipt,
 } from '../server/hosted-payment.js';
-const base = (
-  process.env.CENTER_VISION_API_BASE_URL ||
-  'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
-).replace(/\/$/, '');
 function paymentLine(item) {
   if (
     item.type === 'event' ||
@@ -206,6 +203,7 @@ export default async function handler(req, res) {
     };
   } else return res.status(400).json({ ok: false });
   try {
+    const base = centerVisionBase();
     const signal = AbortSignal.timeout(12000);
     const scoped = action === 'payment' || action === 'payment-status' || action === 'event';
     const token = scoped ? readCookie(req, SESSION) : '';

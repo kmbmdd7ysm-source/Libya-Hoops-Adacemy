@@ -1,0 +1,114 @@
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useTrainingOffers, withTrainingOffer } from '../src/services/trainingOffers';
+
+const program = { id: 'ot01', available: true, price: 10 };
+const offers = (price) =>
+  Response.json({ offers: [{ publicId: 'LHA-ONLINE-OT01', price, currency: 'USD' }] });
+const busy = () => new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
+const read = () => renderHook(useTrainingOffers);
+const advance = (ms = 0) => act(async () => vi.advanceTimersByTimeAsync(ms));
+const reconnect = () => act(async () => window.dispatchEvent(new Event('online')));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  vi.stubGlobal('fetch', vi.fn());
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('shares an unfinished price read and refreshes both readers with a single poll', async () => {
+  const delayed = Promise.withResolvers();
+  fetch.mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(offers(29));
+  const bag = read();
+  const page = read();
+  await reconnect();
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0][0]).toBe('/api/commerce-settings?view=training-offers');
+  await act(async () => delayed.resolve(offers(25)));
+  for (const reader of [bag, page]) {
+    expect(withTrainingOffer(program, reader.result.current)).toMatchObject({
+      price: 25,
+      centralOffer: true,
+    });
+  }
+  const late = read();
+  expect(late.result.current).toBe(bag.result.current);
+  await advance(120000);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(page.result.current).toBe(bag.result.current);
+  expect(withTrainingOffer(program, page.result.current).price).toBe(29);
+  act(() => window.dispatchEvent(new Event('offline')));
+  for (const reader of [bag, page, late]) expect(reader.result.current).toBeNull();
+});
+
+it('preserves the original 429 deadline through a route gap without keeping a timer alive', async () => {
+  fetch.mockResolvedValueOnce(busy()).mockResolvedValueOnce(offers(25));
+  const first = read();
+  const other = read();
+  await advance();
+  await reconnect();
+  expect(first.result.current).toBeNull();
+  expect(other.result.current).toBeNull();
+  expect(fetch).toHaveBeenCalledOnce();
+  first.unmount();
+  other.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+  await advance(35000);
+  const resumed = read();
+  const sibling = read();
+  await reconnect();
+  await advance(24999);
+  expect(fetch).toHaveBeenCalledOnce();
+  await advance(1);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(withTrainingOffer(program, resumed.result.current).price).toBe(25);
+  expect(resumed.result.current).toBe(sibling.result.current);
+});
+
+it('does not restore an exhausted retry on remount or retain an old price after the last close', async () => {
+  fetch
+    .mockResolvedValueOnce(offers(20))
+    .mockResolvedValueOnce(busy())
+    .mockResolvedValueOnce(busy());
+  const first = read();
+  await advance();
+  expect(withTrainingOffer(program, first.result.current).price).toBe(20);
+  first.unmount();
+  const second = read();
+  expect(second.result.current).toBeNull();
+  await advance(60000);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  second.unmount();
+  const third = read();
+  await advance(60001);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  fetch.mockResolvedValueOnce(offers(40));
+  await reconnect();
+  expect(withTrainingOffer(program, third.result.current).price).toBe(40);
+});
+
+it('cancels only on the final unsubscribe and ignores a late busy reply after a fresh mount', async () => {
+  const old = Promise.withResolvers();
+  fetch.mockReturnValueOnce(old.promise).mockResolvedValueOnce(offers(33));
+  const one = read();
+  const two = read();
+  const signal = fetch.mock.calls[0][1].signal;
+  one.unmount();
+  expect(signal.aborted).toBe(false);
+  two.unmount();
+  expect(signal.aborted).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+  const resumed = read();
+  await advance();
+  await act(async () => old.resolve(busy()));
+  await advance(60000);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(withTrainingOffer(program, resumed.result.current).price).toBe(33);
+});

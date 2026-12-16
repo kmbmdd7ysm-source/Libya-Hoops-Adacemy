@@ -1,13 +1,11 @@
+import { centerVisionBase } from '../server/center-vision.js';
+import { randomUUID } from 'node:crypto';
 import { ACTION, SESSION, readCookie } from '../server/customer-cookie.js';
 import { inquiryEmail } from '../server/inquiry-email.js';
 import { trainingOrderLine } from '../src/utils/trainingLine.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
 import { retryAfterMs } from '../src/utils/retryAfter.js';
 import { validCheckoutTerms } from '../src/utils/checkoutTerms.js';
-const CENTER_VISION_API = (
-  process.env.CENTER_VISION_API_BASE_URL ||
-  'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
-).replace(/\/$/, '');
 
 class OrderRejected extends Error {
   constructor(status, reason) {
@@ -177,7 +175,14 @@ function normalizeLines(syncPayload) {
   };
 }
 
-async function syncCenterVision(syncPayload, input, customerToken, clientRetries, recovery) {
+async function syncCenterVision(
+  syncPayload,
+  input,
+  customerToken,
+  clientRetries,
+  recovery,
+  requestId,
+) {
   const idempotencyKey = clean(syncPayload?.idempotencyKey);
   const email = inquiryEmail(syncPayload.email);
   const currencyCode = clean(
@@ -259,14 +264,19 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
 
   // Bind the retry to the checkout owner even when another tab changes the cookie.
   // Older clients have no explicit scope and retain the original server checks.
+  const base = centerVisionBase();
   const expected = syncPayload.accountScope;
   if (expected !== undefined) {
     const scopeChanged = new OrderRejected(409, 'checkout_session_changed');
     if (expected === 'guest' ? customerToken : !customerToken || typeof expected !== 'string')
       throw scopeChanged;
     if (expected !== 'guest') {
-      const session = await fetch(CENTER_VISION_API + '/v1/lha/customer/session', {
-        headers: { accept: 'application/json', authorization: 'Bearer ' + customerToken },
+      const session = await fetch(base + '/v1/lha/customer/session', {
+        headers: {
+          'x-request-id': requestId,
+          accept: 'application/json',
+          authorization: 'Bearer ' + customerToken,
+        },
         cache: 'no-store',
         redirect: 'error',
         signal: AbortSignal.timeout(7000),
@@ -289,9 +299,10 @@ async function syncCenterVision(syncPayload, input, customerToken, clientRetries
       const path = recovery
         ? '/v1/public/store/lha/cod-recovery'
         : '/v1/public/store/lha/cod-order';
-      const response = await fetch(CENTER_VISION_API + path, {
+      const response = await fetch(base + path, {
         method: 'POST',
         headers: {
+          'x-request-id': requestId,
           'content-type': 'application/json',
           accept: 'application/json',
           ...(customerToken ? { authorization: 'Bearer ' + customerToken } : {}),
@@ -384,6 +395,10 @@ export default async function handler(req, res) {
   if (readCookie(req, ACTION) && (token || syncPayload.accountScope !== 'guest'))
     return res.status(409).json({ ok: false, error: 'order_rejected', retryable: false });
   const stage = 'center_vision';
+  const requestId = randomUUID();
+  res.setHeader('X-Request-Id', requestId);
+  const start = performance.now();
+  const trace = () => ({ requestId, recovery, durationMs: Math.round(performance.now() - start) });
   try {
     const centerVision = await syncCenterVision(
       syncPayload,
@@ -391,9 +406,11 @@ export default async function handler(req, res) {
       token,
       recovery || headers['x-lha-order-retry'] === 'client',
       recovery,
+      requestId,
     );
     const canonicalOrderNumber = centerVision.publicId;
 
+    console.info('LHA_ORDER_CONFIRMED', { ...trace(), duplicate: Boolean(centerVision.duplicate) });
     return res.status(200).json({
       ok: true,
       provider: 'center-vision',
@@ -407,10 +424,16 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     if (error instanceof OrderBusy) {
+      console.warn('LHA_ORDER_BUSY', {
+        ...trace(),
+        status: error.status,
+        retryAfter: error.retryAfter,
+      });
       res.setHeader('Retry-After', String(error.retryAfter));
       return res.status(error.status).json({ ok: false, error: 'order_busy', retryable: false });
     }
     if (error instanceof OrderRejected) {
+      console.warn('LHA_ORDER_REJECTED', { ...trace(), status: error.status });
       if (error.message === 'inactive_order')
         return res.status(409).json({
           ok: false,
@@ -424,7 +447,7 @@ export default async function handler(req, res) {
     }
     // JSON parsers can include part of the response in an exception message.
     const detail = error?.name === 'TimeoutError' ? 'timeout' : 'confirmation_unavailable';
-    console.error('LHA_ORDER_SYNC_FAILED', { stage, detail });
+    console.error('LHA_ORDER_SYNC_FAILED', { ...trace(), stage, detail });
     return res.status(502).json({
       ok: false,
       error: 'order_sync_failed',

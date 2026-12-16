@@ -31,25 +31,35 @@ export async function bootstrap(location = window.location) {
   const token = new URLSearchParams(location.hash.slice(1)).get('account_action');
   if (!token) return customerRequest('session');
   if (!callback || callback.token !== token) {
-    callback = {
+    const request = {
       token,
       promise: customerRequest('redeem', { body: { token } })
         .then((result) => {
           const url = new URL(location.href);
+          // Another email action or a navigation may have replaced this page
+          // while redemption was waiting for the session lock.
+          if (
+            callback !== request ||
+            new URLSearchParams(url.hash.slice(1)).get('account_action') !== token
+          )
+            return result;
           url.hash = '';
-          if (result.requiresPassword) url.searchParams.set('mode', 'reset-password');
-          else {
+          if (result.requiresPassword) {
+            url.searchParams.set('mode', 'reset-password');
+            url.hash = 'recovery_id=' + result.recoveryId;
+          } else {
             if (result.user && url.searchParams.get('returnTo') === '/checkout')
               prepareCheckoutSignIn();
             url.searchParams.set('verified', '1');
           }
-          location.replace(url.pathname + url.search);
+          location.replace(url.pathname + url.search + url.hash);
           return result;
         })
         .finally(() => {
-          if (callback?.token === token) callback = null;
+          if (callback === request) callback = null;
         }),
     };
+    callback = request;
   }
   return callback.promise;
 }
@@ -194,8 +204,10 @@ export function AuthProvider({ children }) {
       resendVerification: (email, returnTo) => perform('resend', { email, returnTo }),
       reset: (email, returnTo) =>
         perform('recover', { email, ...(returnTo === '/checkout' ? { returnTo } : {}) }),
-      updatePassword: (password) =>
-        perform(recovering ? 'redeem' : 'password', { password }, user?.id),
+      updatePassword: (password, recoveryId) =>
+        recovering || recoveryId
+          ? perform('redeem', { password, recoveryId })
+          : perform('password', { password }, user?.id),
       updateEmail: (email) => perform('change-email', { email }, user?.id),
       applyProfileReceipt: (profile) => {
         setUser((current) =>

@@ -282,7 +282,12 @@ test.describe('mandatory production mobile flows', () => {
       for (const target of ['.header-actions .icon-btn:visible']) {
         const buttons = page.locator(target);
         for (let index = 0; index < (await buttons.count()); index += 1) {
-          const box = await buttons.nth(index).boundingBox();
+          // Firefox reports rounded screen-space edges via Playwright's
+          // protocol. Measure the CSS hit rectangle directly in page space.
+          const box = await buttons.nth(index).evaluate((el) => {
+            const { width, height } = el.getBoundingClientRect();
+            return { width, height };
+          });
           expect(box?.width).toBeGreaterThanOrEqual(44);
           expect(box?.height).toBeGreaterThanOrEqual(44);
         }

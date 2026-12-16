@@ -1,4 +1,4 @@
-import { SITE } from '../config';
+import { SITE } from '../config.js';
 
 /**
  * @param {string} home Localized name of the home page.

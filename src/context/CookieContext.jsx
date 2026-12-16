@@ -13,9 +13,14 @@ import { createChannel } from '../services/sync/storage';
 
 const CookieContext = createContext(null);
 const refused = STORAGE_KEYS.consent + ':refused';
+// Some WebViews can read a previous opt-in but reject writes to both stores.
+// Keep that denial across provider remounts until a new choice is persisted.
+let refusedInMemory = false;
 function rememberRefusal() {
+  refusedInMemory = true;
   try {
     sessionStorage.setItem(refused, '1');
+    refusedInMemory = sessionStorage.getItem(refused) !== '1';
   } catch {
     /* Revoked in memory. */
   }
@@ -23,7 +28,8 @@ function rememberRefusal() {
 
 function readConsent() {
   try {
-    if (sessionStorage.getItem(refused) === '1') return { necessary: true, analytics: false };
+    if (refusedInMemory || sessionStorage.getItem(refused) === '1')
+      return { necessary: true, analytics: false };
     const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.consent));
     return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
   } catch {
@@ -69,6 +75,7 @@ export function CookieProvider({ children }) {
     try {
       localStorage.setItem(STORAGE_KEYS.consent, JSON.stringify(value));
       sessionStorage.removeItem(refused);
+      refusedInMemory = false;
       const verified = readConsent();
       if (
         verified?.analytics !== value.analytics ||

@@ -75,6 +75,7 @@ beforeEach(() => {
   removePurchased.mockReset();
   onResult.mockReset();
   sessionStorage.clear();
+  localStorage.clear();
 });
 afterEach(() => {
   revokeAnalyticsConsent();

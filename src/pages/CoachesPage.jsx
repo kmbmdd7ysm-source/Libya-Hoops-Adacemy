@@ -16,7 +16,7 @@ export default function CoachesPage() {
     <>
       <Seo
         title={t.coaches.title}
-        description={description}
+        description={hasContent ? description : pick(releaseCopy.soon) + '. ' + description}
         path="/coaches"
         image={releaseArt.coaches.src}
       />

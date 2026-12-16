@@ -78,15 +78,53 @@ it('keeps a pending recovery proof after a different expired link', async () => 
   expect(result.code).toBe(400);
 });
 it('retains the recovery proof on a rejected UTF-8 password and permits correction', async () => {
-  transport.mockResolvedValueOnce(Response.json(issued));
-  const failed = await send('redeem', { password: 'ش'.repeat(37) }, recovering);
+  transport.mockResolvedValueOnce(Response.json({ requiresPassword: true }));
+  const { recoveryId } = (await send('redeem', { token: proof })).data;
+  transport.mockClear().mockResolvedValueOnce(Response.json(issued));
+  const failed = await send('redeem', { password: 'ش'.repeat(37), recoveryId }, recovering);
   expect(failed.code).toBe(400);
   expect(failed.headers['Set-Cookie']).toBeUndefined();
   expect(transport).not.toHaveBeenCalled();
-  const next = await send('redeem', { password: 'ش'.repeat(36) }, recovering);
+  const next = await send('redeem', { password: 'ش'.repeat(36), recoveryId }, recovering);
   expect(next.code).toBe(200);
   expect(JSON.parse(transport.mock.lastCall[1].body).token).toBe(proof);
   expect(next.headers['Set-Cookie'][1]).toContain('Max-Age=0');
+});
+it('rejects an interrupted reset after another link replaces the cookie and preserves the newer form', async () => {
+  const second = 'v'.repeat(43);
+  const latest = active + '; ' + ACTION + '=' + second;
+  const password = 'fixture-password';
+  transport.mockImplementation(async () => Response.json({ requiresPassword: true }));
+  const old = (await send('redeem', { token: proof })).data;
+  const current = (await send('redeem', { token: second }, recovering)).data;
+  expect(old.recoveryId).not.toBe(current.recoveryId);
+  transport.mockClear();
+  for (const [body, cookie] of [
+    [{ password, recoveryId: old.recoveryId }, latest],
+    [{ password, recoveryId: old.recoveryId }, active],
+    [{ password }, latest],
+    [{ password, token: proof, recoveryId: current.recoveryId }, latest],
+  ]) {
+    const stale = await send('redeem', body, cookie);
+    expect(stale.code).toBe(409);
+    expect(stale.headers['Set-Cookie']).toBeUndefined();
+  }
+  expect(transport).not.toHaveBeenCalled();
+  const valid = { password, recoveryId: current.recoveryId };
+  const unconfirmed = await send('redeem', valid, latest);
+  expect(unconfirmed.code).toBe(502);
+  expect(unconfirmed.headers['Set-Cookie']).toBeUndefined();
+  transport.mockResolvedValueOnce(Response.json(issued));
+  const success = await send('redeem', valid, latest);
+  expect(success.code).toBe(200);
+  expect(JSON.parse(transport.mock.lastCall[1].body)).toEqual({ token: second, password });
+});
+it('cancels a pending reset without an old login or any remote request', async () => {
+  const result = await send('logout', {}, ACTION + '=' + proof);
+  expect(result.code).toBe(200);
+  expect(result.headers['Set-Cookie']).toContainEqual(expect.stringContaining(ACTION + '=;'));
+  expect(result.headers['Set-Cookie'].every((cookie) => cookie.includes('Max-Age=0'))).toBe(true);
+  expect(transport).not.toHaveBeenCalled();
 });
 it.each([
   ['login', {}, issued],

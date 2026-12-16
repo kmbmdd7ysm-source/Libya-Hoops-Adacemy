@@ -7,17 +7,35 @@ function attachPoster(image) {
   if (image) image.src = '/media/hero/lha-hero-poster.webp';
 }
 
+// Some WebViews expose a read-only connection object, and older MediaQueryList
+// implementations support only the paired addListener/removeListener API.
+function watchChanges(source, update) {
+  if (
+    typeof source?.addEventListener === 'function' &&
+    typeof source.removeEventListener === 'function'
+  ) {
+    source.addEventListener('change', update);
+    return () => source.removeEventListener('change', update);
+  }
+  if (typeof source?.addListener === 'function' && typeof source.removeListener === 'function') {
+    source.addListener(update);
+    return () => source.removeListener(update);
+  }
+}
+
 export default function CinematicHero() {
   const { pick } = useLanguage();
   const video = useRef(null);
 
   useEffect(() => {
     const film = video.current;
+    if (typeof window.matchMedia !== 'function') return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!motion) return;
     const connection = navigator.connection;
     // Restored tabs may open below the hero. Wait for the first visibility
     // sample before requesting the film, and let the selected poster paint first.
-    let visible = !('IntersectionObserver' in window);
+    let visible = typeof window.IntersectionObserver !== 'function';
     let disposed = false;
     let frame = null;
     let finished = false;
@@ -33,9 +51,10 @@ export default function CinematicHero() {
       )
         return;
       if (!film.getAttribute('src')) film.src = '/media/hero/lha-hero.mp4#t=0,4.5';
-      film.play().catch(() => {});
+      film.play()?.catch(() => {});
     };
     const update = () => {
+      if (disposed) return;
       if (motion.matches || connection?.saveData) {
         film.pause();
         film.classList.remove('is-visible');
@@ -54,15 +73,15 @@ export default function CinematicHero() {
       }
     };
     const observer =
-      'IntersectionObserver' in window
+      typeof window.IntersectionObserver === 'function'
         ? new IntersectionObserver(([entry]) => {
             visible = entry.isIntersecting;
             update();
           })
         : null;
     observer?.observe(film);
-    motion.addEventListener('change', update);
-    connection?.addEventListener('change', update);
+    const stopMotion = watchChanges(motion, update);
+    const stopConnection = watchChanges(connection, update);
     document.addEventListener('visibilitychange', update);
     film.addEventListener('timeupdate', stopAtEnd);
     update();
@@ -70,8 +89,8 @@ export default function CinematicHero() {
       disposed = true;
       if (frame !== null) cancelAnimationFrame(frame);
       observer?.disconnect();
-      motion.removeEventListener('change', update);
-      connection?.removeEventListener('change', update);
+      stopMotion?.();
+      stopConnection?.();
       document.removeEventListener('visibilitychange', update);
       film.removeEventListener('timeupdate', stopAtEnd);
       film.pause();

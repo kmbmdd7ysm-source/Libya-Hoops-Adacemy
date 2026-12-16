@@ -655,3 +655,36 @@ it('preserves the rest of the guest bag when a damaged saved price would overflo
   expect(view.current.cart.subtotal).toBe(20);
   expect(readScoped('lha-cart', null, [])).toEqual([shirt]);
 });
+
+it('does not mistake reordering purchased lines for a completed legacy guest debit', async () => {
+  const number = 'LH-ORD-2013006';
+  const second = { ...shirt, key: 'socks', id: 'socks' };
+  writeScoped('lha-cart', null, [second, shirt]);
+  writeScoped('lha-cart-cleanup-' + number, null, [
+    [shirt.key, 1, null, null],
+    [second.key, 1, null, null],
+  ]);
+  const view = start();
+  await waitFor(() => expect(view.current.cart.count).toBe(2));
+  await act(async () => {
+    expect(await view.current.cart.removePurchased([shirt, second], number)).not.toBe(false);
+  });
+  expect(view.current.cart.count).toBe(0);
+  expect(readScoped('lha-purchased', null, [])).toEqual([number]);
+});
+
+it('defers an ambiguous legacy debit when an edit matches neither side of the purchase', async () => {
+  const number = 'LH-ORD-2013007';
+  const current = { ...shirt, quantity: 3, cartGeneration: 'original', updatedAt: 'later' };
+  writeScoped('lha-cart', null, [current]);
+  writeScoped('lha-cart-cleanup-' + number, null, [[shirt.key, 2, 'before', 'original']]);
+  const view = start();
+  await waitFor(() => expect(view.current.cart.count).toBe(3));
+  await act(async () => {
+    expect(await view.current.cart.removePurchased([{ ...current, quantity: 1 }], number)).toBe(
+      false,
+    );
+  });
+  expect(view.current.cart.items).toEqual([current]);
+  expect(readScoped('lha-purchased', null, [])).toEqual([]);
+});

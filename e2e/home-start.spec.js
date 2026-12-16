@@ -200,7 +200,23 @@ for (const width of [390, 1440]) {
       try {
         // A pending stylesheet keeps document.fonts.ready unresolved. Model a
         // lost first download and restore the unmodified sheet after the capture.
-        await page.route(/\/assets\/index-[\w-]+\.css$/, (route) => route.abort(), { times: 1 });
+        let available = false;
+        const attempts = [];
+        await page.addInitScript(() => {
+          window.__sheetMisses = 0;
+          window.addEventListener(
+            'error',
+            (event) => {
+              if (event.target?.id === 'home-sheet') window.__sheetMisses++;
+            },
+            true,
+          );
+        });
+        await page.route(/\/assets\/index-[\w-]+\.css(?:\?.*)?$/, (route) => {
+          const url = new URL(route.request().url());
+          attempts.push(url);
+          return available ? route.continue() : route.abort();
+        });
         await page.route(/\/assets\/index-[\w-]+\.js$/, async (route) => {
           await app.promise;
           await route.continue();
@@ -230,10 +246,24 @@ for (const width of [390, 1440]) {
         await expect(panel).toHaveCSS('position', 'fixed');
         const bounds = await panel.boundingBox();
         await expect(page.locator('#home-first')).toHaveCount(1);
-        await page.locator('#home-sheet').evaluate((sheet) => {
-          sheet.setAttribute('href', sheet.href);
-        });
+        // Complete the pending failed fetch before reconnecting. Some engines
+        // cache a failed request even if an identical href is set again.
+        await page.waitForLoadState('load');
+        await expect.poll(() => attempts.length).toBe(2);
+        await page.waitForFunction(() => window.__sheetMisses >= 2, null, { timeout: 8000 });
+        available = true;
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
         await expect(page.locator('#home-first')).toHaveCount(0);
+        // WebKit can request the successful URL again when print becomes all.
+        // Every navigation must still use exactly the two bounded retry URLs.
+        const original = attempts[0].href;
+        expect([...new Set(attempts.map(({ href }) => href))]).toEqual([
+          original,
+          original + '?lha_css_retry=1',
+          original + '?lha_css_retry=2',
+        ]);
+        expect(attempts.length).toBeLessThanOrEqual(4);
+        expect(attempts.at(-1).href).toBe(original + '?lha_css_retry=2');
         await expect.poll(() => panel.boundingBox()).toEqual(bounds);
         await page.keyboard.press('Escape');
         await expect(panel).toHaveCount(0);

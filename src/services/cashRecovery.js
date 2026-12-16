@@ -102,18 +102,19 @@ export async function recoverCashAttempt({ scope, form, locale, blocked, signal 
     country: 'LY',
     locale,
   };
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(25000)]);
   for (const row of readJournal(scope)) {
     if (activeIds.has(row.attempt.id) || (!blocked && !row.number)) continue;
     const { attempt, lines } = row;
     if (!(await matchesCashAttempt(scope, attempt, { customer, shipping, items: lines }))) continue;
-    if (signal.aborted) return;
+    if (deadline.aborted) return;
     const response = await fetch('/api/order-notification?action=recover', {
       method: 'POST',
       credentials: 'same-origin',
       redirect: 'error',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
+      signal: deadline,
       body: JSON.stringify({
         paymentMethod: 'Cash on Delivery',
         customerName: customer.name,
@@ -135,15 +136,18 @@ export async function recoverCashAttempt({ scope, form, locale, blocked, signal 
         },
       }),
     });
-    if (signal.aborted) return;
+    if (deadline.aborted) return;
     if ([429, 503].includes(response.status)) {
       const delay = retryAfterMs(response.headers.get('Retry-After'));
       checkoutFailure(scope, { retryAfterMs: delay ?? 60000 });
       return;
     }
+    // A later cart that never reached Center cannot rule out an older
+    // purchase for the same owner. Check each distinct attempt at most once.
+    if (response.status === 404) continue;
     if (![200, 409].includes(response.status)) return;
     const receipt = await response.json();
-    if (signal.aborted) return;
+    if (deadline.aborted) return;
     if (response.status === 409) {
       if (
         receipt?.ok === false &&
@@ -152,6 +156,7 @@ export async function recoverCashAttempt({ scope, form, locale, blocked, signal 
         receipt.retiredAttempt === attempt.id
       ) {
         await retireInactiveOrder(scope, attempt.id, attempt);
+        continue;
       }
       return;
     }

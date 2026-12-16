@@ -42,11 +42,15 @@
       ]
     },
     {
-      "source": "/:section(account|auth|cart|checkout|orders|order-tracking|favorites|compare)/:rest*",
+      "source": "/:section(account|auth|cart|checkout|orders|order-tracking|favorites|compare|search)/:rest*",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "private, no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     },

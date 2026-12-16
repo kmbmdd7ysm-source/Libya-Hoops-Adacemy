@@ -47,7 +47,7 @@ export default function ProgramsPage() {
     <>
       <Seo
         title={pick(releaseCopy.programs.title)}
-        description={preview}
+        description={pick(releaseCopy.programs.status) + '. ' + preview}
         path="/programs"
         image={releaseArt.programs.src}
       />

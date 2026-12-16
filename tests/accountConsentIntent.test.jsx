@@ -105,3 +105,32 @@ it('does not send an unversioned opt-in when the initial profile has not loaded'
   expect(fetch).not.toHaveBeenCalled();
   expect(data.retrySync).toHaveBeenCalledOnce();
 });
+it.each(['saved', 'conflict'])(
+  'preserves the visible newsletter version when an unrelated size save finishes with %s',
+  async (outcome) => {
+    data.profile.marketing_consent = false;
+    const ui = account('preferences');
+    const form = ui.container.querySelector('.account-form');
+    const original = data.profile.marketing_version;
+    const gate = Promise.withResolvers();
+    data.saveProfile.mockReturnValueOnce(gate.promise);
+    fireEvent.change(ui.getByLabelText('Preferred size'), { target: { value: 'M' } });
+    fireEvent.submit(form);
+    expect(data.saveProfile).toHaveBeenCalledWith({ preferredSize: 'M' });
+    fireEvent.click(form.querySelector('input[type=checkbox]'));
+    const other = {
+      preferred_size: 'M',
+      marketing_consent: false,
+      marketing_version: 'c'.repeat(64),
+    };
+    await act(async () => {
+      if (outcome === 'saved') gate.resolve(other);
+      else gate.reject(Object.assign(new Error('Changed'), { status: 409 }));
+    });
+    await act(async () => fireEvent.submit(form));
+    expect(data.saveProfile.mock.lastCall[0]).toMatchObject({
+      marketingConsent: true,
+      marketing_version: original,
+    });
+  },
+);

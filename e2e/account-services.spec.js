@@ -258,6 +258,7 @@ test('recovery keeps checkout as the return destination and handles a provider r
   try {
     await setup(recipient, baseURL);
     const token = 't'.repeat(43);
+    const recoveryId = 'd'.repeat(64);
     const user = { id: 'recovered', email: requests[1].email, profile: {} };
     let recovering = false;
     let signedIn = false;
@@ -276,10 +277,10 @@ test('recovery keeps checkout as the return destination and handles a provider r
         const body = route.request().postDataJSON();
         if (body.token === token) {
           recovering = true;
-          return route.fulfill({ json: { requiresPassword: true } });
+          return route.fulfill({ json: { requiresPassword: true, recoveryId } });
         }
         expect(recovering).toBe(true);
-        expect(body).toEqual({ password: 'Fixture-password-2026' });
+        expect(body).toEqual({ password: 'Fixture-password-2026', recoveryId });
         signedIn = true;
         recovering = false;
         return route.fulfill({ json: { user } });

@@ -103,7 +103,9 @@ it.each([
   upstream.mockResolvedValueOnce(Response.json({ ...ack, token, binding: proof }));
   const res = await request(customer, action, { token: proof });
   expect(res.code).toBe(200);
-  expect(res.body).toEqual(ack);
+  expect(res.body).toEqual(
+    action === 'redeem' ? { ...ack, recoveryId: expect.stringMatching(/^[a-f0-9]{64}$/) } : ack,
+  );
   if (action === 'redeem')
     expect(res.headers['Set-Cookie'][0]).toContain('__Host-lha-action=' + proof);
 });

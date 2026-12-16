@@ -7,12 +7,39 @@
   if (!sheet || !template || !root) return;
   // A still-loading blocking sheet can stall WebKit's animation frames.
   // Keep the exact first-view rules active until the full sheet arrives.
+  // An aborted stylesheet may be cached as a failure. Recover once at page
+  // load and once per real reconnect. Never change the hashed asset pathname.
+  let loading = false;
+  let attempts = 0;
+  function recover() {
+    if (loading || !navigator.onLine || !document.getElementById('home-first')) return;
+    const target = new URL(sheet.href);
+    if (target.origin !== location.origin || !/^\/assets\/index-[\w-]+\.css$/.test(target.pathname))
+      return;
+    try {
+      if (sheet.sheet?.cssRules.length) return complete();
+    } catch {
+      // Retry the same local asset when the rejected sheet is unreadable.
+    }
+    loading = true;
+    target.searchParams.set('lha_css_retry', String(++attempts));
+    sheet.href = target.href;
+  }
+  function failed() {
+    loading = false;
+  }
   function complete() {
+    window.removeEventListener('load', recover);
+    window.removeEventListener('online', recover);
+    sheet.removeEventListener('error', failed);
     sheet.media = 'all';
     document.getElementById('home-first')?.remove();
   }
   // A failed fetch can leave an empty or unreadable CSSStyleSheet.
   sheet.addEventListener('load', complete, { once: true });
+  sheet.addEventListener('error', failed);
+  window.addEventListener('online', recover);
+  window.addEventListener('load', recover, { once: true });
   try {
     if (sheet.sheet?.cssRules.length) complete();
   } catch {

@@ -591,7 +591,7 @@ function CheckoutFlow() {
         attemptRef.current,
         previousRequest,
         cashIntent,
-        cashIntent && items,
+        items,
       );
       if (!ownsDraft(submittedDraft)) return;
       attemptRef.current = attempt;
@@ -753,6 +753,7 @@ function CheckoutFlow() {
       }
       const resumed = await resumeHostedCheckout({
         attempt,
+        items,
         userId: auth.user?.id,
         active: () => ownsDraft(submittedDraft),
         removePurchased,

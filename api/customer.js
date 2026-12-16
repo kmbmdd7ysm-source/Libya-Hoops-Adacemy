@@ -1,10 +1,8 @@
+import { centerVisionBase } from '../server/center-vision.js';
+import { createHash } from 'node:crypto';
 import { publicOrderReceipt } from '../server/order-receipt.js';
 import { SESSION, BINDING, ACTION, readCookie, customerCookie } from '../server/customer-cookie.js';
 
-const base = (
-  process.env.CENTER_VISION_API_BASE_URL ||
-  'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
-).replace(/\/$/, '');
 const routes = {
   status: ['GET', 'status'],
   'logout-all': ['POST', 'logout-all'],
@@ -141,6 +139,10 @@ function publicCustomer(user) {
 }
 
 const validProof = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+// The cookie is shared by every tab. Bind each password form to the link
+// that opened it without returning the credential or the Center's token hash.
+const recoveryId = (token) =>
+  createHash('sha256').update('lha-recovery-form:').update(token).digest('hex');
 const invalidResponse = (res) => res.status(502).json({ error: 'invalid_center_vision_response' });
 
 export default async function handler(req, res) {
@@ -162,7 +164,11 @@ export default async function handler(req, res) {
   const pending = readCookie(req, ACTION);
   if (action === 'session' && (!token || pending))
     return res.status(200).json({ user: null, requiresPassword: Boolean(pending) });
-  if (action === 'logout' && !token && !pending) return res.status(200).json({});
+  if (action === 'logout' && !token) {
+    if (pending)
+      res.setHeader('Set-Cookie', [customerCookie(ACTION, ''), customerCookie(BINDING, '')]);
+    return res.status(200).json({});
+  }
   const requiresAccount = path.startsWith('data/') || action === 'change-email';
   if (pending && requiresAccount)
     return res.status(401).json({ error: 'Invalid credentials or expired session' });
@@ -184,8 +190,13 @@ export default async function handler(req, res) {
         Buffer.byteLength(body.password) > 72)
     )
       return res.status(400).json({ error: 'Account request failed' });
+    if (
+      body.password != null &&
+      (body.token !== undefined || !pending || body.recoveryId !== recoveryId(pending))
+    )
+      return res.status(409).json({ error: 'Expired session' });
     body = {
-      token: body.token || pending,
+      token: body.password != null ? pending : body.token,
       binding: readCookie(req, BINDING) || undefined,
       password: body.password,
     };
@@ -204,7 +215,7 @@ export default async function handler(req, res) {
     headers['x-lha-customer-id'] = req.headers['x-lha-customer-id'];
   if (req.method === 'POST') headers['content-type'] = 'application/json';
   try {
-    const upstream = await fetch(base + '/v1/lha/customer/' + path, {
+    const upstream = await fetch(centerVisionBase() + '/v1/lha/customer/' + path, {
       method: req.method,
       headers,
       body: req.method === 'POST' ? JSON.stringify(body) : undefined,
@@ -282,9 +293,9 @@ export default async function handler(req, res) {
       return res.status(200).json({ accepted: true });
     }
     if (action === 'redeem' && result?.requiresPassword === true) {
-      if (!validProof(body.token)) return invalidResponse(res);
+      if (!validProof(body.token) || body.password != null) return invalidResponse(res);
       res.setHeader('Set-Cookie', [customerCookie(ACTION, body.token, 1800)]);
-      return res.status(200).json({ requiresPassword: true });
+      return res.status(200).json({ requiresPassword: true, recoveryId: recoveryId(body.token) });
     }
     if (action === 'login' || action === 'password' || action === 'redeem') {
       const user = publicCustomer(result?.user);

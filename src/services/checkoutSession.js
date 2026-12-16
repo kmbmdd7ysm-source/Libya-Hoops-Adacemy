@@ -6,7 +6,8 @@ import { trainingOrderLine } from '../utils/trainingLine.js';
 import { canonicalVariantSku } from '../utils/variantSku';
 import { readCartLines } from '../utils/cartLines';
 
-import { cashGenerations, forgetCashAttempt } from './cashJournal';
+import { hostedBackup, hostedGenerations } from './hostedJournal';
+import { cashGenerations, forgetCashAttempt, readJournal } from './cashJournal';
 export { hasPendingCashAttempt } from './cashJournal';
 
 const duration = 30 * 60 * 1000;
@@ -308,6 +309,15 @@ const validId = (id) =>
   typeof id === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 
+// An outage during completion can leave an active ID in IndexedDB after the
+// receipt has been settled. Keep only the last opaque IDs missed by that store
+// so a later tab does not attach a new purchase to an already settled order.
+const retiredKey = (scope) => 'lha-checkout-retired:' + scope;
+function retiredIds(scope) {
+  const ids = safeRead(retiredKey(scope), []);
+  return Array.isArray(ids) ? ids.slice(-128).filter(validId) : [];
+}
+
 // A different cart can be submitted before the first receipt is recovered.
 // Keep only bounded IDs and digests, with the newest record readable by older tabs.
 const failedWrites = new Map();
@@ -411,7 +421,7 @@ export async function checkoutAttempt(
   prior,
   previousRequest = undefined,
   cashIntent = undefined,
-  cashItems = undefined,
+  cartItems = undefined,
 ) {
   const signature = await digest(request);
   const intent = cashIntent ? await digest(cashIntent) : undefined;
@@ -423,7 +433,8 @@ export async function checkoutAttempt(
   // fallback selection and mirror publication. Another tab may open the
   // database successfully while the earlier tab is switching to fallback.
   async function claim() {
-    const recent = savedAttempts(key, scope);
+    const retired = retiredIds(scope);
+    const recent = savedAttempts(key, scope).filter((a) => !retired.includes(a.id));
     if (
       prior?.scope === scope &&
       validId(prior.id) &&
@@ -440,11 +451,40 @@ export async function checkoutAttempt(
       const legacySignature = await digest(previousRequest);
       last = recent.find((a) => !(intent && a.intent) && a.signature === legacySignature);
     }
-    if (!last && shared) last = sharedAttempt(scope, intent, signature);
+    function sharedClaim() {
+      const mirrored = sharedAttempt(scope, intent, signature);
+      if (mirrored && !retired.includes(mirrored.id)) return mirrored;
+      // A quota error can spare the small journal but lose the mirror.
+      // Reuse the original ID only for an exact match of the owner and cart.
+      if (!intent) {
+        const pending = hostedBackup(scope, signature);
+        if (
+          pending &&
+          !pending.cleanupPending &&
+          validId(pending.attempt.id) &&
+          !retired.includes(pending.attempt.id) &&
+          !completedAttempts.has(pending.attempt.id)
+        )
+          return { ...pending.attempt, generations: pending.generations };
+        return;
+      }
+      const row = readJournal(scope).find(
+        ({ attempt }) =>
+          attempt.intent === intent &&
+          validId(attempt.id) &&
+          validDigest(attempt.signature) &&
+          !retired.includes(attempt.id) &&
+          !completedAttempts.has(attempt.id),
+      );
+      if (row) return { ...row.attempt, generations: cashGenerations(row.lines) };
+    }
+    if (!last && shared) last = sharedClaim();
     if (last && completedAttempts.has(last.id)) return last;
     const matches = Boolean(last);
     const candidate = matches ? last.id : crypto.randomUUID();
-    const generations = matches ? last.generations : cashItems && cashGenerations(cashItems);
+    const generations = matches
+      ? last.generations
+      : cartItems && (intent ? cashGenerations(cartItems) : hostedGenerations(cartItems));
     const recordKey = key + ':' + (matches && intent && last.intent ? last.signature : signature);
     let attempt;
     try {
@@ -458,7 +498,11 @@ export async function checkoutAttempt(
             generations,
           };
           if (matches && candidate === record?.completed) return { result };
-          if (validId(record?.active) && !completedAttempts.has(record.active))
+          if (
+            validId(record?.active) &&
+            !completedAttempts.has(record.active) &&
+            !retired.includes(record.active)
+          )
             return { result: { ...result, id: record.active, generations: record.generations } };
           return {
             result,
@@ -479,8 +523,8 @@ export async function checkoutAttempt(
       // A concurrent call may have saved the same intent during the failed open.
       const fallback =
         last ??
-        savedAttempts(key, scope).find(sameAttempt) ??
-        (shared ? sharedAttempt(scope, intent, signature) : null);
+        savedAttempts(key, scope).find((a) => !retired.includes(a.id) && sameAttempt(a)) ??
+        (shared ? sharedClaim() : null);
       attempt = {
         signature: fallback?.signature ?? recordKey.slice(key.length + 1),
         id: fallback?.id ?? candidate,
@@ -546,6 +590,11 @@ async function finishAttempt(userId, attempt, outcome) {
     );
   } catch {
     first = true;
+    if (validId(attempt.id)) {
+      const retired = retiredIds(scope);
+      if (retired.includes(attempt.id)) first = false;
+      else safeWrite(retiredKey(scope), [...retired, attempt.id].slice(-128));
+    }
   }
   const pending = savedAttempts(key, scope);
   if (completedAttempts.has(attempt.id)) first = false;

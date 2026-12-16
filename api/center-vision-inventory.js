@@ -1,13 +1,10 @@
+import { centerVisionBase } from '../server/center-vision.js';
 import { sharePublicRead, indicateBusy } from '../server/public-read.js';
 import { publicInventory } from '../src/utils/publicInventory.js';
-const CENTER_VISION_API = (
-  process.env.CENTER_VISION_API_BASE_URL ||
-  'https://br-sweet-mountain-b46pgqvs-centerapi.compute.c-6.us-east-2.aws.neon.tech/api'
-).replace(/\/$/, '');
 
 const readInventory = sharePublicRead(
   () =>
-    fetch(`${CENTER_VISION_API}/v1/public/store/inventory?siteKey=LHA`, {
+    fetch(`${centerVisionBase(true)}/v1/public/store/inventory?siteKey=LHA`, {
       credentials: 'omit',
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(12000),
