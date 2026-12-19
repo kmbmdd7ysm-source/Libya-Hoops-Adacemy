@@ -79,6 +79,37 @@ export function prepareCheckoutSignIn() {
   pendingClaim = undefined;
   write(handoff, Date.now() + duration);
 }
+// A reset link can be opened in an unrelated browser. Only an explicit
+// checkout handoff in this tab may move a guest draft to a verified owner.
+// Keep existing account drafts and the original expiry, never transfer consent.
+export function resumeRecoveredCheckout(user) {
+  const expires = read(handoff);
+  if (!isCurrent(expires)) return;
+  const draft = read(draftKey(null));
+  const form = checkoutForm(draft?.form);
+  if (
+    !user?.id ||
+    !user.email_confirmed_at ||
+    (form?.email && form.email.trim().toLowerCase() !== user.email.trim().toLowerCase())
+  ) {
+    write(handoff, null);
+    return;
+  }
+  // Claim before navigation so a different login cannot inherit this transfer.
+  if (!write(handoff, { expires, userId: user.id })) {
+    write(handoff, null);
+    return;
+  }
+  if (!form?.email || !isCurrent(draft.expires) || readCheckoutDraft(user.id)) return;
+  if (
+    !write(draftKey(user.id), {
+      form: { ...form, email: user.email },
+      expires: draft.expires,
+      revision: ++draftRevision,
+    })
+  )
+    write(handoff, null);
+}
 export function releaseCheckoutClaim(userId) {
   if (!userId) return;
   if (pendingClaim?.userId === userId) pendingClaim = undefined;

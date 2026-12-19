@@ -13,6 +13,7 @@ import Avatar from '../components/common/Avatar';
 import { errorText, mapError } from '../utils/errors';
 import { createProfileImageDataUrl, validateProfileImage } from '../utils/profileImage';
 import { useOrderHistory } from '../hooks/useOrderHistory';
+import { resumeRecoveredCheckout } from '../services/checkoutSession';
 import { safeInternalReturnPath } from '../utils/safeReturnPath';
 import ClearListDialog from '../components/common/ClearListDialog';
 import Icon from '../components/icons/Icon';
@@ -35,7 +36,8 @@ const clean = (s) =>
 export default function AccountPage() {
   const auth = useAuth();
   const { hash } = useLocation();
-  const recoveryId = new URLSearchParams(hash.slice(1)).get('recovery_id');
+  const ids = new URLSearchParams(hash.slice(1)).getAll('recovery_id');
+  const recoveryId = ids.length === 1 ? ids[0] : null;
   const scope = JSON.stringify([auth.user?.id, auth.recovering, recoveryId]);
   return <AccountView key={scope} recoveryId={recoveryId} />;
 }
@@ -49,7 +51,13 @@ function AccountView({ recoveryId }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const returnTo = safeInternalReturnPath(params.get('returnTo'), '');
+  const destinations = params.getAll('returnTo');
+  const destination = destinations.length === 1 ? destinations[0] : '';
+  const returnTo = ['reset', 'reset-password'].includes(params.get('mode'))
+    ? destination === '/checkout'
+      ? destination
+      : ''
+    : safeInternalReturnPath(destination, '');
   const requestedSection = params.get('section');
   const initialSection = ACCOUNT_SECTIONS.includes(requestedSection)
     ? requestedSection
@@ -292,6 +300,8 @@ function AccountView({ recoveryId }) {
       else r = await auth.signIn(normalizedEmail, password);
       if (r?.error) throw r.error;
       if (mode === 'reset-password') {
+        if (!r?.data?.session?.user) throw new Error('Session unconfirmed');
+        resumeRecoveredCheckout(returnTo ? r.data.session.user : null);
         if (returnTo) navigate(returnTo, { replace: true });
         else
           navigate('/account?section=security', {

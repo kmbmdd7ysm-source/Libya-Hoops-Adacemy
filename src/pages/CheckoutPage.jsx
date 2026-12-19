@@ -1,3 +1,4 @@
+import { currentCommerceSetting } from '../services/commerceSettings';
 import { rememberTrackingEmail } from '../services/orderVerification';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -533,6 +534,8 @@ function CheckoutFlow() {
     }
     if (
       submitting.current ||
+      !currentCommerceSetting(payment) ||
+      (hasTrainingItems && !validTrainingSelection(items, trainingOffers)) ||
       !rateReady ||
       quote.priced === false ||
       auth.loading ||

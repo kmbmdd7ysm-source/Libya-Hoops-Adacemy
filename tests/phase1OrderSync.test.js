@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { lookupGuestOrder } from '../src/services/orders.js';
 import { readFileSync } from 'node:fs';
 
 const read = (file) => readFileSync(file, 'utf8');
@@ -67,11 +68,22 @@ describe('phase 1 order synchronization invariants', () => {
     expect(statuses).toContain("on_hold: { category: 'warning'");
   });
 
-  it('retains central shipment state and shows it in verified order tracking', () => {
-    const orders = read('src/services/orders.js');
+  it('retains central shipment state and shows it in verified order tracking', async () => {
+    const publicId = 'LH-ORD-0001234';
+    const shipment = { status: 'OUT_FOR_DELIVERY', trackingNumber: '00021' };
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({ order: { publicId, shipment: { ...shipment, internalNote: 'staff' } } }),
+      );
+    try {
+      const result = await lookupGuestOrder(publicId, 'buyer@example.test');
+      expect(result.order.shipment).toEqual(shipment);
+    } finally {
+      request.mockRestore();
+    }
     const statuses = read('src/services/orderStatus.js');
     const detail = read('src/pages/OrderDetailPage.jsx');
-    expect(orders).toContain('shipment: row.shipment || null');
     expect(statuses).toContain("out_for_delivery: { category: 'pending'");
     expect(detail).toContain("presentOrderStatus('shipment', order.shipment.status, lang)");
     expect(detail).toContain('order.shipment?.trackingNumber');

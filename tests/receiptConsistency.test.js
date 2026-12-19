@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { publicInventory } from '../src/utils/publicInventory.js';
 import { publicOrderReceipt } from '../server/order-receipt.js';
 import { receiptAmount, receiptField } from '../src/services/orderStatus.js';
-import { getMyOrders, lookupGuestOrder } from '../src/services/orders.js';
+import { getMyOrders, getOrderDetails, lookupGuestOrder } from '../src/services/orders.js';
 import customer from '../api/customer.js';
 
 const receipt = {
@@ -283,4 +283,115 @@ it('preserves decimal digits when formatting strings and still uses the original
   expect(receiptField(order, 'displayTotal', 'total')).toBe('505.00');
   expect(receiptField(order, 'displayShippingTotal', 'shippingTotal')).toBe('0.00');
   expect(receiptField(order.items[0], 'displayUnitPrice', 'unitPrice')).toBe('505.00');
+});
+
+it('loads only the required history pages for a mixed cash receipt and projects no unrelated records', async () => {
+  const mixed = publicOrderReceipt({
+    ...receipt,
+    shippingTotal: '2.2222',
+    subtotal: '59.0002',
+    total: '61.2224',
+    paymentStatus: 'PARTIALLY_REFUNDED',
+    refundTotal: '1.2345',
+    shipment: { status: 'IN_TRANSIT', trackingNumber: '009' },
+    shippingLyd: '20',
+    cashTotalLyd: '563',
+    lines: [
+      { ...receipt.lines[0], period: 'standard', durationDays: 28 },
+      {
+        type: 'product',
+        description: 'Shirt',
+        sku: 'LHA-B',
+        unitLyd: '19',
+        quantity: 2,
+        unitPrice: '2.0001',
+        lineTotal: '4.0002',
+      },
+    ],
+  });
+  const page = (start) =>
+    Array.from({ length: 50 }, (_, i) => ({
+      ...receipt,
+      publicId: 'LH-ORD-' + (2000000 + start + i),
+      lines: [{ ...receipt.lines[0], description: 'unrelated' }],
+    }));
+  const first = page(0),
+    second = page(50);
+  second[6] = {
+    ...mixed,
+    shippingAddress: 'private',
+    shipment: { ...mixed.shipment, internal: 'private' },
+  };
+  const reply = (rows) =>
+    Response.json(rows, { headers: { 'X-LHA-Orders-Next': rows.at(-1).publicId } });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(reply(first))
+    .mockResolvedValueOnce(reply(second))
+    .mockResolvedValueOnce(Response.json({ order: mixed }));
+  vi.stubGlobal('fetch', fetch);
+  const result = await getOrderDetails({ orderNumber: receipt.publicId, userId: 'customer' });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(result).not.toHaveProperty('orders');
+  expect(JSON.stringify(result)).not.toMatch(/private|unrelated/);
+  const guest = await lookupGuestOrder(receipt.publicId, 'buyer@example.test');
+  for (const { order } of [result, guest]) {
+    expect(order).toMatchObject({
+      displayCurrency: 'LYD',
+      displaySubtotal: 543,
+      displayShippingTotal: 20,
+      displayTotal: 563,
+      currency: 'USD',
+      refundTotal: 1.2345,
+      total: 61.2224,
+      shipment: { status: 'IN_TRANSIT', trackingNumber: '009' },
+      items: [
+        { durationDays: 28, displayLineTotal: 505 },
+        { quantity: 2, displayUnitPrice: 19, displayLineTotal: 38 },
+      ],
+    });
+  }
+});
+it('rejects ambiguous history before displaying the first matching order', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  for (const rows of [
+    [receipt, receipt],
+    [receipt, null],
+    [receipt, { publicId: 'unrelated' }],
+  ]) {
+    fetch.mockResolvedValueOnce(Response.json(rows));
+    await expect(
+      getOrderDetails({ orderNumber: receipt.publicId, userId: 'customer' }),
+    ).rejects.toThrow('order_history_unavailable');
+  }
+  fetch.mockClear();
+  expect(
+    (
+      await getOrderDetails({
+        orderNumber: 'LH-ORD-bad',
+        userId: 'customer',
+        email: 'buyer@example.test',
+      })
+    ).order,
+  ).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('keeps unpaged legacy history readable but refuses an oversized continuation', async () => {
+  const rows = Array.from({ length: 51 }, (_, i) => ({
+    ...receipt,
+    publicId: 'LH-ORD-' + (1234567 + i),
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json(rows, { headers: { 'X-LHA-Orders-Next': rows.at(-1).publicId } }),
+      )
+      .mockResolvedValueOnce(Response.json(rows)),
+  );
+  await expect(getMyOrders('customer')).rejects.toThrow('order_history_unavailable');
+  expect((await getMyOrders('customer')).orders).toHaveLength(51);
 });

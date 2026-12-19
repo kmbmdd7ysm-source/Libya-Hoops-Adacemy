@@ -1,5 +1,6 @@
 import { normalizeEventLines } from './eventRegistration';
 import { canonicalVariantSku } from './variantSku';
+import { currentCommerceSetting } from '../services/commerceSettings';
 import { validTrainingPeriods } from './trainingLine';
 
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -26,11 +27,18 @@ export function quotedPrice(value) {
   return Number(value);
 }
 export function trainingPrice(line, offers) {
-  const offer = offers?.get('LHA-ONLINE-' + line.id.toUpperCase());
+  if (!(offers instanceof Map) || !currentCommerceSetting(offers)) return null;
+  const offer = offers.get('LHA-ONLINE-' + line.id.toUpperCase());
   const period = line.purchaseOption ?? 'standard';
   if (
     offer?.currency !== 'USD' ||
     typeof period !== 'string' ||
+    !Object.hasOwn(offer.tiers ?? {}, period) ||
+    typeof offer.tiers[period] !== 'number' ||
+    (offer.price !== undefined &&
+      (typeof offer.price !== 'number' ||
+        quotedPrice(offer.price) === null ||
+        (period === 'standard' && offer.price !== offer.tiers.standard))) ||
     !validTrainingPeriods(offer.availablePeriods, offer.tiers ?? {}) ||
     (offer.availablePeriods && !offer.availablePeriods.includes(period))
   )

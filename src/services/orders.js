@@ -194,9 +194,12 @@ export function writeLocalOrders(orders) {
   }
 }
 
-export async function getMyOrders(userId) {
-  if (!userId) return { state: 'success', orders: [], source: 'none', error: null };
-  const rows = [];
+const validOrderNumber = (value) =>
+  typeof value === 'string' && value.length <= 80 && /^LH-ORD-\d{7,}$/.test(value);
+
+// Verify the complete page before yielding even the first receipt. A detail
+// view can stop reading as soon as its own order is found.
+async function* centralReceipts(userId) {
   const seen = new Set();
   let page;
   do {
@@ -210,18 +213,27 @@ export async function getMyOrders(userId) {
     });
     if (
       !Array.isArray(batch) ||
-      batch.some((r) => seen.has(r?.publicId)) ||
       (next &&
         (!/^LH-ORD-\d{7,20}$/.test(next) || batch.at(-1)?.publicId !== next || batch.length !== 50))
     )
       throw new Error('order_history_unavailable');
-    batch.forEach((r) => seen.add(r?.publicId));
-    rows.push(...batch);
+    for (const row of batch) {
+      if (!validOrderNumber(row?.publicId) || seen.has(row.publicId))
+        throw new Error('order_history_unavailable');
+      seen.add(row.publicId);
+    }
+    yield* batch;
     page = next;
   } while (page);
+}
+
+export async function getMyOrders(userId) {
+  if (!userId) return { state: 'success', orders: [], source: 'none', error: null };
+  const orders = [];
+  for await (const row of centralReceipts(userId)) orders.push(normalizeCentralOrder(row));
   return {
     state: 'success',
-    orders: rows.map((row) => normalizeCentralOrder(row)),
+    orders,
     source: 'center-vision',
     error: null,
   };
@@ -283,8 +295,9 @@ function normalizeCentralOrder(row, email = undefined) {
     paymentStatus: row.paymentStatus,
     orderStatus: row.status,
     fulfillmentStatus: row.fulfillmentStatus,
-    shipping: row.shippingAddress,
-    shipment: row.shipment || null,
+    shipment: row.shipment
+      ? { status: row.shipment.status, trackingNumber: row.shipment.trackingNumber ?? null }
+      : null,
     items: Array.isArray(row.lines)
       ? row.lines.map((line) => ({
           id: line.productId || line.sku,
@@ -334,7 +347,7 @@ export async function lookupGuestOrder(orderNumber, email) {
   if (!number || !normalizedEmail)
     return { state: 'invalid', order: null, source: 'none', error: null };
 
-  if (/^LH-ORD-/i.test(number)) {
+  if (validOrderNumber(number)) {
     try {
       const order = await lookupCenterVisionOrder(number, normalizedEmail);
       return {
@@ -353,7 +366,7 @@ export async function lookupGuestOrder(orderNumber, email) {
 
 export async function getOrderDetails({ orderNumber, userId, email }) {
   const number = clean(orderNumber).toUpperCase();
-  if (!number) return { state: 'not-found', order: null, error: null };
+  if (!validOrderNumber(number)) return { state: 'not-found', order: null, error: null };
   // Center Vision is authoritative for operational order status.
   // A verified lookup must take precedence over local/cloud order snapshots.
   let lookup;
@@ -364,11 +377,17 @@ export async function getOrderDetails({ orderNumber, userId, email }) {
     lookup = live;
   }
   if (userId) {
-    const result = await getMyOrders(userId);
-    const order = result.orders.find((item) => item.orderNumber === number);
-    if (order) return { ...result, order };
+    for await (const row of centralReceipts(userId)) {
+      if (row.publicId === number)
+        return {
+          state: 'success',
+          source: 'center-vision',
+          order: normalizeCentralOrder(row),
+          error: null,
+        };
+    }
     if (lookup?.state === 'error') return lookup;
-    return { ...result, state: 'not-found', order: null };
+    return { state: 'not-found', source: 'center-vision', order: null, error: null };
   }
   return { state: 'verification-required', order: null, error: null };
 }

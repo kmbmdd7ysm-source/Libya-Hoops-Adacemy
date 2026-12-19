@@ -1,4 +1,5 @@
 import { isSupportedCountryCode } from '../data/countries';
+import { currentCommerceSetting } from '../services/commerceSettings';
 import { useCommerceSetting } from '../hooks/useCommerceSetting';
 
 const electronic = new Set(['libyan_card', 'international_card', 'digital_wallet']);
@@ -26,6 +27,7 @@ export function hostedPaymentMethod(methods, country, currency) {
 export function isTrainingCashConfigured(settings, countryCode) {
   return (
     countryCode === 'LY' &&
+    currentCommerceSetting(settings) &&
     Array.isArray(settings?.methods) &&
     settings.methods.includes('cash_on_delivery') &&
     Array.isArray(settings.trainingCashCountries) &&
@@ -36,7 +38,7 @@ export function isTrainingCashConfigured(settings, countryCode) {
 const noSettings = Object.freeze({ methods: Object.freeze([]) });
 const parseSettings = (data) => (Array.isArray(data?.methods) ? data : noSettings);
 export function usePaymentSettings() {
-  return useCommerceSetting('payment-methods', parseSettings, noSettings);
+  return useCommerceSetting('payment-methods', parseSettings, noSettings, true, 180_000);
 }
 export function usePaymentMethods() {
   return usePaymentSettings().methods;

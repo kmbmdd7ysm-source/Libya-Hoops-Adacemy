@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { trackCommerceSetting } from '../services/commerceSettings';
 import { publicReadRecovery } from '../utils/retryAfter';
 
 // The bag and the current route may need the same public training price table.
@@ -7,6 +8,10 @@ const catalogs = new WeakMap();
 
 function settingReader(view, parse, empty, refreshMs) {
   const listeners = new Set();
+  // A new connection or foreground event must supersede a pending grant
+  // check. Only a successful grant read schedules another refresh, so a
+  // provider outage cannot start an unbounded background retry loop.
+  const grants = view === 'payment-methods';
   let current = empty;
   let request;
   let offline;
@@ -15,15 +20,22 @@ function settingReader(view, parse, empty, refreshMs) {
   const recovery = publicReadRecovery(() => refresh(true));
   function publish(next) {
     clearTimeout(expiry);
+    if (grants) clearTimeout(poll);
     // A hidden tab may skip polling. Expire its quote independently, even
     // when a refresh is blocked by visibility or provider backoff.
-    if (refreshMs && next !== empty) expiry = setTimeout(() => publish(empty), refreshMs + 10000);
+    if (refreshMs && current !== empty) trackCommerceSetting(current, 0);
+    if (refreshMs && next !== empty) {
+      if (grants) poll = setTimeout(onVisible, refreshMs);
+      const lifetime = refreshMs + 10000;
+      trackCommerceSetting(next, lifetime);
+      expiry = setTimeout(() => publish(empty), lifetime);
+    }
     current = next;
     listeners.forEach((notify) => notify(next));
   }
   async function refresh(isRetry = false) {
     if (offline || document.visibilityState === 'hidden' || !recovery.ready()) return;
-    if (refreshMs && request && !request.signal.aborted) return;
+    if (!grants && refreshMs && request && !request.signal.aborted) return;
     request?.abort();
     const controller = new AbortController();
     request = controller;
@@ -74,7 +86,7 @@ function settingReader(view, parse, empty, refreshMs) {
       offline = navigator.onLine === false;
       recovery.resume();
       void refresh();
-      if (refreshMs) poll = setInterval(onVisible, refreshMs);
+      if (!grants && refreshMs) poll = setInterval(onVisible, refreshMs);
       window.addEventListener('online', onOnline);
       window.addEventListener('offline', onOffline);
       document.addEventListener('visibilitychange', onVisible);
@@ -90,7 +102,8 @@ function settingReader(view, parse, empty, refreshMs) {
       document.removeEventListener('visibilitychange', onVisible);
       request?.abort();
       request = null;
-      current = empty;
+      publish(empty);
+      if (grants) catalogs.delete(parse);
     };
   };
 }

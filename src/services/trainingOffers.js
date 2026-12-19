@@ -1,11 +1,7 @@
 import { validTrainingPeriods } from '../utils/trainingLine';
 import { useCommerceSetting } from '../hooks/useCommerceSetting';
 
-const REFRESH_MS = 120_000;
-const MAX_AGE_MS = REFRESH_MS + 10_000;
-// A response and its timestamp have the same lifetime. Never persist a
-// server quote or lend its freshness to another response.
-const receivedAt = new WeakMap();
+import { commerceRefreshMs, currentCommerceSetting } from './commerceSettings';
 
 const isPrice = (amount) =>
   typeof amount === 'number' &&
@@ -21,19 +17,17 @@ function parseOffers(data) {
     // Ambiguous prices must not depend on the order of the response.
     offers.set(offer.publicId, offers.has(offer.publicId) ? null : offer);
   }
-  receivedAt.set(offers, Date.now());
   return offers;
 }
 export function useTrainingOffers(enabled = true) {
-  return useCommerceSetting('training-offers', parseOffers, null, enabled, REFRESH_MS);
+  return useCommerceSetting('training-offers', parseOffers, null, enabled, commerceRefreshMs);
 }
 
 export function withTrainingOffer(program, offers) {
   if (!program || !/^ot\d+$/i.test(program.id) || program.available === false) return program;
-  const received = receivedAt.get(offers);
-  const age = received == null ? 0 : Date.now() - received;
-  const offer =
-    age < 0 || age >= MAX_AGE_MS ? null : offers?.get('LHA-ONLINE-' + program.id.toUpperCase());
+  const offer = currentCommerceSetting(offers)
+    ? offers?.get('LHA-ONLINE-' + program.id.toUpperCase())
+    : null;
   const options = program.purchaseOptions;
   const valid = Boolean(
     offer &&
