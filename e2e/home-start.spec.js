@@ -113,7 +113,7 @@ for (const width of [390, 1440]) {
   );
 }
 
-test('saved Arabic and consent take precedence when the optional starter is missing', async ({
+test('saved Arabic and consent survive loss of both the optional starter and stylesheet', async ({
   browser,
   baseURL,
 }) => {
@@ -124,12 +124,20 @@ test('saved Arabic and consent take precedence when the optional starter is miss
       localStorage.setItem('lha-cookie-consent', '{"analytics":false}');
     });
     await page.route('**/home-start.js', (r) => r.abort());
+    const requests = new Set();
+    await page.route(/\/assets\/index-[\w-]+\.css(?:\?.*)?$/, (route) => {
+      const url = new URL(route.request().url());
+      requests.add(url.search);
+      return url.search === '?lha_css_retry=1' ? route.continue() : route.abort();
+    });
     await page.goto(url);
     await expect(page.locator('.site-header[data-hydrated=true]')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('.cookie-banner')).toHaveCount(0);
     await expect(page.locator('.hero-title')).toContainText('طوّر');
     await expect(page.locator('#home-sheet')).toHaveAttribute('media', 'all');
+    await expect(page.locator('#home-first')).toHaveCount(0);
+    expect([...requests]).toEqual(['', '?lha_css_retry=1']);
     expect(errors).toEqual([]);
   } finally {
     await context.close();
@@ -304,3 +312,55 @@ for (const width of [390, 1440]) {
     },
   );
 }
+
+test('a lost checkout entry recovers an empty shell once under the production script policy', async ({
+  browser,
+  baseURL,
+}) => {
+  const { context, page, errors } = await newVisit(browser, baseURL, 390);
+  const requests = [];
+  const documents = [];
+  const { readFile } = await import('node:fs/promises');
+  const deployment = JSON.parse(await readFile('vercel.json', 'utf8'));
+  const policy = deployment.headers
+    .find((rule) => rule.source === '/(.*)')
+    .headers.find((header) => header.key === 'Content-Security-Policy').value;
+  try {
+    await page.route('**/checkout', async (route) => {
+      documents.push(route.request().method());
+      // Serve the generated shell explicitly, since Vite rewrites clean URLs
+      // to home. The loopback preview has no TLS. Exercise script-src verbatim.
+      const response = await route.fetch({ url: new URL('/checkout/index.html', baseURL).href });
+      const script = policy.split(';').find((entry) => entry.trim().startsWith('script-src '));
+      expect(script).toContain("'sha256-");
+      await route.fulfill({
+        body: await response.body(),
+        contentType: 'text/html',
+        headers: { 'content-security-policy': script },
+      });
+    });
+    // Reproduce the interrupted graph, including shared module preloads and CSS.
+    await page.route(/\/assets\/(?:index|react|helmet)-[\w-]+\.(?:js|css)(?:\?.*)?$/, (route) => {
+      const asset = new URL(route.request().url());
+      if (/\/index-[\w-]+\.js$/.test(asset.pathname)) requests.push(asset.search);
+      return documents.length === 1 && route.request().resourceType() !== 'fetch'
+        ? route.abort()
+        : route.continue();
+    });
+    const retry = page.waitForRequest(
+      (request) => request.isNavigationRequest() && documents.length === 1,
+      { timeout: 8000 },
+    );
+    await page.goto(new URL('/checkout', baseURL).href);
+    await retry;
+    await expect(page.locator('.site-header[data-hydrated=true]')).toBeVisible();
+    await expect(page.locator('.checkout-heading a[href="/cart"]')).toBeVisible();
+    await expect(page.locator('#main-content')).toContainText('Your bag is empty.');
+    expect(requests).toEqual(['', '']);
+    expect(documents).toEqual(['GET', 'GET']);
+    expect(await page.evaluate(() => sessionStorage.getItem('lha-entry-recovery'))).toBeNull();
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});

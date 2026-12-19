@@ -30,16 +30,26 @@ const application = (
   </StrictMode>
 );
 
+// The application module loaded, so a future navigation may recover again.
+try {
+  sessionStorage.removeItem('lha-entry-recovery');
+} catch {
+  // The entry guard never retries when storage is unavailable.
+}
 const root = document.getElementById('root');
 const sheet = /** @type {HTMLLinkElement | null} */ (document.getElementById('home-sheet'));
 // Non-home static pages use Vite's normal blocking stylesheet, without
 // home-start.js. By the time this module executes that request has settled.
 // Recover its exact same-origin build asset once and on reconnect, never
 // replace the document or a form while waiting for network access.
-if (!sheet) {
-  const link = /** @type {HTMLLinkElement | null} */ (
-    document.querySelector('link[rel="stylesheet"][href^="/assets/index-"]')
-  );
+// An untouched first-visit template means the optional starter never ran.
+// In that case nobody is handling a simultaneous loss of the home sheet.
+if (!sheet || document.getElementById('home-first-visit')) {
+  const link =
+    sheet ??
+    /** @type {HTMLLinkElement | null} */ (
+      document.querySelector('link[rel="stylesheet"][href^="/assets/index-"]')
+    );
   if (link && /^\/assets\/index-[\w-]+\.css$/.test(link.getAttribute('href'))) {
     const target = new URL(link.href);
     if (target.origin === location.origin) {
@@ -47,6 +57,7 @@ if (!sheet) {
       let pending = false;
       const finish = () => {
         pending = false;
+        window.removeEventListener('load', retry);
         window.removeEventListener('online', retry);
         link.removeEventListener('error', failed);
         link.removeEventListener('load', finish);
@@ -68,7 +79,10 @@ if (!sheet) {
       link.addEventListener('load', finish, { once: true });
       link.addEventListener('error', failed);
       window.addEventListener('online', retry);
-      retry();
+      // A print-media stylesheet can still be in flight when React starts.
+      if (sheet && document.readyState !== 'complete')
+        window.addEventListener('load', retry, { once: true });
+      else retry();
     }
   }
 }
