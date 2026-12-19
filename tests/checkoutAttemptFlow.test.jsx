@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router-dom';
 import { webcrypto } from 'node:crypto';
 import { IDBFactory } from 'fake-indexeddb';
+import * as payments from '../src/utils/payments.js';
+import * as hosted from '../src/services/hostedCheckout.js';
 import * as attempts from '../src/services/checkoutSession.js';
 import { trackCommerceSetting } from '../src/services/commerceSettings';
 import CheckoutPage from '../src/pages/CheckoutPage.jsx';
@@ -512,4 +514,23 @@ it('does not place a training order when its quote expires during the attempt lo
   } finally {
     trackCommerceSetting(offers, 300000);
   }
+});
+
+it('rechecks the hosted payment grant after resolving an earlier attempt', async () => {
+  const grant = { methods: ['international_card'] };
+  trackCommerceSetting(grant, 300000);
+  vi.spyOn(payments, 'usePaymentSettings').mockReturnValue(grant);
+  const checked = Promise.withResolvers();
+  const resume = vi.spyOn(hosted, 'resumeHostedCheckout').mockImplementationOnce(async () => {
+    trackCommerceSetting(grant, 0);
+    checked.resolve();
+    return null;
+  });
+  show();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: /Pay Now/ }));
+  await act(async () => checked.promise);
+  expect(resume).toHaveBeenCalledOnce();
+  expect(transport).not.toHaveBeenCalled();
+  expect(removePurchased).not.toHaveBeenCalled();
 });
