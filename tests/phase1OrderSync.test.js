@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { lookupGuestOrder } from '../src/services/orders.js';
+import { getOrderDetails, lookupGuestOrder } from '../src/services/orders.js';
 import { readFileSync } from 'node:fs';
 
 const read = (file) => readFileSync(file, 'utf8');
@@ -45,13 +45,35 @@ describe('phase 1 order synchronization invariants', () => {
     expect(notification).toContain('for (let attempt = 0; attempt < 3; attempt += 1)');
     expect(notification).toContain('retryable: true');
   });
-  it('prioritizes Center Vision status when a verified customer opens an order', () => {
-    const orders = read('src/services/orders.js');
-    const details = orders.slice(orders.indexOf('export async function getOrderDetails'));
-    expect(details.indexOf('const live = await lookupGuestOrder(number, email)')).toBeLessThan(
-      details.indexOf('if (userId) {'),
-    );
-    expect(details).toContain("lookup?.state === 'error'");
+  it('prioritizes Center Vision status when a verified customer opens an order', async () => {
+    const publicId = 'LH-ORD-0001234';
+    const shipment = { status: 'OUT_FOR_DELIVERY', trackingNumber: '00021' };
+    const params = { orderNumber: publicId, userId: 'owner', email: 'Buyer@example.test' };
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ order: { publicId, shipment } }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json([]));
+    try {
+      await expect(getOrderDetails(params)).resolves.toMatchObject({
+        state: 'success',
+        source: 'center-vision',
+        verifiedEmail: 'buyer@example.test',
+        order: { shipment },
+      });
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request.mock.calls[0][0]).toBe('/api/center-vision-order-lookup');
+      await expect(getOrderDetails(params)).resolves.toMatchObject({
+        state: 'error',
+        order: null,
+        error: expect.any(Error),
+      });
+      expect(request).toHaveBeenCalledTimes(3);
+      expect(request.mock.calls[1][0]).toBe('/api/center-vision-order-lookup');
+      expect(request.mock.calls[2][1].headers['X-LHA-Customer-Id']).toBe('owner');
+    } finally {
+      request.mockRestore();
+    }
   });
 
   it('refreshes verified order tracking without requiring a page reload', () => {
