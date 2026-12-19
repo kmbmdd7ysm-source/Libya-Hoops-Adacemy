@@ -395,3 +395,21 @@ it('keeps unpaged legacy history readable but refuses an oversized continuation'
   await expect(getMyOrders('customer')).rejects.toThrow('order_history_unavailable');
   expect((await getMyOrders('customer')).orders).toHaveLength(51);
 });
+
+it('keeps the guest email gate for unverified links and preserves shipments without a tracking number', async () => {
+  const network = vi.fn();
+  vi.stubGlobal('fetch', network);
+  for (const orderNumber of [receipt.publicId, 'LHA-NOT-VERIFIED']) {
+    expect(await getOrderDetails({ orderNumber })).toEqual({
+      state: 'verification-required',
+      order: null,
+      error: null,
+    });
+  }
+  expect(network).not.toHaveBeenCalled();
+  network.mockResolvedValueOnce(
+    Response.json([{ ...receipt, shipment: { status: 'PROCESSING' } }]),
+  );
+  const result = await getOrderDetails({ orderNumber: receipt.publicId, userId: 'customer' });
+  expect(result.order.shipment).toEqual({ status: 'PROCESSING', trackingNumber: null });
+});

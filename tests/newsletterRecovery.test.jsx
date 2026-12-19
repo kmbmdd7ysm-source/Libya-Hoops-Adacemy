@@ -201,6 +201,10 @@ it('propagates bounded throttling without leaking provider errors', async () => 
   expect(result.code).toBe(503);
   expect(result.headers['Retry-After']).toBe('12');
   expect(result.body).toEqual({ ok: false });
+  const denied = await redeem(new Response('invalid token', { status: 400 }));
+  expect(denied.code).toBe(400);
+  expect(denied.headers['Retry-After']).toBeUndefined();
+  expect(denied.body).toEqual({ ok: false });
   const limited = await redeem(new Response(null, { status: 429 }));
   expect(limited.headers['Retry-After']).toBe('60');
 });

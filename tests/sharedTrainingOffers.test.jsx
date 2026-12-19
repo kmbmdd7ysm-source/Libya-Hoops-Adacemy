@@ -1,5 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useCommerceSetting } from '../src/hooks/useCommerceSetting';
 import { trainingPrice } from '../src/utils/cartLines';
 import { isTrainingCashConfigured, usePaymentSettings } from '../src/utils/payments';
 import { useTrainingOffers, withTrainingOffer } from '../src/services/trainingOffers';
@@ -223,4 +224,24 @@ it.each([
   expect(
     trainingPrice(program, new Map([['LHA-ONLINE-OT01', { currency: 'USD', ...quote }]])),
   ).toBeNull();
+});
+
+it('isolates a one-time read without a polling grant and cancels the request when disabled', async () => {
+  const parse = (value) => value.price;
+  fetch
+    .mockResolvedValueOnce(Response.json({ price: 25 }))
+    .mockImplementationOnce(() => new Promise(() => {}));
+  const read = renderHook(
+    (enabled) => useCommerceSetting('training-offers', parse, null, enabled),
+    { initialProps: true },
+  );
+  await advance();
+  expect(read.result.current).toBe(25);
+  await advance(250000);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await reconnect();
+  const signal = fetch.mock.calls[1][1].signal;
+  read.rerender(false);
+  expect(signal.aborted).toBe(true);
+  expect(read.result.current).toBeNull();
 });

@@ -366,6 +366,10 @@ export async function lookupGuestOrder(orderNumber, email) {
 
 export async function getOrderDetails({ orderNumber, userId, email }) {
   const number = clean(orderNumber).toUpperCase();
+  // Every nonempty guest reference gets the same verification screen.
+  // Only a well-formed number may reach the authenticated central history.
+  if (number && !userId && !email)
+    return { state: 'verification-required', order: null, error: null };
   if (!validOrderNumber(number)) return { state: 'not-found', order: null, error: null };
   // Center Vision is authoritative for operational order status.
   // A verified lookup must take precedence over local/cloud order snapshots.
@@ -376,18 +380,15 @@ export async function getOrderDetails({ orderNumber, userId, email }) {
     if (!userId) return live;
     lookup = live;
   }
-  if (userId) {
-    for await (const row of centralReceipts(userId)) {
-      if (row.publicId === number)
-        return {
-          state: 'success',
-          source: 'center-vision',
-          order: normalizeCentralOrder(row),
-          error: null,
-        };
-    }
-    if (lookup?.state === 'error') return lookup;
-    return { state: 'not-found', source: 'center-vision', order: null, error: null };
+  for await (const row of centralReceipts(userId)) {
+    if (row.publicId === number)
+      return {
+        state: 'success',
+        source: 'center-vision',
+        order: normalizeCentralOrder(row),
+        error: null,
+      };
   }
-  return { state: 'verification-required', order: null, error: null };
+  if (lookup?.state === 'error') return lookup;
+  return { state: 'not-found', source: 'center-vision', order: null, error: null };
 }
