@@ -147,7 +147,15 @@ export function createCustomerSync(uid, initial, { apply, status, committed = ()
             const receipts = next.cartEditReceipts ?? [];
             next.cart = mergeCartSnapshots(edit.payload.cart, next.cart);
             next.cartEditReceipts = [...receipts, edit.id].slice(-cartEditWindow);
-          } else next = reconcileCustomerEdits(edit.base, edit.payload, next, edit.clear, edit.id);
+          } else
+            next = reconcileCustomerEdits(
+              edit.base,
+              edit.payload,
+              next,
+              edit.clear,
+              edit.id,
+              edit.legacyUnitDeltas === true,
+            );
         }
         if (Array.isArray(next.cart)) next.cart = normalizeEventLines(next.cart);
         if (!validState({ ...next, version: remote.version }))

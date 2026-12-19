@@ -1,6 +1,6 @@
 import { MAX_COMPARE, MAX_RECENT } from './protocol';
 import { isOrderNumber } from '../../utils/eventRegistration';
-import { positiveQuantity, quantityLimit } from '../../utils/cartLines';
+import { cartSku, positiveQuantity, quantityLimit } from '../../utils/cartLines';
 
 export const cartEditWindow = 128;
 export const customerLists = ['cart', 'wishlist', 'compare', 'recentlyViewed'];
@@ -76,11 +76,26 @@ export function applyPurchase(state, purchase) {
 // Only a durable operation ID permits additive rebasing. Without it a lost
 // response could add the same quantity again. Old snapshots remain conditional
 // replacements. A checkout receipt has its own independent deduplication key.
-function rebaseUnits(initial, edited, remote) {
+// New insertions always have a generation. For pre-generation products we
+// accept only a quantity change to the same still-present, identifiable SKU.
+// A missing line (including a checkout debit) or replacement wins on conflict.
+function legacyUnits(initial, edited, remote) {
+  if (!initial || !remote || !cartSku(initial)) return false;
+  return [remote, edited].every(
+    (line) =>
+      !line ||
+      (line.type === 'product' &&
+        line.id === initial.id &&
+        !line.cartGeneration &&
+        cartSku(line) === cartSku(initial)),
+  );
+}
+
+function rebaseUnits(initial, edited, remote, legacyUnitDeltas) {
   const anchor = initial ?? edited;
   if (
     anchor.type !== 'product' ||
-    !anchor.cartGeneration ||
+    (!anchor.cartGeneration && !(legacyUnitDeltas && legacyUnits(initial, edited, remote))) ||
     (initial && edited && initial.cartGeneration !== edited.cartGeneration) ||
     (remote &&
       (remote.type !== 'product' ||
@@ -104,6 +119,7 @@ export function reconcileCustomerEdits(
   remote,
   clear = false,
   cartEditId = undefined,
+  legacyUnitDeltas = false,
 ) {
   const result = { ...remote };
   for (const field of customerLists) {
@@ -111,7 +127,10 @@ export function reconcileCustomerEdits(
     const rebase =
       field === 'cart' &&
       cartEditId &&
-      [...base.cart, ...edited.cart].some((line) => line.type === 'product' && line.cartGeneration);
+      [...base.cart, ...edited.cart].some(
+        (line) =>
+          line.type === 'product' && (line.cartGeneration || (legacyUnitDeltas && cartSku(line))),
+      );
     if (rebase) {
       const receipts = remote.cartEditReceipts ?? [];
       if (receipts.includes(cartEditId)) continue;
@@ -136,7 +155,7 @@ export function reconcileCustomerEdits(
       if (equal(old, valueOf(change, field))) continue;
       if (!equal(old, valueOf(latest.get(key), field))) {
         if (!rebase) continue;
-        change = rebaseUnits(old, change, latest.get(key));
+        change = rebaseUnits(old, change, latest.get(key), legacyUnitDeltas);
       }
       if (change === undefined) latest.delete(key);
       else latest.set(key, change);

@@ -12,7 +12,11 @@ import {
 import { prepareCheckoutSignIn } from '../services/checkoutSession';
 import { customerRequest } from '../services/customer';
 import { createChannel } from '../services/sync/storage';
-import { clearCustomerStorage } from '../services/customerCleanup';
+import {
+  clearCustomerStorage,
+  rememberCustomerLifetime,
+  revokedCustomers,
+} from '../services/customerCleanup';
 
 const C = createContext(null);
 const sessionUser = (user) =>
@@ -81,8 +85,19 @@ export function AuthProvider({ children }) {
     if (previousUser.current && previousUser.current !== user?.id)
       clearCustomerStorage(previousUser.current, false);
     previousUser.current = user?.id;
+    if (user?.id) rememberCustomerLifetime(user.id);
     selectTrackingScope(user?.id);
   }, [loading, user?.id]);
+  const recoverDeletions = useCallback(() => {
+    for (const id of revokedCustomers()) removedIds.current.add(id);
+    for (const id of removedIds.current) clearCustomerStorage(id, true);
+    if (removedIds.current.has(previousUser.current)) {
+      ++sessionRevision.current;
+      setUser(null);
+      setRecovering(false);
+      setSessionConfirmed(true);
+    }
+  }, []);
   const confirmSession = useCallback((nextUser, requiresPassword = false) => {
     if (removedIds.current.has(nextUser?.id)) return false;
     setUser(nextUser);
@@ -119,6 +134,7 @@ export function AuthProvider({ children }) {
   }, [confirmSession, refresh]);
   useEffect(() => {
     let active = true;
+    recoverDeletions();
     const revision = ++sessionRevision.current;
     bootstrap()
       .then((data) => {
@@ -135,22 +151,31 @@ export function AuthProvider({ children }) {
     const sync = () => {
       if (document.visibilityState === 'visible') {
         // A privacy lock may have blocked physical removal at deletion time.
-        for (const id of removedIds.current) clearCustomerStorage(id, true);
+        recoverDeletions();
         refresh().catch(() => {});
       }
     };
+    // Restoring a frozen history entry need not trigger visibilitychange.
+    const restore = (event) => {
+      if (event.persisted) sync();
+    };
+    window.addEventListener('pageshow', restore);
     document.addEventListener('visibilitychange', sync);
     return () => {
       active = false;
+      window.removeEventListener('pageshow', restore);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [confirmSession, refresh]);
+  }, [confirmSession, recoverDeletions, refresh]);
   useEffect(() => {
     if (loading || (sessionConfirmed && !user)) return;
-    const retry = () => refresh().catch(() => {});
+    const retry = () => {
+      recoverDeletions();
+      refresh().catch(() => {});
+    };
     window.addEventListener('online', retry);
     return () => window.removeEventListener('online', retry);
-  }, [loading, sessionConfirmed, refresh, user]);
+  }, [loading, sessionConfirmed, recoverDeletions, refresh, user]);
   const api = useMemo(() => {
     const perform = async (action, body, expectedUser) => {
       const changesSession = [
