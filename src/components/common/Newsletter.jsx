@@ -54,12 +54,12 @@ export default function Newsletter({ compact = false }) {
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
   const [error, setError] = useState('');
 
-  const submitting = useRef(false);
+  const submitting = useRef(0);
   const draft = useRef(0);
   useEffect(() => {
     let active = true;
     let revision = 0;
-    let timer, heldValue;
+    let timer, heldValue, linkValue, linkDraft;
     let retryAt = 0;
     const run = async (automatic = false) => {
       const params = new URLSearchParams(location.hash.slice(1));
@@ -70,8 +70,13 @@ export default function Newsletter({ compact = false }) {
       clearTimeout(timer);
       heldValue = undefined;
       retryAt = 0;
+      // Network retries belong to the original link. They cannot supersede
+      // a new address or consent change made while the reply was pending.
+      if (value !== linkValue) {
+        linkValue = value;
+        linkDraft = ++draft.current;
+      }
       if (!values.length) return;
-      draft.current++;
       const parts = /^(INQ-\d{7,})\.(confirm|cancel)\.([A-Za-z0-9_-]{43})$/.exec(value);
       if (!parts || values.length !== 1) {
         setStatus('error');
@@ -95,13 +100,20 @@ export default function Newsletter({ compact = false }) {
         }
         const result = await pendingActions.get(value);
         if (!current()) return;
+        clearLink(new URLSearchParams(location.hash.slice(1)));
+        // A confirmed withdrawal takes precedence over an in-flight signup,
+        // but never discard a newer draft the customer has not submitted.
+        const pendingWithdrawal =
+          result.state === 'WITHDRAWN' && submitting.current === draft.current;
+        if (draft.current !== linkDraft && !pendingWithdrawal) return;
         draft.current++;
         setStatus(result.state === 'ACTIVE' ? 'confirmed' : 'withdrawn');
-        clearLink(new URLSearchParams(location.hash.slice(1)));
       } catch (failure) {
         if (!current()) return;
-        setStatus('error');
-        setError('error');
+        if (draft.current === linkDraft) {
+          setStatus('error');
+          setError('error');
+        }
         if (failure.terminal) {
           clearLink(new URLSearchParams(location.hash.slice(1)));
           return;
@@ -149,8 +161,8 @@ export default function Newsletter({ compact = false }) {
       e.currentTarget.elements.namedItem('newsletterConsent')?.focus();
       return;
     }
-    submitting.current = true;
-    const sentDraft = draft.current;
+    const sentDraft = ++draft.current;
+    submitting.current = sentDraft;
     setStatus('sending');
     try {
       await newsletterRequest('newsletter', { email: email.trim(), consent: true, locale: lang });
@@ -162,7 +174,7 @@ export default function Newsletter({ compact = false }) {
       setStatus('error');
       setError('error');
     } finally {
-      submitting.current = false;
+      submitting.current = 0;
       if (sentDraft !== draft.current)
         setStatus((previous) => (previous === 'sending' ? 'idle' : previous));
     }

@@ -251,7 +251,7 @@ async function lookupCenterVisionOrder(orderNumber, email) {
   });
   const text = await response.text().catch(() => '');
   if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`center_vision_lookup_${response.status}`);
+  if (response.status !== 200) throw new Error(`center_vision_lookup_${response.status}`);
   const payload = text ? JSON.parse(text) : null;
   const row = payload?.order;
   if (row?.publicId !== orderNumber) throw new Error('center_vision_lookup_invalid');

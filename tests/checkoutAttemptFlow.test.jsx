@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router-dom';
 import { webcrypto } from 'node:crypto';
 import { IDBFactory } from 'fake-indexeddb';
+import * as attempts from '../src/services/checkoutSession.js';
+import { trackCommerceSetting } from '../src/services/commerceSettings';
 import CheckoutPage from '../src/pages/CheckoutPage.jsx';
 import {
   saveCheckoutDraft,
@@ -484,4 +486,30 @@ it('requires fresh acceptance before submitting checkout in a different policy l
     locale: 'ar',
   });
   await waitFor(() => expect(hasPendingCashAttempt('guest')).toBe(false));
+});
+
+it('does not place a training order when its quote expires during the attempt lock', async () => {
+  const started = Promise.withResolvers(),
+    release = Promise.withResolvers();
+  const claim = attempts.checkoutAttempt;
+  vi.spyOn(attempts, 'checkoutAttempt').mockImplementationOnce(async (...args) => {
+    const attempt = await claim(...args);
+    started.resolve();
+    await release.promise;
+    return attempt;
+  });
+  transport.mockResolvedValueOnce(Response.json(receipt));
+  trackCommerceSetting(offers, 300000);
+  try {
+    show();
+    submit();
+    await started.promise;
+    trackCommerceSetting(offers, 0);
+    await act(async () => release.resolve());
+    expect(transport).not.toHaveBeenCalled();
+    expect(removePurchased).not.toHaveBeenCalled();
+    expect(hasPendingCashAttempt('guest')).toBe(false);
+  } finally {
+    trackCommerceSetting(offers, 300000);
+  }
 });

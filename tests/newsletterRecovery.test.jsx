@@ -266,3 +266,23 @@ it('does not let a signup response arriving after a confirmed cancellation undo 
   expect(ui.getByRole('status')).toHaveTextContent('You are unsubscribed.');
   expect(request).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  ['direct', 'confirm', 'ACTIVE'],
+  ['retry', 'confirm', 'ACTIVE'],
+  ['direct', 'cancel', 'WITHDRAWN'],
+])('keeps newer consent edits when a %s %s link succeeds', async (mode, action, state) => {
+  const pending = Promise.withResolvers();
+  if (mode === 'retry') request.mockRejectedValueOnce(Error('lost reply'));
+  request.mockReturnValueOnce(pending.promise);
+  const ui = show(link(action));
+  await act(async () => {});
+  const input = ui.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'other@example.invalid' } });
+  fireEvent.click(ui.getByRole('checkbox'));
+  if (mode === 'retry') await act(async () => vi.advanceTimersByTimeAsync(2500));
+  await act(async () => pending.resolve(ok(state)));
+  expect(ui.queryByRole('textbox')).toHaveValue('other@example.invalid');
+  expect(ui.getByRole('checkbox')).toBeChecked();
+  expect(location.hash).toBe('#keep=on');
+});

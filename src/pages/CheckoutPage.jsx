@@ -518,6 +518,11 @@ function CheckoutFlow() {
     en: 'We could not open secure payment. Your order was not confirmed. Please try again.',
     ar: 'ما قدرناش نفتح صفحة الدفع الآمن. طلبك ما تأكدش. جرّب مرة ثانية.',
   });
+  // A lock, a storage write or a hosted receipt lookup may outlive the
+  // initiating quote. Check again only before issuing a new order/session.
+  const currentTerms = () =>
+    currentCommerceSetting(payment) &&
+    (!hasTrainingItems || validTrainingSelection(items, trainingOffers));
   const submit = async () => {
     if (!hasItems) {
       if (recoveryOnly) {
@@ -534,8 +539,7 @@ function CheckoutFlow() {
     }
     if (
       submitting.current ||
-      !currentCommerceSetting(payment) ||
-      (hasTrainingItems && !validTrainingSelection(items, trainingOffers)) ||
+      !currentTerms() ||
       !rateReady ||
       quote.priced === false ||
       auth.loading ||
@@ -632,6 +636,7 @@ function CheckoutFlow() {
       attemptRef.current = attempt;
       if (attempt.uncoordinated) throw new Error('checkout_storage_unavailable');
       if (paymentMethod === 'cash') {
+        if (!currentTerms()) return;
         if (!codEligible) {
           setFailed(
             lang === 'ar'
@@ -803,6 +808,7 @@ function CheckoutFlow() {
         });
         return;
       }
+      if (!currentTerms()) return;
       const session = await createCheckoutSession(
         {
           ...payload,
