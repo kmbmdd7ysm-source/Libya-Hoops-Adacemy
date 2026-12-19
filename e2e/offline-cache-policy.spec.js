@@ -105,8 +105,20 @@ test('offline navigation can retry the original public URL after reconnecting', 
       await navigator.serviceWorker.ready;
     });
     await expect
-      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+      .poll(() =>
+        page.evaluate(async () => {
+          const active = navigator.serviceWorker.controller;
+          return active?.state === 'activated' && !!(await caches.match('/offline-fallback'));
+        }),
+      )
       .toBe(true);
+    // Exercise a controlled navigation before taking the origin offline.
+    // WebKit can attach the controller before its new navigation client is ready.
+    await page.reload();
+    await expect(page.locator('.site-header')).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state))
+      .toBe('activated');
     // WebKit's emulated offline mode interrupts navigation before the
     // service worker runs. Drop the connection at the server in every engine.
     disconnect(true);

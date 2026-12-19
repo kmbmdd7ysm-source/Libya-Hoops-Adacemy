@@ -195,20 +195,26 @@ test('verified order lookup distinguishes an unavailable service from a missing 
   baseURL,
 }) => {
   await prepare(page, baseURL);
-  await page.route('**/api/center-vision-order-lookup', (route) =>
-    route.fulfill({ status: 503, json: { error: 'fixture' } }),
-  );
+  const statuses = [];
+  await page.route('**/api/center-vision-order-lookup', (route) => {
+    const status = statuses.length === 0 ? 503 : 404;
+    statuses.push(status);
+    return route.fulfill({ status, json: status === 503 ? { error: 'fixture' } : { order: null } });
+  });
   await page.goto('/order-tracking');
   const form = page.locator('.track-form');
   await form.locator('[name=orderNumber]').fill('LH-ORD-QA');
   await form.locator('[name=email]').fill('test@lha.example');
   await form.locator('[type=submit]').click();
+  await expect(page.locator('main [role=alert]')).toContainText('No matching order');
+  expect(statuses).toEqual([]);
+  await form.locator('[name=orderNumber]').fill('LH-ORD-7654321');
+  await form.locator('[type=submit]').click();
   await expect(page.locator('main [role=alert]')).toContainText('temporarily unavailable');
-  await page.route('**/api/center-vision-order-lookup', (route) =>
-    route.fulfill({ status: 404, json: { order: null } }),
-  );
+  expect(statuses).toEqual([503]);
   await form.locator('[type=submit]').click();
   await expect(page.locator('main [role=alert]')).toContainText('No matching order');
+  expect(statuses).toEqual([503, 404]);
 });
 
 test('a restored event seat keeps its registration and guest scope through checkout', async ({
