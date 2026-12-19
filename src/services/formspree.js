@@ -83,6 +83,10 @@ async function postJson(path, body, attempt) {
       ...(busy ? { retryAfterMs: retryAfterMs(delay) ?? 60000 } : {}),
     });
   }
+  // An accepted job or partial response may already contain an order number.
+  // Only a final response can acknowledge the attempt or remove a queued row.
+  if (response.status !== 200 && response.status !== 201)
+    throw new Error(`${path}:receipt_incomplete`);
   let result = {};
   try {
     result = text ? JSON.parse(text) : {};
@@ -149,8 +153,14 @@ async function replayInquiryQueue() {
     if (performance.now() < replayPausedUntil) break;
     const body = item?.body;
     if (!item?.id || !body || typeof body !== 'object' || Array.isArray(body)) continue;
-    // A checkout retry needs a confirmed order, never an inquiry receipt.
+    // Never replay historical opt-ins. An old queue entry cannot prove consent
+    // is still current after an account change or an unsubscribe in another tab.
+    // Leave it intact, just like checkout rows requiring their own authority.
     if (
+      [body.source, body.form_type, body.formType, body.request_type, body.inquiryType].some(
+        (value) =>
+          typeof value === 'string' && /^newsletter(?:_subscription)?$/i.test(value.trim()),
+      ) ||
       [body.form_type, body.formType].some(
         (value) => typeof value === 'string' && value.trim().toLowerCase() === 'order',
       ) ||
@@ -158,14 +168,14 @@ async function replayInquiryQueue() {
     )
       continue;
     try {
-      const attemptId = body.source === 'newsletter' ? undefined : await queuedContactAttempt(item);
+      const attemptId = await queuedContactAttempt(item);
       // Another tab may have updated or withdrawn a row while we awaited its digest.
       const snapshot = JSON.stringify(item);
       if (!readQueue().some((current) => JSON.stringify(current) === snapshot)) continue;
       const result = requireInquiryReceipt(
         await postJson('/api/formspree', { ...body, attemptId }),
       );
-      if (attemptId && result.attemptId !== attemptId) continue;
+      if (result.attemptId !== attemptId) continue;
       acknowledgeQueuedInquiry(snapshot);
       sent++;
     } catch (error) {

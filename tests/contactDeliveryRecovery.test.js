@@ -302,16 +302,21 @@ it('retains the first receipt on write denial and recovers the same key after a 
   expect(deliver.mock.calls[0][1].body).toEqual(deliver.mock.calls[1][1].body);
 });
 
-it('never removes a mismatched saved request even if a newsletter receipt succeeds', async () => {
+it('never replays a stale consent or removes a mismatched request when another receipt succeeds', async () => {
   const newsletter = {
     id: 'news',
     body: { source: 'newsletter', email: message.email, consent: true },
   };
-  save([row, newsletter]);
+  const other = { id: 'next', body: { ...message, message: 'Another inquiry' } };
+  save([row, newsletter, other]);
   deliver.mockResolvedValueOnce(confirmation('{}'));
   const { retryPendingFormspree } = await import('../src/services/formspree');
-  expect(await retryPendingFormspree()).toEqual({ sent: 1, remaining: 1 });
-  expect(queued()).toEqual([row]);
+  expect(await retryPendingFormspree()).toEqual({ sent: 1, remaining: 2 });
+  expect(queued()).toEqual([row, newsletter]);
+  expect(deliver.mock.calls.map(([, init]) => JSON.parse(init.body).message)).toEqual([
+    message.message,
+    other.body.message,
+  ]);
 });
 
 it('ignores non-array queue storage without overwriting it', async () => {
@@ -408,4 +413,78 @@ it('pauses replay for a minute if a 429 arrives without Retry-After', async () =
   expect(deliver).toHaveBeenCalledOnce();
   vi.advanceTimersByTime(1);
   expect(await retryPendingFormspree()).toEqual({ sent: 1, remaining: 0 });
+});
+
+it('distinguishes persistence and inbox routing from external delivery', async () => {
+  const record = { publicId: 'INQ-0000011', inboxThreadPublicId: 'COMM-00000011' };
+  deliver
+    .mockResolvedValueOnce(Response.json(record, { status: 202 }))
+    .mockResolvedValueOnce(Response.json({ ...record, accepted: false }))
+    .mockResolvedValueOnce(Response.json({ publicId: record.publicId }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json(record, { status: 201 }));
+  expect((await route(message)).code).toBe(502);
+  expect((await route(message)).code).toBe(502);
+  expect((await route(message)).data).toMatchObject({
+    inquiryPublicId: record.publicId,
+    inbox: 'pending',
+    delivery: 'unconfirmed',
+  });
+  expect((await route(message)).data).toMatchObject({
+    inquiryPublicId: record.publicId,
+    inbox: 'routed',
+    delivery: 'unconfirmed',
+  });
+});
+
+it('retains the same opaque attempt after an accepted but incomplete inquiry', async () => {
+  const { sendContactInquiry } = await import('../src/services/formspree');
+  deliver.mockImplementationOnce(async (_url, init) =>
+    Response.json(await confirmation(init.body).json(), { status: 202 }),
+  );
+  await expect(sendContactInquiry(message)).rejects.toThrow('receipt_incomplete');
+  const id = JSON.parse(sessionStorage.getItem(storage)).id;
+  await expect(sendContactInquiry(message)).resolves.toMatchObject({ attemptId: id });
+  expect(sessionStorage.getItem(storage)).toBeNull();
+});
+
+it.each([
+  { inquiryType: 'program', program: 'P'.repeat(121) },
+  { inquiryType: 'event', event: 'E'.repeat(121) },
+  { inquiryType: 'order', orderNumber: '1'.repeat(81) },
+  { country: '\uD83C' },
+  { city: 'bad\0value' },
+  { phone: '9'.repeat(81) },
+  { inquiryType: 'ge\0neral' },
+  { subject: '🏀'.repeat(181) },
+  { organization: 'O'.repeat(181) },
+])('rejects corrupt or overlong inquiry routing fields without truncation %#', async (fields) => {
+  expect((await route({ ...message, ...fields })).code).toBe(400);
+  expect(deliver).not.toHaveBeenCalled();
+});
+
+it('forwards complete Unicode fields and discards stale references from unrelated categories', async () => {
+  const subject = '🏀'.repeat(180);
+  const city = '🏀'.repeat(120);
+  deliver.mockResolvedValueOnce(Response.json({ publicId: 'INQ-0000100' }));
+  expect((await route({ ...message, subject, city, program: 'p'.repeat(121) })).code).toBe(200);
+  expect(JSON.parse(deliver.mock.calls[0][1].body).metadata).toMatchObject({
+    subject,
+    city,
+    program: null,
+  });
+});
+
+it('preserves legacy opt-ins without relaying them as ordinary messages on reconnect', async () => {
+  const entries = [
+    { source: '  Newsletter ' },
+    { form_type: 'newsletter' },
+    { formType: 'newsletter_subscription' },
+    { request_type: 'NEWSLETTER_SUBSCRIPTION' },
+    { inquiryType: 'newsletter' },
+  ].map((fields, id) => ({ id: 'old' + id, body: { ...message, ...fields, consent: true } }));
+  save(entries);
+  const { retryPendingFormspree } = await import('../src/services/formspree');
+  expect(await retryPendingFormspree()).toEqual({ sent: 0, remaining: entries.length });
+  expect(queued()).toEqual(entries);
+  expect(deliver).not.toHaveBeenCalled();
 });

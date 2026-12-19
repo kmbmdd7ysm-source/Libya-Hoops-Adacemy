@@ -130,6 +130,7 @@ describe('Center Vision inquiry boundaries', () => {
   it('persists a classified inquiry only at Center Vision', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
+      status: 201,
       json: async () => ({ publicId: 'INQ-0000001', inboxThreadPublicId: 'COMM-00000001' }),
     });
     const res = response();
@@ -169,6 +170,7 @@ describe('Center Vision inquiry boundaries', () => {
   it('classifies newsletter consent independently of general messages', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
+      status: 201,
       json: async () => ({ accepted: true, publicId: 'INQ-0000002' }),
     });
     const res = response();

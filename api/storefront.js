@@ -1,5 +1,5 @@
 import { centerVisionBase } from '../server/center-vision.js';
-import { retryAfterMs } from '../src/utils/retryAfter.js';
+import { publicReadDelay, retryAfterMs } from '../src/utils/retryAfter.js';
 import { eventPublicId, isEventRegistrationId } from '../src/utils/eventRegistration.js';
 import { eventReceipt } from '../server/event-registration.js';
 import { canonicalVariantSku } from '../src/utils/variantSku.js';
@@ -223,8 +223,12 @@ export default async function handler(req, res) {
       redirect: 'error',
       signal,
     });
+    const newsletter = action === 'newsletter' || action === 'newsletter-action';
     if (!upstream.ok) {
-      if (action === 'payment-status' && [429, 503].includes(upstream.status)) {
+      if (newsletter) {
+        const delay = publicReadDelay(upstream);
+        if (delay !== null) res.setHeader('Retry-After', String(Math.ceil(delay / 1000)));
+      } else if (action === 'payment-status' && [429, 503].includes(upstream.status)) {
         const delay = retryAfterMs(upstream.headers.get('retry-after'));
         if (delay !== null) res.setHeader('Retry-After', String(Math.ceil(delay / 1000)));
       }
@@ -233,10 +237,13 @@ export default async function handler(req, res) {
     // A 202 acknowledges work still in progress, even if the body resembles a receipt.
     if (
       (action === 'payment-status' && upstream.status !== 200) ||
+      (newsletter && ![200, 201].includes(upstream.status)) ||
       (action === 'payment' && payload.method && ![200, 201].includes(upstream.status))
     )
       return res.status(502).json({ ok: false });
     const result = await upstream.json();
+    if (newsletter && (result?.ok === false || result?.accepted === false))
+      return res.status(502).json({ ok: false });
     if (action === 'activity' && result.recorded === true) return res.status(204).end();
     if (
       action === 'newsletter' &&
