@@ -269,13 +269,14 @@ function preserveReceiptDecimal(target, field, value) {
 }
 
 function normalizeCentralOrder(row, email = undefined) {
-  const cash = row.cashTotalLyd !== undefined;
+  const localTotal = row.bankTransferTotalLyd ?? row.cashTotalLyd;
+  const local = localTotal !== undefined;
   const order = normalizeOrder({
-    ...(cash
+    ...(local
       ? {
           displayCurrency: 'LYD',
-          displayTotal: Number(row.cashTotalLyd),
-          displaySubtotal: Number(row.cashTotalLyd) - Number(row.shippingLyd),
+          displayTotal: Number(localTotal),
+          displaySubtotal: Number(localTotal) - Number(row.shippingLyd),
           displayShippingTotal: Number(row.shippingLyd),
         }
       : {}),
@@ -302,7 +303,7 @@ function normalizeCentralOrder(row, email = undefined) {
       ? row.lines.map((line) => ({
           id: line.productId || line.sku,
           sku: line.sku,
-          ...(cash
+          ...(local
             ? {
                 displayUnitPrice: Number(line.unitLyd),
                 displayLineTotal: Number(line.unitLyd) * Number(line.quantity),
@@ -327,9 +328,9 @@ function normalizeCentralOrder(row, email = undefined) {
   for (const key of ['discountTotal', 'taxTotal', 'refundTotal']) {
     preserveReceiptDecimal(order, key, row[key]);
   }
-  // For cash, the displayed tender is a separately validated whole LYD
+  // For local payments, the displayed tender is a separately validated whole LYD
   // amount. Never replace it with the canonical USD amount on the receipt.
-  if (!cash) {
+  if (!local) {
     preserveReceiptDecimal(order, 'displayTotal', row.total);
     preserveReceiptDecimal(order, 'displaySubtotal', row.subtotal);
     preserveReceiptDecimal(order, 'displayShippingTotal', row.shippingTotal);

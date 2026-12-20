@@ -60,18 +60,28 @@ function firstStyles(css, markup) {
   );
   const sheet = postcss.parse(css);
   const matches = new Map();
+  // Controls mounted on demand aren't in the anonymous template. Keep their
+  // rules, including the nested shop menu, while the full sheet is in flight.
+  const navigation =
+    /\.(?:mobile-(?:accordion|sublink|account)|menu-(?:collection|count)|rotated\b)/;
+  const overlays =
+    /\.(?:search-(?!page|facet|result|layout|filter|submit)|cart-(?:count|drawer|line\b|qty|subtotal|shipping|variant)|drawer-)/;
+  const deferred =
+    /\.(?:hero-film\b|quantity-|product-card|section-label|swatch|size-pill|stock-note)/;
   function used(selector) {
     if (!matches.has(selector)) {
-      // The template is English. The visitor can switch language, open
-      // a lazy overlay or start the film before the full stylesheet loads.
-      // Reuse the original declarations in their original cascade order.
+      if (navigation.test(selector) || overlays.test(selector) || deferred.test(selector))
+        return true;
+      // Test English and Arabic against the same structure. Ignore direction
+      // only in this lookup, never in the emitted CSS. This keeps RTL home
+      // rules without inlining unrelated checkout, profile and catalog pages.
       if (
-        /\[dir=|\[lang|:lang\(|:dir\(|\.(?:search-|cart-|drawer-|hero-film\b|quantity-|product-card|section-label|swatch|size-pill|stock-note)/i.test(
-          selector,
-        )
+        /\[dir=|\[lang|:lang\(|:dir\(/.test(selector) &&
+        /\.(?:price\b|footer-|edition-|home-edition\b|tile-choose\b)/.test(selector)
       )
         return true;
       const base = selector
+        .replace(/\[(?:dir|lang)\^?=\w+\]|:(?:dir|lang)\(\w+\)/g, ':is(*)')
         // A visitor can scroll or open either navigation menu while the
         // full stylesheet is in flight. Keep those original state rules.
         .replace(/\.(?:open|scrolled)(?![\w-])|\[aria-expanded=true\]/g, '')

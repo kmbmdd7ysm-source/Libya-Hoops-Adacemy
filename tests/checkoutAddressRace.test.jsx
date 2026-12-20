@@ -32,6 +32,7 @@ vi.mock('../src/context/LanguageContext', async () => {
   return { useLanguage: () => ({ t: translations.en, lang: 'en', pick: (o) => o.en }) };
 });
 vi.mock('../src/utils/payments', () => ({
+  bankTransferEnabled: () => false,
   hostedPaymentMethod: () => null,
   isTrainingCashConfigured: () => false,
   usePaymentSettings: () => ({ methods: ['cash_on_delivery'] }),

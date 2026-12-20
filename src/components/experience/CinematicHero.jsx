@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+
+const fallback = '/media/hero/lha-hero-poster.webp';
 
 // Let <picture> select its source before WebKit sees the desktop fallback.
 function attachPoster(image) {
   if (!image) return;
-  const fallback = '/media/hero/lha-hero-poster.webp';
   // Reuse the starter's pending or decoded picture. Retry a failed load once on mount.
   if (image.getAttribute('src') !== fallback || (image.complete && !image.naturalWidth)) {
     image.src = fallback;
@@ -31,6 +32,14 @@ function watchChanges(source, update) {
 export default function CinematicHero() {
   const { pick } = useLanguage();
   const video = useRef(null);
+  // The starter already attached the fallback to the assembled picture. Match
+  // that attribute throughout hydration, even after the startup marker clears.
+  // New client-only pictures still receive it from the ref after insertion.
+  const [starterSrc] = useState(() =>
+    globalThis.document?.getElementById('root')?.hasAttribute('data-home-hydrating')
+      ? fallback
+      : undefined,
+  );
 
   useEffect(() => {
     const film = video.current;
@@ -44,6 +53,17 @@ export default function CinematicHero() {
     let disposed = false;
     let frame = null;
     let finished = false;
+    // Intersection can fire before the selected responsive image is decoded.
+    // Avoid competing with that first paint for a video decoder or bandwidth.
+    const poster = film.previousElementSibling?.querySelector('.hero-poster');
+    let waiting = false;
+    let decodeDeadline;
+    const posterReady = () => {
+      if (!waiting) return;
+      waiting = false;
+      clearTimeout(decodeDeadline);
+      if (!disposed) update();
+    };
     const play = () => {
       frame = null;
       if (
@@ -69,7 +89,7 @@ export default function CinematicHero() {
         film.pause();
         return;
       }
-      if (frame === null && film.paused) frame = requestAnimationFrame(play);
+      if (!waiting && frame === null && film.paused) frame = requestAnimationFrame(play);
     };
     const stopAtEnd = () => {
       if (film.currentTime >= 4.45 || film.ended) {
@@ -77,6 +97,14 @@ export default function CinematicHero() {
         film.pause();
       }
     };
+    if (typeof poster?.decode === 'function' && !poster.complete) {
+      waiting = true;
+      // A stalled image must never block playback indefinitely.
+      decodeDeadline = setTimeout(posterReady, 1200);
+      Promise.resolve()
+        .then(() => poster.decode())
+        .then(posterReady, posterReady);
+    }
     const observer =
       typeof window.IntersectionObserver === 'function'
         ? new IntersectionObserver(([entry]) => {
@@ -92,6 +120,8 @@ export default function CinematicHero() {
     update();
     return () => {
       disposed = true;
+      waiting = false;
+      clearTimeout(decodeDeadline);
       if (frame !== null) cancelAnimationFrame(frame);
       observer?.disconnect();
       stopMotion?.();
@@ -113,6 +143,7 @@ export default function CinematicHero() {
           <img
             className="hero-poster"
             ref={attachPoster}
+            src={starterSrc}
             alt=""
             width="1940"
             height="1024"

@@ -34,7 +34,7 @@ async function withSessionLock(action, signal, run) {
   }
 }
 
-/** @param {string} action @param {{ body?: any, userId?: string, signal?: AbortSignal, orderPage?: string, nextPage?: (next: string|null) => void }} [options] */
+/** @param {string} action @param {{ body?: any, userId?: string, signal?: AbortSignal, orderPage?: string, trainingPage?: string, nextPage?: (next: string|null) => void }} [options] */
 export async function customerRequest(action, options = {}) {
   const { body, signal } = options;
   const userId = options.userId || (endsSession.has(action) ? confirmedId : undefined);
@@ -58,6 +58,9 @@ export async function customerRequest(action, options = {}) {
           Accept: 'application/json',
           ...(action === 'orders' && options.orderPage
             ? { 'X-LHA-Orders-Page': options.orderPage }
+            : {}),
+          ...(action === 'renewals' && options.trainingPage
+            ? { 'X-LHA-Training-Page': options.trainingPage }
             : {}),
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(userId ? { 'X-LHA-Customer-Id': userId } : {}),

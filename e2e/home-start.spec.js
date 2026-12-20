@@ -189,11 +189,22 @@ for (const width of [390, 1440]) {
         const menu = page.locator(width === 390 ? '.mobile-menu.open' : '.mega-menu.open');
         await expect(menu).toBeVisible();
         await expect(menu).toBeInViewport();
+        const collection = menu.locator('.menu-collection').first();
+        const sublink = collection.locator('.mobile-sublink').first();
+        let linkBounds;
+        if (width === 390) {
+          await menu.locator('.mobile-accordion-btn').click();
+          await collection.locator('summary').click();
+          await expect(sublink).toBeVisible();
+          linkBounds = await sublink.boundingBox();
+          expect(linkBounds.height).toBeGreaterThanOrEqual(44);
+        }
         await expect(page.locator('#home-first')).toHaveCount(1);
         const bounds = await menu.boundingBox();
         resumeStyles();
         await expect(page.locator('#home-first')).toHaveCount(0);
         await expect.poll(() => menu.boundingBox()).toEqual(bounds);
+        if (width === 390) await expect.poll(() => sublink.boundingBox()).toEqual(linkBounds);
         expect(errors).toEqual([]);
       } finally {
         resumeApp();

@@ -25,6 +25,7 @@ import PurchaseActions from '../components/shop/PurchaseActions';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { isQuotedTrainingPlan } from '../utils/commerceGuard';
 import {
+  bankTransferEnabled,
   hostedPaymentMethod,
   isTrainingCashConfigured,
   usePaymentSettings,
@@ -63,7 +64,8 @@ export default function TrainingDetailPage() {
   const paymentsConfigured =
     isQuotedTrainingPlan(program.id, selectedOption?.id, activePrice, offers) &&
     (Boolean(hostedPaymentMethod(payment.methods, countryCode, currency)) ||
-      isTrainingCashConfigured(payment, countryCode));
+      isTrainingCashConfigured(payment, countryCode) ||
+      bankTransferEnabled(payment, countryCode));
   const toggleFavorite = () => {
     if (!wishlist.has(program.id))
       writeScoped(`lha.training-plan.${program.id}`, userId, selectedOption?.id || null);

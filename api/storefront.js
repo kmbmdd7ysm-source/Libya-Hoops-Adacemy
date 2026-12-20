@@ -1,3 +1,4 @@
+import { transferRequest, transferResponse } from '../server/bank-transfer.js';
 import { centerVisionBase } from '../server/center-vision.js';
 import { publicReadDelay, retryAfterMs } from '../src/utils/retryAfter.js';
 import { eventPublicId, isEventRegistrationId } from '../src/utils/eventRegistration.js';
@@ -67,7 +68,7 @@ function paymentLine(item) {
   };
 }
 
-async function checkScope(base, expected, token, signal) {
+async function checkScope(base, expected, token, signal, email = undefined) {
   // Older clients rely on the existing central session and email checks.
   if (expected === undefined) return 200;
   if (expected === 'guest') return token ? 409 : 200;
@@ -79,7 +80,10 @@ async function checkScope(base, expected, token, signal) {
     signal,
   });
   if (!result.ok) return [401, 403].includes(result.status) ? 409 : 503;
-  return (await result.json())?.id === expected ? 200 : 409;
+  const customer = await result.json();
+  return customer?.id === expected && (!email || inquiryEmail(customer.email) === email)
+    ? 200
+    : 409;
 }
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -95,7 +99,18 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false });
   if (Buffer.byteLength(JSON.stringify(body)) > 32000) return res.status(413).json({ ok: false });
   let path, payload, merchantOrigins;
-  if (action === 'activity' && storefrontEvents.has(body.event)) {
+  const transfer = [
+    'transfer-start',
+    'transfer-status',
+    'transfer-proof',
+    'transfer-cancel',
+  ].includes(action);
+  if (transfer) {
+    const operation = action.slice('transfer-'.length);
+    path = '/v1/public/store/lha/transfer/' + operation;
+    payload = transferRequest(req, operation);
+    if (!payload) return res.status(400).json({ ok: false });
+  } else if (action === 'activity' && storefrontEvents.has(body.event)) {
     path = '/v1/public/lha/activity';
     payload = { event: body.event };
   } else if (action === 'newsletter' && body.consent === true) {
@@ -205,12 +220,19 @@ export default async function handler(req, res) {
   try {
     const base = centerVisionBase();
     const signal = AbortSignal.timeout(12000);
-    const scoped = action === 'payment' || action === 'payment-status' || action === 'event';
+    const scoped =
+      transfer || action === 'payment' || action === 'payment-status' || action === 'event';
     const token = scoped ? readCookie(req, SESSION) : '';
     if (scoped) {
       if (readCookie(req, ACTION) && (token || body.accountScope !== 'guest'))
         return res.status(409).json({ ok: false });
-      const status = await checkScope(base, body.accountScope, token, signal);
+      const status = await checkScope(
+        base,
+        body.accountScope,
+        token,
+        signal,
+        transfer ? payload.email : undefined,
+      );
       if (status !== 200) return res.status(status).json({ ok: false });
     }
     const upstream = await fetch(base + path, {
@@ -236,12 +258,14 @@ export default async function handler(req, res) {
     }
     // A 202 acknowledges work still in progress, even if the body resembles a receipt.
     if (
+      (transfer && ![200, 201].includes(upstream.status)) ||
       (action === 'payment-status' && upstream.status !== 200) ||
       (newsletter && ![200, 201].includes(upstream.status)) ||
       (action === 'payment' && payload.method && ![200, 201].includes(upstream.status))
     )
       return res.status(502).json({ ok: false });
     const result = await upstream.json();
+    if (transfer) return transferResponse(res, result, body.accountScope, payload);
     if (newsletter && (result?.ok === false || result?.accepted === false))
       return res.status(502).json({ ok: false });
     if (action === 'activity' && result.recorded === true) return res.status(204).end();

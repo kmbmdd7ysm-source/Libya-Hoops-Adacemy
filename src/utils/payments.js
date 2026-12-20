@@ -22,6 +22,15 @@ export function hostedPaymentMethod(methods, country, currency) {
   return methods.includes('digital_wallet') ? 'digital_wallet' : null;
 }
 
+export function bankTransferEnabled(settings, country) {
+  return (
+    country === 'LY' &&
+    currentCommerceSetting(settings) &&
+    Array.isArray(settings?.methods) &&
+    settings.methods.includes('bank_transfer')
+  );
+}
+
 // The legacy cash method covers goods only. Training needs a separate
 // capability from Center Vision and must never authorize a card session.
 export function isTrainingCashConfigured(settings, countryCode) {

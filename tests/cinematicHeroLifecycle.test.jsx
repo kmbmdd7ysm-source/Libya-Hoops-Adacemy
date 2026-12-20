@@ -61,9 +61,16 @@ it.each([
   'hydrates the existing %s picture and retries only a failed load',
   (_, complete, width, writes) => {
     vi.stubGlobal('matchMedia', undefined);
+    // The starter only renders an anonymous, English first visit.
+    localStorage.removeItem('lha-language');
+    sessionStorage.removeItem('lha-language');
     const initial = mount();
     const container = initial.container.cloneNode(true);
+    // cloneNode drops the live muted property, unlike the parsed starter video.
+    container.querySelector('video').muted = initial.video.muted;
     initial.unmount();
+    container.id = 'root';
+    container.setAttribute('data-home-hydrating', '');
     document.body.append(container);
     const poster = container.querySelector('.hero-poster');
     Object.defineProperties(poster, {
@@ -71,8 +78,12 @@ it.each([
       naturalWidth: { value: width },
     });
     const assign = vi.spyOn(HTMLImageElement.prototype, 'src', 'set');
+    const errors = vi.spyOn(console, 'error');
     mount({ container, hydrate: true });
+    expect(errors).not.toHaveBeenCalled();
+    expect(container).not.toHaveAttribute('data-home-hydrating');
     expect(container.querySelector('.hero-poster')).toBe(poster);
+    expect(poster).toHaveAttribute('src', '/media/hero/lha-hero-poster.webp');
     expect(assign).toHaveBeenCalledTimes(writes);
     if (writes) expect(assign).toHaveBeenCalledWith('/media/hero/lha-hero-poster.webp');
   },
@@ -191,3 +202,48 @@ it('coalesces visibility callbacks and can recover from a denied autoplay reques
   fireEvent.timeUpdate(video);
   expect(pause).not.toHaveBeenCalled();
 });
+
+it.each(['loaded', 'error', 'deadline', 'unmounted'])(
+  'coordinates first paint and video while the poster is pending (%s)',
+  async (result) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const old = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'decode');
+    let resolve, reject;
+    const decoding = new Promise((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    const decode = vi.fn(() => decoding);
+    Object.defineProperty(HTMLImageElement.prototype, 'decode', {
+      configurable: true,
+      value: decode,
+    });
+    try {
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      const view = mount();
+      sample(true);
+      await Promise.resolve();
+      expect(decode).toHaveBeenCalledOnce();
+      expect(view.video).not.toHaveAttribute('src');
+      expect(frames.size).toBe(0);
+      if (result === 'unmounted') view.unmount();
+      if (result === 'deadline') await vi.advanceTimersByTimeAsync(1200);
+      if (result === 'error') reject(new Error('Broken poster'));
+      else resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      if (result === 'unmounted') {
+        expect(frames.size).toBe(0);
+        expect(play).not.toHaveBeenCalled();
+      } else {
+        expect(frames.size).toBe(1);
+        frame();
+        expect(play).toHaveBeenCalledOnce();
+        expect(view.video.src).toContain('lha-hero.mp4');
+      }
+    } finally {
+      if (old) Object.defineProperty(HTMLImageElement.prototype, 'decode', old);
+      else delete HTMLImageElement.prototype.decode;
+      vi.useRealTimers();
+    }
+  },
+);

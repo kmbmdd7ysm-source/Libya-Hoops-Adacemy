@@ -10,6 +10,7 @@ import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice'
 import { useCommerce } from '../context/CommerceContext';
 import { isQuotedTrainingPlan } from '../utils/commerceGuard';
 import {
+  bankTransferEnabled,
   hostedPaymentMethod,
   isTrainingCashConfigured,
   usePaymentSettings,
@@ -45,7 +46,8 @@ export default function OnlineTrainingPage() {
   );
   const paymentsConfigured =
     (hostedPaymentMethod(payment.methods, countryCode, currency) ||
-      isTrainingCashConfigured(payment, countryCode)) &&
+      isTrainingCashConfigured(payment, countryCode) ||
+      bankTransferEnabled(payment, countryCode)) &&
     (filteredPrograms.length ? filteredPrograms : readyPrograms).some((program) => {
       if (!program.purchaseOptions?.length)
         return isQuotedTrainingPlan(program.id, null, program.price, offers);

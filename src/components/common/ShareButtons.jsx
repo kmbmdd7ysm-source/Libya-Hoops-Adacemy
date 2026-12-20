@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { publicShareUrl, share } from '../../utils/sharing';
 import Icon from '../icons/Icon';
 import Modal from './Modal';
+
+// Move focus only on the user's failed copy action. A passive effect can run
+// after the field has appeared and steal a later keyboard interaction.
+function focusManualLink(input) {
+  input?.focus();
+}
 
 /**
  * @param {{ title: string, text: string, label?: string, color?: string, size?: string }} props
@@ -13,10 +19,6 @@ export default function ShareButtons({ title, text, label, color, size }) {
   const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
   const trigger = useRef(null);
-  const manual = useRef(null);
-  useEffect(() => {
-    if (feedback === 'manual') manual.current?.focus();
-  }, [feedback]);
   const request = useRef(0);
   const location = useLocation();
   const url = publicShareUrl(window.location.origin, location, { color, size });
@@ -94,7 +96,7 @@ export default function ShareButtons({ title, text, label, color, size }) {
               <input
                 aria-label={pick({ en: 'Link to copy', ar: 'رابط للنسخ' })}
                 dir="ltr"
-                ref={manual}
+                ref={focusManualLink}
                 readOnly
                 value={url}
                 onFocus={(event) => event.target.select()}

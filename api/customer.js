@@ -1,5 +1,6 @@
 import { centerVisionBase } from '../server/center-vision.js';
 import { createHash } from 'node:crypto';
+import { renewalReceipt, renewalPage } from '../server/training-renewals.js';
 import { publicOrderReceipt } from '../server/order-receipt.js';
 import { SESSION, BINDING, ACTION, readCookie, customerCookie } from '../server/customer-cookie.js';
 
@@ -21,6 +22,7 @@ const routes = {
   addresses: ['GET POST', 'data/addresses'],
   orders: ['GET', 'data/orders'],
   training: ['GET', 'data/training'],
+  renewals: ['GET POST', 'data/renewals'],
 };
 
 // Only documented fields can enter the browser. Keep legacy aliases read by AccountPage.
@@ -249,7 +251,9 @@ export default async function handler(req, res) {
     };
   }
   const headers = { accept: 'application/json' };
-  if (action === 'training') {
+  if (action === 'renewals' && (!token || !req.headers['x-lha-customer-id']))
+    return res.status(401).json({ error: 'Account required' });
+  if (action === 'training' || (action === 'renewals' && req.method === 'GET')) {
     const page = req.headers['x-lha-training-page'] ?? 'first';
     if (typeof page !== 'string' || (page !== 'first' && !/^LHA-E-\d{1,20}$/.test(page)))
       return res.status(400).json({ error: 'Invalid training page' });
@@ -317,6 +321,15 @@ export default async function handler(req, res) {
       )
         return invalidResponse(res);
       return receipt ? res.status(200).json(receipt) : invalidResponse(res);
+    }
+    if (action === 'renewals') {
+      if (upstream.status !== 200) return invalidResponse(res);
+      if (req.method === 'POST') {
+        const receipt = renewalReceipt(result, body);
+        return receipt ? res.status(200).json(receipt) : invalidResponse(res);
+      }
+      const page = renewalPage(result, headers['x-lha-training-page']);
+      return page ? res.status(200).json(page) : invalidResponse(res);
     }
     if (action === 'training') {
       const legacy = Array.isArray(result);
