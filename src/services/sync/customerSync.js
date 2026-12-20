@@ -17,7 +17,7 @@ import {
 import { normalizeEventLines } from '../../utils/eventRegistration';
 import { validCartLine } from '../../utils/cartLines';
 import { mergeCartSnapshots } from './protocol';
-import { pendingGuestCart, finishGuestCart } from '../checkoutSession';
+import { pendingGuestCart, finishGuestCart } from '../checkoutCart';
 
 const differs = (a, b) =>
   customerLists.some((field) => !sameCustomerList(field, a[field], b[field]));

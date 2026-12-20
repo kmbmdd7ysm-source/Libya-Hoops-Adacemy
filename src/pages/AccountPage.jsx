@@ -13,7 +13,7 @@ import Avatar from '../components/common/Avatar';
 import { errorText, mapError } from '../utils/errors';
 import { createProfileImageDataUrl, validateProfileImage } from '../utils/profileImage';
 import { useOrderHistory } from '../hooks/useOrderHistory';
-import { resumeRecoveredCheckout } from '../services/checkoutSession';
+import { resumeRecoveredCheckout } from '../services/checkoutCart';
 import { safeInternalReturnPath } from '../utils/safeReturnPath';
 import ClearListDialog from '../components/common/ClearListDialog';
 import Icon from '../components/icons/Icon';

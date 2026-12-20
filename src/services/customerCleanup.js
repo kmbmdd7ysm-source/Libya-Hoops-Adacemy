@@ -1,10 +1,6 @@
 import { STORAGE_KEYS } from '../config';
-import {
-  clearCheckoutDraft,
-  finishGuestCart,
-  releaseCheckoutClaim,
-  hasPendingCashAttempt,
-} from './checkoutSession';
+import { clearCheckoutDraft, finishGuestCart, releaseCheckoutClaim } from './checkoutCart';
+import { hasPendingCashAttempt } from './cashJournal';
 import { discardCustomerEdits } from './sync/customerEdits';
 import { discardPreferenceEdits } from './sync/commercePreferenceSync';
 import { queueClear } from './sync/offlineQueue';
