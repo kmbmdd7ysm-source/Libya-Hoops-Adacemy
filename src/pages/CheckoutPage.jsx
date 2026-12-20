@@ -210,7 +210,15 @@ function CheckoutFlow() {
     const normalized = normalizeCountryCode(nextCode);
     addressEdited.current = true;
     setSelectedAddressId('');
-    setForm((current) => ({ ...current, country: normalized }));
+    // Do not submit hidden fields from a previous foreign address. A saved
+    // Libyan address and an existing recovery attempt keep their original data.
+    setForm((current) => ({
+      ...current,
+      country: normalized,
+      ...(normalized === 'LY' && (current.country || countryCode) !== 'LY'
+        ? { state: '', postal: '' }
+        : {}),
+    }));
     setCountryCode(normalized);
     setErrors((current) => ({
       ...current,
