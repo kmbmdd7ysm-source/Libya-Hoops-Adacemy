@@ -64,6 +64,8 @@ function observeNearViewport() {
 beforeEach(() => {
   vi.clearAllMocks();
   worker.isStandalone.mockReturnValue(false);
+  // jsdom has no media engine. Keep the real mount and cleanup paths.
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   localStorage.clear();
   sessionStorage.clear();
   history.replaceState(null, '', '/');
@@ -259,7 +261,11 @@ describe('full provider tree and route boundaries', () => {
     const content = open(entries[0][0]);
     for (const [path, title] of entries) {
       if (router.state.location.pathname !== path) await go(path);
+      // The first V8-instrumented lazy module can still be transforming when
+      // Testing Library starts its DOM timeout. Wait for the real imports.
+      await act(async () => vi.dynamicImportSettled());
       const heading = await content.findByRole('heading', { name: title, level: 1 });
+      expect(router.state.location.pathname).toBe(path);
       expect(heading).toBeVisible();
       expect(document.querySelector('#route-announcer')).toHaveTextContent(title);
       expect(content.queryByText('404')).toBeNull();
