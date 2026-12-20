@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+
+const fallback = '/media/hero/lha-hero-poster.webp';
 
 // Let <picture> select its source before WebKit sees the desktop fallback.
 function attachPoster(image) {
   if (!image) return;
-  const fallback = '/media/hero/lha-hero-poster.webp';
   // Reuse the starter's pending or decoded picture. Retry a failed load once on mount.
   if (image.getAttribute('src') !== fallback || (image.complete && !image.naturalWidth)) {
     image.src = fallback;
@@ -31,6 +32,14 @@ function watchChanges(source, update) {
 export default function CinematicHero() {
   const { pick } = useLanguage();
   const video = useRef(null);
+  // The starter already attached the fallback to the assembled picture. Match
+  // that attribute throughout hydration, even after the startup marker clears.
+  // New client-only pictures still receive it from the ref after insertion.
+  const [starterSrc] = useState(() =>
+    globalThis.document?.getElementById('root')?.hasAttribute('data-home-hydrating')
+      ? fallback
+      : undefined,
+  );
 
   useEffect(() => {
     const film = video.current;
@@ -113,6 +122,7 @@ export default function CinematicHero() {
           <img
             className="hero-poster"
             ref={attachPoster}
+            src={starterSrc}
             alt=""
             width="1940"
             height="1024"

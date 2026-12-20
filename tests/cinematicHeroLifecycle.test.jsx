@@ -61,9 +61,16 @@ it.each([
   'hydrates the existing %s picture and retries only a failed load',
   (_, complete, width, writes) => {
     vi.stubGlobal('matchMedia', undefined);
+    // The starter only renders an anonymous, English first visit.
+    localStorage.removeItem('lha-language');
+    sessionStorage.removeItem('lha-language');
     const initial = mount();
     const container = initial.container.cloneNode(true);
+    // cloneNode drops the live muted property, unlike the parsed starter video.
+    container.querySelector('video').muted = initial.video.muted;
     initial.unmount();
+    container.id = 'root';
+    container.setAttribute('data-home-hydrating', '');
     document.body.append(container);
     const poster = container.querySelector('.hero-poster');
     Object.defineProperties(poster, {
@@ -71,8 +78,12 @@ it.each([
       naturalWidth: { value: width },
     });
     const assign = vi.spyOn(HTMLImageElement.prototype, 'src', 'set');
+    const errors = vi.spyOn(console, 'error');
     mount({ container, hydrate: true });
+    expect(errors).not.toHaveBeenCalled();
+    expect(container).not.toHaveAttribute('data-home-hydrating');
     expect(container.querySelector('.hero-poster')).toBe(poster);
+    expect(poster).toHaveAttribute('src', '/media/hero/lha-hero-poster.webp');
     expect(assign).toHaveBeenCalledTimes(writes);
     if (writes) expect(assign).toHaveBeenCalledWith('/media/hero/lha-hero-poster.webp');
   },
