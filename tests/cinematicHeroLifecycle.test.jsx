@@ -202,3 +202,48 @@ it('coalesces visibility callbacks and can recover from a denied autoplay reques
   fireEvent.timeUpdate(video);
   expect(pause).not.toHaveBeenCalled();
 });
+
+it.each(['loaded', 'error', 'deadline', 'unmounted'])(
+  'coordinates first paint and video while the poster is pending (%s)',
+  async (result) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const old = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'decode');
+    let resolve, reject;
+    const decoding = new Promise((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    const decode = vi.fn(() => decoding);
+    Object.defineProperty(HTMLImageElement.prototype, 'decode', {
+      configurable: true,
+      value: decode,
+    });
+    try {
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      const view = mount();
+      sample(true);
+      await Promise.resolve();
+      expect(decode).toHaveBeenCalledOnce();
+      expect(view.video).not.toHaveAttribute('src');
+      expect(frames.size).toBe(0);
+      if (result === 'unmounted') view.unmount();
+      if (result === 'deadline') await vi.advanceTimersByTimeAsync(1200);
+      if (result === 'error') reject(new Error('Broken poster'));
+      else resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      if (result === 'unmounted') {
+        expect(frames.size).toBe(0);
+        expect(play).not.toHaveBeenCalled();
+      } else {
+        expect(frames.size).toBe(1);
+        frame();
+        expect(play).toHaveBeenCalledOnce();
+        expect(view.video.src).toContain('lha-hero.mp4');
+      }
+    } finally {
+      if (old) Object.defineProperty(HTMLImageElement.prototype, 'decode', old);
+      else delete HTMLImageElement.prototype.decode;
+      vi.useRealTimers();
+    }
+  },
+);

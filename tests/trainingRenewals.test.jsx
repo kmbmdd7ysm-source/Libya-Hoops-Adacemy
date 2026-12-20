@@ -264,3 +264,33 @@ it('removes material when a training period expires in an open tab', async () =>
   });
   expect(screen.queryByText('Private material')).toBeNull();
 });
+
+it('rechecks private entitlement on foreground return and ignores stale replies after logout', async () => {
+  let release;
+  transport.mockResolvedValueOnce(Response.json(page())).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  );
+  const visible = vi.spyOn(document, 'visibilityState', 'get');
+  try {
+    const { rerender } = render(view());
+    await screen.findByText('Private material');
+    visible.mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    expect(transport).toHaveBeenCalledTimes(1);
+    visible.mockReturnValue('visible');
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Private material')).toBeNull();
+    rerender(view(null));
+    await act(async () => {
+      release(Response.json(page()));
+    });
+    expect(screen.queryByText('Private material')).toBeNull();
+    expect(transport).toHaveBeenCalledTimes(2);
+  } finally {
+    visible.mockRestore();
+  }
+});

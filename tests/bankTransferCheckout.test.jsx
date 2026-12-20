@@ -430,3 +430,56 @@ it('never reassigns an interrupted reservation to a new checkout key or a differ
   expect(transport).toHaveBeenCalledTimes(3);
   expect(pendingTransfers('owner')).toEqual([original.record]);
 });
+
+it('removes bank details at the server deadline even while the form is open', async () => {
+  const expiresAt = Date.now() + 120000;
+  transport.mockResolvedValueOnce(
+    reply('pending', '360', { expiresAt: new Date(expiresAt).toISOString() }),
+  );
+  show();
+  approve();
+  await screen.findByText(instructions.accountNumber);
+  // A sleeping device can jump past the deadline before the timer executes.
+  vi.spyOn(Date, 'now').mockReturnValue(expiresAt);
+  proof('360', 'SYNTH-123');
+  expect(screen.getByText(/payment window has closed/)).toBeVisible();
+  expect(screen.queryByText(instructions.accountNumber)).toBeNull();
+  expect(transport).toHaveBeenCalledTimes(1);
+  expect(removePurchased).not.toHaveBeenCalled();
+});
+
+it('expires a visible reservation on time without waiting for user interaction', async () => {
+  vi.useFakeTimers();
+  try {
+    const { default: BankTransfer } = await import('../src/components/checkout/BankTransfer');
+    const receipt = await reply('pending', '360', {
+      expiresAt: new Date(Date.now() + 1500).toISOString(),
+    }).json();
+    render(
+      <MemoryRouter>
+        <BankTransfer
+          transfer={{ record: { orderNumber }, receipt }}
+          removePurchased={removePurchased}
+          onClose={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(instructions.accountNumber)).toBeVisible();
+    await act(async () => vi.advanceTimersByTimeAsync(1500));
+    expect(screen.getByText(/payment window has closed/)).toBeVisible();
+    expect(screen.queryByLabelText(/Bank transaction reference/)).toBeNull();
+    expect(transport).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('retains the verified receipt if cart storage throws after payment', async () => {
+  transport.mockResolvedValueOnce(reply('paid'));
+  removePurchased.mockRejectedValueOnce(new Error('Storage failed'));
+  show();
+  approve();
+  await waitFor(() => expect(removePurchased).toHaveBeenCalledTimes(1));
+  expect(pendingTransfers('guest').map((row) => row.orderNumber)).toEqual([orderNumber]);
+  expect(screen.getByRole('link', { name: 'Track order' })).toBeVisible();
+});
