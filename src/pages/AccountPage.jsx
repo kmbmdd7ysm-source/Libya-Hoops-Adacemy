@@ -18,6 +18,7 @@ import { safeInternalReturnPath } from '../utils/safeReturnPath';
 import ClearListDialog from '../components/common/ClearListDialog';
 import Icon from '../components/icons/Icon';
 import OrderCard from '../components/account/OrderCard';
+import TrainingPlans from '../components/account/TrainingPlans';
 
 const ACCOUNT_SECTIONS = [
   'overview',
@@ -895,6 +896,15 @@ function AccountView({ recoveryId }) {
               )}
               {section === 'orders' && (
                 <section aria-labelledby="account-orders-title">
+                  {auth.cloudConfigured &&
+                    ordersState.orders.some((order) =>
+                      order.items?.some(
+                        (item) =>
+                          item.type === 'training' ||
+                          item.fulfillmentType === 'digital_training' ||
+                          item.sku?.startsWith('LHA-ONLINE-OT'),
+                      ),
+                    ) && <TrainingPlans userId={auth.user.id} />}
                   <div className="section-heading-row">
                     <h2 id="account-orders-title">
                       {pick({ en: 'Recent Orders', ar: 'الطلبات الأخيرة' })}
