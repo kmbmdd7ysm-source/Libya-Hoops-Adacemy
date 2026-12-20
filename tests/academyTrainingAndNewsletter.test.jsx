@@ -396,7 +396,7 @@ function eventForm(price = 0) {
   });
   const refresh = show('/events/workshop', 'ar');
   fireEvent.click(screen.getByText('بيانات التسجيل'));
-  const form = button(price ? 'أضف التسجيل للسلة' : 'احجز مكانك').form;
+  const form = button(price ? 'أضف التسجيل إلى الحقيبة' : 'احجز مكانك').form;
   const name = form.querySelector('input[autocomplete=name]');
   const email = form.querySelector('input[type=email]');
   const submit = () => fireEvent.submit(form);
@@ -423,7 +423,7 @@ it('reports Arabic validation errors locally, waits for session resolution and r
     Response.json({ ok: true, registrationPublicId: 'LHA-EVR-0009091', status: 'WAITLISTED' }),
   );
   await act(async () => submit());
-  expect(within(form).getByRole('status')).toHaveTextContent('تسجلت في قائمة الانتظار.');
+  expect(within(form).getByRole('status')).toHaveTextContent('أُدرج اسمك في قائمة الانتظار.');
   expect(request).toHaveBeenCalledTimes(2);
   for (const [, options] of request.mock.calls) {
     expect(JSON.parse(options.body)).toEqual({

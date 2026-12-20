@@ -248,7 +248,7 @@ it('sends an explicit default selection against the visible revision and prevent
   const gate = Promise.withResolvers();
   customerRequest.mockResolvedValueOnce([home]).mockReturnValueOnce(gate.promise);
   render(addresses());
-  await screen.findByText('Home · Default');
+  expect((await screen.findByText('Home')).closest('strong')).toHaveTextContent(/^Home · Default$/);
   await click('Add address');
   expect(preference()).not.toBeChecked();
   fireEvent.click(preference());
@@ -286,7 +286,8 @@ it.each([offline, conflict])(
     render(addresses());
     await screen.findByText('Work');
     await click('Set default');
-    expect(screen.getByText('Home · Default')).toBeVisible();
+    expect(screen.getByText('Home').closest('strong')).toHaveTextContent(/^Home · Default$/);
+    expect(screen.getByText('Home')).toBeVisible();
     expect(screen.queryByText('Default address updated.')).toBeNull();
     expect(record(1).body).toEqual({
       op: 'default',
@@ -295,7 +296,8 @@ it.each([offline, conflict])(
       expectedDefaultId: home.id,
     });
     await click('Set default');
-    expect(screen.getByText('Work · Default')).toBeVisible();
+    expect(screen.getByText('Work').closest('strong')).toHaveTextContent(/^Work · Default$/);
+    expect(screen.getByText('Work')).toBeVisible();
     expect(screen.getByText('Default address updated.')).toBeVisible();
     expect(customerRequest.mock.lastCall[1].body.expectedUpdatedAt).toBe(records[1].updated_at);
   },

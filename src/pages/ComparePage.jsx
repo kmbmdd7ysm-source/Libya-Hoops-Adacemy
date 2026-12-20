@@ -16,7 +16,7 @@ import Icon from '../components/icons/Icon';
 import SmartImage from '../components/common/SmartImage';
 export default function ComparePage() {
   const c = useCompare(),
-    { pick } = useLanguage(),
+    { pick, dir } = useLanguage(),
     { addItem } = useCart(),
     navigate = useNavigate(),
     location = useLocation();
@@ -28,6 +28,19 @@ export default function ComparePage() {
   const clearTrigger = useRef(null);
   const heading = useRef(null);
   const title = pick({ en: 'Compare products', ar: 'مقارنة المنتجات' });
+
+  function navigateColumns(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const step = (event.key === 'ArrowRight' ? 1 : -1) * (dir === 'rtl' ? -1 : 1);
+    const buttons = [...event.currentTarget.closest('tr').querySelectorAll('.compare-remove')];
+    const adjacent = buttons[buttons.indexOf(event.currentTarget) + step];
+    if (adjacent) {
+      event.preventDefault();
+      adjacent.focus();
+      adjacent.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }
 
   function removeProduct(event, id) {
     const buttons = [...event.currentTarget.closest('tr').querySelectorAll('.compare-remove')];
@@ -109,7 +122,7 @@ export default function ComparePage() {
               <p>
                 {pick({
                   en: 'Choose Compare on two products to see their differences.',
-                  ar: 'اختار «قارن» على قطعتين باش تشوف الفرق بينهم.',
+                  ar: 'اختر «قارن» على منتجين لعرض الفروق بينهما.',
                 })}
               </p>
               <Link className="btn-primary" to="/shop">
@@ -119,7 +132,6 @@ export default function ComparePage() {
           ) : (
             <div
               className="compare-scroll"
-              tabIndex={0}
               role="region"
               aria-label={pick({
                 en: 'Product comparison table; scroll horizontally for more products',
@@ -140,6 +152,7 @@ export default function ComparePage() {
                         <th scope="col" key={p.id}>
                           <button
                             className="compare-remove"
+                            onKeyDown={navigateColumns}
                             onClick={(event) => removeProduct(event, p.id)}
                             aria-label={pick({
                               en: `Remove ${pick(p.name)} from comparison`,

@@ -112,7 +112,7 @@ export default function FavoritesPage() {
               <p>
                 {pick({
                   en: 'Tap the heart on a product or training program to save it here.',
-                  ar: 'اضغط القلب على قطعة أو برنامج تدريب باش تلقاه هنا.',
+                  ar: 'اضغط على رمز القلب لحفظ منتج أو برنامج تدريبي هنا.',
                 })}
               </p>
               <div className="saved-empty-actions">

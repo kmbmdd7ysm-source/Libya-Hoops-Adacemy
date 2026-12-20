@@ -128,7 +128,7 @@ export const legal = {
     sections: [
       S(
         'Processing Time',
-        'مدة تجهيز الطلب',
+        'وقت المعالجة',
         'For an update on preparation or dispatch, contact us with your order number.',
         'للاستفسار عن وقت تجهيز الطلب أو إرساله، تواصل معنا واذكر رقم الطلب.',
       ),
@@ -161,9 +161,9 @@ export const legal = {
     sections: [
       S(
         'Physical Products',
-        'المنتجات المادية',
+        'المنتجات الفعلية',
         'Eligible returned items in original condition may be refunded to the original payment method after inspection.',
-        'قد تُسترد قيمة المنتجات المرتجعة المؤهلة بحالتها الأصلية إلى وسيلة الدفع الأصلية بعد الفحص.',
+        'قد تُسترد قيمة العناصر المؤهلة المعادة بحالتها الأصلية إلى وسيلة الدفع الأصلية بعد الفحص.',
       ),
       S(
         'Digital Programs',
