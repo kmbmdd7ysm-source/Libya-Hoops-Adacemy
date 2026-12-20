@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { prepareCheckoutSignIn } from '../services/checkoutSession';
+import { prepareCheckoutSignIn } from '../services/checkoutCart';
 import { customerRequest } from '../services/customer';
 import { createChannel } from '../services/sync/storage';
 import {

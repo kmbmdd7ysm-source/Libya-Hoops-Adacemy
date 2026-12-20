@@ -21,7 +21,7 @@ import {
   createChannel,
 } from '../services/sync/storage';
 import { cartRequiresPhysicalShipping } from '../utils/fulfillment';
-import { readCheckoutCart } from '../services/checkoutSession';
+import { readCheckoutCart } from '../services/checkoutCart';
 import {
   cartSku,
   readCartLines,

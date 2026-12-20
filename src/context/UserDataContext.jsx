@@ -27,7 +27,7 @@ import { MAX_COMPARE, MAX_RECENT } from '../services/sync/protocol';
 import { sameCustomerList } from '../services/sync/customerSnapshot';
 import { createCustomerSync } from '../services/sync/customerSync';
 import { pendingCustomerEdits } from '../services/sync/customerEdits';
-import { readCheckoutCart } from '../services/checkoutSession';
+import { readCheckoutCart } from '../services/checkoutCart';
 const C = createContext(null),
   BASES = [
     STORAGE_KEYS.cart,
