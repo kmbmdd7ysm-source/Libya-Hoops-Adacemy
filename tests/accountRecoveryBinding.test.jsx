@@ -102,16 +102,29 @@ it.each([
     prepareCheckoutSignIn();
     const screen = openForm(pending, first, query);
     await screen.findByRole('heading', { name: 'Choose a new password' });
-    for (const input of screen.container.querySelectorAll('input[type=password]'))
-      fireEvent.change(input, { target: { value: 'fixture-secret' } });
+    const fields = screen.container.querySelectorAll('input[type=password]');
+    expect(fields).toHaveLength(2);
+    for (const input of fields) fireEvent.change(input, { target: { value: 'fixture-secret' } });
     fetch.mockResolvedValueOnce(
       Response.json({ user: { ...owner, emailVerifiedAt: owner.email_confirmed_at } }),
     );
     await act(async () => fireEvent.submit(screen.container.querySelector('form')));
-    expect(fetch.mock.lastCall[0]).toBe('/api/customer?action=redeem');
-    expect(current.pathname + current.search + current.hash).toBe(
-      path === '/checkout' ? path : '/account?section=security',
+    // Submitting the DOM event does not await the session write or replace navigation.
+    await waitFor(() =>
+      expect(current.pathname + current.search + current.hash).toBe(
+        path === '/checkout' ? path : '/account?section=security',
+      ),
     );
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/customer?action=session',
+      '/api/customer?action=redeem',
+    ]);
+    expect(fetch.mock.lastCall[1].method).toBe('POST');
+    expect(JSON.parse(fetch.mock.lastCall[1].body)).toEqual({
+      password: 'fixture-secret',
+      recoveryId: first,
+    });
+    expect(auth.user?.id).toBe(owner.id);
     if (path === '/checkout') {
       expect(JSON.parse(sessionStorage.getItem('lha-checkout-sign-in')).userId).toBe(owner.id);
       readCheckoutCart('other');

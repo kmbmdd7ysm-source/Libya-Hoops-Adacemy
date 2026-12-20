@@ -8,6 +8,7 @@ import { coaches } from '../src/data/coaches';
 import { programs, featuredPrograms, relatedPrograms } from '../src/data/programs';
 import { events, featuredEvents } from '../src/data/events';
 import { translations } from '../src/data/translations';
+import * as registrations from '../src/services/eventRegistrations';
 import { sendContactInquiry } from '../src/services/formspree';
 import ProgramsPage from '../src/pages/ProgramsPage';
 import ProgramDetailPage from '../src/pages/ProgramDetailPage';
@@ -518,3 +519,36 @@ it('shows the captured order variant ahead of current catalog data and resolves 
   rerender(orderVariant({ sku: 'UNKNOWN-SKU' }));
   expect(container).toBeEmptyDOMElement();
 });
+
+it.each([
+  ['EUR', 50],
+  ['USD', 0],
+  ['USD', undefined],
+])(
+  'fails closed and permits a new registration after an incompatible pending %s quote of %s',
+  async (currency, trusted_price) => {
+    // Check the view boundary independently of the HTTP parser. A skewed
+    // client module must not be able to send a non-USD event to checkout.
+    const register = vi
+      .spyOn(registrations, 'createEventRegistration')
+      .mockResolvedValueOnce({
+        status: 'PENDING',
+        registration_id: registered.registrationPublicId,
+        currency,
+        trusted_price,
+      })
+      .mockResolvedValueOnce({
+        status: 'CONFIRMED',
+        registration_id: registered.registrationPublicId,
+      });
+    const { submit, complete } = registration(15);
+    complete();
+    await act(async () => submit());
+    expect(screen.getByRole('status')).toHaveTextContent('temporarily unavailable');
+    expect(staff.add).not.toHaveBeenCalled();
+    await act(async () => submit());
+    expect(screen.getByRole('status')).toHaveTextContent('Your event registration is confirmed.');
+    expect(register).toHaveBeenCalledTimes(2);
+    expect(staff.add).not.toHaveBeenCalled();
+  },
+);
