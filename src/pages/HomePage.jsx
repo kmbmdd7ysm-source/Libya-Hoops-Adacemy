@@ -13,13 +13,21 @@ const pathways = [
   {
     id: 'digital',
     href: '/online-training',
-    image: '/images/training/full-body-strength.jpg',
+    image: '/images/training/full-body-strength.webp',
+    sources:
+      '/images/training/full-body-strength.opt.webp 960w, /images/training/full-body-strength.webp 1408w',
+    width: 1408,
+    height: 768,
     title: { en: 'Online training', ar: 'التدريب أونلاين' },
   },
   {
     id: 'culture',
     href: '/shop',
     image: '/images/categories/courtside-bench.webp',
+    sources:
+      '/images/categories/courtside-bench-mobile.webp 1000w, /images/categories/courtside-bench.webp 1600w',
+    width: 1600,
+    height: 900,
     title: { en: 'Academy shop', ar: 'متجر الأكاديمية' },
   },
 ];
@@ -80,13 +88,15 @@ export default function HomePage() {
             {pathways.map((path) => (
               <Link to={path.href} className="home-v2-path" key={path.id} data-path={path.id}>
                 <img
+                  srcSet={path.sources}
+                  sizes="(max-width: 700px) max(100vw, 480px), max(52vw, 480px)"
                   src={path.image}
                   alt=""
                   loading="lazy"
                   fetchpriority="low"
                   decoding="async"
-                  width="800"
-                  height="1000"
+                  width={path.width}
+                  height={path.height}
                 />
                 <span className="home-v2-path-shade" aria-hidden="true" />
                 <span className="home-v2-path-content">
@@ -113,8 +123,8 @@ export default function HomePage() {
               <img
                 src="/images/categories/clothing-hero-player.webp"
                 alt=""
-                width="1312"
-                height="820"
+                width="1122"
+                height="1402"
                 loading="lazy"
                 fetchpriority="low"
                 decoding="async"
@@ -132,8 +142,8 @@ export default function HomePage() {
               <img
                 src="/images/categories/accessories-hero-player.webp"
                 alt=""
-                width="1312"
-                height="820"
+                width="1254"
+                height="1254"
                 loading="lazy"
                 fetchpriority="low"
                 decoding="async"
