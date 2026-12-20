@@ -34,6 +34,8 @@ export default async function handler(req, res) {
     });
     if (response.status === 404) return json(res, 404, { ok: false, error: 'order_not_found' });
     if (!response.ok) return json(res, 503, { ok: false, error: 'center_vision_unavailable' });
+    if (![200, 201].includes(response.status))
+      return json(res, 502, { ok: false, error: 'invalid_center_vision_response' });
     const order = publicOrderReceipt(await response.json().catch(() => null));
     if (!order || order.publicId !== orderNumber)
       return json(res, 502, { ok: false, error: 'invalid_center_vision_response' });

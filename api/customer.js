@@ -295,6 +295,7 @@ export default async function handler(req, res) {
               : 'Account request failed',
       });
     }
+    if (action === 'orders' && upstream.status !== 200) return invalidResponse(res);
     const result = upstream.status === 204 ? {} : await upstream.json();
     if (action === 'status') {
       if (result?.authority !== 'center-vision' || typeof result.available !== 'boolean')

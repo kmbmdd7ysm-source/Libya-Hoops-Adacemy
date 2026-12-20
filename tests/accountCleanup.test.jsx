@@ -18,11 +18,14 @@ const deleted = [
   'lha-sync-queue-v2:buyer',
   'lha-purchased:user:buyer',
   'lha-commerce-preference-pending:user:buyer',
+  'lha-commerce-version-country:user:buyer',
+  'lha-commerce-version-currency:user:buyer',
   'lha-addresses-v2:buyer',
 ];
 const preserved = [
   'lha-cart:guest',
   'lha-compare:user:buyer2',
+  'lha-commerce-version-country:user:buyer2',
   'lha-customer-edit-v1:buyer2:b',
   'lha-checkout-attempt:buyer',
   'lha-hosted-checkout:buyer:LH-ORD-0000001',
@@ -266,4 +269,127 @@ it('retries cleanup on resume and never returns stale session data for a deleted
   await act(async () => {
     await expect(active.current.refresh()).resolves.toEqual({ user: null });
   });
+});
+
+// A separate tab shares localStorage, but cannot clear this document's
+// sessionStorage or deliver events while this document is frozen.
+function deleteInAnotherTab() {
+  const frozen = Object.entries(sessionStorage);
+  sessionStorage.clear();
+  clearCustomerStorage(user.id, true);
+  for (const [key, value] of frozen) sessionStorage.setItem(key, value);
+  for (const key of deleted) localStorage.setItem(key, 'late write');
+}
+
+it('invalidates a frozen account and removes its stale drafts before a failed offline recheck', async () => {
+  const active = await session();
+  const marker = localStorage.getItem('lha-customer-lifetime:buyer');
+  expect(marker).toBeTruthy();
+  await act(async () => window.dispatchEvent(new PageTransitionEvent('pageshow')));
+  expect(fetch).toHaveBeenCalledOnce();
+  deleteInAnotherTab();
+  expect(localStorage.getItem('lha-customer-lifetime:buyer')).toBeNull();
+  expect(sessionStorage.getItem('lha-checkout-form:buyer')).toContain('Fixture');
+  fetch.mockRejectedValueOnce(Error('offline'));
+  await act(async () =>
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+  );
+  expect(active.current.user).toBeNull();
+  expect(sessionStorage.getItem('lha-checkout-form:buyer')).toBeNull();
+  for (const key of deleted) expect(localStorage.getItem(key)).toBeNull();
+  for (const key of preserved) expect(localStorage.getItem(key)).toBe('saved');
+  expect(sessionStorage.getItem('lha-checkout-form:buyer2')).toContain('Other');
+  await act(async () => {
+    await expect(active.current.refresh()).resolves.toEqual({ user: null });
+  });
+});
+
+it('recovers deletion on a fresh mount even if a stale account response is returned', async () => {
+  const tab = renderHook(useAuth, { wrapper: AuthProvider });
+  await waitFor(() => expect(tab.result.current.user?.id).toBe(user.id));
+  tab.unmount();
+  deleteInAnotherTab();
+  const reopened = renderHook(useAuth, { wrapper: AuthProvider });
+  await waitFor(() => expect(reopened.result.current.loading).toBe(false));
+  expect(reopened.result.current.user).toBeNull();
+  expect(sessionStorage.getItem('lha-checkout-form:buyer')).toBeNull();
+  for (const key of deleted) expect(localStorage.getItem(key)).toBeNull();
+  for (const key of preserved) expect(localStorage.getItem(key)).toBe('saved');
+});
+
+it('retains offline edits when shared lifetime storage is missing or inaccessible', async () => {
+  const active = await session();
+  localStorage.removeItem('lha-customer-lifetime:buyer');
+  fetch.mockRejectedValueOnce(Error('offline'));
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  expect(active.current.user.id).toBe(user.id);
+  const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw Error('blocked');
+  });
+  fetch.mockRejectedValueOnce(Error('offline'));
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  blocked.mockRestore();
+  expect(active.current.user.id).toBe(user.id);
+  for (const key of deleted) expect(localStorage.getItem(key)).toBe('saved');
+});
+
+it('still confirms login and deletion if session storage fails to write and remove', async () => {
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw Error('blocked');
+  });
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+    throw Error('blocked');
+  });
+  const active = await session();
+  fetch.mockResolvedValueOnce(Response.json({ deleted: true }));
+  await act(async () => active.current.deleteAccount());
+  expect(active.current.user).toBeNull();
+});
+
+it('shares a valid lifetime across tabs and never uses malformed local data for revocation', async () => {
+  const key = 'lha-customer-lifetime:buyer';
+  localStorage.setItem(key, JSON.stringify({ toString: false }));
+  const first = renderHook(useAuth, { wrapper: AuthProvider });
+  await waitFor(() => expect(first.result.current.user?.id).toBe(user.id));
+  const marker = sessionStorage.getItem(key);
+  expect(marker).toBeTruthy();
+  first.unmount();
+  sessionStorage.removeItem(key);
+  const second = await session();
+  expect(sessionStorage.getItem(key)).toBe(marker);
+  localStorage.setItem(key, JSON.stringify({ toString: false }));
+  fetch.mockResolvedValueOnce(Response.json({ deleted: true }));
+  await act(async () => second.current.deleteAccount());
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(second.current.user).toBeNull();
+});
+
+it('recovers a missed deletion while reconnecting without waiting for a fresh session response', async () => {
+  const active = await session();
+  deleteInAnotherTab();
+  const sessionReply = Promise.withResolvers();
+  fetch.mockImplementationOnce(() => sessionReply.promise);
+  act(() => window.dispatchEvent(new Event('online')));
+  expect(active.current.user).toBeNull();
+  await act(async () => sessionReply.resolve(Response.json({ user })));
+  expect(active.current.user).toBeNull();
+  for (const key of deleted) expect(localStorage.getItem(key)).toBeNull();
+});
+
+it('retries publishing deletion evidence after the shared storage quota recovers', async () => {
+  const active = await session();
+  const key = 'lha-customer-lifetime:buyer';
+  const token = sessionStorage.getItem(key);
+  const block = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw Error('quota');
+  });
+  fetch.mockResolvedValueOnce(Response.json({ deleted: true }));
+  await act(async () => active.current.deleteAccount());
+  expect(active.current.user).toBeNull();
+  expect(localStorage.getItem(key)).toBe(JSON.stringify(token));
+  block.mockRestore();
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(localStorage.getItem('lha-revoked-lifetime:' + token)).toBe('true');
+  expect(active.current.user).toBeNull();
 });

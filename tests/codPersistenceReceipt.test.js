@@ -78,3 +78,23 @@ describe('authoritative Academy order receipt', () => {
     );
   });
 });
+
+it('recovers the same order after an ambiguous 202 without treating notification as payment evidence', async () => {
+  vi.useFakeTimers();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ ...accepted, notification: 'sent' }, { status: 202 }))
+    .mockResolvedValueOnce(
+      Response.json({ ...accepted, duplicate: true, notification: 'pending' }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  const check = expect(sendFormspree(order)).resolves.toMatchObject({
+    orderNumber: accepted.orderNumber,
+    duplicate: true,
+    notification: 'pending',
+  });
+  await vi.runAllTimersAsync();
+  await check;
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls[1][1].body).toBe(fetch.mock.calls[0][1].body);
+});

@@ -1,3 +1,4 @@
+import { currentCommerceSetting } from '../services/commerceSettings';
 import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers';
 import { useAuth } from '../context/AuthContext';
 import { useCatalogParams } from '../hooks/useCatalogParams';
@@ -93,6 +94,7 @@ export default function TrainingDetailPage() {
     if (
       comingSoon ||
       !paymentsConfigured ||
+      !currentCommerceSetting(payment) ||
       !isQuotedTrainingPlan(program.id, selectedOption?.id, activePrice, offers)
     )
       return;

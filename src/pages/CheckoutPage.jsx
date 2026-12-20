@@ -1,3 +1,4 @@
+import { currentCommerceSetting } from '../services/commerceSettings';
 import { rememberTrackingEmail } from '../services/orderVerification';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -209,7 +210,15 @@ function CheckoutFlow() {
     const normalized = normalizeCountryCode(nextCode);
     addressEdited.current = true;
     setSelectedAddressId('');
-    setForm((current) => ({ ...current, country: normalized }));
+    // Do not submit hidden fields from a previous foreign address. A saved
+    // Libyan address and an existing recovery attempt keep their original data.
+    setForm((current) => ({
+      ...current,
+      country: normalized,
+      ...(normalized === 'LY' && (current.country || countryCode) !== 'LY'
+        ? { state: '', postal: '' }
+        : {}),
+    }));
     setCountryCode(normalized);
     setErrors((current) => ({
       ...current,
@@ -517,6 +526,11 @@ function CheckoutFlow() {
     en: 'We could not open secure payment. Your order was not confirmed. Please try again.',
     ar: 'ما قدرناش نفتح صفحة الدفع الآمن. طلبك ما تأكدش. جرّب مرة ثانية.',
   });
+  // A lock, a storage write or a hosted receipt lookup may outlive the
+  // initiating quote. Check again only before issuing a new order/session.
+  const currentTerms = () =>
+    currentCommerceSetting(payment) &&
+    (!hasTrainingItems || validTrainingSelection(items, trainingOffers));
   const submit = async () => {
     if (!hasItems) {
       if (recoveryOnly) {
@@ -533,6 +547,7 @@ function CheckoutFlow() {
     }
     if (
       submitting.current ||
+      !currentTerms() ||
       !rateReady ||
       quote.priced === false ||
       auth.loading ||
@@ -629,6 +644,7 @@ function CheckoutFlow() {
       attemptRef.current = attempt;
       if (attempt.uncoordinated) throw new Error('checkout_storage_unavailable');
       if (paymentMethod === 'cash') {
+        if (!currentTerms()) return;
         if (!codEligible) {
           setFailed(
             lang === 'ar'
@@ -800,6 +816,7 @@ function CheckoutFlow() {
         });
         return;
       }
+      if (!currentTerms()) return;
       const session = await createCheckoutSession(
         {
           ...payload,

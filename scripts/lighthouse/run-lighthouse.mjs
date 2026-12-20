@@ -76,7 +76,17 @@ try {
   await waitReady(auditUrl);
   chrome = await chromeLauncher.launch({
     chromePath: process.env.CHROMIUM_PATH || process.env.CHROME_PATH || '/usr/bin/chromium',
-    chromeFlags: ['--headless', '--no-sandbox', '--disable-dev-shm-usage'],
+    chromeFlags: [
+      '--headless',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      // Isolate Chrome background traffic, not application requests. Keep
+      // the original Lighthouse form factor, throttling and three cold loads.
+      '--disable-background-networking',
+      '--disable-component-update',
+      '--disable-sync',
+      ...(!externalUrl ? ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : []),
+    ],
   });
   for (let i = 1; i <= rounds; i++) {
     const result = await lighthouse(auditUrl, {
@@ -107,6 +117,14 @@ try {
       if (!Number.isFinite(lhr.categories?.[category]?.score))
         throw new Error(`Missing or null Lighthouse category: ${category}`);
     }
+    if (
+      !externalUrl &&
+      (lhr.finalDisplayedUrl !== new URL(auditUrl).href ||
+        lhr.audits['network-requests'].details.items.some(
+          ({ url }) => /^https?:/.test(url) && new URL(url).origin !== new URL(auditUrl).origin,
+        ))
+    )
+      throw new Error('Unexpected external navigation or resource in local Lighthouse audit');
     const [html, json] = result.report;
     if (!html || !json) throw new Error('Lighthouse did not generate both HTML and JSON reports');
     const tagged = {

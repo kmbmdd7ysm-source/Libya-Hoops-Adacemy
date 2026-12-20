@@ -813,3 +813,82 @@ it('does not resubmit an unrelated preferences outage as a cart fallback', async
   expect(upsertCloudState).toHaveBeenCalledTimes(1);
   expect(pendingCustomerEdits('one').edits).toHaveLength(1);
 });
+
+describe('receipt-backed edits to pre-generation products', () => {
+  const product = (quantity, extra = {}) => ({
+    ...line(quantity),
+    type: 'product',
+    sku: 'TEE-M',
+    ...extra,
+  });
+  const cart = (quantity) => snapshot({ cart: quantity ? [product(quantity)] : [] });
+
+  it.each([
+    [2, 3, 3, 4],
+    [2, 1, 3, 2],
+    [2, 1, 1, 0],
+    [2, 0, 3, 1],
+    [2, 3, 0, 0],
+  ])(
+    'reconciles %i to %i against %i without reviving purchased units',
+    async (base, edit, other, expected) => {
+      const client = mount(cart(base));
+      client.stage(cart(edit));
+      client.close();
+      central = { ...central, ...cart(other), purchaseReceipts: ['LH-ORD-1234567'] };
+      await mount(cart(edit)).sync();
+      expect(central.cart).toEqual(cart(expected).cart);
+      expect(central.purchaseReceipts).toEqual(['LH-ORD-1234567']);
+    },
+  );
+
+  it('retries a competing write once, retaining remote stock and price after lost acknowledgement', async () => {
+    central.cart = [product(2)];
+    const client = mount(cart(2));
+    client.stage(cart(3));
+    const [edit] = pendingCustomerEdits('one').edits;
+    upsertCloudState
+      .mockImplementationOnce(async () => {
+        central = { ...central, version: 2, cart: [product(3, { price: 15, maxStock: 4 })] };
+        throw Object.assign(Error('another session'), { status: 409 });
+      })
+      .mockImplementationOnce(async (_id, state) => {
+        central = structuredClone(state);
+        throw Error('lost reply');
+      });
+    await expect(client.sync()).rejects.toThrow('lost reply');
+    expect(central.cart).toEqual([product(4, { price: 15, maxStock: 4 })]);
+    expect(central.cartEditReceipts).toEqual([edit.id]);
+    client.close();
+    central = { ...central, version: 4, cart: [product(1)] };
+    await mount(cart(3)).sync();
+    expect(central.cart).toEqual([product(1)]);
+    expect(upsertCloudState).toHaveBeenCalledTimes(2);
+    expect(pendingCustomerEdits('one').edits).toEqual([]);
+  });
+
+  it('does not replay a previous release’s unacknowledged replacement as an increment', async () => {
+    const former = { id: 'old', base: cart(2), payload: cart(3) };
+    localStorage.setItem('lha-customer-edit-v1:one:old', JSON.stringify(former));
+    central.cart = [product(3)];
+    await mount(cart(3)).sync();
+    expect(central.cart).toEqual([product(3)]);
+    expect(upsertCloudState).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [product(2), product(1), product(3, { cartGeneration: 'replacement' })],
+    [product(2), product(1), product(3, { sku: 'OTHER' })],
+    [product(2), product(1), product(3, { id: 'other' })],
+    [product(2), product(3), product(1, { type: 'event' })],
+    [product(2), product(1, { sku: 'OTHER' }), product(3)],
+    [product(2, { sku: '' }), product(1), product(3)],
+    [undefined, product(1), product(3)],
+  ])('preserves a divergent insertion or unresolved identity %#', async (before, after, latest) => {
+    const client = mount(snapshot({ cart: before ? [before] : [] }));
+    client.stage(snapshot({ cart: [after] }));
+    central.cart = [latest];
+    await client.sync();
+    expect(central.cart).toEqual([latest]);
+  });
+});

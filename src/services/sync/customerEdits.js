@@ -68,6 +68,9 @@ export function rememberCustomerEdit(uid, previous, next) {
     id: mutationId(),
     createdAt: Date.now(),
     sequence: ++sequence,
+    // Earlier clients could commit an untagged product without a receipt.
+    // Never treat those old journals as replay-safe quantity operations.
+    legacyUnitDeltas: true,
     base: subset(previous),
     payload: subset(next),
   };

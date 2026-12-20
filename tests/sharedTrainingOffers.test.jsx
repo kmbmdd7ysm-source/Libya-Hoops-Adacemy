@@ -1,5 +1,8 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useCommerceSetting } from '../src/hooks/useCommerceSetting';
+import { trainingPrice } from '../src/utils/cartLines';
+import { isTrainingCashConfigured, usePaymentSettings } from '../src/utils/payments';
 import { useTrainingOffers, withTrainingOffer } from '../src/services/trainingOffers';
 
 const program = { id: 'ot01', available: true, price: 10 };
@@ -171,4 +174,74 @@ it('keeps published prices independent of seat availability and never shows a st
       ]),
     ).price,
   ).toBeNull();
+});
+
+it('withdraws superseded prices from bag and detail handlers before the original quote expires', async () => {
+  const reply = (price) =>
+    Response.json({
+      offers: [{ publicId: 'LHA-ONLINE-OT01', currency: 'USD', price, tiers: { standard: price } }],
+    });
+  fetch.mockResolvedValueOnce(reply(19)).mockResolvedValueOnce(reply(21));
+  const tab = read();
+  await advance();
+  const previous = tab.result.current;
+  expect(trainingPrice(program, previous)).toBe(19);
+  await reconnect();
+  const current = tab.result.current;
+  expect(trainingPrice(program, current)).toBe(21);
+  expect(withTrainingOffer(program, previous).price).toBeNull();
+  expect(trainingPrice(program, previous)).toBeNull();
+  tab.unmount();
+  expect(trainingPrice(program, current)).toBeNull();
+});
+
+it('polls one cash grant for multiple views and revokes cached decisions on withdrawal', async () => {
+  fetch
+    .mockResolvedValueOnce(
+      Response.json({ methods: ['cash_on_delivery'], trainingCashCountries: ['LY'] }),
+    )
+    .mockResolvedValueOnce(Response.json({ methods: ['cash_on_delivery'] }));
+  const bag = renderHook(usePaymentSettings),
+    detail = renderHook(usePaymentSettings);
+  await advance();
+  const initial = detail.result.current;
+  expect(isTrainingCashConfigured(initial, 'LY')).toBe(true);
+  expect(bag.result.current).toBe(initial);
+  expect(fetch).toHaveBeenCalledOnce();
+  await advance(180000);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(isTrainingCashConfigured(initial, 'LY')).toBe(false);
+  expect(isTrainingCashConfigured(bag.result.current, 'LY')).toBe(false);
+  expect(isTrainingCashConfigured(detail.result.current, 'LY')).toBe(false);
+});
+
+it.each([
+  { price: 24, tiers: { standard: 20 } },
+  { price: 0, tiers: { standard: 20 } },
+  { price: 20, tiers: { standard: '20' } },
+  { price: 20, tiers: Object.create({ standard: 20 }) },
+])('never quotes an inconsistent, coerced or inherited tier in a restored bag %j', (quote) => {
+  expect(
+    trainingPrice(program, new Map([['LHA-ONLINE-OT01', { currency: 'USD', ...quote }]])),
+  ).toBeNull();
+});
+
+it('isolates a one-time read without a polling grant and cancels the request when disabled', async () => {
+  const parse = (value) => value.price;
+  fetch
+    .mockResolvedValueOnce(Response.json({ price: 25 }))
+    .mockImplementationOnce(() => new Promise(() => {}));
+  const read = renderHook(
+    (enabled) => useCommerceSetting('training-offers', parse, null, enabled),
+    { initialProps: true },
+  );
+  await advance();
+  expect(read.result.current).toBe(25);
+  await advance(250000);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await reconnect();
+  const signal = fetch.mock.calls[1][1].signal;
+  read.rerender(false);
+  expect(signal.aborted).toBe(true);
+  expect(read.result.current).toBeNull();
 });

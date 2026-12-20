@@ -20,7 +20,9 @@ const clean = (value, max) =>
 // A successful receipt must cover the complete message. The central DTO
 // limits count Unicode characters, not the UTF-16 code units used by slice().
 function requiredText(value, maximum) {
-  if (typeof value !== 'string' || value.includes('\0')) return null;
+  // With the Unicode flag, this rejects isolated surrogates only.
+  if (typeof value !== 'string' || value.includes('\0') || /[\uD800-\uDFFF]/u.test(value))
+    return null;
   const text = value.trim();
   return Array.from(text).length <= maximum ? text : null;
 }
@@ -40,7 +42,7 @@ export function buildInquiry(payload) {
   if (newsletter && payload.consent !== true && payload.consent !== 'true') return null;
   const inquiryType = newsletter
     ? 'newsletter_subscription'
-    : clean(payload.inquiryType || payload.request_type || 'general', 80).toLowerCase();
+    : requiredText(payload.inquiryType || payload.request_type || 'general', 80)?.toLowerCase();
   if (!newsletter && !TYPES.has(inquiryType)) return null;
   const attemptId = payload.attemptId;
   if (
@@ -57,31 +59,39 @@ export function buildInquiry(payload) {
     ? 'Newsletter subscription with explicit consent.'
     : requiredText(payload.message || payload.details, 5000);
   if (!fullName || !message) return null;
+  // Match the same Unicode and length policy for routing data. Truncating a
+  // reference can link a saved inquiry to a different program or order.
+  const phone = requiredText(payload.phone ?? '', 80);
+  const organization = requiredText(payload.organization ?? '', 180);
+  const subject = requiredText(payload.subject || payload._subject || '', 180);
+  const country = requiredText(payload.country ?? '', 80);
+  const city = requiredText(payload.city ?? '', 120);
+  const program = inquiryType === 'program' ? requiredText(payload.program ?? '', 120) : '';
+  const event = inquiryType === 'event' ? requiredText(payload.event ?? '', 120) : '';
+  const order = inquiryType === 'order' ? requiredText(payload.orderNumber ?? '', 80) : '';
+  if ([phone, organization, subject, country, city, program, event, order].includes(null))
+    return null;
   return {
     siteKey: 'LHA',
     ...(attemptId ? { attemptId: attemptId.toLowerCase() } : {}),
     inquiryType,
     fullName,
     email,
-    phone: clean(payload.phone, 80) || undefined,
-    organizationName: clean(payload.organization, 180) || undefined,
+    phone: phone || undefined,
+    organizationName: organization || undefined,
     message,
     locale: (payload.language || payload.locale) === 'ar' ? 'ar' : 'en',
     metadata: {
       source: 'libyahoopsacademy.com',
       category: newsletter ? 'newsletter' : 'contact',
-      ...inquiryCatalogReference(
-        inquiryType,
-        clean(payload.program, 120),
-        clean(payload.event, 120),
-      ),
+      ...inquiryCatalogReference(inquiryType, program, event),
       ...(newsletter ? { consent: true, consentRecordedAt: new Date().toISOString() } : {}),
-      subject: clean(payload.subject || payload._subject, 180) || null,
-      country: clean(payload.country, 80) || null,
-      city: clean(payload.city, 120) || null,
-      program: inquiryType === 'program' ? clean(payload.program, 120) || null : null,
-      event: inquiryType === 'event' ? clean(payload.event, 120) || null : null,
-      orderNumber: inquiryType === 'order' ? clean(payload.orderNumber, 80) || null : null,
+      subject: subject || null,
+      country: country || null,
+      city: city || null,
+      program: program || null,
+      event: event || null,
+      orderNumber: order || null,
     },
   };
 }
@@ -131,7 +141,10 @@ export default async function handler(req, res) {
     }
     const receipt = await upstream.json();
     if (
+      ![200, 201].includes(upstream.status) ||
       !receipt ||
+      receipt.ok === false ||
+      receipt.accepted === false ||
       (inquiry.attemptId && receipt.attemptId !== inquiry.attemptId) ||
       (inquiry.inquiryType === 'newsletter_subscription' && receipt.accepted !== true) ||
       typeof receipt.publicId !== 'string' ||
@@ -144,6 +157,9 @@ export default async function handler(req, res) {
       provider: 'center-vision',
       centerVision: 'synced',
       inquiryPublicId: receipt.publicId,
+      // The inbox reference proves internal routing only. Provider delivery
+      // must be reconciled against Center Vision's separate outbound records.
+      delivery: 'unconfirmed',
       ...(inquiry.attemptId ? { attemptId: inquiry.attemptId } : {}),
       inbox:
         typeof receipt.inboxThreadPublicId === 'string' &&

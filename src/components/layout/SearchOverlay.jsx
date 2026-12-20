@@ -83,6 +83,9 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
     navigate(`/search?q=${encodeURIComponent(value)}`, { replace });
   };
   const onInputKeyDown = (event) => {
+    // An IME owns arrow keys and Enter until it commits its candidate.
+    // WebKit may only signal the final composition key as 229.
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (!suggestions.length) return;
     if (event.key === 'Enter' && activeIndex >= 0) {
       event.preventDefault();

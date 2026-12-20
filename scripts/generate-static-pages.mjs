@@ -7,12 +7,14 @@
 // Graph tags. The root additionally receives its own first-visit template.
 // ============================================================================
 
+import { transform } from 'esbuild';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { addStaticSchema, publicSitemap } from './static-metadata.mjs';
+import { protectEntry } from './entry-rescue.mjs';
 import { prepareHome } from './prerender-home.mjs';
 import { SITE } from '../src/config.js';
 import { academyStory, storyCover } from '../src/data/academyStory.js';
@@ -50,7 +52,17 @@ if (!existsSync(INDEX)) {
   process.exit(1);
 }
 
-const template = await readFile(INDEX, 'utf8');
+const template = protectEntry(
+  await readFile(INDEX, 'utf8'),
+  JSON.parse(await readFile(join(__dirname, '..', 'vercel.json'), 'utf8')),
+);
+// Vite copies public assets verbatim. Compact only the first-paint script,
+// retaining its URL and execution order for already cached HTML documents.
+const starter = await transform(await readFile(join(DIST, 'home-start.js'), 'utf8'), {
+  minify: true,
+  target: 'es2020',
+});
+await writeFile(join(DIST, 'home-start.js'), starter.code);
 const esc = (s = '') =>
   String(s)
     .replace(/&/g, '&amp;')

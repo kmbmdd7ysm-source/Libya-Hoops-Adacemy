@@ -73,6 +73,7 @@ export async function customerRequest(action, options = {}) {
           status: response.status,
         });
       }
+      if (action === 'orders' && response.status !== 200) throw Error('order_history_unavailable');
       const result = await response.json();
       checkAborted(controller.signal);
       if (tracksSession && revision > confirmedRevision) {

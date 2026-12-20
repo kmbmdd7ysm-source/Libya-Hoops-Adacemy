@@ -17,10 +17,10 @@ const row = {
   lines: [{ description: 'Item', sku: null, quantity: '1.25', unitPrice: '2', lineTotal: '2.50' }],
 };
 const email = 'buyer@example.invalid';
-async function read(mode, value) {
+async function read(mode, value, status = 200) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json(value)),
+    vi.fn(async () => Response.json(value, { status })),
   );
   const res = {
     setHeader() {},
@@ -109,3 +109,23 @@ it.each([
   });
   expect(presentOrderStatus('payment', status, 'ar')).toMatchObject({ known: true, label: arabic });
 });
+
+it.each([202, 206])(
+  'rejects incomplete HTTP %i responses at both receipt boundaries',
+  async (status) => {
+    expect((await read('guest', row, status)).code).toBe(502);
+    expect((await read('account', [row], status)).code).toBe(502);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ ok: true, order: row }, { status })),
+    );
+    expect((await getOrderDetails({ orderNumber: row.publicId, email })).state).toBe('error');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json([row], { status })),
+    );
+    await expect(getOrderDetails({ orderNumber: row.publicId, userId: 'owner' })).rejects.toThrow(
+      'order_history_unavailable',
+    );
+  },
+);

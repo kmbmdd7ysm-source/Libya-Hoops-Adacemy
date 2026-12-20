@@ -1,3 +1,17 @@
+// Keep lifetimes on the response identity. A click handler can still hold
+// the previous snapshot while React is rendering its replacement.
+const lifetimes = new WeakMap();
+export const commerceRefreshMs = 120_000;
+export function trackCommerceSetting(value, lifetime) {
+  lifetimes.set(value, { received: Date.now(), lifetime });
+}
+export function currentCommerceSetting(value) {
+  const record = lifetimes.get(value);
+  if (!record) return true;
+  const age = Date.now() - record.received;
+  return age >= 0 && age < record.lifetime;
+}
+
 export function validateUsdToLydRate(value) {
   if (
     typeof value !== 'number' &&
