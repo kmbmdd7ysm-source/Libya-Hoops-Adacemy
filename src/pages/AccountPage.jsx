@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -139,7 +139,11 @@ function AccountView({ recoveryId }) {
     next.set('mode', nextMode);
     setParams(next, { replace });
   }
-  useEffect(() => {
+  const previousMode = useRef(mode);
+  useLayoutEffect(() => {
+    // New forms start empty. A deferred mount reset could erase the first input.
+    if (previousMode.current === mode) return;
+    previousMode.current = mode;
     setFieldError(null);
     setMsg('');
     setVerificationEmail('');

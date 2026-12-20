@@ -64,7 +64,8 @@ it.each(['offline', 'unavailable', 'still-active', 'lost-confirmation', 'revoked
 it('skips unchanged navigation work while keeping all counts and the cart action live', () => {
   const { container, rerender } = render(page());
   const renders = state.renderBar.mock.calls.length;
-  expect(renders).toBeGreaterThan(0);
+  expect(renders).toBe(1);
+  expect(container.querySelector('.site-header')).toHaveAttribute('data-hydrated', 'true');
   state.auth = { ...state.auth, loading: false, signOut: vi.fn() };
   state.cart = { ...state.cart, hydratedFor: null };
   rerender(page());
@@ -87,6 +88,7 @@ it('skips unchanged navigation work while keeping all counts and the cart action
   rerender(page());
   fireEvent.click(container.querySelector('.cart-btn'));
   expect(open).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('.site-header')).toHaveAttribute('data-hydrated', 'true');
 });
 
 it('keeps menu, keyboard focus and the active customer action through session changes', async () => {

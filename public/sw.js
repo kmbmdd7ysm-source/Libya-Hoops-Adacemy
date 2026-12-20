@@ -62,6 +62,19 @@ async function match(name, request) {
   catch { return undefined; }
 }
 
+async function offlineDocument() {
+  const shell = await match(STATIC, '/offline-fallback');
+  if (!shell) return Response.error();
+  // The installation response belongs to /offline-fallback. Its URL, validators
+  // and public cache lifetime must not follow a visitor to /faq or /shop.
+  // The body in CacheStorage is already decoded. Retain CSP and other policies.
+  const headers = new Headers(shell.headers);
+  for (const field of ['content-encoding', 'content-length', 'etag', 'last-modified', 'expires', 'age'])
+    headers.delete(field);
+  headers.set('Cache-Control', 'no-store');
+  return new Response(await shell.arrayBuffer(), { headers });
+}
+
 async function installPublicCore() {
   const cache = await caches.open(STATIC);
   const assets = await Promise.all(CORE.map(async path => {
@@ -123,7 +136,7 @@ self.addEventListener('fetch', event => {
         if (!u.search) event.waitUntil(store(PAGES,r,response.clone(),24,epoch));
         return response;
       } catch {
-        return (!u.search && await match(PAGES,r)) || await match(STATIC,'/offline-fallback') || Response.error();
+        return (!u.search && await match(PAGES,r)) || offlineDocument();
       } finally { clearTimeout(timer); }
     })());
     return;

@@ -1,3 +1,4 @@
+import * as catalog from '../src/data/products';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
@@ -562,4 +563,22 @@ it('avoids zero price and irrelevant size labels on incomplete one-size lines', 
   expect(item).toHaveTextContent('Price unavailable');
   expect(item).not.toHaveTextContent('Size: OS');
   expect(within(item).getByText(tee.name.en).closest('a')).toHaveAttribute('href', '/shop');
+});
+
+it('rejects an unlabelled variant from a legacy catalog until a real color is selected', async () => {
+  const broken = {
+    ...tee,
+    colors: tee.colors.map((c, i) => (i === 0 ? { ...c, key: '' } : c)),
+    variants: tee.variants.map((v) => (v.color === tee.colors[0].key ? { ...v, color: '' } : v)),
+  };
+  vi.spyOn(catalog, 'getProduct').mockImplementation((slug) =>
+    slug === tee.slug ? broken : products.find((p) => p.slug === slug),
+  );
+  await visit(route);
+  click('Select a size', info());
+  expect(info().getByRole('alert')).toHaveTextContent(translations.en.product.chooseColor);
+  expect(cart()).toEqual([]);
+  fireEvent.click(radio('White'));
+  expect(params().get('color')).toBe('white');
+  expect(info().queryByRole('alert')).toBeNull();
 });

@@ -123,7 +123,9 @@ test('offline navigation can retry the original public URL after reconnecting', 
     // service worker runs. Drop the connection at the server in every engine.
     disconnect(true);
     if (browserName !== 'webkit') await context.setOffline(true);
-    await page.goto(origin + '/faq?offline-check=1');
+    const offline = await page.goto(origin + '/faq?offline-check=1');
+    expect(offline.status()).toBe(200);
+    expect(offline.headers()['cache-control']).toBe('no-store');
     await expect(page.locator('h1')).toHaveText('الاتصال مقطوع');
     await expect
       .poll(() => page.locator('main img').evaluate((img) => img.naturalWidth))

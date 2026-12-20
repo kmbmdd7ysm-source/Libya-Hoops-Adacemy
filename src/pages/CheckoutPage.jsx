@@ -1,3 +1,5 @@
+import { inventoryState } from '../hooks/useCatalogInventory';
+import { checkoutEmailMatches, checkoutErrors } from '../utils/checkoutValidation';
 import { currentCommerceSetting } from '../services/commerceSettings';
 import { rememberTrackingEmail } from '../services/orderVerification';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -58,8 +60,6 @@ import {
   validTrainingSelection,
 } from '../utils/commerceGuard';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 function CheckoutHeading() {
   const { t } = useLanguage();
   return (
@@ -81,7 +81,8 @@ export default function CheckoutPage() {
 function CheckoutFlow() {
   const payment = usePaymentSettings();
   const { t, pick, lang } = useLanguage();
-  const { items, subtotal, digitalOnly, hasPhysical, removePurchased } = useCart();
+  const { items, subtotal, digitalOnly, hasPhysical, removePurchased, inventorySnapshot } =
+    useCart();
   const { currency, countryCode, setCountryCode, convert, rateReady } = useCommerce();
   const auth = useAuth();
   const navigate = useNavigate();
@@ -295,6 +296,51 @@ function CheckoutFlow() {
   const shippingQuoteRequired = shipping.status === 'quote_required';
   const total = subtotal + shippingEstimate;
 
+  // A Web Lock, IndexedDB fallback or receipt read may outlive the
+  // customer's approval. Compare committed business values, not the array
+  // identity: refreshing an identical inventory must not interrupt checkout.
+  // A refreshed quote with the same price and stock can outlive an old handler.
+  // Check its committed lifetime at the instant of dispatch, even if the
+  // background tab has not yet delivered the expiry timer.
+  const stockAtDispatch = useRef(inventorySnapshot);
+  useLayoutEffect(() => {
+    stockAtDispatch.current = inventorySnapshot;
+  }, [inventorySnapshot]);
+  const approval = useRef(0);
+  const selection = JSON.stringify(
+    items.map((item) => [
+      item.key,
+      item.type,
+      item.id,
+      item.sku,
+      item.quantity,
+      item.price,
+      item.purchaseOption,
+      item.registrationId,
+      item.eventPublicId,
+    ]),
+  );
+  useLayoutEffect(() => {
+    approval.current++;
+  }, [
+    selection,
+    agree,
+    lang,
+    currency,
+    paymentMethod,
+    codEligible,
+    configured,
+    hostedCountry,
+    hostedMethod,
+    rateReady,
+    ownerReady,
+    quote.priced,
+    quote.displaySubtotal,
+    quote.displayShipping,
+    quote.displayTotal,
+    total,
+  ]);
+
   const lastReceipt = location.state?.receipt;
   const unverified = pick({
     en: 'We could not verify this order. Check the original details or contact support.',
@@ -483,39 +529,22 @@ function CheckoutFlow() {
   }
 
   const validate = () => {
-    const e = {};
-    if (
-      !EMAIL_RE.test(form.email.trim()) ||
-      (auth.user && form.email.trim().toLowerCase() !== auth.user.email?.trim().toLowerCase())
-    )
-      e.email = t.checkout.emailError;
-    if (needsAddress) {
-      ['firstName', 'lastName', 'address', 'city'].forEach((k) => {
-        if (!form[k].trim()) e[k] = t.checkout.requiredError;
-      });
-      if (!addressRequirements)
-        e.country = lang === 'ar' ? 'الدولة غير صالحة.' : 'Invalid country.';
-      if (addressRequirements?.regionRequired && !form.state.trim())
-        e.state = t.checkout.requiredError;
-      if (addressRequirements?.postalCodeRequired && !form.postal.trim())
-        e.postal = t.checkout.requiredError;
-    }
-    if (paymentMethod === 'cash' && !codEligible) {
-      e.payment = pick({
-        en: 'Cash payment requires eligible items and an address in Libya.',
-        ar: 'يتطلب الدفع النقدي عناصر مؤهلة وعنوانًا داخل ليبيا.',
-      });
-    }
-    if (!rateReady && (currency === 'LYD' || hasPhysical)) {
-      e.shipping =
-        lang === 'ar'
-          ? 'تعذر تحميل سعر الصرف الموثوق. حاول مرة أخرى.'
-          : 'Trusted exchange rate is unavailable. Please try again.';
-    }
-    if (shippingQuoteRequired) {
-      e.shipping = pick(SHIPPING_MESSAGES.quoteRequired);
-    }
-    if (!agree) e.agree = t.checkout.termsError;
+    const e = checkoutErrors(
+      {
+        form,
+        user: auth.user,
+        country: shippingCountryCode,
+        needsAddress,
+        paymentMethod,
+        cashBag,
+        currency,
+        rateReady,
+        hasPhysical,
+        shippingQuoteRequired,
+        agree,
+      },
+      { t, pick, lang },
+    );
     setErrors(e);
     if (Object.keys(e).length)
       requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
@@ -529,18 +558,14 @@ function CheckoutFlow() {
   // A lock, a storage write or a hosted receipt lookup may outlive the
   // initiating quote. Check again only before issuing a new order/session.
   const currentTerms = () =>
+    (!hasPhysical || inventoryState(stockAtDispatch.current) !== 'stale') &&
     currentCommerceSetting(payment) &&
     (!hasTrainingItems || validTrainingSelection(items, trainingOffers));
   const submit = async () => {
     if (!hasItems) {
       if (recoveryOnly) {
         setFailed('');
-        if (
-          !isLibyaAddress ||
-          !EMAIL_RE.test(form.email.trim()) ||
-          (auth.user && form.email.trim().toLowerCase() !== auth.user.email?.trim().toLowerCase())
-        )
-          setFailed(unverified);
+        if (!isLibyaAddress || !checkoutEmailMatches(form.email, auth.user)) setFailed(unverified);
         else setVerification({ form });
       }
       return;
@@ -559,6 +584,8 @@ function CheckoutFlow() {
       return;
     setFailed('');
     if (!validate()) return;
+    const approved = approval.current;
+    const stillApproved = () => approval.current === approved && currentTerms();
     const submittedDraft = draftRef.current;
     if (!submittedDraft || !ownsDraft(submittedDraft)) return;
     submitting.current = true;
@@ -644,8 +671,9 @@ function CheckoutFlow() {
       attemptRef.current = attempt;
       if (attempt.uncoordinated) throw new Error('checkout_storage_unavailable');
       if (paymentMethod === 'cash') {
-        if (!currentTerms()) return;
-        if (!codEligible) {
+        if (!stillApproved()) return;
+        // Recheck the actual shipping object crossing the storage boundary.
+        if (!canSubmitCodCart(items, payload.shipping?.country, trainingOffers)) {
           setFailed(
             lang === 'ar'
               ? 'الدفع النقدي متاح فقط للتوصيل داخل ليبيا.'
@@ -816,7 +844,7 @@ function CheckoutFlow() {
         });
         return;
       }
-      if (!currentTerms()) return;
+      if (!stillApproved()) return;
       const session = await createCheckoutSession(
         {
           ...payload,

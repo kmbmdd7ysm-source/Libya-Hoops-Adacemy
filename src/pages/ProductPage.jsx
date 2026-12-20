@@ -475,7 +475,6 @@ export default function ProductPage() {
                   quantity={1}
                   showQuantity={false}
                   actionLabel={pick({ en: 'Coming soon', ar: 'قريباً' })}
-                  onAdd={() => {}}
                   addDisabled
                   favorite={wishlist.has(product.id)}
                   onFavorite={toggleFavorite}
@@ -490,7 +489,6 @@ export default function ProductPage() {
                   quantity={1}
                   showQuantity={false}
                   actionLabel={t.badge.soldOut}
-                  onAdd={() => {}}
                   addDisabled
                   favorite={wishlist.has(product.id)}
                   onFavorite={toggleFavorite}

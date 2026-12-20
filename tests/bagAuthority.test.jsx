@@ -132,6 +132,8 @@ it('preserves unpriced lines while awaiting matching authoritative inventory and
   });
   await waitFor(() => expect(result.current.quote.priced).toBe(true));
   expect(result.current.quote.displaySubtotal).toBe(110);
+  expect(inventoryPrice(shirt, result.current.cart.inventorySnapshot)).toBe(22);
+  expect(stockOf(shirt, result.current.cart.inventorySnapshot)).toBe(5);
   expect(result.current.cart.rawItems[0].price).toBeNull();
   for (const response of [stock(0), stock(5, 22, 'ANOTHER-SKU')]) {
     fetch.mockResolvedValueOnce(response);

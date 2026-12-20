@@ -254,3 +254,33 @@ it('clears public pages and media but preserves the packaged fallback and script
   expect(await (await w.request('/assets/app.js', { mode: 'cors' })).text()).toBe('script');
   await expect(w.request('/images/photo.webp', { mode: 'cors' })).rejects.toThrow('offline');
 });
+
+it('keeps the fallback in install storage without lending its HTTP policy to a different URL', async () => {
+  const w = worker();
+  const body = readFileSync('public/offline-fallback.html', 'utf8');
+  const headers = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'public, max-age=600',
+    'Content-Security-Policy': "default-src 'self'",
+    'Content-Encoding': 'gzip',
+    'Content-Length': '308',
+    ETag: '"shell"',
+  };
+  await w.seed('STATIC', '/offline-fallback', new Response(body, { headers }));
+  w.fetch.mockImplementation(offline);
+  for (const url of ['/faq?lang=ar', '/help']) {
+    const response = await w.request(url);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('content-security-policy')).toBe(
+      headers['Content-Security-Policy'],
+    );
+    expect(response.headers.get('content-type')).toBe(headers['Content-Type']);
+    for (const header of ['content-encoding', 'content-length', 'etag'])
+      expect(response.headers.has(header)).toBe(false);
+    expect(await response.text()).toBe(body);
+    expect(w.installed()).toContain('/offline-fallback');
+  }
+  const live = new Response('current FAQ');
+  w.fetch.mockResolvedValueOnce(live);
+  expect(await w.request('/faq?lang=ar')).toBe(live);
+});

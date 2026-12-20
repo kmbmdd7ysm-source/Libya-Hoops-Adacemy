@@ -121,10 +121,16 @@ describe('full provider tree and route boundaries', () => {
     );
     return within(document.querySelector('#main-content'));
   }
-  const go = (path) =>
-    act(async () => {
+  // React Router can commit its URL while the lazy route is still
+  // transforming. Wait for the actual module graph, then test the DOM.
+  const settle = () => act(async () => vi.dynamicImportSettled());
+  const go = async (path) => {
+    await act(async () => {
       await router.navigate(path);
     });
+    await settle();
+    expect(router.state.location.pathname).toBe(path);
+  };
 
   it('renders the home immediately, distinguishes a missing URL and recovers to the real empty checkout', async () => {
     const content = open('/');
@@ -146,9 +152,11 @@ describe('full provider tree and route boundaries', () => {
 
   it('opens the real lazy drawer only on request and closes it without leaving the current route', async () => {
     open('/cart');
+    await settle();
     expect(await screen.findByRole('heading', { name: translations.en.cart.title })).toBeVisible();
     expect(screen.queryByRole('dialog', { name: translations.en.a11y.cartDialog })).toBeNull();
     fireEvent.click(document.querySelector('.cart-btn'));
+    await settle();
     const drawer = await screen.findByRole('dialog', { name: translations.en.a11y.cartDialog });
     expect(drawer).toHaveTextContent(translations.en.cart.empty);
     fireEvent.click(within(drawer).getByRole('button', { name: translations.en.a11y.closeCart }));
@@ -158,6 +166,7 @@ describe('full provider tree and route boundaries', () => {
 
   it('links the story to training and keeps unpublished events and unknown coaches private', async () => {
     const content = open('/about');
+    await settle();
     expect(
       await content.findByRole('heading', { level: 1, name: /Basketball,\s*from Libya\./ }),
     ).toBeVisible();
@@ -261,9 +270,7 @@ describe('full provider tree and route boundaries', () => {
     const content = open(entries[0][0]);
     for (const [path, title] of entries) {
       if (router.state.location.pathname !== path) await go(path);
-      // The first V8-instrumented lazy module can still be transforming when
-      // Testing Library starts its DOM timeout. Wait for the real imports.
-      await act(async () => vi.dynamicImportSettled());
+      else await settle();
       const heading = await content.findByRole('heading', { name: title, level: 1 });
       expect(router.state.location.pathname).toBe(path);
       expect(heading).toBeVisible();
@@ -274,6 +281,7 @@ describe('full provider tree and route boundaries', () => {
 
   it('replaces the legacy orders URL with account history and keeps guests behind sign-in', async () => {
     const content = open('/orders');
+    await settle();
     expect(await content.findByRole('heading', { name: 'Sign in' })).toBeVisible();
     expect(router.state.location).toMatchObject({
       pathname: '/account',
