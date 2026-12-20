@@ -127,24 +127,6 @@ body {
 .hero-inner {
   z-index: 3 !important;
 }
-.hero-kicker {
-  opacity: 0;
-  animation: heroReveal 0.8s 0.1s var(--ease-premium) forwards;
-}
-.hero-title {
-  opacity: 0;
-  transform: translateY(34px);
-  animation: heroReveal 0.95s 0.18s var(--ease-premium) forwards;
-  text-wrap: balance;
-}
-.hero-text {
-  opacity: 0;
-  animation: heroReveal 0.8s 0.34s var(--ease-premium) forwards;
-}
-.hero-actions {
-  opacity: 0;
-  animation: heroReveal 0.8s 0.46s var(--ease-premium) forwards;
-}
 .hero-mark {
   z-index: 2 !important;
   animation: markDrift 10s ease-in-out infinite alternate;
@@ -209,15 +191,12 @@ body {
 
 .section {
   position: relative;
-  padding-block: clamp(88px, 10vw, 160px) !important;
 }
 .section-heading {
   margin-bottom: clamp(36px, 6vw, 72px);
 }
 .section-heading .section-title {
   max-width: 18ch !important;
-  letter-spacing: -0.055em !important;
-  line-height: 0.9 !important;
 }
 .section-label {
   letter-spacing: 0.18em !important;
@@ -425,16 +404,11 @@ body {
   .hero-gridline {
     background-size: 42px 42px;
   }
-  .section {
-    padding-block: 88px !important;
-  }
   .quick-add {
     transform: none;
     opacity: 1;
   }
   .section-heading .section-title {
-    font-size: clamp(2.15rem, 11vw, 3.8rem) !important;
-    line-height: 0.94 !important;
     max-width: 13ch !important;
   }
 }

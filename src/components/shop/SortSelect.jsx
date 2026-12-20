@@ -9,16 +9,20 @@ export const SORT_OPTIONS = [
   'name-desc',
 ];
 
+export function sortLabels(shop) {
+  return {
+    featured: shop.sortFeatured,
+    newest: shop.sortNewest,
+    'price-asc': shop.sortPriceAsc,
+    'price-desc': shop.sortPriceDesc,
+    'name-asc': shop.sortNameAsc,
+    'name-desc': shop.sortNameDesc,
+  };
+}
+
 export default function SortSelect({ value, onChange }) {
   const { t } = useLanguage();
-  const labels = {
-    featured: t.shop.sortFeatured,
-    newest: t.shop.sortNewest,
-    'price-asc': t.shop.sortPriceAsc,
-    'price-desc': t.shop.sortPriceDesc,
-    'name-asc': t.shop.sortNameAsc,
-    'name-desc': t.shop.sortNameDesc,
-  };
+  const labels = sortLabels(t.shop);
   return (
     <label className="sort-select">
       <span className="sr-only">{t.shop.sortBy}</span>

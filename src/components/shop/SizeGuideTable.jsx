@@ -40,7 +40,7 @@ export default function SizeGuideTable({ guide, size, sizes, unit }) {
           {rows.map(([rowSize, ...measurements]) => (
             <tr key={rowSize} aria-current={rowSize === size ? 'true' : undefined}>
               <th scope="row">
-                <bdi>{rowSize}</bdi>
+                <bdi dir="ltr">{rowSize}</bdi>
               </th>
               {!measurements.length && (
                 <td colSpan={guide.columns.length - 1}>

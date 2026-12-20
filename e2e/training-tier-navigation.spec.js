@@ -112,7 +112,7 @@ test('switching the training duration before a configured checkout replaces the 
   await expect(drawer.locator('.cart-line')).toContainText('6 Months');
   await drawer.locator('.cart-drawer-foot .btn-primary').click();
   await expect(page).toHaveURL(/\/checkout$/);
-  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
   await page.locator('.checkout-form input[type="email"]').fill('test@lha.example');
   await page.locator('.checkout-form input[type="checkbox"]').check();
   await page.route('**/api/storefront?action=payment', (route) =>

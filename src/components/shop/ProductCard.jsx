@@ -15,6 +15,7 @@ import { useWishlist } from '../../hooks/useWishlist';
 import SmartImage from '../common/SmartImage';
 import Price from '../common/Price';
 import Badge from '../common/Badge';
+import { ColorDot } from './VariantSelector';
 import { useCompare } from '../../context/CompareContext';
 import Icon from '../icons/Icon';
 
@@ -47,6 +48,7 @@ const previews = new Map();
  *   eager?: boolean,
  *   displayColor?: string | null,
  *   editorial?: boolean,
+ *   showNew?: boolean,
  *   choices?: Swatch[],
  *   preferredSize?: string,
  *   savedList?: 'favorites' | 'recent'
@@ -57,6 +59,7 @@ export default function ProductCard({
   eager = false,
   displayColor = null,
   editorial = false,
+  showNew = true,
   choices = product.colors,
   preferredSize = '',
   savedList,
@@ -89,7 +92,15 @@ export default function ProductCard({
   const variants = product.variants.filter((v) => v.color === color);
   const size = variants.find((v) => v.size === requestedSize && stockOf(v, inventory) > 0)?.size;
   const comingSoon = isUpcoming(product);
-  const soldOut = !variants.some((v) => stockOf(v, inventory) > 0);
+  const unavailable = (choice) =>
+    !comingSoon &&
+    !product.variants.some(
+      (v) =>
+        v.color === choice.key &&
+        (!choice.quoteSize || v.size === choice.quoteSize) &&
+        stockOf(v, inventory) > 0,
+    );
+  const soldOut = cardColor && unavailable(cardColor);
   const compareFull = !compare.has(product.id) && compare.count >= compare.max;
 
   const price = catalogPrice(product, inventory, color, size || cardColor?.quoteSize);
@@ -97,11 +108,9 @@ export default function ProductCard({
   const units = variants.reduce((sum, v) => sum + stockOf(v, inventory), 0);
   const low = units > 0 && units <= (product.lowStockThreshold || 3);
   const badges = [
-    [comingSoon, 'limited', pick({ en: 'Coming soon', ar: 'قريباً' })],
-    [soldOut, 'sold', t.badge.soldOut],
     [onSale, 'sale', t.badge.sale],
-    [product.newArrival, 'new', t.badge.new],
-    [low, 'limited', t.badge.limited],
+    [product.newArrival && showNew, 'new', t.badge.new],
+    [low && !product.newArrival, 'limited', t.badge.limited],
     [product.bestSeller, 'best', t.badge.best],
   ];
   const badge = badges.find(([visible]) => visible);
@@ -166,7 +175,7 @@ export default function ProductCard({
             />
           )}
         </Link>
-        {!editorial && badge && (
+        {!editorial && !comingSoon && !soldOut && badge && (
           <div className="product-card-badges">
             <Badge tone={badge[1]}>{badge[2]}</Badge>
           </div>
@@ -189,10 +198,19 @@ export default function ProductCard({
           {pick(product.name)}
         </Link>
         <div className="product-card-meta">
-          {!comingSoon && <Price amount={price} compareAt={product.compareAt} size="sm" />}
+          {comingSoon ? (
+            <span className="tile-status">{pick({ en: 'Coming soon', ar: 'قريباً' })}</span>
+          ) : (
+            <>
+              <Price amount={price} compareAt={product.compareAt} size="sm" />
+              {soldOut && <span className="tile-status">{t.badge.soldOut}</span>}
+            </>
+          )}
         </div>
         {!editorial && cardColor && (
-          <span className="catalog-color-name">{pick(cardColor.name)}</span>
+          <span className="catalog-color-name" aria-live="polite">
+            {pick(cardColor.name)}
+          </span>
         )}
         {choices.length > 1 && (
           <div className="tile-colors" role="group" aria-label={t.common.color}>
@@ -203,9 +221,14 @@ export default function ProductCard({
                 onClick={() => selectColor(choice.key)}
                 aria-pressed={color === choice.key}
                 aria-label={pick(choice.name)}
-                title={pick(choice.name)}
+                data-unavailable={unavailable(choice)}
+                title={
+                  unavailable(choice)
+                    ? pick(choice.name) + ' · ' + t.badge.soldOut
+                    : pick(choice.name)
+                }
               >
-                <span style={{ background: choice.hex }} />
+                <ColorDot color={choice} />
               </button>
             ))}
           </div>
@@ -237,7 +260,11 @@ export default function ProductCard({
             >
               <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
             </button>
-            {!comingSoon && !soldOut && (
+            {comingSoon || soldOut ? (
+              <Link className="tile-preview" to={to} data-catalog-link="preview">
+                {t.common.viewProduct} <Icon name="arrow" size={16} />
+              </Link>
+            ) : (
               <button
                 type="button"
                 className="tile-choose"
@@ -245,7 +272,9 @@ export default function ProductCard({
                 onClick={quickAdd}
               >
                 {needsSelection
-                  ? pick({ en: 'Choose options', ar: 'اختار الخيارات' })
+                  ? savedList === 'favorites' && !size
+                    ? pick({ en: 'Choose options', ar: 'اختر الخيارات' })
+                    : t.common.viewProduct
                   : t.common.quickAdd}
                 <Icon name={needsSelection ? 'arrow' : 'plus'} size={16} />
               </button>

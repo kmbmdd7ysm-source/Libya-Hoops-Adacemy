@@ -3,16 +3,19 @@ import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
 
 export default function NotFoundPage() {
-  const { t } = useLanguage();
+  const { t, pick } = useLanguage();
   return (
     <>
       <Seo title={t.errors.notFoundTitle} description={t.errors.notFoundText} path="/404" noindex />
-      <section className="section notfound">
+      <section className="notfound">
         <div className="container notfound-inner">
           <p className="notfound-code">404</p>
           <h1 className="display-title">{t.errors.notFoundTitle}</h1>
           <p>{t.errors.notFoundText}</p>
-          <div className="notfound-links">
+          <nav
+            className="notfound-links"
+            aria-label={pick({ en: 'Where to go next', ar: 'روابط مقترحة' })}
+          >
             <Link to="/" className="btn-primary block">
               {t.errors.returnHome}
             </Link>
@@ -25,7 +28,7 @@ export default function NotFoundPage() {
             <Link to="/search" className="inline-link">
               {t.errors.searchSite}
             </Link>
-          </div>
+          </nav>
         </div>
       </section>
     </>

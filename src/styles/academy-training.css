@@ -15,7 +15,7 @@
 }
 .academy-hero h1 {
   margin: 0;
-  font-size: clamp(2.5rem, 5.5vw, 5.8rem);
+  font-size: var(--title);
   letter-spacing: -0.05em;
   line-height: 1.04;
   text-wrap: balance;
@@ -97,7 +97,7 @@ a.edition-plan-meta {
   transform: scaleX(-1);
 }
 [data-training='vert-code-elite'] {
-  --training-focus: 50% 39%;
+  --training-focus: 50% 22%;
 }
 [data-training='overtime-athletes-performance'] {
   --training-focus: 62% 42%;
@@ -115,53 +115,70 @@ a.edition-plan-meta {
 .training-card-media .training-card-img {
   object-position: var(--training-focus, 50% 44%);
 }
+.training-discovery,
+.academy-training-detail {
+  padding-block: 0 var(--space-8);
+}
+.training-preview-section,
+.academy-plan-body,
+.training-related {
+  padding-block: clamp(1.5rem, 3vw, 3rem);
+}
 .training-discovery .training-discovery-controls {
   background: transparent;
   border: 0;
-  border-block: 1px solid #c6c7bf;
-  padding: 12px 0;
-  border-radius: 0;
+  border-block: 1px solid var(--line);
+  padding: var(--space-2) 0;
+  gap: var(--space-1);
+  margin-bottom: var(--space-6);
 }
-.training-discovery .training-filter-block {
-  display: flex;
-  flex-wrap: wrap;
+.training-filter-block {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
   align-items: baseline;
-  gap: 4px 20px;
-  min-width: 0;
+  column-gap: var(--space-3);
 }
-.training-discovery .training-filter-options {
-  min-width: 0;
+.training-filter-block .training-filter-heading {
+  margin: 0;
+  font-size: 0.9375rem;
+  text-transform: none;
+  letter-spacing: normal;
 }
 .training-discovery .training-filter-chip,
 .court-program-groups button {
-  min-height: 44px;
-  padding: 6px 8px;
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-3);
   border: 0;
   background: transparent;
   font: inherit;
-  color: #52534c;
+  color: var(--muted);
   cursor: pointer;
 }
-.training-discovery .training-filter-chip.is-active,
+.training-discovery .training-filter-chip:hover {
+  background: var(--surface);
+}
+.training-discovery .training-filter-chip.is-active {
+  background: var(--ink);
+  color: var(--white);
+}
 .court-program-groups button[aria-pressed='true'] {
-  color: #121310;
-  background: transparent;
+  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 0.35em;
   font-weight: 700;
 }
 .training-discovery .training-filter-summary {
   padding: 0;
+  min-height: var(--control);
 }
-.training-discovery [data-testid='training-payment-unavailable'] {
-  margin: 0 0 18px;
-  padding: 8px 0;
-  border: 0;
-  background: transparent;
+.training-filter-summary :is(p, button) {
   font-size: 0.9375rem;
 }
-.training-discovery [data-testid='training-payment-unavailable'] strong {
-  font-weight: 500;
+.training-discovery [data-testid='training-payment-unavailable'] {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .academy-program-card.training-card,
 .court-program-card.program-card {
@@ -187,8 +204,9 @@ a.edition-plan-meta {
 }
 .academy-program-card .training-card-body,
 .court-program-card .program-card-body {
-  padding: 14px 0;
+  padding: var(--space-3) 0;
   min-width: 0;
+  gap: var(--space-1);
 }
 .program-level,
 .training-card-caption {
@@ -199,19 +217,22 @@ a.edition-plan-meta {
   font-size: 0.875rem;
 }
 .academy-program-card .training-card-title {
-  margin: 4px 0;
-  font-size: clamp(1.25rem, 2.2vw, 2rem);
+  margin: 0;
+  font-size: clamp(1.25rem, 1.65vw, 1.625rem);
+  text-transform: none;
   line-height: 1.24;
 }
 .academy-program-card .training-card-caption {
   font-size: 1rem;
   line-height: 1.55;
+  text-wrap: pretty;
+  padding-block-end: var(--space-2);
 }
 .academy-program-card .training-card-plans {
   padding: 0;
   gap: 0;
-  margin: 12px 0 0;
-  border-color: #cecec6;
+  margin: auto 0 0;
+  border-color: var(--line);
 }
 .academy-program-card .training-card-tier,
 .flat-training-plan {
@@ -230,8 +251,8 @@ a.edition-plan-meta {
   min-height: 44px;
 }
 .flat-training-plan {
-  border-block: 1px solid #cecec6;
-  margin-block-start: 12px;
+  border-block: 1px solid var(--line);
+  margin-block-start: auto;
 }
 .academy-preview-index summary {
   display: flex;
@@ -257,7 +278,7 @@ a.edition-plan-meta {
 }
 .academy-preview-list .training-card-body {
   display: grid;
-  grid-template-columns: 1fr 1.5fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   align-items: center;
   gap: 10px 20px;
 }
@@ -267,6 +288,13 @@ a.edition-plan-meta {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: start;
   gap: clamp(24px, 5vw, 76px);
+}
+.academy-training-detail .detail-hero-grid {
+  gap: var(--space-3) clamp(1.5rem, 4vw, 4rem);
+  grid-template-rows: auto 1fr;
+}
+.academy-training-detail:not(.text-detail) .detail-intro {
+  grid-area: 1 / 2 / 3 / 3;
 }
 .academy-training-detail.text-detail .detail-hero-grid {
   grid-template-columns: minmax(0, 48rem);
@@ -286,27 +314,36 @@ a.edition-plan-meta {
   object-fit: cover;
   object-position: var(--training-focus, 50% 42%);
 }
+.academy-training-detail .detail-media img {
+  aspect-ratio: 1.6;
+}
+.academy-training-detail .detail-intro {
+  min-width: 0;
+  gap: var(--space-3);
+}
 .academy-training-detail .detail-title {
-  font-size: clamp(2.1rem, 4vw, 4.5rem);
-  line-height: 1.08;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.12;
   text-transform: none;
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
 }
 .academy-training-detail .lead {
-  font-size: clamp(1rem, 1.3vw, 1.18rem);
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
   line-height: 1.6;
   margin: 0;
+  text-wrap: pretty;
 }
 .academy-training-detail .detail-cta {
-  display: block;
-  margin-block-start: 18px;
+  gap: var(--space-3);
+  padding: 0;
+  min-width: 0;
 }
 .academy-training-detail .training-purchase-options {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
-  gap: 0;
+  gap: var(--space-2);
 }
 .training-purchase-options legend {
   font-size: 1rem;
@@ -315,15 +352,17 @@ a.edition-plan-meta {
 }
 .academy-training-detail .training-purchase-option {
   align-items: center;
-  min-height: 58px;
-  gap: 8px;
-  padding: 9px 8px;
-  border: 0;
-  border-block-start: 1px solid #c9cbc4;
+  min-height: 4rem;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background: transparent;
 }
 .academy-training-detail .training-purchase-option.active {
-  background: #eeefe9;
+  background: var(--surface);
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 .academy-training-detail .training-purchase-option > span {
   min-width: 0;
@@ -331,7 +370,9 @@ a.edition-plan-meta {
 .academy-training-detail .training-purchase-option .plan-choice-label {
   flex-direction: row;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  max-width: 50%;
 }
 .plan-choice-label i {
   display: inline-block;
@@ -342,8 +383,8 @@ a.edition-plan-meta {
   border-radius: 50%;
 }
 .training-purchase-option.active .plan-choice-label i {
-  background: #20211d;
-  box-shadow: inset 0 0 0 3px #eeefe9;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--surface);
 }
 .academy-training-detail .training-active-price {
   display: flex;
@@ -351,9 +392,18 @@ a.edition-plan-meta {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px 12px;
-  margin: 12px 0;
+}
+.training-access-period {
+  flex-basis: 100%;
+}
+.academy-training-detail .price {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  row-gap: 0;
 }
 .academy-training-detail .purchase-actions {
+  margin: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 54px;
   gap: 8px;
@@ -370,43 +420,87 @@ a.edition-plan-meta {
 }
 .academy-training-detail .purchase-primary {
   min-height: 54px;
-  border-radius: 99px;
+  padding-inline: var(--space-2);
+  white-space: normal;
 }
-.academy-training-detail .training-delivery-note {
-  margin: 12px 0;
+.academy-training-detail :is(.training-delivery-note, .training-access-period) {
+  margin: 0;
+  padding: 0;
+  border: none;
   font-size: 0.9375rem;
-  line-height: 1.55;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.training-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 .plan-facts {
-  margin: 18px 0 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-4);
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .plan-facts > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  border-block-start: 1px solid #d3d3cc;
-  padding-block: 8px;
+  border-block-start: 1px solid var(--line);
+  padding-block: var(--space-2);
 }
 .plan-facts dt {
-  color: #55584f;
+  color: var(--muted);
   font-size: 0.9375rem;
 }
 .plan-facts dd {
   margin: 0;
-  text-align: end;
+  font-weight: 600;
 }
-.training-phases,
+.academy-plan-body {
+  border-block-start: 1px solid var(--line);
+}
+.training-section-heading {
+  font-size: clamp(1.5rem, 2.4vw, 2.25rem);
+  line-height: 1.2;
+  margin: 0 0 var(--space-4);
+}
+.academy-plan-body .detail-list-block h2 {
+  margin: 0;
+}
+.training-goals {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-6);
+}
+.academy-plan-body .detail-lists > .detail-list-block .lesson-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  column-gap: var(--space-6);
+}
+.academy-plan-body .detail-list-block h2:not(.training-section-heading) {
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+}
+.training-section-heading:lang(ar),
+.academy-plan-body .detail-list-block h2:lang(ar) {
+  letter-spacing: normal;
+  line-height: 1.55;
+}
 .academy-outline {
+  list-style: disc;
   padding-inline-start: 1.4em;
 }
-.training-phases li,
-.academy-outline li {
-  padding-block: 5px;
-}
-.training-phases {
-  list-style: none;
-  padding: 0;
+@media (min-width: 760px) {
+  .training-upcoming .training-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-6);
+    align-items: center;
+  }
+  .training-upcoming .training-card-caption {
+    max-width: 50ch;
+  }
 }
 .court-program-groups {
   display: flex;
@@ -435,25 +529,25 @@ a.edition-plan-meta {
     gap: 20px;
     padding-block: 26px 0;
   }
-  .academy-hero h1 {
-    font-size: clamp(2.35rem, 9vw, 3.25rem);
-  }
   .academy-hero-image img {
     aspect-ratio: 1.85;
   }
-  .academy-training-detail .detail-media img,
   .academy-profile-detail .detail-media img {
     aspect-ratio: 1.78;
   }
-  .training-discovery .training-filter-block {
-    display: block;
+  .academy-training-detail .detail-media img {
+    aspect-ratio: 2;
+    max-height: 15rem;
   }
-  .training-discovery .training-filter-options {
-    flex-wrap: nowrap;
-    overflow-x: auto;
+  .academy-training-detail .detail-title {
+    margin-bottom: var(--space-1);
+  }
+  .academy-training-detail:not(.text-detail) .detail-intro {
+    grid-area: auto;
   }
   .academy-training-detail .detail-hero-grid {
-    gap: 18px;
+    grid-template-rows: auto;
+    gap: var(--space-4);
   }
   .academy-preview-list .training-card-body {
     gap: 2px;
@@ -468,9 +562,10 @@ a.edition-plan-meta {
     transition: none;
   }
 }
-
-.academy-preview-index summary svg {
-  transition: transform 0.18s ease;
+@media (prefers-reduced-motion: no-preference) {
+  .academy-preview-index summary svg {
+    transition: transform var(--ease-control);
+  }
 }
 .academy-preview-index[open] summary svg {
   transform: rotate(180deg);
@@ -479,10 +574,12 @@ a.edition-plan-meta {
   display: none;
 }
 @media (max-width: 759px) {
+  .training-discovery .training-filter-block {
+    display: block;
+  }
   .training-discovery .training-discovery-controls {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 12px;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
   }
   .training-discovery .training-filter-heading,
   .training-discovery .training-filter-options {
@@ -514,15 +611,27 @@ a.edition-plan-meta {
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 359px) {
+@media (max-width: 479px) {
   .training-discovery .training-discovery-controls {
     grid-template-columns: minmax(0, 1fr);
   }
   .training-filter-native {
     display: grid;
-    grid-template-columns: minmax(5.2rem, 0.65fr) minmax(0, 1.35fr);
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr);
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
+  }
+  .training-filter-native select {
+    padding-inline: 0;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 389px) {
+  .training-filter-native {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
   }
 }
 

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useWishlist } from '../hooks/useWishlist';
@@ -16,7 +17,8 @@ export default function FavoritesPage() {
   const userData = useUserData();
   const savedProducts = ids.map((id) => products.find((p) => p.id === id)).filter(Boolean);
   const savedTraining = ids.map((id) => onlineTraining.find((p) => p.id === id)).filter(Boolean);
-  const offers = useTrainingOffers(savedTraining.length > 0);
+  const [pending, setPending] = useState(true);
+  const offers = useTrainingOffers(savedTraining.length > 0, setPending);
   const savedCount = savedProducts.length + savedTraining.length;
 
   return (
@@ -26,7 +28,7 @@ export default function FavoritesPage() {
         <div className="container">
           <div className="page-title-row">
             <h1>{pick({ en: 'Favorites', ar: 'المفضلة' })}</h1>
-            <span aria-live="polite">{savedCount}</span>
+            {savedCount > 0 && <span aria-live="polite">{savedCount}</span>}
           </div>
           {(userData?.status === 'error' || userData?.status === 'offline') && (
             <div className="sync-warning" role="status" aria-live="polite">
@@ -78,6 +80,7 @@ export default function FavoritesPage() {
                   <div className="card-grid card-grid--3">
                     {savedTraining.map((program) => (
                       <TrainingCard
+                        pending={!offers && pending}
                         saved
                         key={program.id}
                         program={withTrainingOffer(program, offers)}

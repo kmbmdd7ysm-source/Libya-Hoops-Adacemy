@@ -47,14 +47,21 @@ function clearPending() {
 }
 
 export function LanguageProvider({ children }) {
-  const memoryOnly = useRef(null);
+  // A shared homepage can specify its reading direction without overwriting
+  // another tab's preference. Only an explicit in-app choice writes storage.
+  const [sharedLanguage] = useState(() => {
+    if (typeof location === 'undefined' || location.pathname !== '/') return '';
+    const value = new URLSearchParams(location.search).get('lang');
+    return valid(value) ? value : '';
+  });
+  const memoryOnly = useRef(sharedLanguage ? preferredLanguage() : null);
   const [lang, setLangState] = useState(() => {
     // Match the prerendered tree even when a second tab wrote Arabic
     // between the anonymous snapshot and React starting.
     const root = startupRoot();
     if (root?.hasAttribute('data-home-hydrating') || root?.hasAttribute('data-home-language'))
       return 'en';
-    return preferredLanguage() || 'en';
+    return sharedLanguage || preferredLanguage() || 'en';
   });
   useLayoutEffect(() => {
     const root = startupRoot();

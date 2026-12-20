@@ -53,7 +53,7 @@ for (const lang of ['en', 'ar']) {
     await expect(notice).toHaveCount(1);
     const purchase = page.locator('.purchase-primary');
     {
-      await expect(notice).toContainText(lang === 'ar' ? 'مش متاح توا' : 'not available yet');
+      await expect(notice).toContainText(lang === 'ar' ? 'غير متاح حالياً' : 'not available yet');
       await expect(purchase).toBeDisabled();
       await expect(page.locator('.favorite-product')).toBeEnabled();
     }
@@ -68,7 +68,7 @@ test('unconfigured training bag stops before collecting contact details and pres
   await page.goto('/checkout');
   const notice = page.getByTestId('training-payment-unavailable');
   await expect(notice).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Checkout as Guest' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue as guest' })).toHaveCount(0);
   await expect(page.locator('main input[type="email"]')).toHaveCount(0);
   const cookie = page.locator('.cookie-banner .btn-secondary').first();
   if (await cookie.isVisible()) await cookie.click();
@@ -87,14 +87,14 @@ test('unconfigured mixed bag explains how to order gear separately', async ({ pa
     'href',
     '/cart',
   );
-  await expect(page.getByRole('button', { name: 'Checkout as Guest' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue as guest' })).toHaveCount(0);
 });
 
 test('physical checkout still offers guest checkout', async ({ page }) => {
   await seed(page, 'en', [gear]);
   await page.goto('/checkout');
   await expect(page.getByTestId('training-payment-unavailable')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Checkout as Guest' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue as guest' })).toBeVisible();
 });
 
 test('configured training checkout reports a provider failure and lets the customer retry', async ({
@@ -120,7 +120,7 @@ test('configured training checkout reports a provider failure and lets the custo
   await page.goto('/checkout');
   const cookie = page.locator('.cookie-banner .btn-secondary').first();
   if (await cookie.isVisible()) await cookie.click();
-  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
   await page.locator('.checkout-form input[type="email"]').fill('test@lha.example');
   await page.locator('.checkout-form input[type="checkbox"]').check();
   const pay = page.locator('.checkout-form button[type="submit"]');

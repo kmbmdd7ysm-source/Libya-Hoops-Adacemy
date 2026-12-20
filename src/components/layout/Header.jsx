@@ -66,14 +66,16 @@ const HeaderView = memo(function HeaderView({
 
   // A client-side hydration pass is not a route change. Closing every
   // overlay on initial mount can erase a keyboard user's first focus action.
-  const priorPathname = useRef(location.pathname);
+  const navigationKey = location.pathname + location.search + ':' + lang;
+  const priorNavigation = useRef(navigationKey);
   useEffect(() => {
-    if (priorPathname.current === location.pathname) return;
-    priorPathname.current = location.pathname;
+    if (priorNavigation.current === navigationKey) return;
+    clearTimeout(megaTimer.current);
+    priorNavigation.current = navigationKey;
     setMobileOpen(false);
     setMegaOpen(false);
     setMobileShopOpen(false);
-  }, [location.pathname]);
+  }, [navigationKey]);
   useEffect(() => {
     let compact = false;
     let previous;
@@ -209,14 +211,18 @@ const HeaderView = memo(function HeaderView({
             </button>
             <div className="desktop-utilities">
               <CurrencySelector compact />
-              <button className="lang-text-btn" onClick={toggleLang}>
+              <button
+                className="lang-text-btn"
+                lang={lang === 'ar' ? 'en' : 'ar'}
+                onClick={toggleLang}
+              >
                 {lang === 'en' ? 'العربية' : 'English'}
               </button>
               <Link
                 className="icon-btn"
                 to="/favorites"
                 aria-label={pick({
-                  en: `Favorites, ${wishlistCount} items`,
+                  en: `Favorites, ${wishlistCount} ${wishlistCount === 1 ? 'item' : 'items'}`,
                   ar: `المفضلة، ${wishlistCount}`,
                 })}
               >
@@ -476,7 +482,7 @@ const HeaderView = memo(function HeaderView({
         </div>
         <div className="mobile-menu-foot">
           <CurrencySelector />
-          <button className="menu-language" onClick={toggleLang}>
+          <button className="menu-language" lang={lang === 'ar' ? 'en' : 'ar'} onClick={toggleLang}>
             <Icon name="globe" size={19} />
             {lang === 'en' ? 'العربية' : 'English'}
           </button>

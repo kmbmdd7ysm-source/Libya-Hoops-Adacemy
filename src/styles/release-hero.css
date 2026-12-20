@@ -3,7 +3,7 @@
   isolation: isolate;
   display: grid;
   align-items: end;
-  min-height: clamp(30rem, 76svh, 52rem);
+  min-height: clamp(18rem, 28vw, 26rem);
   overflow: hidden;
   color: #fff;
   background: #191b19;
@@ -27,15 +27,14 @@
   content: '';
   z-index: -1;
   background: linear-gradient(
-    to top,
-    rgba(7, 8, 7, 0.94),
-    rgba(7, 8, 7, 0.65) 29%,
-    rgba(7, 8, 7, 0.15) 64%,
-    transparent
+    var(--shade-direction, 90deg),
+    rgb(0 0 0 / 84%),
+    rgb(0 0 0 / 56%) 45%,
+    rgb(0 0 0 / 10%)
   );
 }
 .release-inner {
-  padding-block: clamp(6rem, 16vh, 11rem) clamp(2.25rem, 5vw, 5rem);
+  padding-block: clamp(2rem, 4vw, 3.5rem);
 }
 .release-status {
   margin: 0 0 0.7rem;
@@ -53,20 +52,20 @@
   background: currentColor;
 }
 .release-hero h1 {
-  max-width: 19ch;
+  max-width: 23ch;
   margin: 0;
   color: inherit;
-  font-size: clamp(2.6rem, 6vw, 5.8rem);
+  font-size: var(--title);
   letter-spacing: -0.045em;
   line-height: 1.05;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .release-description {
-  margin: 1rem 0 0;
+  margin: var(--space-3) 0 0;
   max-width: 50ch;
   color: #fff;
-  font-size: clamp(1rem, 1.4vw, 1.2rem);
+  font-size: var(--lha-reading);
   line-height: 1.55;
   text-wrap: pretty;
 }
@@ -87,7 +86,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.7rem;
-  min-height: 46px;
+  min-height: var(--control);
   font-weight: 650;
   font-size: 1rem;
   line-height: 1.4;
@@ -100,7 +99,7 @@
 }
 .release-primary {
   padding: 0.7rem min(1.25rem, 5vw);
-  border-radius: 100vmax;
+  border-radius: var(--radius);
   background: #fff;
   color: #151714;
   text-decoration: none;
@@ -123,29 +122,32 @@
 .release-actions a:active {
   opacity: 0.85;
 }
+[dir='rtl'] .release-hero {
+  --shade-direction: 270deg;
+}
 [dir='rtl'] .release-hero h1 {
   letter-spacing: normal;
-  line-height: 1.22;
+  line-height: 1.4;
 }
 [dir='rtl'] .release-description {
   line-height: 1.7;
 }
 #court-programs,
 #collection-products {
-  scroll-margin-top: 6rem;
+  scroll-margin-top: var(--space-3);
 }
-@media (max-width: 640px) {
-  .release-hero {
-    min-height: clamp(28rem, 74svh, 42rem);
+@media (max-width: 760px) {
+  .release-hero::after {
+    background: linear-gradient(to top, rgb(0 0 0 / 90%), rgb(0 0 0 / 62%) 65%, rgb(0 0 0 / 20%));
   }
   .release-inner {
-    padding-block: 10rem 2rem;
+    padding-block: clamp(4rem, 18vw, 7rem) var(--space-6);
   }
   .release-hero picture img {
     object-position: var(--release-mobile-focus);
   }
   .release-hero h1 {
-    font-size: clamp(2.5rem, 10vw, 3.25rem);
+    font-size: clamp(2rem, 7.6vw, 2.75rem);
   }
   .release-description {
     max-width: 36ch;

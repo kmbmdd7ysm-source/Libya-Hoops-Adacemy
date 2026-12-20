@@ -109,6 +109,7 @@ function AccountView({ recoveryId }) {
         '',
     }));
   const [confirmHistory, setConfirmHistory] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
   const historyTrigger = useRef(null);
   const dirty = useRef(new Set());
   const edits = useRef(new Map());
@@ -226,7 +227,7 @@ function AccountView({ recoveryId }) {
   );
   if (auth.loading)
     return (
-      <div className="section container" role="status">
+      <div className="account-loading container" role="status">
         {pick({ en: 'Restoring your session…', ar: 'جارٍ استعادة جلستك…' })}
       </div>
     );
@@ -331,7 +332,7 @@ function AccountView({ recoveryId }) {
                   : 'Signed in successfully.',
           ar:
             mode === 'reset'
-              ? 'لو عندك حساب بهذا البريد، حيوصلك رابط استرجاع.'
+              ? 'إذا كان هذا البريد مرتبطاً بحساب، فسيصلك رابط لإعادة تعيين كلمة المرور.'
               : mode === 'signup'
                 ? 'راجع بريدك لتأكيد الحساب.'
                 : mode === 'reset-password'
@@ -375,7 +376,7 @@ function AccountView({ recoveryId }) {
         <p>
           {pick({
             en: 'Open the latest link from your account email or request another below.',
-            ar: 'افتح أحدث رابط وصلك على بريد حسابك أو اطلب رابطاً جديداً.',
+            ar: 'افتح أحدث رابط أُرسل إلى بريد حسابك أو اطلب رابطاً جديداً.',
           })}
         </p>
         <button className="btn-primary" onClick={() => changeMode('reset', true)}>
@@ -388,7 +389,7 @@ function AccountView({ recoveryId }) {
     return (
       <>
         <Seo title={pick({ en: 'Account', ar: 'الحساب' })} path="/account" />
-        <section className="section account-access-section">
+        <section className="account-access-section">
           <div className="container account-access-layout">
             <div className="account-access-art" aria-hidden="true">
               <img
@@ -405,7 +406,7 @@ function AccountView({ recoveryId }) {
               onSubmit={submit}
               noValidate
             >
-              <h1>
+              <h1 aria-live="polite">
                 {pick({
                   en:
                     mode === 'signup'
@@ -428,6 +429,14 @@ function AccountView({ recoveryId }) {
               {location.state?.signedOut && mode === 'signin' && (
                 <p role="status">{pick({ en: 'You’re signed out.', ar: 'تم تسجيل الخروج.' })}</p>
               )}
+              {new URLSearchParams(location.hash.slice(1)).has('account_action') && (
+                <p className="form-notice" role="alert">
+                  {pick({
+                    en: 'We couldn’t verify this link. Open the latest email or request a new link.',
+                    ar: 'تعذّر التحقّق من الرابط. افتح أحدث رسالة في بريدك أو اطلب رابطاً جديداً.',
+                  })}
+                </p>
+              )}
               {mode === 'reset' && (
                 <p className="access-hint">
                   {pick({
@@ -440,7 +449,7 @@ function AccountView({ recoveryId }) {
                 <p className="form-notice">
                   {pick({
                     en: 'Account sign-in is currently unavailable. You can continue as a guest.',
-                    ar: 'تسجيل الدخول غير متاح حالياً. تقدر تكمل كضيف.',
+                    ar: 'تسجيل الدخول غير متاح حالياً. يمكنك المتابعة كضيف.',
                   })}
                 </p>
               )}
@@ -483,10 +492,13 @@ function AccountView({ recoveryId }) {
                 </label>
               )}
               {mode !== 'reset' && (
-                <label>
-                  {pick({ en: 'Password', ar: 'كلمة المرور' })}
+                <div className="account-password">
+                  <label htmlFor="account-password">
+                    {pick({ en: 'Password', ar: 'كلمة المرور' })}
+                  </label>
                   <span className="password-field">
                     <input
+                      id="account-password"
                       ref={passwordRef}
                       {...errorProps(passwordRef)}
                       type={show ? 'text' : 'password'}
@@ -514,7 +526,12 @@ function AccountView({ recoveryId }) {
                     </button>
                   </span>
                   {errorFor(passwordRef)}
-                </label>
+                  {mode !== 'signin' && fieldError?.ref !== passwordRef && (
+                    <small className="password-hint">
+                      {pick({ en: 'At least 8 characters', ar: '8 أحرف على الأقل' })}
+                    </small>
+                  )}
+                </div>
               )}
               {['signup', 'reset-password'].includes(mode) && (
                 <label>
@@ -536,7 +553,12 @@ function AccountView({ recoveryId }) {
                   {errorFor(confirmRef)}
                 </label>
               )}
-              <button className="btn-primary" type="submit" disabled={busy || !auth.configured}>
+              <button
+                className="btn-primary"
+                type="submit"
+                aria-busy={busy}
+                disabled={busy || !auth.configured}
+              >
                 {busy
                   ? pick({ en: 'Please wait…', ar: 'جارٍ التنفيذ…' })
                   : pick(
@@ -562,7 +584,7 @@ function AccountView({ recoveryId }) {
                   <p>
                     {pick({
                       en: `We sent a verification link to ${verificationEmail}. Open it, then you can sign in on any device.`,
-                      ar: `أرسلنا رابط التأكيد إلى ${verificationEmail}. افتحه وبعدها تقدر تسجل الدخول من أي جهاز.`,
+                      ar: `أرسلنا رابط التأكيد إلى \u2066${verificationEmail}\u2069. افتحه لتتمكّن من تسجيل الدخول من أي جهاز.`,
                     })}
                   </p>
                   <div className="account-verification-actions">
@@ -645,7 +667,7 @@ function AccountView({ recoveryId }) {
               <p className="account-access-guest-note">
                 {returnTo === '/checkout' ? (
                   <Link to="/checkout">
-                    {pick({ en: 'Return to guest checkout', ar: 'العودة للدفع كضيف' })}
+                    {pick({ en: 'Return to guest checkout', ar: 'العودة لإتمام الطلب كضيف' })}
                   </Link>
                 ) : (
                   <Link to="/shop">
@@ -743,14 +765,14 @@ function AccountView({ recoveryId }) {
   return (
     <>
       <Seo title={pick({ en: 'Account', ar: 'الحساب' })} path="/account" />
-      <section className="section account-page">
+      <section className="account-page" data-clarity-mask="true">
         <div className="container">
           <div className="account-heading">
-            <label className="account-avatar-editor">
+            <label className="account-avatar-editor" aria-busy={Boolean(photoPreview)}>
               <Avatar
                 name={
                   profile.displayName ||
-                  `${profile.firstName} ${profile.lastName}` ||
+                  `${profile.firstName} ${profile.lastName}`.trim() ||
                   auth.user.email
                 }
                 src={photoPreview || profile.avatarUrl}
@@ -809,7 +831,6 @@ function AccountView({ recoveryId }) {
               />
             </label>
             <div>
-              <p className="section-label">{pick({ en: 'LHA ACCOUNT', ar: 'حساب الأكاديمية' })}</p>
               <h1>{pick({ en: 'Your account', ar: 'حسابك' })}</h1>
               <p>
                 <bdi>{auth.user.email}</bdi>
@@ -865,6 +886,29 @@ function AccountView({ recoveryId }) {
               <div className="account-section-heading" aria-live="polite">
                 <h2>{t[section]}</h2>
               </div>
+              {['overview', 'saved'].includes(section) &&
+                ['offline', 'error'].includes(data.status) && (
+                  <div className="sync-warning" role="status">
+                    {pick(
+                      data.status === 'offline'
+                        ? {
+                            en: 'You’re offline. Saved items may be out of date.',
+                            ar: 'أنت غير متصل. قد لا تظهر أحدث العناصر المحفوظة.',
+                          }
+                        : {
+                            en: 'We couldn’t sync your saved items.',
+                            ar: 'تعذّرت مزامنة العناصر المحفوظة.',
+                          },
+                    )}
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => data.retrySync().catch(() => {})}
+                    >
+                      {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
+                    </button>
+                  </div>
+                )}
               {section === 'overview' && (
                 <div className="account-destinations">
                   {[
@@ -888,7 +932,7 @@ function AccountView({ recoveryId }) {
                     <Link key={href} to={href}>
                       <Icon name={icon} size={22} />
                       <span>{label}</span>
-                      <small>{count}</small>
+                      <small>{count || null}</small>
                       <Icon name="next" size={18} />
                     </Link>
                   ))}
@@ -923,7 +967,7 @@ function AccountView({ recoveryId }) {
                   </div>
                   {ordersState.state === 'loading' && (
                     <p role="status">
-                      {pick({ en: 'Loading orders…', ar: 'جاري تحميل الطلبات…' })}
+                      {pick({ en: 'Loading orders…', ar: 'جارٍ تحميل الطلبات…' })}
                     </p>
                   )}
                   {ordersState.state === 'partial' && (
@@ -951,7 +995,7 @@ function AccountView({ recoveryId }) {
                             type="button"
                             onClick={() => setVisibleOrders((count) => count + 5)}
                           >
-                            {pick({ en: 'Show more orders', ar: 'عرض طلبات أكثر' })}
+                            {pick({ en: 'Show more orders', ar: 'عرض المزيد من الطلبات' })}
                           </button>
                         )}
                       </div>
@@ -968,7 +1012,7 @@ function AccountView({ recoveryId }) {
                 </section>
               )}
               {section === 'profile' && (
-                <form onSubmit={save} className="account-form">
+                <form onSubmit={save} className="account-form profile-form">
                   <div className="account-identity-card">
                     <label>
                       {pick({ en: 'Account email', ar: 'البريد الإلكتروني للحساب' })}
@@ -986,8 +1030,8 @@ function AccountView({ recoveryId }) {
                     <div className="verification-row">
                       <strong>
                         {auth.user.email_confirmed_at || auth.user.confirmed_at
-                          ? pick({ en: 'Email verified', ar: 'البريد الإلكتروني موثّق' })
-                          : pick({ en: 'Email not verified', ar: 'البريد الإلكتروني غير موثّق' })}
+                          ? pick({ en: 'Email verified', ar: 'البريد الإلكتروني مؤكد' })
+                          : pick({ en: 'Email not verified', ar: 'البريد الإلكتروني غير مؤكد' })}
                       </strong>
                       {!auth.user.email_confirmed_at && !auth.user.confirmed_at && (
                         <button
@@ -1012,7 +1056,7 @@ function AccountView({ recoveryId }) {
                             }
                           }}
                         >
-                          {pick({ en: 'Verify email', ar: 'توثيق البريد' })}
+                          {pick({ en: 'Verify email', ar: 'تأكيد البريد الإلكتروني' })}
                         </button>
                       )}
                     </div>
@@ -1020,6 +1064,8 @@ function AccountView({ recoveryId }) {
                   <label>
                     {pick({ en: 'First name', ar: 'الاسم الأول' })}
                     <input
+                      autoComplete="given-name"
+                      dir="auto"
                       value={profile.firstName}
                       onChange={(e) => {
                         markEdit('firstName');
@@ -1030,6 +1076,8 @@ function AccountView({ recoveryId }) {
                   <label>
                     {pick({ en: 'Last name', ar: 'اسم العائلة' })}
                     <input
+                      autoComplete="family-name"
+                      dir="auto"
                       value={profile.lastName}
                       onChange={(e) => {
                         markEdit('lastName');
@@ -1040,6 +1088,8 @@ function AccountView({ recoveryId }) {
                   <label>
                     {pick({ en: 'Display name', ar: 'الاسم الظاهر' })}
                     <input
+                      autoComplete="nickname"
+                      dir="auto"
                       value={profile.displayName}
                       onChange={(e) => {
                         markEdit('displayName');
@@ -1106,13 +1156,13 @@ function AccountView({ recoveryId }) {
                     <Link to="/favorites">
                       <Icon name="heart" />
                       <span>{pick({ en: 'Favorites', ar: 'المفضلة' })}</span>
-                      <small>{data.wishlist.length}</small>
+                      <small>{data.wishlist.length || null}</small>
                       <Icon name="next" />
                     </Link>
                     <Link to="/compare">
                       <Icon name="compare" />
                       <span>{pick({ en: 'Compare', ar: 'المقارنة' })}</span>
-                      <small>{compare.count}</small>
+                      <small>{compare.count || null}</small>
                       <Icon name="next" />
                     </Link>
                   </div>
@@ -1122,7 +1172,7 @@ function AccountView({ recoveryId }) {
                 <>
                   {returnTo === '/checkout' && (
                     <Link className="inline-link" to="/checkout">
-                      {pick({ en: 'Return to checkout', ar: 'العودة إلى الدفع' })}
+                      {pick({ en: 'Return to checkout', ar: 'العودة لإتمام الطلب' })}
                     </Link>
                   )}
                   <AddressesSection userId={auth.user.id} pick={pick} language={lang} />
@@ -1196,7 +1246,10 @@ function AccountView({ recoveryId }) {
                     className="btn-secondary"
                     ref={historyTrigger}
                     aria-haspopup="dialog"
-                    onClick={() => setConfirmHistory(true)}
+                    onClick={() => {
+                      setHistoryError(false);
+                      setConfirmHistory(true);
+                    }}
                   >
                     {pick({ en: 'Clear personalization history', ar: 'مسح سجل التخصيص' })}
                   </button>
@@ -1204,17 +1257,30 @@ function AccountView({ recoveryId }) {
                     open={confirmHistory}
                     triggerRef={historyTrigger}
                     onClose={() => setConfirmHistory(false)}
-                    title={pick({ en: 'Clear saved history?', ar: 'تمسح السجل المحفوظ؟' })}
-                    description={pick({
-                      en: 'This clears your favorites and recently viewed items.',
-                      ar: 'بنمسح المفضلة والقطع اللي شفتها مؤخراً.',
-                    })}
+                    title={pick({ en: 'Clear saved history?', ar: 'هل تريد مسح السجل المحفوظ؟' })}
+                    description={
+                      <>
+                        {pick({
+                          en: 'This clears your favorites and recently viewed items.',
+                          ar: 'سيُمسح محتوى المفضلة وسجل العناصر التي شاهدتها مؤخراً.',
+                        })}
+                        {historyError && (
+                          <span role="alert" className="field-error">
+                            {pick({
+                              en: 'We couldn’t confirm this change. Check your connection and try again.',
+                              ar: 'تعذّر تأكيد التغيير. تحقّق من اتصالك وحاول مجدداً.',
+                            })}
+                          </span>
+                        )}
+                      </>
+                    }
                     action={pick({ en: 'Clear history', ar: 'امسح السجل' })}
                     onConfirm={async () => {
                       try {
-                        if ((await data.clearPersonalization()) === false) return;
+                        if ((await data.clearPersonalization()) === false)
+                          return setHistoryError(true);
                       } catch {
-                        return;
+                        return setHistoryError(true);
                       }
                       setConfirmHistory(false);
                       setMsg(pick({ en: 'Saved history cleared.', ar: 'تم مسح السجل المحفوظ.' }));
@@ -1275,7 +1341,7 @@ function Security({ auth, pick, lang }) {
     }
   };
   return (
-    <div className="security-stack">
+    <div className="security-stack" aria-busy={busy}>
       <form onSubmit={change}>
         <h2>{pick({ en: 'Change password', ar: 'تغيير كلمة المرور' })}</h2>
         <label htmlFor="security-new-password">
@@ -1284,6 +1350,7 @@ function Security({ auth, pick, lang }) {
         <div className="password-field">
           <input
             id="security-new-password"
+            dir="ltr"
             type={visiblePassword ? 'text' : 'password'}
             minLength="8"
             autoComplete="new-password"
@@ -1298,6 +1365,7 @@ function Security({ auth, pick, lang }) {
                 ? pick({ en: 'Hide password', ar: 'إخفاء كلمة المرور' })
                 : pick({ en: 'Show password', ar: 'إظهار كلمة المرور' })
             }
+            aria-pressed={visiblePassword}
             onClick={() => setVisiblePassword(!visiblePassword)}
           >
             <Icon name={visiblePassword ? 'eyeOff' : 'eye'} size={20} />
@@ -1332,7 +1400,7 @@ function Security({ auth, pick, lang }) {
         title={pick({ en: 'Permanently delete your account?', ar: 'حذف حسابك نهائياً؟' })}
         description={pick({
           en: 'You won’t be able to sign in with this account again.',
-          ar: 'بعد الحذف ما تقدرش تدخل بهذا الحساب من جديد.',
+          ar: 'لن تتمكّن من تسجيل الدخول بهذا الحساب بعد حذفه.',
         })}
         action={pick({ en: 'Delete account', ar: 'حذف الحساب' })}
       />

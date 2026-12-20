@@ -46,8 +46,8 @@ export function isTrainingCashConfigured(settings, countryCode) {
 
 const noSettings = Object.freeze({ methods: Object.freeze([]) });
 const parseSettings = (data) => (Array.isArray(data?.methods) ? data : noSettings);
-export function usePaymentSettings() {
-  return useCommerceSetting('payment-methods', parseSettings, noSettings, true, 180_000);
+export function usePaymentSettings(onPending) {
+  return useCommerceSetting('payment-methods', parseSettings, noSettings, true, 180_000, onPending);
 }
 export function usePaymentMethods() {
   return usePaymentSettings().methods;

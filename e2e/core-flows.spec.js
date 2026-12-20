@@ -81,7 +81,7 @@ test('shop, wishlist, comparison, cart and checkout country/cash flows', async (
   expect(addedProductName).toBeTruthy();
   await expect(page.locator('main')).toContainText(addedProductName);
   await page.goto('/checkout');
-  const guestChoice = page.getByRole('button', { name: /Checkout as Guest|الدفع كضيف/i });
+  const guestChoice = page.getByRole('button', { name: /Continue as guest|المتابعة كضيف/i });
   await expect(guestChoice).toBeVisible();
   await guestChoice.click();
   await expect(page.locator('.checkout-form .country-combobox__trigger').first()).toBeVisible();
@@ -157,10 +157,10 @@ test('physical product keeps its variant through cart drawer checkout', async ({
   await expect(drawer).toBeVisible();
   await expect(drawer.locator('.cart-line')).toHaveCount(1);
   const sizeText = await drawer.locator('.cart-line-variant').first().textContent();
-  await drawer.getByRole('button', { name: /checkout|الدفع|إتمام الشراء/i }).click();
+  await drawer.getByRole('button', { name: /checkout|إتمام الطلب/i }).click();
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.locator('main')).toBeVisible();
-  const guestChoice = page.getByRole('button', { name: /Checkout as Guest|الدفع كضيف/i });
+  const guestChoice = page.getByRole('button', { name: /Continue as guest|المتابعة كضيف/i });
   await expect(guestChoice).toBeVisible();
   await guestChoice.click();
   if (sizeText) await expect(page.locator('main')).toContainText(sizeText.split(':').pop().trim());
@@ -262,10 +262,9 @@ test('footer contact icons stay visible and accessible at 320px', async ({ page 
   await expect(
     footer.getByRole('link', { name: 'Follow Libya Hoops Academy on Instagram' }),
   ).toHaveAttribute('rel', 'noopener noreferrer');
-  await expect(footer.getByRole('link', { name: 'Email Libya Hoops Academy' })).toHaveAttribute(
-    'href',
-    '/contact#contact-form',
-  );
+  await expect(
+    footer.getByRole('link', { name: 'Open the Libya Hoops Academy contact form' }),
+  ).toHaveAttribute('href', '/contact#contact-form');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

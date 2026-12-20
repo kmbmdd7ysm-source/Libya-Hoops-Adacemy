@@ -41,15 +41,15 @@ export const releaseCopy = {
   coaches: {
     title: { en: 'Our coaches', ar: 'مدرّبو الأكاديمية' },
     description: {
-      en: 'Meet the coaches and see what each one trains when the roster is announced.',
-      ar: 'مع إعلان الطاقم، تعرّف على كل مدرّب وشن يدرّب في الملعب.',
+      en: 'Coach profiles and their areas of expertise will be published here.',
+      ar: 'سننشر هنا نبذة عن كل مدرّب وتخصّصه.',
     },
   },
   events: {
     title: { en: 'Academy events', ar: 'فعاليات الأكاديمية' },
     description: {
-      en: 'Find dates, courts and registration here once events are confirmed.',
-      ar: 'تلقى هنا الموعد والملعب وطريقة التسجيل مع إعلان كل فعالية.',
+      en: 'We’ll post dates, venues and registration details here as events are confirmed.',
+      ar: 'سننشر هنا مواعيد الفعاليات وأماكنها وطريقة التسجيل عند تأكيدها.',
     },
   },
   programs: {
@@ -57,20 +57,20 @@ export const releaseCopy = {
     status: { en: 'Registration coming soon', ar: 'التسجيل قريباً' },
     description: {
       en: 'Find your program by age, level or skill. Registration opens once sessions are confirmed.',
-      ar: 'اختار برنامجك حسب عمرك أو مستواك أو المهارة اللي تبي تطوّرها. يفتح التسجيل بعد تأكيد الحصص.',
+      ar: 'اختر برنامجك حسب العمر أو المستوى أو المهارة. يفتح التسجيل بعد تأكيد الحصص.',
     },
     empty: {
       en: 'On-court sessions are in preparation. Program details and registration will appear here.',
-      ar: 'نجهّز لحصص التدريب في الملعب. هنا تلقى تفاصيل البرامج والتسجيل وقت الإعلان.',
+      ar: 'نُعدّ حصص التدريب في الملعب وسننشر هنا تفاصيل البرامج والتسجيل.',
     },
   },
   emptyCollection: {
-    en: 'The first pieces will appear here at release.',
-    ar: 'تلقى هنا أول قطع المجموعة وقت نزولها.',
+    en: 'The first pieces will appear here when the collection launches.',
+    ar: 'ستظهر هنا أولى قطع المجموعة عند إطلاقها.',
   },
   previewCollection: {
-    en: 'Preview the collection ahead of its release. Ordering opens when the pieces are available.',
-    ar: 'شوف قطع المجموعة قبل نزولها. يفتح الطلب وقت تتوفّر.',
+    en: 'Preview the collection now. You can order once the pieces are available.',
+    ar: 'تصفّح المجموعة قبل إطلاقها. يمكنك الطلب عند توفّر القطع.',
   },
 };
 

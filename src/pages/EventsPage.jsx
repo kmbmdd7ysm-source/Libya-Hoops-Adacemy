@@ -52,14 +52,14 @@ export default function EventsPage() {
       )}
       {[
         [t.events.upcoming, upcoming],
-        [pick({ en: 'Dates to be announced', ar: 'فعاليات بانتظار تحديد الموعد' }), announced],
+        [pick({ en: 'Dates to be announced', ar: 'مواعيد تُحدّد لاحقاً' }), announced],
         [t.events.past, past],
       ]
         .filter(([, list]) => list.length)
         .map(([title, list]) => (
           <section key={title} className="section">
             <div className="container">
-              <h2 className="section-title">{title}</h2>
+              <h2 className="academy-subtitle">{title}</h2>
               <div className="card-grid card-grid--3">
                 {list.map((event) => (
                   <EventCard key={event.id} event={event} />

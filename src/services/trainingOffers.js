@@ -19,8 +19,15 @@ function parseOffers(data) {
   }
   return offers;
 }
-export function useTrainingOffers(enabled = true) {
-  return useCommerceSetting('training-offers', parseOffers, null, enabled, commerceRefreshMs);
+export function useTrainingOffers(enabled = true, onPending) {
+  return useCommerceSetting(
+    'training-offers',
+    parseOffers,
+    null,
+    enabled,
+    commerceRefreshMs,
+    onPending,
+  );
 }
 
 export function withTrainingOffer(program, offers) {

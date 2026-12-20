@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { useCommerce } from '../../context/CommerceContext';
@@ -24,8 +25,15 @@ import CartVariant from './CartVariant';
  */
 export default function CartLine({ item, onNavigate }) {
   const { t, lang, pick } = useLanguage();
-  const { convert, currency } = useCommerce();
-  const { updateQuantity, removeItem } = useCart();
+  const { convert, currency, rateReady } = useCommerce();
+  const { updateQuantity, removeItem, offersPending, inventoryMismatch } = useCart();
+  const [failed, setFailed] = useState(false);
+  const pending =
+    (item.type === 'training' && offersPending) || (currency === 'LYD' && rateReady === false);
+  const limit = quantityLimit(item);
+  async function changeQuantity(qty) {
+    setFailed((await updateQuantity(item.key, qty)) === false);
+  }
   const name = pick(item.name);
   const href =
     item.href ||
@@ -35,7 +43,10 @@ export default function CartLine({ item, onNavigate }) {
     const row = event.currentTarget.closest('.cart-line');
     const next = row.nextElementSibling || row.previousElementSibling;
     const region = row.closest('[role="dialog"], main');
-    await removeItem(item.key);
+    if ((await removeItem(item.key)) === false) {
+      setFailed(true);
+      return;
+    }
     function focusAfterRemoval() {
       if (row.isConnected || !region?.isConnected) return false;
       const target =
@@ -72,22 +83,28 @@ export default function CartLine({ item, onNavigate }) {
           <bdi>{name}</bdi>
         </Link>
         <CartVariant item={item} />
+        {inventoryMismatch && item.type === 'product' && item.quantity > limit && (
+          <strong className="cart-line-type">
+            {limit
+              ? pick({ en: `Available quantity: ${limit}`, ar: `الكمية المتاحة: ${limit}` })
+              : pick({ en: 'Currently unavailable', ar: 'غير متاح حالياً' })}
+          </strong>
+        )}
         {item.type === 'training' && <span className="cart-line-type">{t.cart.digital}</span>}
         {item.type === 'event' && <span className="cart-line-type">{t.cart.event}</span>}
       </div>
       <bdi className="cart-line-price">
-        {formatMoney(lineTotal(item, currency, convert) ?? NaN, currency, lang)}
+        {pending
+          ? pick({ en: 'Updating…', ar: 'جارٍ التحديث…' })
+          : formatMoney(lineTotal(item, currency, convert) ?? NaN, currency, lang)}
       </bdi>
       <div className="cart-line-controls">
         {item.type === 'product' ? (
-          <QuantitySelector
-            value={item.quantity}
-            onChange={(qty) => updateQuantity(item.key, qty)}
-            max={quantityLimit(item)}
-            compact
-          />
+          <QuantitySelector value={item.quantity} onChange={changeQuantity} max={limit} compact />
         ) : (
-          <span className="cart-qty-fixed">{t.cart.qty}: 1</span>
+          <span className="cart-qty-fixed">
+            {t.cart.qty}: <bdi>{item.quantity}</bdi>
+          </span>
         )}
         <button
           type="button"
@@ -98,6 +115,14 @@ export default function CartLine({ item, onNavigate }) {
           {t.cart.remove}
         </button>
       </div>
+      {failed && (
+        <p className="form-error" role="alert">
+          {pick({
+            en: 'Your bag could not be updated. Try again.',
+            ar: 'تعذّر تحديث حقيبتك. أعد المحاولة.',
+          })}
+        </p>
+      )}
     </li>
   );
 }

@@ -87,7 +87,8 @@ test('Arabic home, search and footer are accessible', async ({ page }) => {
   // The language switcher is intentionally inside the collapsed mobile menu.
   await page.locator('.mobile-more-action').click();
   await page.locator('.mobile-menu-foot').getByRole('button', { name: 'العربية' }).click();
-  await page.getByRole('button', { name: /close menu|إغلاق القائمة/i }).click();
+  await expect(page.locator('#mobile-menu')).toBeHidden();
+  await expect(page.locator('.mobile-more-action')).toBeFocused();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await assertAxe(page, 'Arabic home');
   await page.getByRole('button', { name: /فتح البحث/i }).click();

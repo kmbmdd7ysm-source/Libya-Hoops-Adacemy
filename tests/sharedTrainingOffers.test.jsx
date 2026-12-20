@@ -245,3 +245,20 @@ it('isolates a one-time read without a polling grant and cancels the request whe
   expect(signal.aborted).toBe(true);
   expect(read.result.current).toBeNull();
 });
+
+it('reports the actual pending read separately from an unavailable quote, including a late subscriber', async () => {
+  const delayed = Promise.withResolvers();
+  fetch.mockReturnValueOnce(delayed.promise);
+  const pending = vi.fn();
+  const early = renderHook(() => useTrainingOffers(true, pending));
+  expect(early.result.current).toBeNull();
+  expect(pending).toHaveBeenLastCalledWith(true);
+  await act(async () => delayed.resolve(new Response(null, { status: 503 })));
+  expect(early.result.current).toBeNull();
+  expect(pending).toHaveBeenLastCalledWith(false);
+  const second = vi.fn();
+  const late = renderHook(() => useTrainingOffers(true, second));
+  expect(late.result.current).toBeNull();
+  expect(second).toHaveBeenLastCalledWith(false);
+  expect(fetch).toHaveBeenCalledOnce();
+});

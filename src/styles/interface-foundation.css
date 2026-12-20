@@ -218,3 +218,180 @@
     min-width: 0;
   }
 }
+
+/* Stable geometry while a central quote is still being resolved. */
+.price.price--pending {
+  display: inline-block;
+  vertical-align: middle;
+  min-inline-size: 4.5ch;
+  block-size: 1.25em;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 0.68em no-repeat;
+}
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  scroll-margin-block: var(--space-4);
+}
+:where(input, textarea, select) {
+  accent-color: var(--ink);
+}
+:where(button:disabled, [aria-disabled='true']) {
+  cursor: not-allowed;
+}
+:where(svg[data-icon]) {
+  flex-shrink: 0;
+}
+:where(.field, .form-group)
+  :is(input:not([type='checkbox'], [type='radio'], [type='file']), select) {
+  min-block-size: var(--field-height);
+}
+:where(.modal-body, .search-overlay-inner, .mobile-menu-body) {
+  scroll-padding-block: var(--space-4);
+  overscroll-behavior: contain;
+}
+:is(.mobile-menu, .cart-drawer, .filters-drawer-panel)[aria-hidden='true']:not(.open) {
+  visibility: hidden;
+  pointer-events: none;
+}
+html[lang='ar']
+  :is(
+    .hero-kicker,
+    .home-v2-path-content strong,
+    .footer-col h2,
+    .edition-heading h2,
+    .announcement-inner,
+    .desktop-nav .nav-link
+  ) {
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+@media (max-width: 999px) {
+  .site-header .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 64px;
+    padding-inline: var(--gutter);
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .site-header .header-inner > .brand {
+    flex: 0 0 auto;
+    inline-size: auto;
+  }
+  .site-header .header-inner .header-actions {
+    margin-inline: 0;
+    gap: 2px;
+  }
+  .site-header .header-inner .header-actions .icon-btn {
+    min-width: var(--control);
+    min-height: var(--control);
+  }
+  .site-header .header-inner .brand-logo--header {
+    height: 38px;
+    width: auto;
+  }
+}
+.announcement-bar .announcement-inner {
+  min-height: 34px;
+  padding-block: 6px;
+  line-height: 1.55;
+  letter-spacing: 0.07em;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(0.71875rem, 0.85vw, 0.8125rem);
+}
+.announcement-bar a {
+  text-decoration: none;
+}
+.announcement-bar a:hover {
+  text-decoration: underline;
+}
+.announcement-bar a:focus-visible,
+.home-v2-hero a:focus-visible {
+  outline-color: white;
+}
+.site-header .mega-menu {
+  max-block-size: calc(100dvh - var(--header-h) - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.site-header .mega-menu .mega-col a:hover {
+  text-decoration: underline;
+}
+.site-header .mega-menu .mega-col a {
+  display: flex;
+  align-items: center;
+}
+.mobile-menu.open {
+  padding-top: env(safe-area-inset-top);
+}
+.mobile-menu .mobile-menu-head {
+  min-height: 64px;
+  padding-block: var(--space-2);
+}
+.mobile-menu .mobile-menu-body {
+  padding-block: var(--space-3);
+}
+@media (max-height: 530px) {
+  .mobile-menu.open {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .mobile-menu.open > * {
+    flex: none;
+  }
+  .mobile-menu.open .mobile-menu-body {
+    overflow: visible;
+  }
+  .mobile-menu.open .mobile-menu-head {
+    position: sticky;
+    top: 0;
+    background: white;
+    z-index: 1;
+  }
+}
+
+.cookie-banner[role='region'] {
+  max-block-size: min(75dvh, 26rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.cookie-banner .cookie-settings-link {
+  min-height: var(--control);
+  text-underline-offset: 4px;
+}
+.cookie-banner .cookie-banner-text h2 {
+  font-size: 1rem;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+.cookie-banner .cookie-banner-text p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.cookie-banner .cookie-buttons > button {
+  min-height: var(--control);
+  text-wrap: balance;
+}
+@media (max-width: 767px) {
+  .cookie-banner .cookie-banner-inner {
+    padding: var(--space-4) var(--gutter) max(var(--space-2), env(safe-area-inset-bottom));
+    gap: var(--space-3);
+  }
+  .cookie-banner .cookie-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-2);
+  }
+  .cookie-banner .cookie-buttons button {
+    font-size: 0.8125rem;
+    padding: 6px;
+    letter-spacing: normal;
+    white-space: normal;
+    min-width: 0;
+    line-height: 1.45;
+  }
+  .cookie-buttons .cookie-settings-link {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+}

@@ -5,7 +5,7 @@
 
 export const sizeUnitNote = {
   en: 'Between two sizes? Choose the larger size.',
-  ar: 'لو قياساتك بين مقاسين، اختار الأكبر.',
+  ar: 'إذا كانت قياساتك بين مقاسين، فاختر الأكبر.',
 };
 
 export const sizeGuides = [

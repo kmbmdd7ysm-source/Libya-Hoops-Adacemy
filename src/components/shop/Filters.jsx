@@ -1,9 +1,9 @@
 import { useLanguage } from '../../context/LanguageContext';
 import { categories } from '../../data/categories';
-import { allSizes, allColors } from '../../data/products';
+import { ColorDot, sizeLabel } from './VariantSelector';
 
 // Presentational filters. State + URL sync handled by ShopPage.
-export default function Filters({ currency, filters, onChange, onClear }) {
+export default function Filters({ currency, sizes, colors, count, filters, onChange, onClear }) {
   const { t, pick } = useLanguage();
   const activeCat = categories.find((c) => c.slug === filters.category);
   const subs = activeCat ? activeCat.subcategories : [];
@@ -18,8 +18,11 @@ export default function Filters({ currency, filters, onChange, onClear }) {
   return (
     <div className="filters">
       <div className="filters-head">
-        <h2 className="filters-title">{t.common.filters}</h2>
-        <button type="button" className="filters-clear" onClick={onClear}>
+        <h2 className="filters-title">
+          {t.common.filters}
+          {count > 0 && <bdi> ({count})</bdi>}
+        </h2>
+        <button type="button" className="filters-clear" disabled={!count} onClick={onClear}>
           {t.common.clearAll}
         </button>
       </div>
@@ -78,7 +81,7 @@ export default function Filters({ currency, filters, onChange, onClear }) {
         <fieldset className="filter-group">
           <legend>{t.shop.sizeFilter}</legend>
           <div className="filter-chips">
-            {allSizes.map((s) => (
+            {sizes.map((s) => (
               <button
                 key={s}
                 type="button"
@@ -86,7 +89,7 @@ export default function Filters({ currency, filters, onChange, onClear }) {
                 onClick={() => toggleArray('sizes', s)}
                 aria-pressed={filters.sizes.includes(s)}
               >
-                {s}
+                {sizeLabel(s, pick)}
               </button>
             ))}
           </div>
@@ -96,7 +99,7 @@ export default function Filters({ currency, filters, onChange, onClear }) {
       <fieldset className="filter-group">
         <legend>{t.shop.colorFilter}</legend>
         <div className="filter-swatches">
-          {allColors.map((c) => (
+          {colors.map((c) => (
             <button
               key={c.key}
               type="button"
@@ -106,7 +109,7 @@ export default function Filters({ currency, filters, onChange, onClear }) {
               title={pick(c.name)}
               aria-label={pick(c.name)}
             >
-              <span className="swatch-dot" style={{ background: c.hex }} />
+              <ColorDot color={c} />
             </button>
           ))}
         </div>

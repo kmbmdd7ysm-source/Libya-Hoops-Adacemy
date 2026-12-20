@@ -46,13 +46,15 @@ function TrainingCard({ plan, userId, reload }) {
         ar: 'يصلك تذكير واحد بالبريد الإلكتروني خلال آخر ٧٢ ساعة. للتجديد اختر فترة جديدة وادفع نقداً.',
       });
   return (
-    <article className="order-card">
+    <article className="order-card training-access">
       <div className="order-card-head">
         <div>
-          <h3>{title}</h3>
+          <h3>
+            <bdi>{title}</bdi>
+          </h3>
           {endDate && (
             <time dateTime={endDate}>
-              {pick({ en: 'Access ends ', ar: 'ينتهي التدريب في ' })}
+              {pick({ en: 'Access ends ', ar: 'ينتهي الوصول في ' })}
               {new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(
                 new Date(endDate),
               )}
@@ -63,7 +65,7 @@ function TrainingCard({ plan, userId, reload }) {
       {material && (
         <details>
           <summary>{pick({ en: 'View training plan', ar: 'عرض خطة التدريب' })}</summary>
-          <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{material}</p>
+          <p dir="auto">{material}</p>
         </details>
       )}
       <p role="status">
@@ -81,16 +83,19 @@ function TrainingCard({ plan, userId, reload }) {
             type="button"
             className="btn-secondary"
             disabled={saving}
+            aria-busy={saving}
             onClick={changePreference}
           >
-            {enabled
-              ? pick({ en: 'Cancel renewal email', ar: 'إلغاء رسالة التجديد' })
-              : transfer
-                ? pick({
-                    en: 'Email me renewal instructions',
-                    ar: 'أرسلوا لي تعليمات التجديد بالبريد',
-                  })
-                : pick({ en: 'Email me a renewal reminder', ar: 'ذكّروني بالتجديد عبر البريد' })}
+            {saving
+              ? pick({ en: 'Saving…', ar: 'جارٍ الحفظ…' })
+              : enabled
+                ? pick({ en: 'Cancel renewal email', ar: 'إلغاء رسالة التجديد' })
+                : transfer
+                  ? pick({
+                      en: 'Email me renewal instructions',
+                      ar: 'أرسلوا لي تعليمات التجديد بالبريد',
+                    })
+                  : pick({ en: 'Email me a renewal reminder', ar: 'ذكّروني بالتجديد عبر البريد' })}
           </button>
         </>
       )}
@@ -152,14 +157,18 @@ export default function TrainingPlans({ userId }) {
     };
   }, [userId, attempt]);
 
-  if (!result || result.userId !== userId || (!result.error && !result.plans.length && !warning))
-    return null;
+  if (!userId) return null;
+  if (!result || result.userId !== userId)
+    return (
+      <p role="status">{pick({ en: 'Loading training plans…', ar: 'جارٍ تحميل خطط التدريب…' })}</p>
+    );
+  if (!result.error && !result.plans.length && !warning) return null;
   return (
     <section className="orders-list" aria-labelledby="training-plans-heading">
       <h2 id="training-plans-heading">{pick({ en: 'My training', ar: 'تدريباتي' })}</h2>
       {result.error ? (
         <div className="notice notice--info" role="alert">
-          {pick({ en: 'Training is unavailable.', ar: 'تعذر تحميل التدريب.' })}{' '}
+          {pick({ en: 'We couldn’t load your training plans.', ar: 'تعذّر تحميل خطط التدريب.' })}{' '}
           <button type="button" className="btn-secondary" onClick={() => reload()}>
             {pick({ en: 'Retry', ar: 'إعادة المحاولة' })}
           </button>

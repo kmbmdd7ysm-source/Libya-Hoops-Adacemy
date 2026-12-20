@@ -1,5 +1,5 @@
 import { currentCommerceSetting } from '../services/commerceSettings';
-import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers';
+import { withTrainingOffer } from '../services/trainingOffers';
 import { useAuth } from '../context/AuthContext';
 import { useCatalogParams } from '../hooks/useCatalogParams';
 import { writeScoped } from '../services/sync/storage';
@@ -17,6 +17,7 @@ import SmartImage from '../components/common/SmartImage';
 import Price from '../components/common/Price';
 import ShareButtons from '../components/common/ShareButtons';
 import Accordion from '../components/common/Accordion';
+import useTrainingCatalog from '../components/training/useTrainingCatalog';
 import TrainingCard from '../components/training/TrainingCard';
 import { getTraining, relatedTraining } from '../data/onlineTraining';
 import { trainingDetailPath, trainingOption, trainingSelection } from '../data/trainingDiscovery';
@@ -28,13 +29,11 @@ import {
   bankTransferEnabled,
   hostedPaymentMethod,
   isTrainingCashConfigured,
-  usePaymentSettings,
 } from '../utils/payments';
 import { useWishlist } from '../hooks/useWishlist';
 
 export default function TrainingDetailPage() {
-  const offers = useTrainingOffers();
-  const payment = usePaymentSettings();
+  const { offers, payment, pricesPending, checking } = useTrainingCatalog();
   const { slug } = useParams();
   const { t, pick, lang } = useLanguage();
   const { convert, currency, countryCode } = useCommerce();
@@ -82,8 +81,8 @@ export default function TrainingDetailPage() {
     if (!Array.isArray(arr) || arr.length === 0) return null;
     return (
       <div className="detail-list-block">
-        <h3>{title}</h3>
-        <ul className="tick-list">
+        <h2>{title}</h2>
+        <ul className="lesson-list">
           {arr.map((x, i) => (
             <li key={i}>{x}</li>
           ))}
@@ -121,10 +120,15 @@ export default function TrainingDetailPage() {
   };
 
   const facts = [
-    program.level && { label: t.training.level, value: pick(program.level) },
+    !program.sourceDocument &&
+      program.level && { label: t.training.level, value: pick(program.level) },
     program.recommendedAge && { label: t.training.age, value: pick(program.recommendedAge) },
     duration && { label: t.training.duration, value: pick(duration) },
     sessions && { label: t.training.sessions, value: String(sessions) },
+    program.equipment && {
+      label: t.training.equipment,
+      value: pick(program.equipment).join(lang === 'ar' ? '، ' : ', '),
+    },
     program.deliveryType && { label: t.training.delivery, value: pick(program.deliveryType) },
   ].filter(Boolean);
 
@@ -141,10 +145,18 @@ export default function TrainingDetailPage() {
       }))
     : [];
 
+  // The catalog provides lesson outlines first and only a preview for later phases.
+  for (const phase of program.phasePreview || []) {
+    curriculum.push({
+      title: `${pick({ en: 'Phase', ar: 'المرحلة' })} ${phase.phase} · ${pick(phase.title)}`,
+      content: <p>{pick(phase.days)}</p>,
+    });
+  }
+
   const jsonLd = [
     {
       ...courseSchema(pick(program.title), pick(program.description)),
-      ...(program.centralOffer && activePrice
+      ...(!checking && program.centralOffer && activePrice
         ? {
             offers: {
               '@type': 'Offer',
@@ -176,7 +188,7 @@ export default function TrainingDetailPage() {
       </div>
 
       <section
-        className={`section detail-hero academy-training-detail${program.coverImage || program.trailerUrl ? '' : ' text-detail'}`}
+        className={`detail-hero academy-training-detail${program.coverImage || program.trailerUrl ? '' : ' text-detail'}`}
         data-training={program.slug}
       >
         <div className="container detail-hero-grid">
@@ -196,6 +208,8 @@ export default function TrainingDetailPage() {
                 <SmartImage
                   src={program.coverImage}
                   alt={pick(program.title)}
+                  width={1312}
+                  height={816}
                   eager
                   className="detail-image"
                 />
@@ -212,7 +226,7 @@ export default function TrainingDetailPage() {
             <div className="detail-cta">
               {program.purchaseOptions?.length > 0 && (
                 <fieldset className="training-purchase-options">
-                  <legend>{pick({ en: 'Choose your duration', ar: 'اختار مدة البرنامج' })}</legend>
+                  <legend>{pick({ en: 'Choose a plan', ar: 'اختر مدة البرنامج' })}</legend>
                   {program.purchaseOptions.map((option) => {
                     const before =
                       option.compareAt > option.price ? convert(option.compareAt) : null;
@@ -236,7 +250,12 @@ export default function TrainingDetailPage() {
                           <strong>{pick(option.duration || option.label)}</strong>
                         </span>
                         <span>
-                          <Price amount={option.price} compareAt={option.compareAt} size="sm" />
+                          <Price
+                            pending={pricesPending}
+                            amount={option.price}
+                            compareAt={option.compareAt}
+                            size="sm"
+                          />
                           {saving > 0 && (
                             <small className="option-saving">
                               {pick({ en: 'Save', ar: 'وفّر' })}{' '}
@@ -260,21 +279,44 @@ export default function TrainingDetailPage() {
                       </>
                     )}
                   </span>
-                  <Price amount={activePrice} compareAt={activeCompareAt} size="lg" />
+                  <Price
+                    pending={pricesPending}
+                    amount={activePrice}
+                    compareAt={selectedOption ? null : activeCompareAt}
+                    size="lg"
+                  />
+                  {program.id === 'ot10' && (
+                    <p className="training-access-period">
+                      {selectedOption?.id === 'annual'
+                        ? pick({
+                            en: `Full program · ${sessions} sessions`,
+                            ar: `البرنامج الكامل · ${sessions} حصة`,
+                          })
+                        : pick({
+                            en: 'One month of access. The phases below cover the full program.',
+                            ar: 'وصول لمدة شهر واحد. تعرض المراحل أدناه البرنامج الكامل.',
+                          })}
+                    </p>
+                  )}
                 </div>
               )}
               {comingSoon && (
                 <p className="training-delivery-note">
-                  {pick({
-                    en: 'This program is in preparation and cannot be purchased yet.',
-                    ar: 'البرنامج قيد التجهيز ولا يمكن شراء الخطة حالياً.',
-                  })}
+                  {program.sourceDocument
+                    ? pick({
+                        en: 'Preview only. This program cannot be purchased.',
+                        ar: 'للمعاينة فقط. لا يمكن شراء هذا البرنامج حالياً.',
+                      })
+                    : pick({
+                        en: 'This program is in preparation and cannot be purchased yet.',
+                        ar: 'البرنامج قيد التجهيز ولا يمكن شراؤه حالياً.',
+                      })}
                 </p>
               )}
-              {!comingSoon && !paymentsConfigured && <TrainingPaymentNotice />}
+              {!comingSoon && !checking && !paymentsConfigured && <TrainingPaymentNotice />}
               {comingSoon ? (
                 <Link to="/online-training" className="academy-text-link">
-                  {pick({ en: 'Explore available programs', ar: 'شوف البرامج المتاحة' })}
+                  {pick({ en: 'Browse available programs', ar: 'تصفح البرامج المتاحة' })}
                 </Link>
               ) : (
                 <PurchaseActions
@@ -285,9 +327,11 @@ export default function TrainingDetailPage() {
                   favorite={wishlist.has(program.id)}
                   onFavorite={toggleFavorite}
                   actionLabel={
-                    !paymentsConfigured
-                      ? pick({ en: 'Purchases unavailable', ar: 'الشراء غير متاح حالياً' })
-                      : undefined
+                    checking
+                      ? pick({ en: 'Checking availability…', ar: 'جارٍ التحقق من التوفر…' })
+                      : !paymentsConfigured
+                        ? pick({ en: 'Unavailable', ar: 'غير متاح حالياً' })
+                        : undefined
                   }
                 />
               )}
@@ -295,9 +339,17 @@ export default function TrainingDetailPage() {
             {!comingSoon && (
               <p className="training-delivery-note">
                 {pick({
-                  en: 'Access requires payment and activation.',
-                  ar: 'يلزم تأكيد الدفع وتفعيل الاشتراك.',
+                  en: 'Access starts after payment is confirmed and your plan is activated.',
+                  ar: 'يبدأ التدريب بعد تأكيد الدفع وتفعيل خطتك.',
                 })}{' '}
+                {pick({
+                  en: 'One-time purchase. Renewal is optional and requires a new payment.',
+                  ar: 'الشراء لمرة واحدة. التجديد اختياري ويتطلب دفعة جديدة.',
+                })}
+              </p>
+            )}
+            <div className="training-tools">
+              {!comingSoon && (
                 <Link
                   className="inline-link training-contact-link"
                   to={
@@ -307,36 +359,38 @@ export default function TrainingDetailPage() {
                 >
                   {pick({ en: 'Ask about this program', ar: 'استفسر عن البرنامج' })}
                 </Link>
-              </p>
-            )}
-            {facts.length > 0 && (
-              <dl className="plan-facts">
-                {facts.map((f) => (
-                  <div key={f.label}>
-                    <dt>{f.label}</dt>
-                    <dd>
-                      <bdi>{f.value}</bdi>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            <ShareButtons
-              title={pick(program.title)}
-              text={pick(program.description)}
-              label={t.common.share}
-            />
+              )}
+              <ShareButtons
+                title={pick(program.title)}
+                text={pick(program.description)}
+                label={t.common.share}
+              />
+            </div>
           </div>
+          {facts.length > 0 && (
+            <dl className="plan-facts">
+              {facts.map((f) => (
+                <div key={f.label}>
+                  <dt>{f.label}</dt>
+                  <dd>
+                    <bdi>{f.value}</bdi>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </div>
       </section>
 
-      <section className="section academy-plan-body">
+      <section className="academy-plan-body">
         <div className="container detail-body">
           <div className="detail-lists">
             {program.marketingCaption &&
               pick(program.marketingCaption) !== pick(program.description) && (
                 <div className="detail-list-block">
-                  <h2>{pick({ en: 'Program overview', ar: 'عن البرنامج' })}</h2>
+                  <h2 className="training-section-heading">
+                    {pick({ en: 'Program overview', ar: 'عن البرنامج' })}
+                  </h2>
                   <p>{pick(program.description)}</p>
                 </div>
               )}
@@ -344,38 +398,25 @@ export default function TrainingDetailPage() {
               pick({ en: 'Program highlights', ar: 'مميزات البرنامج' }),
               program.programHighlights,
             )}
-            {Array.isArray(program.phasePreview) && program.phasePreview.length > 0 && (
-              <div className="detail-list-block">
-                <h3>{pick({ en: 'Phases of the full program', ar: 'مراحل البرنامج الكامل' })}</h3>
-                <ol className="training-phases">
-                  {program.phasePreview.map((phase) => (
-                    <li key={phase.phase}>
-                      <strong>
-                        {pick({ en: 'Phase', ar: 'المرحلة' })} {phase.phase}: {pick(phase.title)}
-                      </strong>
-                      {' — '}
-                      {pick(phase.days)}
-                    </li>
-                  ))}
-                </ol>
+            {(program.outcomes || pick(program.forWho)) && (
+              <div className="training-goals">
+                {renderList(t.training.outcomes, program.outcomes)}
+                {pick(program.forWho) && (
+                  <div className="detail-list-block">
+                    <h2>{t.training.forWho}</h2>
+                    <p>{pick(program.forWho)}</p>
+                  </div>
+                )}
               </div>
             )}
-            {renderList(t.training.outcomes, program.outcomes)}
-            {pick(program.forWho) && (
-              <div className="detail-list-block">
-                <h3>{t.training.forWho}</h3>
-                <p>{pick(program.forWho)}</p>
-              </div>
-            )}
-            {renderList(t.training.equipment, program.equipment)}
             {renderList(t.training.included, resources)}
           </div>
 
           {curriculum.length > 0 && (
             <div className="detail-copy">
-              <h2 className="section-title">{t.training.curriculum}</h2>
+              <h2 className="training-section-heading">{t.training.curriculum}</h2>
               {program.curriculum.some((mod) => pick(mod.lessons)?.length) ? (
-                <Accordion items={curriculum} />
+                <Accordion key={program.id} items={curriculum} />
               ) : (
                 <ul className="academy-outline">
                   {curriculum.map((mod) => (
@@ -391,12 +432,12 @@ export default function TrainingDetailPage() {
       </section>
 
       {related.length > 0 && (
-        <section className="section section--muted">
+        <section className="section--muted training-related">
           <div className="container">
-            <h2 className="section-title">{t.training.related}</h2>
+            <h2 className="training-section-heading">{t.training.related}</h2>
             <div className="card-grid card-grid--3">
               {related.map((p) => (
-                <TrainingCard key={p.id} program={p} />
+                <TrainingCard key={p.id} program={p} pending={pricesPending} />
               ))}
             </div>
           </div>

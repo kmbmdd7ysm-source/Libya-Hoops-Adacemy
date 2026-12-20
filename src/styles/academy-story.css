@@ -1,13 +1,13 @@
 .academy-story {
-  color: #171816;
-  background: #faf9f6;
+  color: var(--ink);
+  background: var(--bg);
 }
 .story-cover {
   position: relative;
   isolation: isolate;
   display: grid;
   align-items: end;
-  min-height: clamp(32rem, 76svh, 53rem);
+  min-height: clamp(20rem, 36vw, 32rem);
   overflow: hidden;
   background: #181918;
   color: #fff;
@@ -31,7 +31,7 @@
     linear-gradient(90deg, rgb(0 0 0 / 32%), transparent 65%);
 }
 .story-cover-type {
-  padding-block: clamp(2rem, 5vw, 5rem);
+  padding-block: clamp(2rem, 4vw, 4rem);
 }
 .story-cover-type p {
   margin: 0 0 1rem;
@@ -42,10 +42,10 @@
   margin: 0;
   max-width: 13ch;
   color: inherit;
-  font-size: clamp(3rem, 6.8vw, 6rem);
+  font-size: clamp(2.75rem, 5vw, 4.5rem);
   font-weight: 650;
   line-height: 0.99;
-  letter-spacing: -0.062em;
+  letter-spacing: -0.045em;
   text-transform: none;
 }
 .story-cover-type h1 span {
@@ -55,11 +55,11 @@
   display: grid;
   grid-template-columns: 0.91fr 1.09fr;
   align-items: center;
-  gap: clamp(2rem, 7vw, 9rem);
-  padding-block: clamp(3rem, 7vw, 7rem);
+  gap: clamp(2rem, 6vw, 5rem);
+  padding-block: clamp(2rem, 5vw, 4rem);
 }
 .story-practice-copy h2 {
-  font-size: clamp(1.65rem, 2.8vw, 2.8rem);
+  font-size: var(--section);
   line-height: 1.12;
   margin: 0 0 1.5rem;
   letter-spacing: -0.04em;
@@ -71,13 +71,13 @@
   line-height: 1.65;
 }
 .story-practice-copy .story-lead {
-  font-size: clamp(1.15rem, 1.7vw, 1.65rem);
+  font-size: clamp(1.125rem, 1.55vw, 1.375rem);
   line-height: 1.4;
   color: #20211e;
 }
 .story-practice > .smart-img {
   width: 100%;
-  aspect-ratio: 1.25;
+  aspect-ratio: 1.6;
   height: auto;
   object-fit: cover;
 }
@@ -96,7 +96,7 @@
   text-underline-offset: 0.35em;
 }
 .story-index {
-  padding-bottom: clamp(3rem, 6vw, 6rem);
+  padding-bottom: clamp(2rem, 5vw, 4rem);
   display: grid;
   column-gap: 3rem;
   grid-template-columns: 1fr 1fr;
@@ -124,7 +124,7 @@
 [dir='rtl'] .story-cover-type h1,
 [dir='rtl'] .story-practice-copy h2 {
   letter-spacing: normal;
-  line-height: 1.26;
+  line-height: 1.4;
 }
 [dir='rtl'] .story-practice-copy p {
   line-height: 1.85;
@@ -134,17 +134,17 @@
 }
 @media (max-width: 700px) {
   .story-cover {
-    min-height: clamp(25rem, 69svh, 40rem);
+    min-height: clamp(16rem, 80vw, 22rem);
   }
   .story-cover > .smart-img {
     object-position: 54% 30%;
   }
   .story-cover-type h1 {
-    font-size: clamp(2.85rem, 10vw, 3.6rem);
+    font-size: clamp(2.5rem, 10vw, 3rem);
   }
   .story-practice {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.8rem;
+    gap: var(--space-6);
   }
   .story-practice-copy h2 {
     margin-bottom: 1rem;

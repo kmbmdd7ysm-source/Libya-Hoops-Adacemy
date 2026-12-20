@@ -2,31 +2,34 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import useBagQuote from '../hooks/useBagQuote';
 import { useCart } from '../context/CartContext';
-import { useCommerce } from '../context/CommerceContext';
-import { getLibyaFreeShippingProgress, SHIPPING_MESSAGES } from '../config/shipping';
+import BagDelivery from '../components/cart/BagDelivery';
+import BagTotals from '../components/cart/BagTotals';
 import Seo from '../components/common/Seo';
-import PageHero from '../components/common/PageHero';
+import { useAuth } from '../context/AuthContext';
 import CartLine from '../components/cart/CartLine';
 import EmptyState from '../components/common/EmptyState';
 import Icon from '../components/icons/Icon';
 
 export default function CartPage() {
-  const { t, lang } = useLanguage();
-  const { format, countryCode } = useCommerce();
+  const { t } = useLanguage();
   const quote = useBagQuote();
-  const { items, subtotal, hasPhysical } = useCart();
-
-  const freeShipping = getLibyaFreeShippingProgress(subtotal);
-  const showFreeShip = hasPhysical && countryCode === 'LY';
+  const { items } = useCart();
+  const { loading } = useAuth();
 
   return (
     <>
       <Seo title={t.cart.title} description={t.cart.title} path="/cart" noindex />
-      <PageHero title={t.cart.title} />
+      <header className="container checkout-heading bag-heading">
+        <h1>{t.cart.title}</h1>
+      </header>
 
-      <section className="section">
+      <section className="bag-section">
         <div className="container">
-          {items.length === 0 ? (
+          {loading && !items.length ? (
+            <p role="status" className="checkout-progress">
+              {t.common.loading}…
+            </p>
+          ) : items.length === 0 ? (
             <EmptyState
               icon="bag"
               message={t.cart.empty}
@@ -36,25 +39,7 @@ export default function CartPage() {
           ) : (
             <div className="cart-grid">
               <div className="cart-lines">
-                {showFreeShip && (
-                  <div className="freeship-note">
-                    {freeShipping.remainingUsd > 0 ? (
-                      <>
-                        {format(freeShipping.remainingUsd, lang)} {SHIPPING_MESSAGES.progress[lang]}
-                      </>
-                    ) : (
-                      <>{SHIPPING_MESSAGES.unlocked[lang]}</>
-                    )}
-                    <div className="freeship-track">
-                      <span
-                        style={{
-                          width: `${freeShipping.progressPercent}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-
+                <BagDelivery />
                 <ul className="cart-list">
                   {items.map((item) => (
                     <CartLine key={item.key} item={item} />
@@ -68,22 +53,10 @@ export default function CartPage() {
 
               <aside className="cart-summary">
                 <h2 className="summary-title">{t.checkout.summary}</h2>
-                <div className="summary-row">
-                  <span>{t.cart.subtotal}</span>
-                  <span>{quote.money(quote.displaySubtotal)}</span>
-                </div>
-                <div className="summary-row muted">
-                  <span>{t.cart.shipping}</span>
-                  <span>{quote.shippingLabel}</span>
-                </div>
-                <div className="summary-row total">
-                  <span>{t.cart.total}</span>
-                  <span>{quote.totalLabel}</span>
-                </div>
+                <BagTotals quote={quote} />
                 <Link to="/checkout" className="btn-primary block">
                   {t.cart.checkout}
                 </Link>
-                <p className="summary-note">{t.checkout.secureNote}</p>
               </aside>
             </div>
           )}

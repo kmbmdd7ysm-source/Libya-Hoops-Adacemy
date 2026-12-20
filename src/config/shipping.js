@@ -110,12 +110,12 @@ export const SHIPPING_MESSAGES = Object.freeze({
     ar: 'توصيل مجاني داخل ليبيا للطلبات بقيمة 70 دولاراً أو أكثر.',
   }),
   progress: Object.freeze({
-    en: 'away from free delivery in Libya',
-    ar: 'للوصول إلى توصيل مجاني داخل ليبيا',
+    en: 'to qualify for free delivery in Libya.',
+    ar: 'لتحصل على توصيل مجاني داخل ليبيا.',
   }),
   unlocked: Object.freeze({
-    en: 'You have unlocked free delivery in Libya!',
-    ar: 'لقد حصلت على توصيل مجاني داخل ليبيا!',
+    en: 'Your order qualifies for free delivery in Libya.',
+    ar: 'طلبك مؤهل للتوصيل المجاني داخل ليبيا.',
   }),
   digitalDelivery: Object.freeze({
     en: 'Digital delivery by email',

@@ -1,7 +1,8 @@
 import Icon from '../components/icons/Icon';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { useSectionAnchor } from '../hooks/useSectionAnchor';
 import { SITE } from '../config';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
@@ -34,6 +35,7 @@ export default function ContactPage() {
   const { t, pick, lang } = useLanguage();
   const [params] = useSearchParams();
   const location = useLocation();
+  useSectionAnchor('contact-form');
 
   const [form, setForm] = useState({
     inquiryType: TYPE_KEYS.includes(params.get('type')) ? params.get('type') : 'general',
@@ -54,6 +56,11 @@ export default function ContactPage() {
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
+
+  const receiptRef = useRef(null);
+  useEffect(() => {
+    if (status === 'success' || status === 'queued') receiptRef.current?.focus();
+  }, [status]);
 
   const set = (k) => (e) => {
     const value = e.target.value;
@@ -112,7 +119,7 @@ export default function ContactPage() {
   };
 
   return (
-    <>
+    <div className="contact-page">
       <Seo title={t.contact.title} description={t.contact.sub} path="/contact" />
       <PageHero
         title={t.contact.title}
@@ -120,7 +127,7 @@ export default function ContactPage() {
         position="center 45%"
         description={pick({
           en: 'Ask us about an order, a training program or the academy.',
-          ar: 'راسلنا بخصوص طلبك، برنامج تدريب، أو الأكاديمية.',
+          ar: 'راسلنا بشأن طلبك أو برنامج تدريبي أو أي استفسار عن الأكاديمية.',
         })}
       />
       <div className="container">
@@ -129,9 +136,9 @@ export default function ContactPage() {
 
       <section className="section contact-section">
         <div className={`container contact-grid${hasInfo ? '' : ' contact-grid--single'}`}>
-          <div id="contact-form" className="contact-form-wrap">
+          <div id="contact-form" className="contact-form-wrap" tabIndex={-1}>
             {['success', 'queued'].includes(status) ? (
-              <div className="notice notice--ok" role="status">
+              <div ref={receiptRef} tabIndex={-1} className="notice notice--ok" role="status">
                 <h2>
                   {status === 'queued'
                     ? pick({ en: 'Message saved for delivery', ar: 'حُفظت رسالتك للإرسال' })
@@ -141,7 +148,7 @@ export default function ContactPage() {
                   <p>
                     {pick({
                       en: 'We’ll retry from this browser when you reconnect or revisit the site.',
-                      ar: 'بنعاودوا الإرسال من هذا المتصفح لما يرجع الاتصال أو تزور الموقع من جديد.',
+                      ar: 'سنعيد محاولة الإرسال من هذا المتصفح عند عودة الاتصال أو زيارتك التالية.',
                     })}
                   </p>
                 )}
@@ -151,21 +158,73 @@ export default function ContactPage() {
               </div>
             ) : (
               <form ref={formRef} className="contact-form" onSubmit={submit} noValidate>
-                <label className="field">
-                  <span>{t.contact.inquiryType}</span>
-                  <select value={form.inquiryType} onChange={set('inquiryType')}>
-                    {TYPE_KEYS.map((k) => (
-                      <option key={k} value={k}>
-                        {t.contact.types[k]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="field-row">
+                  <label className="field">
+                    <span>{t.contact.inquiryType}</span>
+                    <select value={form.inquiryType} onChange={set('inquiryType')}>
+                      {TYPE_KEYS.map((k) => (
+                        <option key={k} value={k}>
+                          {t.contact.types[k]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
+                  {form.inquiryType === 'program' && (
+                    <label className="field">
+                      <span>{t.contact.program}</span>
+                      <select value={form.program} onChange={set('program')}>
+                        <option value="">{t.contact.select}</option>
+                        <optgroup label={t.nav.onlineTraining}>
+                          {onlineTraining
+                            .filter((p) => p.available !== false)
+                            .map((p) => (
+                              <option key={p.id} value={'online/' + p.slug}>
+                                {pick(p.title)}
+                              </option>
+                            ))}
+                        </optgroup>
+                        <optgroup label={t.nav.programs}>
+                          {enabledPrograms().map((p) => (
+                            <option key={p.id} value={p.slug}>
+                              {pick(p.name)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
+                    </label>
+                  )}
+                  {form.inquiryType === 'event' && upcomingEvents().length > 0 && (
+                    <label className="field">
+                      <span>{t.contact.event}</span>
+                      <select value={form.event} onChange={set('event')}>
+                        <option value="">{t.contact.select}</option>
+                        {upcomingEvents().map((e) => (
+                          <option key={e.id} value={e.slug}>
+                            {pick(e.title)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {form.inquiryType === 'order' && (
+                    <label className="field">
+                      <span>{t.contact.orderNumber}</span>
+                      <input
+                        name="orderNumber"
+                        dir="ltr"
+                        value={form.orderNumber}
+                        onChange={set('orderNumber')}
+                      />
+                    </label>
+                  )}
+                </div>
                 <div className="field-row">
                   <label className="field">
                     <span>{t.contact.fullName}</span>
                     <input
+                      required
+                      dir="auto"
                       value={form.fullName}
                       onChange={set('fullName')}
                       autoComplete="name"
@@ -174,7 +233,14 @@ export default function ContactPage() {
                     />
                     {errors.fullName && (
                       <span id="contact-fullName-error" className="form-error">
-                        {pick({ en: 'Enter your name.', ar: 'اكتب اسمك.' })}
+                        {pick(
+                          Array.from(form.fullName.trim()).length > 160
+                            ? {
+                                en: 'Use 160 characters or fewer.',
+                                ar: 'اكتب الاسم في 160 حرفاً أو أقل.',
+                              }
+                            : { en: 'Enter your name.', ar: 'أدخل اسمك.' },
+                        )}
                       </span>
                     )}
                   </label>
@@ -198,12 +264,45 @@ export default function ContactPage() {
                   </label>
                 </div>
 
+                <label className="field">
+                  <span>{t.contact.message}</span>
+                  <textarea
+                    rows="4"
+                    dir="auto"
+                    required
+                    value={form.message}
+                    onChange={set('message')}
+                    aria-describedby={errors.message ? 'contact-message-error' : undefined}
+                    aria-invalid={!!errors.message}
+                  />
+                  {errors.message && (
+                    <span id="contact-message-error" className="form-error">
+                      {pick(
+                        Array.from(form.message.trim()).length > 5000
+                          ? {
+                              en: 'Use 5,000 characters or fewer.',
+                              ar: 'اختصر الرسالة إلى 5000 حرف أو أقل.',
+                            }
+                          : { en: 'Write your message.', ar: 'اكتب رسالتك.' },
+                      )}
+                    </span>
+                  )}
+                </label>
+
                 <details className="contact-extra">
                   <summary>
-                    {pick({ en: 'Additional details (optional)', ar: 'تفاصيل إضافية (اختياري)' })}
+                    {pick({
+                      en: 'Subject and contact details (optional)',
+                      ar: 'الموضوع وبيانات التواصل (اختياري)',
+                    })}
                     <Icon name="chevron" size={18} />
                   </summary>
                   <div className="field-row">
+                    <label className="field">
+                      <span>{t.contact.subject}</span>
+                      <input value={form.subject} onChange={set('subject')} />
+                    </label>
+
                     <label className="field">
                       <span>{t.contact.phone}</span>
                       <input
@@ -232,80 +331,10 @@ export default function ContactPage() {
                     </label>
                   </div>
                 </details>
-                {form.inquiryType === 'program' && (
-                  <label className="field">
-                    <span>{t.contact.program}</span>
-                    <select value={form.program} onChange={set('program')}>
-                      <option value="">{t.contact.select}</option>
-                      <optgroup label={t.nav.onlineTraining}>
-                        {onlineTraining
-                          .filter((p) => p.available !== false)
-                          .map((p) => (
-                            <option key={p.id} value={'online/' + p.slug}>
-                              {pick(p.title)}
-                            </option>
-                          ))}
-                      </optgroup>
-                      <optgroup label={t.nav.programs}>
-                        {enabledPrograms().map((p) => (
-                          <option key={p.id} value={p.slug}>
-                            {pick(p.name)}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </label>
-                )}
-                {form.inquiryType === 'event' && upcomingEvents().length > 0 && (
-                  <label className="field">
-                    <span>{t.contact.event}</span>
-                    <select value={form.event} onChange={set('event')}>
-                      <option value="">{t.contact.select}</option>
-                      {upcomingEvents().map((e) => (
-                        <option key={e.id} value={e.slug}>
-                          {pick(e.title)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {form.inquiryType === 'order' && (
-                  <label className="field">
-                    <span>{t.contact.orderNumber}</span>
-                    <input
-                      name="orderNumber"
-                      dir="ltr"
-                      value={form.orderNumber}
-                      onChange={set('orderNumber')}
-                    />
-                  </label>
-                )}
-
-                <label className="field">
-                  <span>
-                    {t.contact.subject} <small>{pick({ en: '(optional)', ar: '(اختياري)' })}</small>
-                  </span>
-                  <input value={form.subject} onChange={set('subject')} />
-                </label>
-                <label className="field">
-                  <span>{t.contact.message}</span>
-                  <textarea
-                    rows="6"
-                    value={form.message}
-                    onChange={set('message')}
-                    aria-describedby={errors.message ? 'contact-message-error' : undefined}
-                    aria-invalid={!!errors.message}
-                  />
-                  {errors.message && (
-                    <span id="contact-message-error" className="form-error">
-                      {pick({ en: 'Write your message.', ar: 'اكتب رسالتك.' })}
-                    </span>
-                  )}
-                </label>
-
                 <label className="field-check contact-consent">
                   <input
                     type="checkbox"
+                    required
                     checked={consent}
                     onChange={(e) => {
                       draftRevision.current++;
@@ -331,7 +360,7 @@ export default function ContactPage() {
                   <span id="contact-consent-error" className="form-error">
                     {pick({
                       en: 'Confirm consent to send your message.',
-                      ar: 'أكّد موافقتك باش تبعث الرسالة.',
+                      ar: 'أكّد موافقتك لإرسال الرسالة.',
                     })}
                   </span>
                 )}
@@ -342,7 +371,12 @@ export default function ContactPage() {
                   </div>
                 )}
 
-                <button type="submit" className="btn-primary block" disabled={status === 'sending'}>
+                <button
+                  type="submit"
+                  className="btn-primary block"
+                  aria-busy={status === 'sending'}
+                  disabled={status === 'sending'}
+                >
                   {status === 'sending' ? t.contact.sending : t.contact.send}
                 </button>
               </form>
@@ -351,12 +385,15 @@ export default function ContactPage() {
 
           {hasInfo && (
             <aside className="contact-info">
-              <h2 className="section-title">{t.contact.info}</h2>
+              <h2>{t.contact.info}</h2>
               <ul className="contact-list">
                 {SITE.email && (
                   <li>
                     <span className="contact-key">{t.contact.email}</span>
-                    <a href={SITE.emailLink}>{SITE.email}</a>
+                    <bdi dir="ltr">{SITE.email}</bdi>
+                    <a className="inline-link" href="#contact-form">
+                      {pick({ en: 'Go to contact form', ar: 'الانتقال إلى نموذج التواصل' })}
+                    </a>
                   </li>
                 )}
                 {SITE.phone && (
@@ -383,14 +420,14 @@ export default function ContactPage() {
               {socials.length > 0 && (
                 <div className="contact-social">
                   <span className="contact-key">{t.contact.follow}</span>
-                  <div className="social-row">
+                  <div className="contact-networks">
                     {socials.map(([k, v]) => (
                       <a
                         key={k}
                         href={v}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="social-link"
+                        className="inline-link"
                       >
                         {t.common[k] || k}
                       </a>
@@ -402,6 +439,6 @@ export default function ContactPage() {
           )}
         </div>
       </section>
-    </>
+    </div>
   );
 }

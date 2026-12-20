@@ -318,7 +318,7 @@ it.each(['en', 'ar'])(
     setItems(event);
     state.grant = { methods: ['international_card'] };
     mount('/checkout');
-    fireEvent.click(button(lang === 'ar' ? 'الدفع كضيف' : 'Checkout as Guest'));
+    fireEvent.click(button(lang === 'ar' ? 'المتابعة كضيف' : 'Continue as guest'));
     expect(
       screen.getByText(
         lang === 'ar'
@@ -339,7 +339,7 @@ it('shows activation requirements for Arabic hosted training without shipping fi
   setItems(course);
   state.grant = { methods: ['international_card'] };
   mount('/checkout');
-  fireEvent.click(button('الدفع كضيف'));
+  fireEvent.click(button('المتابعة كضيف'));
   expect(screen.getByText('يتطلب الوصول للتدريب تأكيد الدفع وتفعيل الاشتراك.')).toBeVisible();
   expect(document.getElementById('checkout-country')).toBeNull();
 });
@@ -625,7 +625,7 @@ it('retains a paid event registration and its quoted price when hosted session c
     .spyOn(payments, 'createCheckoutSession')
     .mockRejectedValueOnce(new Error('offline'));
   mount('/checkout');
-  fireEvent.click(button('Checkout as Guest'));
+  fireEvent.click(button('Continue as guest'));
   fireEvent.change(document.querySelector('input[type=email]'), { target: { value: email } });
   fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.submit(document.querySelector('form'));
@@ -652,4 +652,62 @@ it('retains a paid event registration and its quoted price when hosted session c
   expect(state.location.pathname).toBe('/checkout');
   expect(screen.getByRole('complementary')).toHaveTextContent('Clinic');
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it('waits for training and payment checks before rendering an unavailable state', () => {
+  state.grant = { methods: [] };
+  state.offers = null;
+  setItems({ ...course, price: null });
+  const refresh = mount('/checkout');
+  expect(screen.getByRole('status')).toHaveTextContent('Checking payment options');
+  expect(screen.queryByTestId('training-payment-unavailable')).toBeNull();
+  state.grant = { methods: ['cash_on_delivery'], trainingCashCountries: ['LY'] };
+  refresh();
+  expect(screen.getByRole('status')).toHaveTextContent('Checking payment options');
+  state.offers = new Map();
+  refresh();
+  expect(screen.getByTestId('training-payment-unavailable')).toBeVisible();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+});
+
+it('does not represent pending quotes as a missing price or a delivery threshold', () => {
+  state.bag.offersPending = true;
+  setItems(tee, { ...course, price: null });
+  state.bag.subtotal = null;
+  const refresh = mount('/cart');
+  expect(document.querySelector('.cart-summary')).toHaveTextContent('Updating…');
+  expect(screen.queryByText('Price unavailable')).toBeNull();
+  expect(document.querySelector('.freeship-track')).toBeNull();
+  state.bag.offersPending = false;
+  setItems(tee, course);
+  refresh();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Add $15.00 to qualify for free delivery in Libya.',
+  );
+  expect(document.querySelector('.summary-row.total')).toHaveTextContent('$57.22');
+});
+
+it('flags reduced stock and failed cart updates without overwriting the stored quantity', async () => {
+  setItems({ ...tee, quantity: 2, maxStock: 1 });
+  state.bag.inventoryMismatch = true;
+  state.bag.updateQuantity.mockResolvedValueOnce(false);
+  mount('/cart');
+  expect(screen.getByRole('status')).toHaveTextContent('Stock has changed');
+  expect(screen.getByText('Available quantity: 1')).toBeVisible();
+  expect(button(t.a11y.increase)).toBeDisabled();
+  fireEvent.click(button(t.a11y.decrease));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
+  expect(screen.getByRole('group')).toHaveTextContent('2');
+});
+
+it('only offers printing while the verified order is visible', async () => {
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+  getOrderDetails.mockResolvedValueOnce(verify).mockResolvedValueOnce(receipt);
+  mount(details);
+  const input = await screen.findByRole('textbox');
+  expect(screen.queryByRole('button', { name: /print/i })).toBeNull();
+  fireEvent.change(input, { target: { value: email } });
+  fireEvent.click(button('Verify Order'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Print or save PDF' }));
+  expect(print).toHaveBeenCalledOnce();
 });

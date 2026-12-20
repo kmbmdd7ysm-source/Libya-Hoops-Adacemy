@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useCatalogInventory } from '../src/hooks/useCatalogInventory';
 import { webcrypto } from 'node:crypto';
 import { IDBFactory } from 'fake-indexeddb';
@@ -37,7 +38,10 @@ vi.mock('../src/utils/payments', async (original) => ({
 }));
 vi.mock('../src/services/trainingOffers', async (original) => ({
   ...(await original()),
-  useTrainingOffers: () => state.offers,
+  useTrainingOffers(enabled, setPending) {
+    useEffect(() => setPending?.(false), [setPending]);
+    return state.offers;
+  },
 }));
 
 const buyer = { id: 'buyer', email: 'buyer@example.test' };
@@ -441,7 +445,7 @@ it('keeps manual checkout usable if address loading fails, including failure aft
 it('focuses invalid guest contact, flags foreign requirements and disallows a shipping quote outside Libya', async () => {
   state.grant = { methods: ['cash_on_delivery', 'international_card'] };
   checkout();
-  await click('Checkout as Guest');
+  await click('Continue as guest');
   const email = document.querySelector('[type=email]');
   await waitFor(() => expect(email).toHaveFocus());
   await submit();
@@ -710,7 +714,7 @@ it.each(['missing', 'offline'])(
     if (reason === 'offline') verify.mockRejectedValue(offline);
     else verify.mockResolvedValue(null);
     checkout();
-    await click('Checkout as Guest');
+    await click('Continue as guest');
     await submit();
     expect(screen.getByRole('alert')).toHaveTextContent(/could not verify this order/i);
     change(document.querySelector('input[type=email]'), buyer.email);

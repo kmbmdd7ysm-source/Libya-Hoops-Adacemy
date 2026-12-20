@@ -79,7 +79,7 @@ for (const lang of ['ar', 'en'])
           true,
         );
         await page
-          .getByRole('button', { name: lang === 'ar' ? 'الدفع كضيف' : 'Checkout as Guest' })
+          .getByRole('button', { name: lang === 'ar' ? 'المتابعة كضيف' : 'Continue as guest' })
           .click();
         const form = page.locator('.checkout-form');
         await expect(form.locator('[type=submit]')).toContainText('240');
@@ -111,7 +111,7 @@ test('quantity and delivery country change the final amount', async ({ page, bas
   await expect(page.locator('.cart-summary .total')).toContainText('70.00');
   await expect(page.locator('.cart-summary')).toContainText('Free');
   await page.locator('.cart-summary a[href="/checkout"]').click();
-  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
   await page.locator('.country-combobox__trigger').click();
   await page.getByRole('combobox').fill('CA');
   await page.getByRole('combobox').press('Enter');
@@ -166,7 +166,7 @@ test('mixed order sends the selected plan and physical address and reuses the at
     return route.fulfill({ status: 503, json: { error: 'fixture only' } });
   });
   await page.goto('/checkout');
-  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
   const form = page.locator('.checkout-form');
   await expect(form).toContainText('Only gear ships to this address');
   for (const [name, value] of Object.entries({
@@ -243,7 +243,7 @@ test('a restored event seat keeps its registration and guest scope through check
     return route.fulfill({ status: 503, json: { ok: false } });
   });
   await page.goto('/checkout');
-  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
   const form = page.locator('.checkout-form');
   await form.locator('input[type=email]').fill('fixture@example.invalid');
   await form.locator('input[type=checkbox]').check();

@@ -15,14 +15,12 @@ const pathways = [
     href: '/online-training',
     image: '/images/training/full-body-strength.jpg',
     title: { en: 'Online training', ar: 'التدريب أونلاين' },
-    action: { en: 'Explore programs', ar: 'اكتشف البرامج' },
   },
   {
     id: 'culture',
     href: '/shop',
-    image: '/images/categories/clothing-hero-player.webp',
+    image: '/images/categories/courtside-bench.webp',
     title: { en: 'Academy shop', ar: 'متجر الأكاديمية' },
-    action: { en: 'Shop the collection', ar: 'تسوّق المجموعة' },
   },
 ];
 
@@ -94,7 +92,6 @@ export default function HomePage() {
                 <span className="home-v2-path-content">
                   <strong>{pick(path.title)}</strong>
                   <span className="home-v2-path-action">
-                    {pick(path.action)}
                     <Icon name="arrow" size={18} />
                   </span>
                 </span>

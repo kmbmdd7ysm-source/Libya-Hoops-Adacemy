@@ -22,16 +22,11 @@ main,
 .container {
   max-inline-size: min(100%, var(--site-container));
 }
-.section:not(.page-hero):not(.hero) {
-  padding-block: var(--site-space-section) !important;
-}
 .section-heading {
   margin-bottom: clamp(28px, 4vw, 48px) !important;
 }
 .section-heading .section-title {
   max-width: 26ch !important;
-  line-height: 1.09 !important;
-  letter-spacing: -0.035em !important;
   text-wrap: balance;
 }
 .section-label {
@@ -51,9 +46,6 @@ main,
   background: #0b0b0b !important;
   overflow: hidden;
   isolation: isolate;
-}
-.page-hero-inner {
-  padding-block: clamp(68px, 7.5vw, 120px) !important;
 }
 .page-hero h1,
 .page-hero .display-title {
@@ -190,10 +182,6 @@ html[lang^='ar'] :is(.btn-primary, .btn-secondary, .btn-ghost, .purchase-primary
   }
   .section-heading .section-title {
     max-width: 100% !important;
-    font-size: clamp(1.85rem, 8vw, 3rem);
-  }
-  .page-hero-inner {
-    padding-block: 76px 66px !important;
   }
   .page-hero h1,
   .page-hero .display-title {

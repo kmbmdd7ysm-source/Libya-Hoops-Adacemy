@@ -25,6 +25,17 @@
   --ok: #303030;
   --warn: #303030;
 
+  --title: clamp(1.875rem, 1.35rem + 2.1vw, 3.25rem);
+  --section: clamp(1.625rem, 1.25rem + 1.65vw, 2.75rem);
+  --subheading: clamp(1.25rem, 1rem + 1.15vw, 2rem);
+  --hero-size: clamp(2.625rem, 5.6vw + 0.75rem, 6rem);
+  --tracking: -0.035em;
+  --control: 44px;
+  --field-height: 48px;
+  --sheet-width: 27rem;
+  --grid-gap: clamp(0.75rem, 1.45vw, 1.5rem);
+  --ease-control: 160ms ease;
+  --focus: 2px solid currentColor;
   --ds-space-1: 4px;
   --ds-space-2: 8px;
   --ds-space-3: 12px;
@@ -33,6 +44,12 @@
   --ds-space-6: 32px;
   --ds-space-7: 48px;
   --ds-space-8: 64px;
+  --space-1: var(--ds-space-1);
+  --space-2: var(--ds-space-2);
+  --space-3: var(--ds-space-3);
+  --space-4: var(--ds-space-4);
+  --space-6: var(--ds-space-5);
+  --space-8: var(--ds-space-6);
   --radius: 6px;
   --radius-lg: 12px;
   --ds-radius-card: 12px;
@@ -43,6 +60,23 @@
   --shadow-lg: 0 18px 50px rgba(10, 10, 10, 0.11);
   --font-body: 'Inter', 'Noto Kufi Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Archivo', 'Inter', 'Noto Kufi Arabic', system-ui, sans-serif;
+}
+@media (max-width: 767px) {
+  :root {
+    --hero-size: clamp(2.625rem, 12vw, 3.25rem);
+  }
+}
+html[lang='ar'] {
+  --tracking: normal;
+  --title: clamp(1.75rem, 1.3rem + 1.9vw, 3rem);
+  --section: clamp(1.5rem, 1.25rem + 1.45vw, 2.5rem);
+  --subheading: clamp(1.25rem, 1rem + 1vw, 1.875rem);
+  --hero-size: clamp(2.5rem, 5.35vw + 0.65rem, 5.25rem);
+}
+@media (max-width: 767px) {
+  html[lang='ar'] {
+    --hero-size: clamp(2.5rem, 11vw, 3.125rem);
+  }
 }
 html {
   color-scheme: light;
@@ -81,11 +115,11 @@ body {
   border-radius: var(--ds-radius-control);
   min-height: 44px;
   transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease,
-    transform 180ms ease;
+    background-color var(--ease-control),
+    border-color var(--ease-control),
+    color var(--ease-control),
+    box-shadow var(--ease-control),
+    transform var(--ease-control);
 }
 :is(
   .btn-primary,

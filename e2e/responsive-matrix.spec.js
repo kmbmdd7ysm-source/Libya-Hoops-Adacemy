@@ -6,7 +6,7 @@ import {
   openCheckoutForm,
 } from './fixtures/catalog.js';
 import { test, expect } from '@playwright/test';
-const widths = [320, 375, 390, 430, 768, 1024, 1440, 1920];
+const widths = [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440, 1920];
 const routes = [
   '/',
   '/shop',

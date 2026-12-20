@@ -1,13 +1,13 @@
 // Source-data-only discovery helpers. Never generate pricing, duration or rights.
 export const trainingGoals = [
-  { id: 'all', label: { en: 'All Training', ar: 'كل الأنظمة' } },
+  { id: 'all', label: { en: 'All Training', ar: 'جميع البرامج' } },
   { id: 'performance', label: { en: 'Athletic Performance', ar: 'الأداء الرياضي' } },
-  { id: 'strength', label: { en: 'Strength & Body', ar: 'القوة واللياقة' } },
+  { id: 'strength', label: { en: 'Strength & Conditioning', ar: 'القوة واللياقة' } },
   { id: 'skills', label: { en: 'Basketball Skills', ar: 'مهارات كرة السلة' } },
 ];
 
 export const durationFilters = [
-  { id: 'all', label: { en: 'Any Duration', ar: 'كل المدد' } },
+  { id: 'all', label: { en: 'Any Duration', ar: 'جميع المدد' } },
   { id: '4w', label: { en: '4 Weeks', ar: '4 أسابيع' } },
   { id: '8w', label: { en: '8 Weeks', ar: '8 أسابيع' } },
   { id: '12w', label: { en: '12 Weeks', ar: '12 أسبوعاً' } },
