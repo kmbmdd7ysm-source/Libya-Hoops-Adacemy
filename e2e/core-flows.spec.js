@@ -275,43 +275,48 @@ test('footer contact icons stay visible and accessible at 320px', async ({ page 
 
 test.describe('mandatory production mobile flows', () => {
   for (const width of [320, 375, 390, 414]) {
-    test(`header targets, integrated menu and search surface at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
-      await page.goto('/');
-      await dismissCookie(page);
-      for (const target of ['.header-actions .icon-btn:visible']) {
-        const buttons = page.locator(target);
-        for (let index = 0; index < (await buttons.count()); index += 1) {
-          // Firefox reports rounded screen-space edges via Playwright's
-          // protocol. Measure the CSS hit rectangle directly in page space.
-          const box = await buttons.nth(index).evaluate((el) => {
-            const { width, height } = el.getBoundingClientRect();
-            return { width, height };
-          });
-          expect(box?.width).toBeGreaterThanOrEqual(44);
-          expect(box?.height).toBeGreaterThanOrEqual(44);
+    test.describe(() => {
+      // The shared visit must run at the tested width. A second navigation used
+      // to interrupt the first load while WebKit was switching media sources.
+      test.use({ viewport: { width, height: 844 } });
+      test(`header targets, integrated menu and search surface at ${width}px`, async ({ page }) => {
+        await expect(page.locator('.site-header[data-hydrated="true"]')).toBeVisible();
+        await expect(page.locator('.cookie-banner')).toHaveCount(0);
+        for (const target of ['.header-actions .icon-btn:visible']) {
+          const buttons = page.locator(target);
+          await expect(buttons.first()).toBeVisible();
+          for (let index = 0; index < (await buttons.count()); index += 1) {
+            // Firefox reports rounded screen-space edges via Playwright's
+            // protocol. Measure the CSS hit rectangle directly in page space.
+            const box = await buttons.nth(index).evaluate((el) => {
+              const { width, height } = el.getBoundingClientRect();
+              return { width, height };
+            });
+            expect(box?.width).toBeGreaterThanOrEqual(44);
+            expect(box?.height).toBeGreaterThanOrEqual(44);
+          }
         }
-      }
-      await page.locator('.mobile-more-action').click();
-      await expect(page.locator('.mobile-menu-integrated-account')).toBeVisible();
-      await expect(page.locator('.mobile-account-panel')).toHaveCount(0);
-      await expect(page.locator('.mobile-menu-foot')).toBeVisible();
-      await page.getByRole('button', { name: /close menu|إغلاق القائمة/i }).click();
+        await page.locator('.mobile-more-action').click();
+        await expect(page.locator('.mobile-menu-integrated-account')).toBeVisible();
+        await expect(page.locator('.mobile-account-panel')).toHaveCount(0);
+        await expect(page.locator('.mobile-menu-foot')).toBeVisible();
+        await page.getByRole('button', { name: /close menu|إغلاق القائمة/i }).click();
 
-      await page.getByRole('button', { name: /open search|فتح البحث/i }).click();
-      const overlay = page.locator('.search-overlay');
-      await expect(overlay).toBeVisible();
-      await expect(overlay).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-      expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
-      const input = overlay.getByRole('combobox');
-      await input.fill('tee');
-      await expect(overlay.locator('mark').first()).toHaveCSS(
-        'background-color',
-        'rgba(0, 0, 0, 0)',
-      );
-      await expect(overlay).not.toContainText(/CategoryProduct|ProductCategory|topsCategory/i);
-      await page.keyboard.press('Escape');
-      await expect(overlay).toBeHidden();
+        await page.getByRole('button', { name: /open search|فتح البحث/i }).click();
+        const overlay = page.locator('.search-overlay');
+        await expect(overlay).toBeVisible();
+        await expect(overlay).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+        expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+        const input = overlay.getByRole('combobox');
+        await input.fill('tee');
+        await expect(overlay.locator('mark').first()).toHaveCSS(
+          'background-color',
+          'rgba(0, 0, 0, 0)',
+        );
+        await expect(overlay).not.toContainText(/CategoryProduct|ProductCategory|topsCategory/i);
+        await page.keyboard.press('Escape');
+        await expect(overlay).toBeHidden();
+      });
     });
   }
 
