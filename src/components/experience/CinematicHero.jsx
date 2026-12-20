@@ -4,7 +4,12 @@ import { useLanguage } from '../../context/LanguageContext';
 
 // Let <picture> select its source before WebKit sees the desktop fallback.
 function attachPoster(image) {
-  if (image) image.src = '/media/hero/lha-hero-poster.webp';
+  if (!image) return;
+  const fallback = '/media/hero/lha-hero-poster.webp';
+  // Reuse the starter's pending or decoded picture. Retry a failed load once on mount.
+  if (image.getAttribute('src') !== fallback || (image.complete && !image.naturalWidth)) {
+    image.src = fallback;
+  }
 }
 
 // Some WebViews expose a read-only connection object, and older MediaQueryList

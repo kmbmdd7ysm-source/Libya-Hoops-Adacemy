@@ -54,6 +54,15 @@ for (const width of [390, 1440]) {
           ],
           ready: true,
         });
+        const poster = page.locator('.hero-poster');
+        await expect.poll(() => poster.evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
+        const originalPoster = await poster.elementHandle();
+        await poster.evaluate((node) => {
+          window.__posterWrites = 0;
+          new MutationObserver((rows) => {
+            window.__posterWrites += rows.length;
+          }).observe(node, { attributes: true, attributeFilter: ['src'] });
+        });
         const hero = page.locator('.hero-title');
         const originalHeading = await hero.elementHandle();
         const originalAction = await page
@@ -73,6 +82,10 @@ for (const width of [390, 1440]) {
         resume();
         await expect(page.locator('.site-header[data-hydrated="true"]')).toBeVisible();
         await expect(page.locator('.cookie-banner')).toHaveCount(0);
+        expect(await poster.evaluate((node, original) => node === original, originalPoster)).toBe(
+          true,
+        );
+        expect(await page.evaluate(() => window.__posterWrites)).toBe(0);
         await expect
           .poll(() =>
             page.evaluate(() => JSON.parse(localStorage.getItem('lha-cookie-consent'))?.analytics),

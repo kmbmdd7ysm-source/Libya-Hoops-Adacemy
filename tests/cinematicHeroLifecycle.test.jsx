@@ -5,13 +5,14 @@ import { LanguageProvider } from '../src/context/LanguageContext';
 import CinematicHero from '../src/components/experience/CinematicHero';
 
 let observer, frames, play, pause;
-function mount() {
+function mount(options) {
   const view = render(
     <MemoryRouter>
       <LanguageProvider>
         <CinematicHero />
       </LanguageProvider>
     </MemoryRouter>,
+    options,
   );
   return { ...view, video: view.container.querySelector('video') };
 }
@@ -51,6 +52,31 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+it.each([
+  ['pending', false, 0, 0],
+  ['loaded', true, 720, 0],
+  ['failed', true, 0, 1],
+])(
+  'hydrates the existing %s picture and retries only a failed load',
+  (_, complete, width, writes) => {
+    vi.stubGlobal('matchMedia', undefined);
+    const initial = mount();
+    const container = initial.container.cloneNode(true);
+    initial.unmount();
+    document.body.append(container);
+    const poster = container.querySelector('.hero-poster');
+    Object.defineProperties(poster, {
+      complete: { value: complete },
+      naturalWidth: { value: width },
+    });
+    const assign = vi.spyOn(HTMLImageElement.prototype, 'src', 'set');
+    mount({ container, hydrate: true });
+    expect(container.querySelector('.hero-poster')).toBe(poster);
+    expect(assign).toHaveBeenCalledTimes(writes);
+    if (writes) expect(assign).toHaveBeenCalledWith('/media/hero/lha-hero-poster.webp');
+  },
+);
 
 it.each([undefined, () => null])(
   'keeps the poster when motion settings are unavailable %#',
