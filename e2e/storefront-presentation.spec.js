@@ -1,4 +1,5 @@
-import { tee, productPath } from './fixtures/catalog.js';
+import { getProduct } from '../src/data/products.js';
+import { productPath } from './fixtures/catalog.js';
 import { expect, test } from '@playwright/test';
 
 for (const lang of ['ar', 'en']) {
@@ -52,6 +53,9 @@ for (const lang of ['ar', 'en']) {
 }
 
 test('stock checks never label unverified stock as sold out', async ({ page }) => {
+  // This product has no local quantities. An active check is its only source of availability.
+  const socks = getProduct('lha-performance-basketball-socks');
+  expect(socks.variants.every((row) => !row.stock)).toBe(true);
   const first = Promise.withResolvers();
   await page.addInitScript(() => localStorage.setItem('lha-language', 'en'));
   await page.route('**/api/center-vision-inventory', async (route) => {
@@ -59,12 +63,12 @@ test('stock checks never label unverified stock as sold out', async ({ page }) =
     await route.fulfill({
       json: {
         authority: 'center-vision',
-        variants: tee.variants.map(({ sku }) => ({ sku, available: 0 })),
+        variants: socks.variants.map(({ sku }) => ({ sku, available: 0 })),
       },
     });
   });
   try {
-    await page.goto(productPath(tee), { waitUntil: 'domcontentloaded' });
+    await page.goto(productPath(socks), { waitUntil: 'domcontentloaded' });
     const primary = page.locator('.product-info .purchase-primary');
     await expect(primary).toHaveText('Checking stock…');
     await expect(primary).toBeDisabled();
@@ -74,7 +78,7 @@ test('stock checks never label unverified stock as sold out', async ({ page }) =
     await expect(primary).toHaveText('Sold Out');
     await expect(primary).toBeDisabled();
     await expect(page.locator('.product-info .swatch[data-unavailable="true"]')).toHaveCount(
-      tee.colors.length,
+      socks.colors.length,
     );
   } finally {
     first.resolve();

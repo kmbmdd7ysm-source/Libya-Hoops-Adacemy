@@ -159,6 +159,11 @@ export default function ProductPage() {
   const comingSoon = isUpcoming(product);
   const photoColor = product.colors.find((c) => c.image === gallery[activeImg]);
   const soldOut = !product.variants.some((v) => effectiveStock(v) > 0);
+  const noStockLabel = confirmed
+    ? t.badge.soldOut
+    : pendingStock
+      ? t.badge.checkingStock
+      : t.badge.unconfirmedStock;
   const colorStock = product.variants
     .filter((v) => v.color === color)
     .reduce((sum, v) => sum + effectiveStock(v), 0);
@@ -486,7 +491,7 @@ export default function ProductPage() {
                   onAdd={addToCart}
                   actionLabel={
                     !colorStock
-                      ? t.badge.soldOut
+                      ? noStockLabel
                       : needsSize && !size
                         ? t.product.selectSize
                         : undefined
@@ -538,13 +543,7 @@ export default function ProductPage() {
                 <PurchaseActions
                   quantity={1}
                   showQuantity={false}
-                  actionLabel={
-                    confirmed
-                      ? t.badge.soldOut
-                      : pendingStock
-                        ? t.badge.checkingStock
-                        : t.badge.unconfirmedStock
-                  }
+                  actionLabel={noStockLabel}
                   addDisabled
                   favorite={wishlist.has(product.id)}
                   onFavorite={toggleFavorite}
