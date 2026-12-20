@@ -1145,15 +1145,6 @@ html[lang^='ar'] .section-label {
     font-size: 0.69rem;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
 
 .home-v2-path .home-v2-path-content,
 .home-v2-gear-tile .home-v2-gear-tile-content {

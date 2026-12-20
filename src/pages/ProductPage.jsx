@@ -1,5 +1,10 @@
 import { useAuth } from '../context/AuthContext';
-import { useCatalogInventory, stockOf } from '../hooks/useCatalogInventory';
+import {
+  inventoryState,
+  useCatalogInventory,
+  useInventoryPending,
+  stockOf,
+} from '../hooks/useCatalogInventory';
 import { catalogQuote, productLink, rememberChoice, isUpcoming } from '../utils/catalog';
 import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -60,6 +65,8 @@ export default function ProductPage() {
   const canSaveHistory = !loading && sessionConfirmed;
   const userId = user?.id;
   const stock = useCatalogInventory(Boolean(product && !isUpcoming(product)));
+  const pendingStock = useInventoryPending();
+  const confirmed = inventoryState(stock) === 'fresh';
   // Keep the local shopping experience, but stop advertising a public
   // offer on disconnect until a new inventory snapshot arrives.
   const [withdrawnStock, withdraw] = useState(null);
@@ -349,7 +356,6 @@ export default function ProductPage() {
                 <span className="frame-color">{pick(photoColor.name)}</span>
               )}
               <div className="product-card-badges">
-                {!comingSoon && soldOut && <Badge tone="sold">{t.badge.soldOut}</Badge>}
                 {!comingSoon && !soldOut && onSale && <Badge tone="sale">{t.badge.sale}</Badge>}
                 {!comingSoon && !soldOut && !onSale && product.newArrival && (
                   <Badge tone="new">{t.badge.new}</Badge>
@@ -409,6 +415,7 @@ export default function ProductPage() {
               colors={product.colors}
               unavailable={(key) =>
                 !comingSoon &&
+                confirmed &&
                 !product.variants.some((v) => v.color === key && effectiveStock(v) > 0)
               }
               value={color}
@@ -528,11 +535,16 @@ export default function ProductPage() {
 
             {!comingSoon && soldOut && (
               <div className="soldout-block">
-                <p className="stock-note">{t.product.soldOut}</p>
                 <PurchaseActions
                   quantity={1}
                   showQuantity={false}
-                  actionLabel={t.badge.soldOut}
+                  actionLabel={
+                    confirmed
+                      ? t.badge.soldOut
+                      : pendingStock
+                        ? t.badge.checkingStock
+                        : t.badge.unconfirmedStock
+                  }
                   addDisabled
                   favorite={wishlist.has(product.id)}
                   onFavorite={toggleFavorite}

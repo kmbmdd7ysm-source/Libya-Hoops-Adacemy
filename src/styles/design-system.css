@@ -232,7 +232,14 @@ html[lang^='ar'] :is(h1, h2, h3, h4, h5, .display-title, .section-title) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.btn-primary, .btn-secondary, .btn-ghost, .purchase-primary, .quick-add) {
-    transition-duration: 0.01ms;
+  /* A nonzero transition on every child also delays inherited visibility.
+     A just-opened dialog must be focusable during the same layout pass. */
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
   }
 }

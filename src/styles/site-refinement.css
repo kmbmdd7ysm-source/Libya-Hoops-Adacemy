@@ -210,12 +210,3 @@ html[lang^='ar'] :is(.btn-primary, .btn-secondary, .btn-ghost, .purchase-primary
     max-inline-size: 100%;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}

@@ -56,7 +56,7 @@ body {
 }
 .nav-link::after {
   transform-origin: left center;
-  transition: transform 0.35s var(--ease-premium) !important;
+  transition: transform 0.35s var(--ease-premium);
 }
 [dir='rtl'] .nav-link::after {
   transform-origin: right center;
@@ -413,14 +413,6 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-  }
   .premium-cursor-dot,
   .premium-cursor-ring {
     display: none;
@@ -822,14 +814,6 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
   .hero-webgl,
   .hero-media > video,
   .hero-scroll {
@@ -1355,13 +1339,6 @@ button:disabled,
   html {
     scroll-behavior: auto;
   }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
   .product-card:hover,
   .product-card-media:hover .product-card-img--main,
   .gallery-open:hover .gallery-image {
@@ -1415,7 +1392,6 @@ button:disabled,
   .product-card-img,
   .route-enter {
     animation: none !important;
-    transition-duration: 0.01ms !important;
   }
 }
 

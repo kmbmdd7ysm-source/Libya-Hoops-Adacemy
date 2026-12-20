@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { useCatalogInventory, stockOf } from '../../hooks/useCatalogInventory';
+import { inventoryState, useCatalogInventory, stockOf } from '../../hooks/useCatalogInventory';
 import {
   catalogPrice,
   productLink,
@@ -100,6 +100,7 @@ export default function ProductCard({
         (!choice.quoteSize || v.size === choice.quoteSize) &&
         stockOf(v, inventory) > 0,
     );
+  const confirmed = inventoryState(inventory) === 'fresh';
   const soldOut = cardColor && unavailable(cardColor);
   const compareFull = !compare.has(product.id) && compare.count >= compare.max;
 
@@ -203,7 +204,7 @@ export default function ProductCard({
           ) : (
             <>
               <Price amount={price} compareAt={product.compareAt} size="sm" />
-              {soldOut && <span className="tile-status">{t.badge.soldOut}</span>}
+              {confirmed && soldOut && <span className="tile-status">{t.badge.soldOut}</span>}
             </>
           )}
         </div>
@@ -221,9 +222,9 @@ export default function ProductCard({
                 onClick={() => selectColor(choice.key)}
                 aria-pressed={color === choice.key}
                 aria-label={pick(choice.name)}
-                data-unavailable={unavailable(choice)}
+                data-unavailable={confirmed && unavailable(choice)}
                 title={
-                  unavailable(choice)
+                  confirmed && unavailable(choice)
                     ? pick(choice.name) + ' · ' + t.badge.soldOut
                     : pick(choice.name)
                 }

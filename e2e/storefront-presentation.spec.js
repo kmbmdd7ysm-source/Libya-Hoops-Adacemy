@@ -1,3 +1,4 @@
+import { tee, productPath } from './fixtures/catalog.js';
 import { expect, test } from '@playwright/test';
 
 for (const lang of ['ar', 'en']) {
@@ -49,3 +50,33 @@ for (const lang of ['ar', 'en']) {
     }
   });
 }
+
+test('stock checks never label unverified stock as sold out', async ({ page }) => {
+  const first = Promise.withResolvers();
+  await page.addInitScript(() => localStorage.setItem('lha-language', 'en'));
+  await page.route('**/api/center-vision-inventory', async (route) => {
+    await first.promise;
+    await route.fulfill({
+      json: {
+        authority: 'center-vision',
+        variants: tee.variants.map(({ sku }) => ({ sku, available: 0 })),
+      },
+    });
+  });
+  try {
+    await page.goto(productPath(tee), { waitUntil: 'domcontentloaded' });
+    const primary = page.locator('.product-info .purchase-primary');
+    await expect(primary).toHaveText('Checking stock…');
+    await expect(primary).toBeDisabled();
+    await expect(page.locator('.product-detail')).not.toContainText('Sold Out');
+    await expect(page.locator('.product-info .swatch[data-unavailable="true"]')).toHaveCount(0);
+    first.resolve();
+    await expect(primary).toHaveText('Sold Out');
+    await expect(primary).toBeDisabled();
+    await expect(page.locator('.product-info .swatch[data-unavailable="true"]')).toHaveCount(
+      tee.colors.length,
+    );
+  } finally {
+    first.resolve();
+  }
+});
