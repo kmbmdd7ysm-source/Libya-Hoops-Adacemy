@@ -100,12 +100,6 @@ export default function ProgramDetailPage() {
               <Link to="/online-training" className="btn-primary block">
                 {t.nav.onlineTraining}
               </Link>
-              <Link
-                className="academy-text-link"
-                to={`/contact?type=program&program=${program.slug}`}
-              >
-                {pick({ en: 'Ask about this program', ar: 'استفسر عن هذا البرنامج' })}
-              </Link>
             </div>
             <ShareButtons
               title={pick(program.name)}

@@ -75,7 +75,12 @@ export default function CinematicHero() {
         finished
       )
         return;
-      if (!film.getAttribute('src')) film.src = '/media/hero/lha-hero.mp4#t=0,4.5';
+      if (!film.getAttribute('src')) {
+        // Reuse the already decoded responsive image inside the native player.
+        // This also keeps a frame visible while the first video frame is decoded.
+        if (poster?.naturalWidth && poster.currentSrc) film.poster = poster.currentSrc;
+        film.src = '/media/hero/lha-hero.mp4#t=0,4.5';
+      }
       film.play()?.catch(() => {});
     };
     const update = () => {

@@ -22,6 +22,26 @@ export default function CookieBanner() {
     initial: '.cookie-options input:not(:disabled)',
   });
 
+  // A fixed consent prompt must not hide the last links or a focused field.
+  // Track the real size as language, zoom, orientation and safe insets change.
+  useEffect(() => {
+    const banner = dialogRef.current;
+    if (!visible || manage || !banner) return;
+    const style = document.documentElement.style;
+    const reserve = (height) => style.setProperty('--consent-inset', Math.ceil(height) + 'px');
+    let observer;
+    if (typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(([entry]) => {
+        if (entry && banner.isConnected)
+          reserve(entry.borderBoxSize?.[0]?.blockSize ?? banner.offsetHeight);
+      });
+      observer.observe(banner);
+    } else reserve(banner.offsetHeight);
+    return () => {
+      observer?.disconnect();
+      style.removeProperty('--consent-inset');
+    };
+  }, [visible, manage]);
   if (!visible) return null;
   return (
     <>

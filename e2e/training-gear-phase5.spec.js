@@ -22,7 +22,23 @@ for (const lang of ['en', 'ar']) {
     await page.goto('/online-training/bodyweight-work');
     const options = page.locator('.training-purchase-options');
     await expect(options.getByRole('radio')).toHaveCount(3);
-    await options.locator('.training-purchase-option').nth(1).click();
+    const plan = options.locator('.training-purchase-option').nth(1);
+    // The first-visit prompt may cover the bottom half of a phone.
+    // Keep it open and exercise the actual label above it.
+    await plan.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect
+      .poll(() =>
+        plan.evaluate((node) => {
+          const rect = node.getBoundingClientRect();
+          const banner = document.querySelector('.cookie-banner');
+          return (
+            rect.bottom <= (banner?.getBoundingClientRect().top ?? innerHeight) &&
+            rect.top >= document.querySelector('.site-header').getBoundingClientRect().bottom
+          );
+        }),
+      )
+      .toBe(true);
+    await plan.click();
     await expect(options.getByRole('radio').nth(1)).toBeChecked();
     await expect(page.locator('.training-delivery-note')).toBeVisible();
     await page.goto('/online-training/source-pro-split');

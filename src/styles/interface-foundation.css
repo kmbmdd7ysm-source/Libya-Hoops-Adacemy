@@ -350,7 +350,14 @@ html[lang='ar']
   }
 }
 
+html {
+  scroll-padding-bottom: var(--consent-inset, 0px);
+}
+html:has(.cookie-banner[role='region']) body {
+  padding-bottom: var(--consent-inset, 0px);
+}
 .cookie-banner[role='region'] {
+  animation: none;
   max-block-size: min(75dvh, 26rem);
   overflow: auto;
   overscroll-behavior: contain;
