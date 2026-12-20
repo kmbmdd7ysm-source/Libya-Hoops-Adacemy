@@ -124,7 +124,9 @@ const readSettings = sharePublicRead(
                     URL.canParse(url) && new URL(url).origin === url && url.startsWith('https://')
                   );
                 })
-              : ['cash_on_delivery', 'libyan_card', 'international_card'].includes(code),
+              : ['cash_on_delivery', 'bank_transfer', 'libyan_card', 'international_card'].includes(
+                  code,
+                ),
           ),
         ),
       ],

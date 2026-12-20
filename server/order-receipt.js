@@ -82,20 +82,27 @@ export function publicOrderReceipt(row) {
 
   const methods = [
     'cash_on_delivery',
+    'bank_transfer',
     'libyan_card',
     'international_card',
     'digital_wallet',
     'hosted',
   ];
   const whole = (value) => decimal(value, /^\d{1,16}$/) && Number.isSafeInteger(Number(value));
-  const cash = row.cashTotalLyd !== undefined;
+  const transfer = row.bankTransferTotalLyd !== undefined;
+  const local = transfer || row.cashTotalLyd !== undefined;
+  const localTotal = transfer ? row.bankTransferTotalLyd : row.cashTotalLyd;
   if (
-    !validAdjustments(row, cash) ||
+    !validAdjustments(row, local) ||
     (row.paymentMethod !== undefined && !methods.includes(row.paymentMethod)) ||
-    (cash &&
-      (row.paymentMethod !== 'cash_on_delivery' ||
+    (transfer && row.cashTotalLyd !== undefined) ||
+    (row.paymentMethod === 'bank_transfer' &&
+      row.paymentStatus.toUpperCase() === 'PAID' &&
+      !transfer) ||
+    (local &&
+      (row.paymentMethod !== (transfer ? 'bank_transfer' : 'cash_on_delivery') ||
         row.currencyCode !== 'USD' ||
-        !whole(row.cashTotalLyd) ||
+        !whole(localTotal) ||
         !whole(row.shippingLyd) ||
         !row.lines.length))
   )
@@ -122,7 +129,7 @@ export function publicOrderReceipt(row) {
       return null;
     const { description, sku, quantity, unitPrice, lineTotal } = line;
     if (line.type === 'training' && !validTerm(line)) return null;
-    if (cash && (!whole(line.unitLyd) || !Number.isSafeInteger(Number(quantity)))) return null;
+    if (local && (!whole(line.unitLyd) || !Number.isSafeInteger(Number(quantity)))) return null;
     lines.push({
       description,
       sku,
@@ -139,7 +146,7 @@ export function publicOrderReceipt(row) {
         : line.type === 'product'
           ? { type: 'product' }
           : {}),
-      ...(cash ? { unitLyd: line.unitLyd } : {}),
+      ...(local ? { unitLyd: line.unitLyd } : {}),
     });
   }
   const {
@@ -154,8 +161,8 @@ export function publicOrderReceipt(row) {
     orderDate,
   } = row;
   if (
-    cash &&
-    Number(row.cashTotalLyd) !==
+    local &&
+    Number(localTotal) !==
       lines.reduce(
         (sum, l) => sum + Number(l.quantity) * Number(l.unitLyd),
         Number(row.shippingLyd),
@@ -166,7 +173,12 @@ export function publicOrderReceipt(row) {
     ...(row.discountTotal !== undefined && { discountTotal: row.discountTotal }),
     ...(row.taxTotal !== undefined && { taxTotal: row.taxTotal }),
     ...(row.refundTotal !== undefined && { refundTotal: row.refundTotal }),
-    ...(cash ? { cashTotalLyd: row.cashTotalLyd, shippingLyd: row.shippingLyd } : {}),
+    ...(local
+      ? {
+          [transfer ? 'bankTransferTotalLyd' : 'cashTotalLyd']: localTotal,
+          shippingLyd: row.shippingLyd,
+        }
+      : {}),
     ...(row.paymentMethod ? { paymentMethod: row.paymentMethod } : {}),
     ...(shipment
       ? { shipment: { status: shipment.status, trackingNumber: shipment.trackingNumber ?? null } }

@@ -367,7 +367,9 @@ function OrderDetail({ orderNumber, auth }) {
                       ? pick({ en: 'Not recorded', ar: 'غير مسجلة' })
                       : order.paymentMethod === 'cash_on_delivery'
                         ? pick({ en: 'Cash on Delivery', ar: 'الدفع عند الاستلام' })
-                        : pick({ en: 'Online payment', ar: 'الدفع الإلكتروني' })}
+                        : order.paymentMethod === 'bank_transfer'
+                          ? pick({ en: 'Bank transfer', ar: 'تحويل مصرفي' })
+                          : pick({ en: 'Online payment', ar: 'الدفع الإلكتروني' })}
                   </dd>
                 </div>
               </dl>

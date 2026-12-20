@@ -1,3 +1,5 @@
+import BankTransfer from '../components/checkout/BankTransfer';
+import { pendingTransfers, startTransfer, transferQuote } from '../services/bankTransfer';
 import { inventoryState } from '../hooks/useCatalogInventory';
 import { checkoutEmailMatches, checkoutErrors } from '../utils/checkoutValidation';
 import { currentCommerceSetting } from '../services/commerceSettings';
@@ -18,6 +20,7 @@ import {
   normalizeCountryCode,
 } from '../data/countries';
 import {
+  bankTransferEnabled,
   hostedPaymentMethod,
   createCheckoutSession,
   isTrainingCashConfigured,
@@ -83,7 +86,8 @@ function CheckoutFlow() {
   const { t, pick, lang } = useLanguage();
   const { items, subtotal, digitalOnly, hasPhysical, removePurchased, inventorySnapshot } =
     useCart();
-  const { currency, countryCode, setCountryCode, convert, rateReady } = useCommerce();
+  const { currency, countryCode, setCountryCode, convert, rateReady, rateStatus, usdToLydRate } =
+    useCommerce();
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -141,6 +145,8 @@ function CheckoutFlow() {
   const hasItems = items.length > 0;
   const ownerReady = !auth.loading && !auth.recovering && auth.sessionConfirmed !== false;
   const scope = auth.user?.id || 'guest';
+  const [transfer, setTransfer] = useState(null);
+  const [savedTransfers, setSavedTransfers] = useState(() => pendingTransfers(scope));
   // An interrupted cart debit can outlive both the tab and its private
   // draft. Reuse checkout's existing owner fields as a read-only path.
   // The journal alone never authorizes showing the order or buying again.
@@ -192,19 +198,30 @@ function CheckoutFlow() {
   const hostedCountry = digitalOnly ? countryCode : shippingCountryCode;
   const hostedMethod = hostedPaymentMethod(payment.methods, hostedCountry, currency);
   const trainingCash = isTrainingCashConfigured(payment, 'LY');
+  const transferConfigured = bankTransferEnabled(payment, 'LY') && rateStatus === 'ready';
   const trainingOffers = useTrainingOffers(
-    hasTrainingItems && (trainingCash || Boolean(hostedMethod)),
+    hasTrainingItems && (trainingCash || transferConfigured || Boolean(hostedMethod)),
   );
   // A restored foreign address must not hide the selector needed to change it.
   // Validate the bag independently, then enforce LY on the actual cash address.
-  const cashBag =
-    (!hasTrainingItems || trainingCash) && canSubmitCodCart(items, 'LY', trainingOffers);
+  const localBag = canSubmitCodCart(items, 'LY', trainingOffers);
+  const cashBag = (!hasTrainingItems || trainingCash) && localBag;
+  const transferBag = transferConfigured && localBag;
+  const transferEligible = transferBag && isLibyaAddress;
   const codEligible = cashBag && isLibyaAddress;
   const configured = Boolean(hostedMethod) && validTrainingSelection(items, trainingOffers);
   const paymentMethod =
-    codEligible && !(configured && preferredMethod === 'online') ? 'cash' : 'online';
-  const needsAddress = recoveryOnly || !digitalOnly || paymentMethod === 'cash';
-  const showAddress = needsAddress || (hasTrainingItems && cashBag && !isLibyaAddress);
+    configured && preferredMethod === 'online'
+      ? 'online'
+      : transferEligible && (preferredMethod === 'bank_transfer' || !codEligible)
+        ? 'bank_transfer'
+        : codEligible
+          ? 'cash'
+          : 'online';
+  const transferring = paymentMethod === 'bank_transfer';
+  const needsAddress = recoveryOnly || !digitalOnly || paymentMethod !== 'online';
+  const showAddress =
+    needsAddress || (hasTrainingItems && (cashBag || transferBag) && !isLibyaAddress);
   const hasNonCodItems = requiresNonCodCheckout(items);
 
   const changeCountry = (nextCode) => {
@@ -295,6 +312,9 @@ function CheckoutFlow() {
   const shippingEstimate = shipping.canonicalAmount ?? 0;
   const shippingQuoteRequired = shipping.status === 'quote_required';
   const total = subtotal + shippingEstimate;
+  const transferTotal = transferEligible
+    ? transferQuote(items, shipping.amount, usdToLydRate)
+    : null;
 
   // A Web Lock, IndexedDB fallback or receipt read may outlive the
   // customer's approval. Compare committed business values, not the array
@@ -329,6 +349,7 @@ function CheckoutFlow() {
     currency,
     paymentMethod,
     codEligible,
+    transferTotal,
     configured,
     hostedCountry,
     hostedMethod,
@@ -356,6 +377,7 @@ function CheckoutFlow() {
       auth.sessionConfirmed === false ||
       busy ||
       orderConfirmed ||
+      transfer ||
       !isLibyaAddress ||
       lastReceipt?.number
     )
@@ -425,6 +447,7 @@ function CheckoutFlow() {
     auth.user?.email,
     busy,
     orderConfirmed,
+    transfer,
     isLibyaAddress,
     lastReceipt?.number,
     lang,
@@ -442,11 +465,46 @@ function CheckoutFlow() {
     return <Navigate replace to={`/order-tracking/${encodeURIComponent(lastReceipt.number)}`} />;
   }
 
+  if (ownerReady && transfer) {
+    return (
+      <>
+        <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
+        <BankTransfer
+          transfer={transfer}
+          removePurchased={removePurchased}
+          onClose={() => {
+            attemptRef.current = null;
+            setSavedTransfers(pendingTransfers(scope));
+            setTransfer(null);
+            setAgree(false);
+          }}
+        />
+      </>
+    );
+  }
+  const recoveryLinks = ownerReady && !orderConfirmed && savedTransfers.length > 0 && (
+    <div className="container button-row">
+      {savedTransfers.map((record) => (
+        <button
+          key={record.orderNumber}
+          type="button"
+          className="btn-secondary"
+          disabled={busy}
+          onClick={() => setTransfer({ record })}
+        >
+          {pick({ en: 'Check bank transfer', ar: 'مراجعة التحويل المصرفي' })}{' '}
+          <bdi>{record.orderNumber}</bdi>
+        </button>
+      ))}
+    </div>
+  );
+
   if (orderConfirmed || (!hasItems && !recoveryOnly)) {
     return (
       <>
         <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
         {!orderConfirmed && <CheckoutHeading />}
+        {recoveryLinks}
         {orderConfirmed && (
           <section className="section">
             <div className="container">
@@ -497,11 +555,12 @@ function CheckoutFlow() {
   }
 
   // Preserve legacy preflight when neither central payment path is available.
-  if (!configured && hasTrainingItems && !cashBag) {
+  if (!configured && hasTrainingItems && !cashBag && !transferBag) {
     return (
       <>
         <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
         <CheckoutHeading />
+        {recoveryLinks}
         <section className="section">
           <div className="container">
             <TrainingPaymentNotice>
@@ -578,6 +637,7 @@ function CheckoutFlow() {
       auth.loading ||
       auth.recovering ||
       auth.sessionConfirmed === false ||
+      (transferring && !transferTotal) ||
       (paymentMethod === 'cash' && checkoutPaused(scope)) ||
       (paymentMethod === 'online' && !configured)
     )
@@ -636,6 +696,60 @@ function CheckoutFlow() {
           ...(i.type === 'event' && i.eventPublicId ? { eventPublicId: i.eventPublicId } : {}),
         })),
       };
+      const localItems = () =>
+        payload.items.map((item) => ({
+          productId: item.id,
+          type: item.type,
+          fulfillmentType:
+            item.fulfillmentType || (item.type === 'product' ? 'physical' : undefined),
+          quantity: item.quantity,
+          ...(item.type === 'training'
+            ? { purchaseOption: item.purchaseOption, unitPrice: item.unitPrice }
+            : {
+                variantId: item.sku ? `${item.id}:${item.sku}` : `${item.type}:${item.id}`,
+                sku: item.sku || null,
+                registrationId: item.registrationId || null,
+              }),
+        }));
+      if (transferring) {
+        // Changing the display currency, language or bag order must not create
+        // another reservation after a lost response. Keep this key separate from COD.
+        const sorted = [...items].sort((a, b) => a.key.localeCompare(b.key, 'en'));
+        const attempt = await checkoutAttempt(
+          { method: paymentMethod, ...cashOrderIdentity(payload) },
+          auth.user?.id,
+          attemptRef.current,
+          undefined,
+          undefined,
+          sorted,
+        );
+        if (!ownsDraft(submittedDraft) || !stillApproved()) return;
+        attemptRef.current = attempt;
+        if (attempt.uncoordinated) throw new Error('checkout_storage_unavailable');
+        const opened = await startTransfer(
+          {
+            checkoutTerms: payload.checkoutTerms,
+            locale: lang,
+            currencyCode: SITE.currency,
+            email: payload.customer.email,
+            fullName: payload.customer.name,
+            phone: payload.customer.phone,
+            shippingAddress: payload.shipping,
+            expectedSubtotal: subtotal,
+            shippingTotal: shippingEstimate,
+            expectedCashTotalLyd: transferTotal,
+            items: localItems(),
+          },
+          attempt,
+          sorted,
+        );
+        if (mounted.current && ownerReadyRef.current) setSavedTransfers(pendingTransfers(scope));
+        if (ownsDraft(submittedDraft)) {
+          rememberTrackingEmail(auth.user?.id, opened.record.orderNumber, payload.customer.email);
+          setTransfer(opened);
+        }
+        return;
+      }
       const previousRequest = {
         method: paymentMethod,
         ...(paymentMethod === 'online' ? { hostedMethod, hostedCountry } : {}),
@@ -758,20 +872,7 @@ function CheckoutFlow() {
                   phone: payload.customer.phone || undefined,
                   locale: lang,
                 },
-                items: payload.items.map((item) => ({
-                  productId: item.id,
-                  type: item.type,
-                  fulfillmentType:
-                    item.fulfillmentType || (item.type === 'product' ? 'physical' : undefined),
-                  quantity: item.quantity,
-                  ...(item.type === 'training'
-                    ? { purchaseOption: item.purchaseOption, unitPrice: item.unitPrice }
-                    : {
-                        variantId: item.sku ? `${item.id}:${item.sku}` : `${item.type}:${item.id}`,
-                        sku: item.sku || null,
-                        registrationId: item.registrationId || null,
-                      }),
-                })),
+                items: localItems(),
               },
             },
             `New LHA order ${confirmedNumber}`,
@@ -880,11 +981,16 @@ function CheckoutFlow() {
     } catch {
       // Never fake success — surface a clear message instead.
       setFailed(
-        paymentMethod === 'cash'
-          ? lang === 'ar'
-            ? 'تعذر حفظ طلب الدفع عند الاستلام. تحقق من البيانات وحاول مرة أخرى.'
-            : 'We could not save your cash-on-delivery order. Check your details and try again.'
-          : onlinePaymentFailed,
+        transferring
+          ? pick({
+              en: 'We could not verify the transfer request. Check its status or retry with the same details before paying.',
+              ar: 'تعذر التحقق من طلب التحويل. راجع حالته أو أعد المحاولة بنفس البيانات قبل الدفع.',
+            })
+          : paymentMethod === 'cash'
+            ? lang === 'ar'
+              ? 'تعذر حفظ طلب الدفع عند الاستلام. تحقق من البيانات وحاول مرة أخرى.'
+              : 'We could not save your cash-on-delivery order. Check your details and try again.'
+            : onlinePaymentFailed,
       );
     } finally {
       submitting.current = false;
@@ -896,6 +1002,7 @@ function CheckoutFlow() {
     <>
       <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
       <CheckoutHeading />
+      {recoveryLinks}
 
       <section className="checkout-section">
         <div className="container checkout-grid">
@@ -1260,6 +1367,24 @@ function CheckoutFlow() {
                                 })}
                           </p>
                         )}
+                        {transferEligible && transferTotal && (
+                          <label className={`payment-choice ${transferring ? 'active' : ''}`}>
+                            <input
+                              type="radio"
+                              checked={transferring}
+                              onChange={() => setPaymentMethod('bank_transfer')}
+                            />
+                            <span>
+                              <strong>{pick({ en: 'Bank transfer', ar: 'تحويل مصرفي' })}</strong>
+                              <small>
+                                {pick({
+                                  en: 'Inside Libya only. Payment requires verification.',
+                                  ar: 'داخل ليبيا فقط. الدفع يتطلب التحقق.',
+                                })}
+                              </small>
+                            </span>
+                          </label>
+                        )}
                         <label
                           className={`payment-choice ${configured && paymentMethod === 'online' ? 'active' : ''}`}
                         >
@@ -1352,6 +1477,7 @@ function CheckoutFlow() {
                       (!recoveryOnly &&
                         (!rateReady ||
                           shippingQuoteRequired ||
+                          (transferring && !transferTotal) ||
                           (paymentMethod === 'online' && !configured)))
                     }
                   >
@@ -1359,11 +1485,13 @@ function CheckoutFlow() {
                       ? t.checkout.processing
                       : recoveryOnly
                         ? t.orderTracking.track
-                        : paymentMethod === 'cash'
-                          ? `${lang === 'ar' ? 'تأكيد الطلب نقداً' : 'Place Cash Order'} · ${quote.totalLabel}`
-                          : configured
-                            ? `${t.checkout.pay} · ${quote.totalLabel}`
-                            : t.checkout.placeOrder}
+                        : transferring
+                          ? `${pick({ en: 'View transfer instructions', ar: 'عرض تعليمات التحويل' })} · ${transferTotal} LYD`
+                          : paymentMethod === 'cash'
+                            ? `${lang === 'ar' ? 'تأكيد الطلب نقداً' : 'Place Cash Order'} · ${quote.totalLabel}`
+                            : configured
+                              ? `${t.checkout.pay} · ${quote.totalLabel}`
+                              : t.checkout.placeOrder}
                   </button>
 
                   <Link to="/cart" className="link-btn">

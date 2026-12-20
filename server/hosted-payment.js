@@ -4,7 +4,8 @@ import { trainingOrderLine } from '../src/utils/trainingLine.js';
 import { validCheckoutTerms } from '../src/utils/checkoutTerms.js';
 
 const proofName = (order) => '__Host-lha-pay-' + order;
-const validScope = (scope) => typeof scope === 'string' && scope.length > 0 && scope.length <= 128;
+export const validScope = (scope) =>
+  typeof scope === 'string' && scope.length > 0 && scope.length <= 128;
 const text = (value, limit) =>
   typeof value === 'string' && value.length <= limit && !/[\r\n\0]/.test(value);
 const validAttempt = (key) =>
@@ -22,7 +23,7 @@ function cents(value) {
     : null;
 }
 
-function delivery(shipping, country) {
+export function delivery(shipping, country) {
   if (
     country !== 'LY' ||
     shipping?.country !== country ||

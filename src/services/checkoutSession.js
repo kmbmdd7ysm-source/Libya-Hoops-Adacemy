@@ -459,7 +459,7 @@ export async function checkoutAttempt(
   const legacyIntent = await previousNameIntent(request, cashIntent);
   const scope = userId || 'guest';
   const key = 'lha-checkout-attempt:' + scope;
-  const shared = Boolean(intent || request?.method === 'online');
+  const shared = Boolean(intent || ['online', 'bank_transfer'].includes(request?.method));
   // Serialize the entire identity claim, including an IndexedDB timeout,
   // fallback selection and mirror publication. Another tab may open the
   // database successfully while the earlier tab is switching to fallback.
