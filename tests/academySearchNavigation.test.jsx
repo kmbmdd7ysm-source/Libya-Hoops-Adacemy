@@ -180,8 +180,10 @@ it('returns from lazy search without losing the original query, anchor or keyboa
     'combobox',
   );
   expect(input).toHaveFocus();
-  expect(document.documentElement).toHaveClass('search-modal-open');
   expect(document.body.style.overflow).toBe('hidden');
+  // Focus and scroll lock are layout effects. The lazy dialog can be visible
+  // before React flushes the passive effect that owns the document class.
+  await waitFor(() => expect(document.documentElement).toHaveClass('search-modal-open'));
   enter(input, 'zz-no-such-product');
   expect(input).toHaveAttribute('aria-expanded', 'false');
   press(input, 'ArrowUp');
@@ -197,7 +199,8 @@ it('returns from lazy search without losing the original query, anchor or keyboa
   expect(route()).toBe('/about?source=home#story');
   expect(button).toHaveFocus();
   expect(document.body.style.overflow).toBe('');
-  expect(document.documentElement).not.toHaveClass('search-modal-open');
+  await waitFor(() => expect(document.documentElement).not.toHaveClass('search-modal-open'));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('replaces the search overlay in history and round-trips an escaped Arabic query', async () => {
