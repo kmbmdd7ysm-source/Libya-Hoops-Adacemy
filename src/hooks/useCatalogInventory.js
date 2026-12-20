@@ -19,7 +19,10 @@ const listeners = new Set();
 
 export function inventoryState(stock) {
   if (stock == null) return 'unknown';
-  if (stock === STALE || details.get(stock)?.expires <= Date.now()) return 'stale';
+  const record = details.get(stock);
+  const now = Date.now();
+  if (stock === STALE || (record && (now < record.received || now >= record.expires)))
+    return 'stale';
   return 'fresh';
 }
 
@@ -33,7 +36,7 @@ function expire() {
   clearTimeout(expiry);
   if (snapshot === null || snapshot === STALE) return;
   const remaining = details.get(snapshot)?.expires - Date.now();
-  if (remaining > 0) {
+  if (remaining > 0 && remaining <= MAX_AGE_MS) {
     expiry = setTimeout(expire, remaining);
     return;
   }
@@ -71,8 +74,10 @@ async function refresh(isRetry = false) {
         snapshot = Object.freeze(
           Object.fromEntries(data.variants.map((row) => [row.sku, row.available])),
         );
+        const received = Date.now();
         details.set(snapshot, {
-          expires: Date.now() + MAX_AGE_MS,
+          received,
+          expires: received + MAX_AGE_MS,
           prices: new Map(data.variants.map((row) => [row.sku, row.price])),
         });
         expire();

@@ -1,6 +1,16 @@
+import { useCatalogInventory } from '../src/hooks/useCatalogInventory';
 import { webcrypto } from 'node:crypto';
 import { IDBFactory } from 'fake-indexeddb';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  renderHook,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import AddressesSection from '../src/components/account/AddressesSection';
@@ -900,3 +910,53 @@ it.each(['revoke', 'currency', 'session', 'no-change'])(
     expect(fetch).not.toHaveBeenCalled();
   },
 );
+
+it.each(['expired', 'backward'])(
+  'rejects a stale inventory snapshot (%s clock) during suspended cash checkout before React receives a timer',
+  async (reason) => {
+    const start = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    fetch.mockResolvedValueOnce(
+      Response.json({
+        authority: 'center-vision',
+        variants: [{ sku: gear.sku, available: 4, price: gear.price }],
+      }),
+    );
+    const inventory = renderHook(() => useCatalogInventory());
+    await waitFor(() => expect(inventory.result.current?.[gear.sku]).toBe(4));
+    state.bag.inventorySnapshot = inventory.result.current;
+    fetch.mockClear();
+    attempts.saveCheckoutDraft(null, draft);
+    const gate = Promise.withResolvers();
+    const lock = vi.spyOn(attempts, 'checkoutAttempt').mockReturnValueOnce(gate.promise);
+    const begin = vi.spyOn(recovery, 'beginCashSubmission').mockReturnValue(null);
+    checkout();
+    fireEvent.click(preference());
+    await submit();
+    expect(lock).toHaveBeenCalledOnce();
+    clock.mockReturnValue(reason === 'expired' ? start + 135001 : start - 60000);
+    await act(async () => gate.resolve({ id: 'paused' }));
+    expect(begin).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(state.bag.removePurchased).not.toHaveBeenCalled();
+    clock.mockReturnValue(start);
+    expect(readDraft()).toMatchObject(draft);
+  },
+);
+
+it('will not pass a changed delivery country from attempt storage to cash transport', async () => {
+  attempts.saveCheckoutDraft(null, draft);
+  const lock = vi.spyOn(attempts, 'checkoutAttempt').mockImplementationOnce(async (request) => {
+    request.shipping.country = 'TN';
+    return { id: 'changed' };
+  });
+  const begin = vi.spyOn(recovery, 'beginCashSubmission').mockReturnValue(null);
+  checkout();
+  fireEvent.click(preference());
+  await submit();
+  expect(lock).toHaveBeenCalledOnce();
+  expect(begin).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getByText(/only for deliveries in Libya/i)).toBeVisible();
+  expect(readDraft()).toMatchObject(draft);
+});
