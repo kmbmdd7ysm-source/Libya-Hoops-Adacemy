@@ -7,13 +7,15 @@ import { useLanguage } from '../../context/LanguageContext';
  *   {showQuantity?: true, onQuantityChange: (next: number) => void} |
  *   {showQuantity: false, onQuantityChange?: never}
  * )} QuantityControls
- * @param {QuantityControls & {
+ * @typedef {(
+ *   {onAdd: () => void, addDisabled?: boolean} |
+ *   {addDisabled: true, onAdd?: never}
+ * )} PurchaseControl
+ * @param {QuantityControls & PurchaseControl & {
  *   quantity: number,
  *   min?: number,
  *   max?: number,
- *   onAdd: () => void,
  *   actionLabel?: string,
- *   addDisabled?: boolean,
  *   adding?: boolean,
  *   favorite: boolean,
  *   onFavorite: () => void
@@ -45,7 +47,7 @@ export default function PurchaseActions({
         type="button"
         className="btn-primary block add-btn purchase-primary"
         onClick={onAdd}
-        disabled={addDisabled || adding}
+        disabled={addDisabled || adding || typeof onAdd !== 'function'}
         aria-busy={adding}
       >
         {adding

@@ -842,3 +842,61 @@ it('discards a late submission rejection after a newer shipping draft replaces i
   expect(readDraft().address).toBe('New address');
   expect(state.bag.removePurchased).not.toHaveBeenCalled();
 });
+
+it.each(['bag', 'rate', 'language', 'consent', 'cash-country', 'same-price-sku'])(
+  'rejects a stale cash approval when %s changes while acquiring the attempt',
+  async (reason) => {
+    const lock = Promise.withResolvers();
+    const reserve = vi.spyOn(attempts, 'checkoutAttempt').mockReturnValueOnce(lock.promise);
+    const begin = vi.spyOn(recovery, 'beginCashSubmission').mockReturnValue(null);
+    if (reason === 'cash-country') {
+      state.bag.items = [course];
+      state.bag.subtotal = course.price;
+      state.bag.hasPhysical = false;
+      state.bag.digitalOnly = true;
+    }
+    attempts.saveCheckoutDraft(null, draft);
+    const refresh = checkout();
+    fireEvent.click(preference());
+    await submit();
+    expect(reserve).toHaveBeenCalledOnce();
+    if (reason === 'bag') {
+      state.bag.items = [{ ...gear, quantity: 2 }];
+      state.bag.subtotal = gear.price * 2;
+    }
+    if (reason === 'same-price-sku') state.bag.items = [{ ...gear, sku: 'LHA-TEST-S', size: 'S' }];
+    if (reason === 'rate') state.commerce.rateReady = false;
+    if (reason === 'language') language('ar');
+    if (reason === 'consent') fireEvent.click(preference());
+    if (reason === 'cash-country')
+      state.grant = { methods: ['cash_on_delivery'], trainingCashCountries: [] };
+    refresh();
+    await act(async () => lock.resolve({ scope: 'guest', id: crypto.randomUUID() }));
+    expect(begin).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(state.bag.removePurchased).not.toHaveBeenCalled();
+    expect(readDraft()).toMatchObject(draft);
+  },
+);
+
+it.each(['revoke', 'currency', 'session', 'no-change'])(
+  'revalidates the approved hosted quote after receipt lookup (%s)',
+  async (reason) => {
+    paidTraining();
+    const lookup = Promise.withResolvers();
+    const resume = vi.spyOn(hosted, 'resumeHostedCheckout').mockReturnValueOnce(lookup.promise);
+    const start = vi.spyOn(payments, 'createCheckoutSession').mockRejectedValueOnce(offline);
+    const refresh = checkout();
+    fireEvent.click(preference());
+    await submit();
+    await waitFor(() => expect(resume).toHaveBeenCalledOnce());
+    if (reason === 'revoke') state.grant = { methods: [] };
+    if (reason === 'currency') state.commerce.currency = 'LYD';
+    if (reason === 'session') state.auth.sessionConfirmed = false;
+    refresh();
+    await act(async () => lookup.resolve(null));
+    expect(start).toHaveBeenCalledTimes(reason === 'no-change' ? 1 : 0);
+    expect(state.bag.removePurchased).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);

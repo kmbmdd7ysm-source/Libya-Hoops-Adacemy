@@ -295,6 +295,44 @@ function CheckoutFlow() {
   const shippingQuoteRequired = shipping.status === 'quote_required';
   const total = subtotal + shippingEstimate;
 
+  // A Web Lock, IndexedDB fallback or receipt read may outlive the
+  // customer's approval. Compare committed business values, not the array
+  // identity: refreshing an identical inventory must not interrupt checkout.
+  const approval = useRef(0);
+  const selection = JSON.stringify(
+    items.map((item) => [
+      item.key,
+      item.type,
+      item.id,
+      item.sku,
+      item.quantity,
+      item.price,
+      item.purchaseOption,
+      item.registrationId,
+      item.eventPublicId,
+    ]),
+  );
+  useLayoutEffect(() => {
+    approval.current++;
+  }, [
+    selection,
+    agree,
+    lang,
+    currency,
+    paymentMethod,
+    codEligible,
+    configured,
+    hostedCountry,
+    hostedMethod,
+    rateReady,
+    ownerReady,
+    quote.priced,
+    quote.displaySubtotal,
+    quote.displayShipping,
+    quote.displayTotal,
+    total,
+  ]);
+
   const lastReceipt = location.state?.receipt;
   const unverified = pick({
     en: 'We could not verify this order. Check the original details or contact support.',
@@ -559,6 +597,8 @@ function CheckoutFlow() {
       return;
     setFailed('');
     if (!validate()) return;
+    const approved = approval.current;
+    const stillApproved = () => approval.current === approved && currentTerms();
     const submittedDraft = draftRef.current;
     if (!submittedDraft || !ownsDraft(submittedDraft)) return;
     submitting.current = true;
@@ -644,7 +684,7 @@ function CheckoutFlow() {
       attemptRef.current = attempt;
       if (attempt.uncoordinated) throw new Error('checkout_storage_unavailable');
       if (paymentMethod === 'cash') {
-        if (!currentTerms()) return;
+        if (!stillApproved()) return;
         if (!codEligible) {
           setFailed(
             lang === 'ar'
@@ -816,7 +856,7 @@ function CheckoutFlow() {
         });
         return;
       }
-      if (!currentTerms()) return;
+      if (!stillApproved()) return;
       const session = await createCheckoutSession(
         {
           ...payload,
