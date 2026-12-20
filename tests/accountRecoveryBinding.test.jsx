@@ -105,6 +105,7 @@ it.each([
     const fields = screen.container.querySelectorAll('input[type=password]');
     expect(fields).toHaveLength(2);
     for (const input of fields) fireEvent.change(input, { target: { value: 'fixture-secret' } });
+    for (const input of fields) expect(input).toHaveValue('fixture-secret');
     fetch.mockResolvedValueOnce(
       Response.json({ user: { ...owner, emailVerifiedAt: owner.email_confirmed_at } }),
     );

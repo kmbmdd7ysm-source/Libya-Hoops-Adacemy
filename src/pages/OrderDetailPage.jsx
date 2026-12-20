@@ -4,7 +4,7 @@ import {
   rememberTrackingEmail,
   forgetTrackingEmail,
 } from '../services/orderVerification';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -109,7 +109,8 @@ function OrderDetail({ orderNumber, auth }) {
     return () => clearTimeout(expiry);
   }, [verification, load, auth.user?.id, orderNumber]);
   const hasOrder = Boolean(state.order);
-  useEffect(() => {
+  // Subscribe before the order becomes visible so the first resume isn't missed.
+  useLayoutEffect(() => {
     if (!hasOrder || (!verifiedEmail && !auth.user?.id)) return;
     let active = true;
     let pending = false;
