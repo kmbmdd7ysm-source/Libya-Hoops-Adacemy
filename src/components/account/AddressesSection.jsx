@@ -129,7 +129,11 @@ export default function AddressesSection({ userId, pick, language, initialCountr
     const v = validateAddress(form);
     setErrors(v.errors);
     if (!v.valid) {
-      requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid=true]')?.focus());
+      requestAnimationFrame(() =>
+        formRef.current
+          ?.querySelector('[aria-invalid=true], button[aria-describedby="address-country-error"]')
+          ?.focus(),
+      );
       return;
     }
     setBusy(true);
@@ -354,11 +358,11 @@ export default function AddressesSection({ userId, pick, language, initialCountr
                 value={form.country}
                 onChange={(country) => {
                   const requirements = getAddressRequirements(country);
-                  setForm((current) => ({
-                    ...current,
+                  updateForm({
+                    ...form,
                     country,
-                    postalCode: requirements?.postalCodeRequired ? current.postalCode : '',
-                  }));
+                    postalCode: requirements?.postalCodeRequired ? form.postalCode : '',
+                  });
                 }}
                 required
                 aria-describedby={errors.country ? 'address-country-error' : undefined}

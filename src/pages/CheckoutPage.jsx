@@ -634,7 +634,13 @@ function CheckoutFlow() {
     );
     setErrors(e);
     if (Object.keys(e).length)
-      requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
+      requestAnimationFrame(() =>
+        formRef.current
+          ?.querySelector(
+            '[aria-invalid="true"], button[aria-describedby="checkout-country-error"]',
+          )
+          ?.focus(),
+      );
     return Object.keys(e).length === 0;
   };
 

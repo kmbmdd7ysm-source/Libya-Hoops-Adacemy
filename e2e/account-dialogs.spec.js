@@ -44,6 +44,18 @@ for (const lang of ['ar', 'en']) {
         city: 'Tripoli',
       }))
         await editor.locator('#address-' + name).fill(value);
+      const country = editor.locator('#address-country');
+      await expect(editor.locator('input[name=country]')).toHaveValue('');
+      await editor.locator('.btn-primary').click();
+      await expect(country).toBeFocused();
+      await expect(country).toHaveAttribute('aria-describedby', 'address-country-error');
+      await expect(page.locator('.address-card')).toHaveCount(0);
+      await country.click();
+      await editor.getByRole('combobox').fill('LY');
+      await editor.getByRole('combobox').press('Enter');
+      await expect(editor.locator('input[name=country]')).toHaveValue('LY');
+      await expect(country).not.toHaveAttribute('aria-describedby', 'address-country-error');
+      await expect(editor.locator('#address-country-error')).toHaveCount(0);
       await editor.locator('.btn-primary').click();
       const remove = page.locator('.address-card button[aria-haspopup=dialog]');
       await expect(remove).toBeVisible();
