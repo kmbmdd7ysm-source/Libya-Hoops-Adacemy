@@ -39,8 +39,8 @@ describe('manual currency system', () => {
 });
 
 describe('country and cash eligibility', () => {
-  it('defaults invalid values to Libya and supports international countries', () => {
-    expect(normalizeCountryCode('')).toBe('LY');
+  it('keeps an unresolved destination distinct from Libya and supports international countries', () => {
+    expect(normalizeCountryCode('')).toBe('');
     expect(isSupportedCountryCode('US')).toBe(true);
     expect(isSupportedCountryCode('JP')).toBe(true);
   });

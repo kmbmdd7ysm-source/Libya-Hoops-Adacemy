@@ -18,6 +18,7 @@ for (const lang of ['ar', 'en']) {
         await page.addInitScript((locale) => {
           localStorage.setItem('lha-language', locale);
           localStorage.setItem('lha-cookie-consent', '{}');
+          localStorage.setItem('lha-commerce-version-country:guest', '1');
           localStorage.setItem('lha-checkout-country:guest', JSON.stringify('LY'));
           localStorage.setItem(
             'lha-cart:guest',

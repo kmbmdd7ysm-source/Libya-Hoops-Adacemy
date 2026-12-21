@@ -30,7 +30,14 @@ export default function CheckoutSummary({ quote }) {
         <span>
           {t.checkout.summary} <small>({count})</small>
         </span>
-        {!expanded && <bdi>{quote.totalLabel}</bdi>}
+        {!expanded &&
+          (quote.shipping.status === 'quote_required' ? (
+            <span>
+              {t.cart.subtotal} <bdi>{quote.money(quote.displaySubtotal)}</bdi>
+            </span>
+          ) : (
+            <bdi>{quote.totalLabel}</bdi>
+          ))}
         <Icon name="chevron" size={18} />
       </button>
       <div id="order-review-content" className={expanded ? 'review-expanded' : undefined}>

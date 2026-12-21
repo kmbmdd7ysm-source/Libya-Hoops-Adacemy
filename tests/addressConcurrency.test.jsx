@@ -20,7 +20,7 @@ const row = {
 const view = () =>
   render(
     <LanguageProvider>
-      <AddressesSection userId="buyer" language="en" pick={(v) => v.en} />
+      <AddressesSection initialCountry="LY" userId="buyer" language="en" pick={(v) => v.en} />
     </LanguageProvider>,
   );
 beforeEach(() => {

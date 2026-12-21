@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
@@ -34,4 +35,15 @@ it('reports an outstanding stock check independently of an unconfirmed or confir
   expect(stockOf({ sku: 'LHA-TEST', stock: 3 }, result.current.stock)).toBe(0);
   expect(fetch).toHaveBeenCalledTimes(2);
   unmount();
+});
+
+it('prerenders unknown stock as pending without reading inventory or promising availability', () => {
+  vi.stubGlobal('fetch', vi.fn());
+  function Stock() {
+    const inventory = useCatalogInventory();
+    const pending = useInventoryPending();
+    return pending && !inventory ? 'Checking stock' : 'Resolved';
+  }
+  expect(renderToStaticMarkup(<Stock />)).toBe('Checking stock');
+  expect(fetch).not.toHaveBeenCalled();
 });

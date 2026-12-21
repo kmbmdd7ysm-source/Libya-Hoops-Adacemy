@@ -15,7 +15,7 @@ import { useWishlist } from '../../hooks/useWishlist';
 import SmartImage from '../common/SmartImage';
 import Price from '../common/Price';
 import Badge from '../common/Badge';
-import { ColorDot } from './VariantSelector';
+import { ColorSwatch } from './VariantSelector';
 import { useCompare } from '../../context/CompareContext';
 import Icon from '../icons/Icon';
 
@@ -224,21 +224,13 @@ export default function ProductCard({
         {choices.length > 1 && (
           <div className="tile-colors" role="group" aria-label={t.common.color}>
             {choices.map((choice) => (
-              <button
+              <ColorSwatch
                 key={choice.key}
-                type="button"
+                color={choice}
+                unavailable={confirmed && (choice === cardColor ? soldOut : unavailable(choice))}
                 onClick={() => selectColor(choice.key)}
                 aria-pressed={color === choice.key}
-                aria-label={pick(choice.name)}
-                data-unavailable={confirmed && unavailable(choice)}
-                title={
-                  confirmed && unavailable(choice)
-                    ? pick(choice.name) + ' · ' + t.badge.soldOut
-                    : pick(choice.name)
-                }
-              >
-                <ColorDot color={choice} />
-              </button>
+              />
             ))}
           </div>
         )}

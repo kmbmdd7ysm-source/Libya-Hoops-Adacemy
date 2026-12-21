@@ -16,7 +16,7 @@ import SmartImage from '../components/common/SmartImage';
 import ShareButtons from '../components/common/ShareButtons';
 import TrainingPlanSelector from '../components/training/TrainingPlanSelector';
 import TrainingOverview from '../components/training/TrainingOverview';
-import useTrainingCatalog from '../components/training/useTrainingCatalog';
+import useTrainingCatalog, { canChoosePlan } from '../components/training/useTrainingCatalog';
 import TrainingCard from '../components/training/TrainingCard';
 import { getTraining, relatedTraining } from '../data/onlineTraining';
 import { trainingDetailPath, trainingOption, trainingSelection } from '../data/trainingDiscovery';
@@ -24,11 +24,6 @@ import NotFoundPage from './NotFoundPage';
 import PurchaseActions from '../components/shop/PurchaseActions';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { isQuotedTrainingPlan } from '../utils/commerceGuard';
-import {
-  bankTransferEnabled,
-  hostedPaymentMethod,
-  isTrainingCashConfigured,
-} from '../utils/payments';
 import { useWishlist } from '../hooks/useWishlist';
 
 export default function TrainingDetailPage() {
@@ -56,9 +51,7 @@ export default function TrainingDetailPage() {
   const { price: activePrice, duration, sessions, resources } = plan;
   const paymentsConfigured =
     isQuotedTrainingPlan(program.id, selectedOption?.id, activePrice, offers) &&
-    (Boolean(hostedPaymentMethod(payment.methods, countryCode, currency)) ||
-      isTrainingCashConfigured(payment, countryCode) ||
-      bankTransferEnabled(payment, countryCode));
+    canChoosePlan(payment, countryCode, currency);
   const toggleFavorite = () => {
     if (!wishlist.has(program.id))
       writeScoped(`lha.training-plan.${program.id}`, userId, selectedOption?.id || null);

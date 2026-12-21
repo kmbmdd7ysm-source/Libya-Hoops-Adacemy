@@ -52,6 +52,7 @@ for (const recovery of ['updated quote', 'previous checkout version']) {
       await context.addInitScript((item) => {
         localStorage.setItem('lha-language', 'en');
         localStorage.setItem('lha-cookie-consent', '{}');
+        localStorage.setItem('lha-commerce-version-country:guest', '1');
         localStorage.setItem('lha-checkout-country:guest', '"LY"');
         if (localStorage.getItem('lha-cart:guest') === null)
           localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
@@ -185,6 +186,7 @@ test('a saved checkout in the same tab recovers its receipt after a quote change
     Object.defineProperty(window, 'indexedDB', { value: undefined });
     localStorage.setItem('lha-language', 'en');
     localStorage.setItem('lha-cookie-consent', '{}');
+    localStorage.setItem('lha-commerce-version-country:guest', '1');
     localStorage.setItem('lha-checkout-country:guest', '"LY"');
     if (localStorage.getItem('lha-cart:guest') === null)
       localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
@@ -267,6 +269,7 @@ test('only another explicit submission can replace a centrally cancelled purchas
   await page.addInitScript((item) => {
     localStorage.setItem('lha-language', 'en');
     localStorage.setItem('lha-cookie-consent', '{}');
+    localStorage.setItem('lha-commerce-version-country:guest', '1');
     localStorage.setItem('lha-checkout-country:guest', '"LY"');
     localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
   }, gear);
@@ -330,6 +333,7 @@ test('a guest re-entering their details after a browser restart reuses the lost 
         await context.addInitScript((item) => {
           localStorage.setItem('lha-language', 'en');
           localStorage.setItem('lha-cookie-consent', '{}');
+          localStorage.setItem('lha-commerce-version-country:guest', '1');
           localStorage.setItem('lha-checkout-country:guest', '"LY"');
           localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
         }, gear);

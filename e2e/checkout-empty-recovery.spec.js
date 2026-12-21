@@ -83,6 +83,7 @@ for (const locale of ['en', 'ar']) {
       await page.addInitScript((lang) => {
         localStorage.setItem('lha-cookie-consent', '{}');
         localStorage.setItem('lha-language', lang);
+        localStorage.setItem('lha-commerce-version-country:guest', '1');
         localStorage.setItem('lha-checkout-country:guest', '"LY"');
         const write = Storage.prototype.setItem;
         Storage.prototype.setItem = function (name, value) {

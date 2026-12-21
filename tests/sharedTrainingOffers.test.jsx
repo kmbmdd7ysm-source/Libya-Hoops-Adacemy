@@ -262,3 +262,38 @@ it('reports the actual pending read separately from an unavailable quote, includ
   expect(second).toHaveBeenLastCalledWith(false);
   expect(fetch).toHaveBeenCalledOnce();
 });
+
+it('keeps receipt-only screens off the payment reader and revokes stale grants after checkout', async () => {
+  fetch.mockResolvedValueOnce(
+    Response.json({ methods: ['cash_on_delivery'], trainingCashCountries: ['LY'] }),
+  );
+  const hook = renderHook((active) => usePaymentSettings(undefined, active), {
+    initialProps: false,
+  });
+  await advance();
+  expect(fetch).not.toHaveBeenCalled();
+  hook.rerender(true);
+  await advance();
+  const active = hook.result.current;
+  expect(isTrainingCashConfigured(active, 'LY')).toBe(true);
+  hook.rerender(false);
+  expect(hook.result.current.methods).toEqual([]);
+  expect(isTrainingCashConfigured(active, 'LY')).toBe(false);
+  await reconnect();
+  await advance(200_000);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it('withholds payment methods on a first offline visit and refreshes only on reconnect', async () => {
+  const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  fetch.mockResolvedValueOnce(Response.json({ methods: ['bank_transfer'] }));
+  const hook = renderHook(usePaymentSettings);
+  await advance(200_000);
+  expect(hook.result.current.methods).toEqual([]);
+  expect(fetch).not.toHaveBeenCalled();
+  network.mockReturnValue(true);
+  await reconnect();
+  await advance();
+  expect(hook.result.current.methods).toEqual(['bank_transfer']);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

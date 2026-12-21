@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { withTrainingOffer } from '../services/trainingOffers';
 import Icon from '../components/icons/Icon';
 import { useCatalogParams } from '../hooks/useCatalogParams';
@@ -5,16 +7,11 @@ import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
-import useTrainingCatalog from '../components/training/useTrainingCatalog';
+import useTrainingCatalog, { canChoosePlan } from '../components/training/useTrainingCatalog';
 import TrainingCard from '../components/training/TrainingCard';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { useCommerce } from '../context/CommerceContext';
 import { isQuotedTrainingPlan } from '../utils/commerceGuard';
-import {
-  bankTransferEnabled,
-  hostedPaymentMethod,
-  isTrainingCashConfigured,
-} from '../utils/payments';
 import EmptyState from '../components/common/EmptyState';
 import { onlineTraining, suppliedTrainingPrograms } from '../data/onlineTraining';
 import {
@@ -24,11 +21,29 @@ import {
   trainingGoals,
 } from '../data/trainingDiscovery';
 
+const goalAnchor = 'training-goals';
+
 export default function OnlineTrainingPage() {
   const { offers, payment, pricesPending, checking } = useTrainingCatalog();
   const { countryCode, currency } = useCommerce();
   const { t, pick } = useLanguage();
   const [params, setParams] = useCatalogParams();
+  const { hash } = useLocation();
+
+  // When the catalog is cached, the route announcement focuses its heading
+  // in the same commit. Let it finish before focusing the requested group.
+  useEffect(() => {
+    if (hash !== '#' + goalAnchor) return;
+    const frame = requestAnimationFrame(() => {
+      const group = document.getElementById(goalAnchor);
+      if (!group || document.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])'))
+        return;
+      group.focus({ preventScroll: true });
+      group.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash]);
+
   const requestedGoal = params.get('goal');
   const requestedDuration = params.get('duration');
   const goal = trainingGoals.some((item) => item.id === requestedGoal) ? requestedGoal : 'all';
@@ -44,9 +59,7 @@ export default function OnlineTrainingPage() {
     matchesTraining(program, goal, duration),
   );
   const paymentsConfigured =
-    (hostedPaymentMethod(payment.methods, countryCode, currency) ||
-      isTrainingCashConfigured(payment, countryCode) ||
-      bankTransferEnabled(payment, countryCode)) &&
+    canChoosePlan(payment, countryCode, currency) &&
     (filteredPrograms.length ? filteredPrograms : readyPrograms).some((program) => {
       if (!program.purchaseOptions?.length)
         return isQuotedTrainingPlan(program.id, null, program.price, offers);
@@ -90,6 +103,7 @@ export default function OnlineTrainingPage() {
           <div className="training-discovery-controls">
             {[
               {
+                id: goalAnchor,
                 field: 'goal',
                 value: goal,
                 options: trainingGoals,
@@ -101,8 +115,15 @@ export default function OnlineTrainingPage() {
                 options: durationFilters,
                 label: pick({ en: 'Program length', ar: 'مدة البرنامج' }),
               },
-            ].map(({ field, value, options, label }) => (
-              <div key={field} className="training-filter-block">
+            ].map(({ id, field, value, options, label }) => (
+              <div
+                key={field}
+                id={id}
+                tabIndex={id ? -1 : undefined}
+                className="training-filter-block"
+                role="group"
+                aria-label={label}
+              >
                 <label className="training-filter-native">
                   <span>{label}</span>
                   <span className="training-filter-value" aria-hidden="true">
@@ -122,7 +143,7 @@ export default function OnlineTrainingPage() {
                   </select>
                 </label>
                 <h3 className="training-filter-heading">{label}</h3>
-                <div className="training-filter-options" role="group" aria-label={label}>
+                <div className="training-filter-options">
                   {options.map((item) => (
                     <button
                       type="button"

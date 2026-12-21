@@ -85,6 +85,7 @@ async function openGuestTracker(page, baseURL, { previousOwner, capture } = {}) 
   });
   await page.addInitScript((item) => {
     localStorage.setItem('lha-language', 'en');
+    localStorage.setItem('lha-commerce-version-country:guest', '1');
     localStorage.setItem('lha-checkout-country:guest', JSON.stringify('LY'));
     if (localStorage.getItem('lha-cart:guest') === null) {
       localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
@@ -215,6 +216,7 @@ for (const storageOnly of [false, true]) {
       };
       await page.addInitScript((line) => {
         localStorage.setItem('lha-cookie-consent', '{}');
+        localStorage.setItem('lha-commerce-version-country:guest', '1');
         localStorage.setItem('lha-checkout-country:guest', JSON.stringify('LY'));
         if (localStorage.getItem('lha-cart:guest') === null) {
           localStorage.setItem('lha-cart:guest', JSON.stringify([line]));

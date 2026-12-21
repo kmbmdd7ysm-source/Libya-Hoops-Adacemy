@@ -129,3 +129,17 @@ it('restores English from a failed write, then clears pending fallback on an exp
   expect(document.documentElement.lang).toBe('ar');
   expect(sessionStorage.getItem(key)).toBeNull();
 });
+
+it('uses the shared home language without changing the stored language or replaying it on pageshow', () => {
+  const original = location.href;
+  try {
+    localStorage.setItem(key, 'en');
+    window.history.replaceState({}, '', '/?lang=ar');
+    open();
+    act(() => window.dispatchEvent(new Event('pageshow')));
+    expect(screen.getByText('ar')).toBeVisible();
+    expect(localStorage.getItem(key)).toBe('en');
+  } finally {
+    window.history.replaceState({}, '', original);
+  }
+});

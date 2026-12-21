@@ -137,6 +137,30 @@ it('requires a stocked size, skips disabled options on the keyboard, and writes 
   ]);
 });
 
+it.each(['en', 'ar'])(
+  'keeps sold-out colours previewable and limits low-stock notices to the selected size in %s',
+  async (lang) => {
+    const t = translations[lang];
+    request.mockResolvedValueOnce(inventory([offers[0], { ...offers[1], available: 12 }]));
+    await visit(route + '?color=black&size=M', { lang });
+    const white = radio(tee.colors.find((c) => c.key === 'white').name[lang]);
+    expect(white).toBeEnabled();
+    expect(white).toHaveAccessibleDescription(t.badge.soldOut);
+    expect(info().getByRole('status')).toHaveTextContent(t.product.lowStock);
+    fireEvent.click(radio('XL'));
+    expect(info().queryByText(t.product.lowStock)).toBeNull();
+    fireEvent.click(white);
+    expect(white).toBeChecked();
+    expect(gallery().queryByText(t.badge.new)).toBeNull();
+    expect(info().queryByRole('group', { name: t.a11y.quantity })).toBeNull();
+    expect(button(t.badge.soldOut, info())).toBeDisabled();
+    fireEvent.click(radio(tee.colors.find((c) => c.key === 'black').name[lang]));
+    fireEvent.click(radio('M'));
+    expect(info().getByRole('group', { name: t.a11y.quantity })).toBeVisible();
+    expect(cart()).toEqual([]);
+  },
+);
+
 it('keeps only available sizes after swatch changes and withdraws public offers until reconnection', async () => {
   await visit(route + '?color=black&size=M&src=campaign');
   expect(schema()).toMatchObject({

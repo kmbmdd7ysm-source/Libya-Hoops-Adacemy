@@ -23,12 +23,11 @@ test('training checkout without a central cash grant only presents the approved 
   await guest.click();
   const methods = page.locator('.payment-methods');
   await expect(methods).toBeVisible();
-  await expect(methods.getByRole('radio', { name: /Cash on Delivery|الدفع نقداً/i })).toHaveCount(
+  await expect(methods.getByRole('radio', { name: /Cash on Delivery|الدفع نقدًا/i })).toHaveCount(
     0,
   );
-  await expect(methods).toContainText(
-    /Cash payment is unavailable for this selection\. Eligible training plans support cash only in Libya|الدفع النقدي غير متاح لهذا الاختيار\. تقبل خطط التدريب المؤهلة الدفع النقدي داخل ليبيا فقط/i,
-  );
+  await expect(methods.getByRole('radio')).toHaveCount(1);
+  await expect(methods).not.toContainText(/Cash payment is unavailable|الدفع النقدي غير متاح/i);
   await expect(
     methods.getByRole('radio', { name: /online payment|الدفع الإلكتروني/i }),
   ).toBeVisible();

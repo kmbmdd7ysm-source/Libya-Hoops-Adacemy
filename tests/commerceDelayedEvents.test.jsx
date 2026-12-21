@@ -161,3 +161,85 @@ it('coalesces overlapping first interactions and keeps an explicit guest country
   });
   expect(auth.save).not.toHaveBeenCalled();
 });
+
+it.each(['LY', 'gb', 'TN'])(
+  'resolves %s without mixing detected shipping with saved display currency',
+  async (code) => {
+    localStorage.setItem('lha-display-currency:guest', '"USD"');
+    const pending = Promise.withResolvers();
+    const transport = fetch.getMockImplementation();
+    fetch.mockImplementation((url, options) =>
+      url === '/api/geo' ? pending.promise : transport(url, options),
+    );
+    const hook = shop();
+    act(() => window.dispatchEvent(new Event('pointerdown')));
+    expect(hook.result.current.countryCode).toBe('');
+    await act(async () => pending.resolve(Response.json({ country: code })));
+    expect(hook.result.current).toMatchObject({
+      countryCode: code.toUpperCase(),
+      detectedCountry: code.toUpperCase(),
+      preferredCountry: '',
+      currency: 'USD',
+    });
+    expect(localStorage.getItem('lha-checkout-country:guest')).toBeNull();
+    act(() => hook.result.current.setCurrency('LYD'));
+    expect(hook.result.current.countryCode).toBe(code.toUpperCase());
+    const manual = code === 'LY' ? 'DE' : 'LY';
+    act(() => hook.result.current.setCountryCode(manual));
+    expect(hook.result.current).toMatchObject({
+      countryCode: manual,
+      preferredCountry: manual,
+      currency: 'LYD',
+    });
+    act(() => hook.result.current.setCountryCode('ZZZ'));
+    expect(hook.result.current.countryCode).toBe(manual);
+    hook.unmount();
+    const restored = shop();
+    await act(async () => window.dispatchEvent(new Event('keydown')));
+    expect(restored.result.current.countryCode).toBe(manual);
+    expect(geoCalls()).toHaveLength(1);
+  },
+);
+
+it.each([null, {}, { country: 'XX' }, { country: 'LY', status: 503 }])(
+  'never charges shipping from the old unversioned Libya estimate on bad geo %j',
+  async (geo) => {
+    localStorage.setItem('lha-checkout-country:guest', '"LY"');
+    localStorage.setItem('lha-display-currency:guest', '"LYD"');
+    const transport = fetch.getMockImplementation();
+    fetch.mockImplementation((url, options) =>
+      url === '/api/geo'
+        ? geo
+          ? Response.json(geo, { status: geo.status || 200 })
+          : Promise.reject(new TypeError('offline'))
+        : transport(url, options),
+    );
+    const hook = shop();
+    await act(async () => window.dispatchEvent(new Event('pointerdown')));
+    expect(hook.result.current).toMatchObject({
+      currency: 'LYD',
+      countryCode: '',
+      preferredCountry: '',
+    });
+    expect(geoCalls()).toHaveLength(1);
+  },
+);
+
+it('bounds a stalled estimate and ignores its eventual reply', async () => {
+  vi.useFakeTimers();
+  try {
+    const pending = Promise.withResolvers();
+    const transport = fetch.getMockImplementation();
+    fetch.mockImplementation((url, options) =>
+      url === '/api/geo' ? pending.promise : transport(url, options),
+    );
+    const hook = shop();
+    act(() => window.dispatchEvent(new Event('pointerdown')));
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    expect(geoCalls()[0][1].signal.aborted).toBe(true);
+    await act(async () => pending.resolve(Response.json({ country: 'LY' })));
+    expect(hook.result.current.countryCode).toBe('');
+  } finally {
+    vi.useRealTimers();
+  }
+});

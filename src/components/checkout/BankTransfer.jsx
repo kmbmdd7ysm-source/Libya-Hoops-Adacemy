@@ -14,6 +14,45 @@ const headings = {
   partial_refund: { en: 'Payment partially refunded', ar: 'تم استرداد جزء من المبلغ' },
 };
 
+function CopyInstructions({ receipt, orderNumber, busy }) {
+  const { pick } = useLanguage();
+  const [result, setResult] = useState('');
+  async function copy() {
+    if (busy || Date.now() >= Date.parse(receipt.expiresAt)) return;
+    const { bankName, beneficiary, accountNumber } = receipt.instructions;
+    try {
+      await navigator.clipboard.writeText(
+        [
+          bankName,
+          beneficiary,
+          accountNumber,
+          receipt.amountLyd + ' LYD',
+          pick({ en: 'Transfer reference', ar: 'مرجع التحويل' }) + ' ' + orderNumber,
+          pick({ en: 'Send before', ar: 'حوّل قبل' }) + ' ' + receipt.expiresAt,
+        ].join('\n'),
+      );
+      setResult('copied');
+    } catch {
+      setResult('manual');
+    }
+  }
+  return (
+    <>
+      <button type="button" className="link-btn" onClick={copy} disabled={busy}>
+        {pick({ en: 'Copy transfer instructions', ar: 'نسخ تعليمات التحويل' })}
+      </button>
+      <span className="field-help" role="status">
+        {result === 'copied' && pick({ en: 'Copied', ar: 'تم النسخ' })}
+        {result === 'manual' &&
+          pick({
+            en: 'Select and copy the details above.',
+            ar: 'حدّد البيانات أعلاه وانسخها يدوياً.',
+          })}
+      </span>
+    </>
+  );
+}
+
 export default function BankTransfer({ transfer, removePurchased, onClose }) {
   const { pick, lang, t } = useLanguage();
   const { record } = transfer;
@@ -176,6 +215,12 @@ export default function BankTransfer({ transfer, removePurchased, onClose }) {
                   </dd>
                 </div>
               </dl>
+              <CopyInstructions
+                key={record.orderNumber}
+                receipt={receipt}
+                orderNumber={record.orderNumber}
+                busy={busy}
+              />
               <form className="checkout-form" onSubmit={submit} aria-busy={busy}>
                 <fieldset className="form-block" disabled={busy}>
                   <legend>{pick({ en: 'Proof of transfer', ar: 'إثبات التحويل' })}</legend>

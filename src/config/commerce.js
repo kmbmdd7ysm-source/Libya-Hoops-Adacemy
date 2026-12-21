@@ -2,7 +2,8 @@
 export const commerceConfig = Object.freeze({
   baseCurrency: 'USD',
   defaultDisplayCurrency: 'USD',
-  defaultCountryCode: 'LY',
+  // No destination until an address, a preference or country-level detection resolves it.
+  defaultCountryCode: '',
   supportedDisplayCurrencies: Object.freeze(['USD', 'LYD']),
 });
 

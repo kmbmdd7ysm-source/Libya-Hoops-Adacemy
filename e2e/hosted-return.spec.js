@@ -138,6 +138,7 @@ async function checkout({ page, store }, country) {
       sessionStorage.setItem('hosted-fixture', '1');
       localStorage.setItem('lha-cart:guest', JSON.stringify([training]));
       localStorage.setItem('lha-language', language);
+      localStorage.setItem('lha-commerce-version-country:guest', '1');
       localStorage.setItem('lha-checkout-country:guest', JSON.stringify(country));
       localStorage.setItem('lha-display-currency:guest', JSON.stringify('USD'));
       localStorage.setItem('lha-cookie-consent', JSON.stringify({ analytics: true }));

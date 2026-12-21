@@ -22,7 +22,7 @@ const EMPTY = {
   city: '',
   region: '',
   postalCode: '',
-  country: 'LY',
+  country: '',
   phone: '',
   isDefault: false,
 };
@@ -40,7 +40,7 @@ const fromDb = (a) => ({
   phone: a.phone || '',
   isDefault: Boolean(a.is_default),
 });
-export default function AddressesSection({ userId, pick, language }) {
+export default function AddressesSection({ userId, pick, language, initialCountry }) {
   const [pendingDelete, setPendingDelete] = useState(null);
   const deleteTrigger = useRef(null);
   const focusAfterDelete = useRef(false);
@@ -66,6 +66,7 @@ export default function AddressesSection({ userId, pick, language }) {
         ? fromDb(address)
         : {
             ...EMPTY,
+            country: normalizeCountryCode(initialCountry),
             isDefault: !loading && !loadError && !list.length,
             label: language === 'ar' ? 'المنزل' : 'Home',
           },
@@ -394,7 +395,7 @@ export default function AddressesSection({ userId, pick, language }) {
               error={errors.city}
               auto="shipping address-level2"
             />
-            {(form.country !== 'LY' || form.region) && (
+            {((form.country && form.country !== 'LY') || form.region) && (
               <Field
                 name="region"
                 label={pick({ en: 'State / region', ar: 'الولاية / المنطقة' })}
@@ -405,7 +406,7 @@ export default function AddressesSection({ userId, pick, language }) {
                 auto="shipping address-level1"
               />
             )}
-            {(form.country !== 'LY' || form.postalCode) && (
+            {((form.country && form.country !== 'LY') || form.postalCode) && (
               <Field
                 name="postalCode"
                 label={pick({ en: 'Postal code', ar: 'الرمز البريدي' })}

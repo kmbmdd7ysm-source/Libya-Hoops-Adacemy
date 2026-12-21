@@ -50,6 +50,7 @@ async function prepare(
       sessionStorage.setItem('training-cash-ready', '1');
       localStorage.setItem('lha-cookie-consent', JSON.stringify({ analytics }));
       localStorage.setItem('lha-language', lang);
+      localStorage.setItem('lha-commerce-version-country:guest', '1');
       localStorage.setItem('lha-checkout-country:guest', JSON.stringify(country));
       localStorage.setItem('lha-display-currency:guest', JSON.stringify(currency));
       localStorage.setItem('lha-cart:guest', JSON.stringify(items));
@@ -189,7 +190,7 @@ test('Libyan training cash uses the chosen central tier, collects an address and
   const form = page.locator('.checkout-form');
   const submit = form.locator('[type=submit]');
   await expect(form.getByRole('radio', { name: /cash on delivery/i })).toBeChecked();
-  await expect(form.getByRole('radio', { name: /online payment/i })).toBeDisabled();
+  await expect(form.getByRole('radio', { name: /online payment/i })).toHaveCount(0);
   // The LYD collection policy rounds each converted unit up to the next 5.
   await expect(submit).toContainText('380');
   await submit.click();

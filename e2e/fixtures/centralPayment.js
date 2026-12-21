@@ -25,6 +25,11 @@ export async function trainingPrices(context) {
 
 // Exercise a configured storefront locally without opening a merchant session.
 export async function configuredPayment(page, enabled = true) {
+  await page.route('**/api/geo', (route) => route.fulfill({ json: { country: 'LY' } }));
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('lha-display-currency:guest'))
+      localStorage.setItem('lha-display-currency:guest', '"USD"');
+  });
   await page.route('**/api/commerce-settings*', (route) => {
     const view = new URL(route.request().url()).searchParams.get('view');
     if (view === 'payment-methods')

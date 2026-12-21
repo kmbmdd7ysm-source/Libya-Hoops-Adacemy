@@ -101,6 +101,7 @@ export function normalizeCountryCode(value, fallback = commerceConfig.defaultCou
 
 export function getCountryName(code, lang = 'en') {
   const safeCode = normalizeCountryCode(code);
+  if (!safeCode) return '';
   try {
     return new Intl.DisplayNames([lang === 'ar' ? 'ar' : 'en'], { type: 'region' }).of(safeCode);
   } catch {

@@ -30,7 +30,7 @@ export default function CountrySelect({
   const listboxId = `${controlId}-listbox`;
   const options = useMemo(() => getLocalizedCountries(lang), [lang]);
   const selectedCode = normalizeCountryCode(value);
-  const selected = options.find((country) => country.code === selectedCode) || options[0];
+  const selected = options.find((country) => country.code === selectedCode);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -170,7 +170,7 @@ export default function CountrySelect({
         aria-describedby={describedBy}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span>{selected?.name || selectedCode}</span>
+        <span>{selected?.name || pick({ en: 'Select country', ar: 'اختر البلد' })}</span>
         <span className="country-combobox__code" aria-hidden="true">
           {selectedCode}
         </span>

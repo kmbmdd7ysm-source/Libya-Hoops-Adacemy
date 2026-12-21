@@ -13,7 +13,6 @@ import { fetchUsdToLydRate } from '../services/commerceSettings';
 import { isSupportedCountryCode, normalizeCountryCode } from '../data/countries';
 import { convertPrice, formatMoney } from '../services/money';
 import {
-  hasCountryPreference,
   hasCurrencyPreference,
   normalizeCurrency,
   readCountryPreference,
@@ -39,6 +38,13 @@ function readVersion(field, uid) {
   return Number.isSafeInteger(version) && version > 0 ? version : 0;
 }
 
+// Before #85 a location estimate wrote LY into local preferences without
+// publishing a choice. A version or a fresh account profile confirms intent.
+function savedDestination(userId) {
+  const saved = readCountryPreference(userId);
+  return saved === 'LY' && !readVersion('country', userId) ? '' : saved;
+}
+
 function validProfileCurrency(profile) {
   const value = profile?.preferred_currency || profile?.preferredCurrency;
   return isSupportedDisplayCurrency(value) ? value : null;
@@ -55,7 +61,9 @@ export function CommerceProvider({ children }) {
   const isCurrent = useShoppingScope(userId);
   const versions = useRef({ currency: 0, country: 0 });
   const [currency, setCurrencyState] = useState(() => readCurrencyPreference(null));
-  const [countryCode, setCountryState] = useState(() => readCountryPreference(null));
+  const [preferredCountry, setCountryState] = useState(() => savedDestination(userId));
+  const [detectedCountry, setDetectedCountry] = useState('');
+  const countryCode = preferredCountry || detectedCountry;
   const [preferenceStatus, setPreferenceStatus] = useState('local');
   // A safe public fallback is available immediately so selecting LYD can never
   // merely relabel an unconverted USD amount while the cloud setting loads.
@@ -75,16 +83,17 @@ export function CommerceProvider({ children }) {
   );
   useEffect(() => () => rateRecovery.stop(), [rateRecovery]);
 
+  // One rate reader while the destination is resolving or a conversion is
+  // needed. A currency change alone must not restart an in-flight quote.
+  const needsRate = !(
+    currency !== 'LYD' &&
+    !userId &&
+    countryCode &&
+    countryCode !== 'LY' &&
+    !isCheckoutRoute(globalThis.location?.pathname)
+  );
   useEffect(() => {
-    // USD visitors already have every amount they need. Avoid booting the
-    // cloud client on the anonymous home page; fetch the authoritative rate
-    // only when LYD is actually selected or an authenticated profile needs it.
-    if (
-      currency !== 'LYD' &&
-      !userId &&
-      countryCode !== 'LY' &&
-      !isCheckoutRoute(globalThis.location?.pathname)
-    ) {
+    if (!needsRate) {
       setUsdToLydRate(SAFE_USD_TO_LYD_FALLBACK);
       setRateStatus('fallback');
       return undefined;
@@ -152,7 +161,7 @@ export function CommerceProvider({ children }) {
       window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [currency, userId, countryCode, rateRecovery]);
+  }, [needsRate, rateRecovery]);
 
   useEffect(() => {
     const scope = userId || 'guest';
@@ -220,7 +229,7 @@ export function CommerceProvider({ children }) {
     preferenceSync.current = sync;
     const edits = sync?.pending() || {};
     setCurrencyState(edits.preferredCurrency || readCurrencyPreference(userId));
-    setCountryState(edits.preferredCountry || readCountryPreference(userId));
+    setCountryState(edits.preferredCountry || savedDestination(userId));
     if (!sync) {
       setPreferenceStatus('local');
       return;
@@ -267,60 +276,60 @@ export function CommerceProvider({ children }) {
     };
   }, [userId]);
 
+  // A country estimate belongs to this visit only. Never write it into a
+  // customer's address, preference sync, or local storage.
   useEffect(() => {
-    // Geo defaults apply only before the visitor has made an explicit choice.
-    if (hasCountryPreference(userId) || hasCurrencyPreference(userId)) return undefined;
+    if (preferredCountry || detectedCountry) return;
     let active = true;
-    let started = false;
     let controller;
-
-    const removeListeners = () => {
+    let timeout;
+    function removeListeners() {
       globalThis.removeEventListener?.('pointerdown', startGeoLookup);
       globalThis.removeEventListener?.('touchstart', startGeoLookup);
       globalThis.removeEventListener?.('keydown', startGeoLookup);
-    };
-
-    function startGeoLookup() {
-      if (started || !active) return;
-      started = true;
+    }
+    async function startGeoLookup() {
+      if (!active || controller) return;
       removeListeners();
       controller = new AbortController();
-      fetch('/api/geo', { cache: 'no-store', signal: controller.signal })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((geo) => {
-          if (
-            !active ||
-            geo?.country !== 'LY' ||
-            explicitCurrency.current ||
-            explicitCountry.current ||
-            hasCountryPreference(userId) ||
-            hasCurrencyPreference(userId)
-          )
-            return;
-          setCountryState('LY');
+      timeout = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch('/api/geo', { cache: 'no-store', signal: controller.signal });
+        const geo = response.ok ? await response.json() : null;
+        if (!active || controller.signal.aborted || !isSupportedCountryCode(geo?.country)) return;
+        const detected = normalizeCountryCode(geo.country);
+        setDetectedCountry(detected);
+        if (
+          detected === 'LY' &&
+          !explicitCurrency.current &&
+          !explicitCountry.current &&
+          !hasCurrencyPreference(userId)
+        ) {
           setCurrencyState('LYD');
-          writeCountryPreference(userId, 'LY');
-          writeCurrencyPreference(userId, 'LYD');
-        })
-        .catch(() => {});
+        }
+      } catch {
+        // Keep shipping unquoted until the customer selects a destination.
+      } finally {
+        clearTimeout(timeout);
+      }
     }
-
-    const needsImmediateGeo = isCheckoutRoute(globalThis.location?.pathname);
-    if (needsImmediateGeo) {
-      startGeoLookup();
+    const path = globalThis.location?.pathname;
+    if (isCheckoutRoute(path) || /^\/(cart|online-training)(?:\/|$)/.test(path)) {
+      // A discarded StrictMode mount must not issue a second request.
+      queueMicrotask(startGeoLookup);
     } else {
       const options = { once: true, passive: true };
       globalThis.addEventListener?.('pointerdown', startGeoLookup, options);
       globalThis.addEventListener?.('touchstart', startGeoLookup, options);
       globalThis.addEventListener?.('keydown', startGeoLookup, { once: true });
     }
-
     return () => {
       active = false;
       removeListeners();
+      clearTimeout(timeout);
       controller?.abort();
     };
-  }, [userId]);
+  }, [userId, preferredCountry, detectedCountry]);
 
   const persistCloud = useCallback(
     (patch) => {
@@ -363,6 +372,7 @@ export function CommerceProvider({ children }) {
     (next) => {
       if (!isCurrent()) return;
       const valid = normalizeCountryCode(next);
+      if (!valid) return;
       explicitCountry.current = true;
       setCountryState(valid);
       publish('country', valid, writeCountryPreference(userId, valid));
@@ -397,6 +407,8 @@ export function CommerceProvider({ children }) {
       currency,
       setCurrency,
       countryCode,
+      detectedCountry,
+      preferredCountry,
       setCountryCode,
       preferenceStatus,
       convert,
@@ -410,6 +422,8 @@ export function CommerceProvider({ children }) {
       currency,
       setCurrency,
       countryCode,
+      detectedCountry,
+      preferredCountry,
       setCountryCode,
       preferenceStatus,
       convert,

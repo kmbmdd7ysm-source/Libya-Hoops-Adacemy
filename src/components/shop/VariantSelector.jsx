@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 
 export function sizeLabel(size, pick) {
@@ -7,6 +8,31 @@ export function sizeLabel(size, pick) {
 export function ColorDot({ color }) {
   return (
     <span className="swatch-dot" data-color={color.key} style={{ backgroundColor: color.hex }} />
+  );
+}
+
+// Sold-out colours can still be previewed. Keep the colour name stable for
+// keyboard users and announce availability separately from selection.
+export function ColorSwatch({ color, unavailable, ...controls }) {
+  const { t, pick } = useLanguage();
+  const statusId = useId();
+  const name = pick(color.name);
+  return (
+    <button
+      type="button"
+      {...controls}
+      data-unavailable={unavailable}
+      aria-label={name}
+      aria-describedby={unavailable ? statusId : undefined}
+      title={unavailable ? name + ' · ' + t.badge.soldOut : name}
+    >
+      <ColorDot color={color} />
+      {unavailable && (
+        <span hidden id={statusId}>
+          {t.badge.soldOut}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -48,20 +74,16 @@ export function ColorSelector({ colors, value, onChange, unavailable = null }) {
           aria-label={t.a11y.selectColor}
         >
           {colors.map((c) => (
-            <button
+            <ColorSwatch
               key={c.key}
-              type="button"
+              color={c}
+              unavailable={unavailable?.(c.key)}
               role="radio"
               aria-checked={value === c.key}
               tabIndex={(value || colors[0]?.key) === c.key ? 0 : -1}
               className={`swatch${value === c.key ? ' selected' : ''}`}
               onClick={() => onChange(c.key)}
-              data-unavailable={unavailable?.(c.key)}
-              title={unavailable?.(c.key) ? pick(c.name) + ' · ' + t.badge.soldOut : pick(c.name)}
-              aria-label={pick(c.name)}
-            >
-              <ColorDot color={c} />
-            </button>
+            />
           ))}
         </div>
       )}
@@ -86,6 +108,9 @@ export function SizeSelector({ sizes, value, onChange, stockFor }) {
         {sizes.map((s) => {
           const outOfStock = !available.includes(s);
           const label = sizeLabel(s, pick);
+          const accessibleLabel = outOfStock
+            ? pick({ en: `${label} unavailable`, ar: `${label} غير متوفر` })
+            : label;
           return (
             <button
               key={s}
@@ -94,9 +119,8 @@ export function SizeSelector({ sizes, value, onChange, stockFor }) {
               aria-checked={value === s}
               tabIndex={focusableSize === s ? 0 : -1}
               disabled={outOfStock}
-              aria-label={
-                outOfStock ? pick({ en: `${label} unavailable`, ar: `${label} غير متوفر` }) : label
-              }
+              aria-label={accessibleLabel}
+              title={outOfStock ? accessibleLabel : undefined}
               className={`size-pill${value === s ? ' selected' : ''}${outOfStock ? ' out' : ''}`}
               onClick={() => onChange(s)}
             >
