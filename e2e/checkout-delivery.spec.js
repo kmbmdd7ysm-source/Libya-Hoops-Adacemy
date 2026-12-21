@@ -121,7 +121,7 @@ test('quantity and delivery country change the final amount', async ({ page, bas
   await expect(page.getByRole('radio', { name: /cash on delivery/i })).toHaveCount(0);
   await page.locator('.checkout-heading a').click();
   await expect(page.locator('.cart-summary .total')).toHaveCount(0);
-  await expect(page.locator('.cart-summary')).toContainText('Quote required');
+  await expect(page.locator('.cart-summary')).toContainText('Libya only');
   await expect(page.locator('.cart-lines .freeship-note')).toHaveCount(0);
 });
 
@@ -293,7 +293,7 @@ for (const [lang, width, detected] of [
       if (detected === 'LY') {
         await expect(region.locator('.summary-row.total')).toContainText('240');
       } else {
-        await expect(region).toContainText('Quote required');
+        await expect(region).toContainText('Libya only');
         await expect(region.locator('.summary-row.total')).toHaveCount(0);
         await expect(region.locator('.freeship-track')).toHaveCount(0);
       }

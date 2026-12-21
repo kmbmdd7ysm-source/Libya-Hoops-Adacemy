@@ -230,11 +230,11 @@ it.each([
   expect(h.result.current.displayTotal).toBe(total);
   expect(h.result.current.displayShipping).toBe(shipping);
 });
-it('distinguishes a non-Libyan quote from digital training', async () => {
+it('distinguishes unavailable international delivery from digital training', async () => {
   m.items = [{ price: 20, quantity: 2 }];
   const h = mount(() => useBagQuote('US'));
   expect(h.result.current.displayTotal).toBeNull();
-  expect(h.result.current.shippingLabel).toBe('Quote required');
+  expect(h.result.current.shippingLabel).toBe('Libya only');
   m.shipping = false;
   h.rerender();
   expect(h.result.current.shippingLabel).toBe('No shipping needed');

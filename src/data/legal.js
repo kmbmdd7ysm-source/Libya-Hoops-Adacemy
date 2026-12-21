@@ -135,14 +135,14 @@ export const legal = {
       S(
         'Delivery',
         'التوصيل',
-        'Checkout shows shipping costs for eligible orders in Libya. Contact us for a quote to other destinations.',
-        'تظهر رسوم توصيل الطلبات المؤهلة داخل ليبيا عند الدفع. تواصل معنا لطلب عرض سعر للوجهات الأخرى.',
+        'We deliver physical orders within Libya only. Select your delivery country at checkout to see the shipping cost.',
+        'نوصّل المنتجات داخل ليبيا فقط. اختر بلد التوصيل عند إتمام الطلب لمعرفة الرسوم.',
       ),
       S(
         'Returns',
         'الإرجاع',
-        'Unworn items in original condition with tags may be eligible for return within the stated window. Contact us to start a return.',
-        'قد تكون العناصر غير المستخدمة بحالتها الأصلية مع بطاقاتها مؤهلة للإرجاع خلال المدة المحددة. تواصل معنا لبدء الإرجاع.',
+        'To request a return, contact us with your order number and delivery date before sending anything back. Keep the item unworn with its original tags. We will confirm eligibility and return instructions.',
+        'لطلب الإرجاع، تواصل معنا برقم الطلب وتاريخ الاستلام قبل إرسال المنتج. احتفظ به دون استعمال وببطاقاته الأصلية. سنؤكد لك أهلية الإرجاع وخطواته.',
       ),
       S(
         'Digital & Event Items',

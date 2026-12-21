@@ -118,8 +118,8 @@ export const SHIPPING_MESSAGES = Object.freeze({
     ar: 'طلبك مؤهل للتوصيل المجاني داخل ليبيا.',
   }),
   digitalDelivery: Object.freeze({
-    en: 'Digital delivery by email',
-    ar: 'توصيل رقمي عبر البريد الإلكتروني',
+    en: 'Access after payment confirmation and activation',
+    ar: 'الوصول بعد تأكيد الدفع والتفعيل',
   }),
   digitalDeliveryFree: Object.freeze({
     en: 'Digital delivery — Free',

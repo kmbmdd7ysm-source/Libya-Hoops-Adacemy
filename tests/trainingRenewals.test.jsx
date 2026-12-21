@@ -43,7 +43,7 @@ afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
 });
-async function request(body, headers = {}) {
+async function request(body, headers = {}, action = 'renewals') {
   const res = {
     headers: {},
     setHeader(key, value) {
@@ -60,7 +60,7 @@ async function request(body, headers = {}) {
   await customer(
     {
       method: body === undefined ? 'GET' : 'POST',
-      query: { action: 'renewals' },
+      query: { action },
       body,
       headers: {
         host: 'shop.test',
@@ -292,5 +292,76 @@ it('rechecks private entitlement on foreground return and ignores stale replies 
     expect(transport).toHaveBeenCalledTimes(2);
   } finally {
     visible.mockRestore();
+  }
+});
+
+it('limits file responses to the signed-in enrollment and rejects missing or mismatched grants', async () => {
+  const file = { enrollmentPublicId, pdf: btoa('%PDF-1.4\n%%EOF') };
+  const read = (headers = {}) =>
+    request(undefined, { 'x-lha-training-page': enrollmentPublicId, ...headers }, 'training-file');
+  expect((await read({ cookie: '' })).code).toBe(401);
+  expect((await read({ 'x-lha-training-page': 'first' })).code).toBe(400);
+  expect(transport).not.toHaveBeenCalled();
+  for (const wrong of [
+    null,
+    { ...file, enrollmentPublicId: 'LHA-E-9' },
+    { enrollmentPublicId },
+    { ...file, pdf: 'invalid' },
+    { ...file, pdf: file.pdf + '#' },
+    { ...file, pdf: 'a'.repeat(4194305) },
+  ]) {
+    transport.mockResolvedValueOnce(Response.json(wrong));
+    expect((await read()).code).toBe(502);
+  }
+  transport.mockResolvedValueOnce(Response.json(file, { status: 201 }));
+  expect((await read()).code).toBe(502);
+  transport.mockResolvedValueOnce(Response.json({ ...file, storageKey: 'private' }));
+  const res = await read();
+  expect(res.data).toEqual(file);
+  expect(res.headers['Cache-Control']).toBe('private, no-store');
+  expect(transport.mock.lastCall[1].headers).toMatchObject({
+    authorization: 'Bearer ' + token,
+    'x-lha-training-page': enrollmentPublicId,
+  });
+  const external = { ...plan, programPublicId: 'LHA-ONLINE-OT10', fileAvailable: true };
+  transport.mockResolvedValueOnce(Response.json(page(external)));
+  expect((await request()).data.plans[0]).toMatchObject({ fileAvailable: true });
+});
+
+it('requests a private PDF only on click, permits retry, and never downloads after the account unmounts', async () => {
+  const external = { ...plan, programPublicId: 'LHA-ONLINE-OT10', fileAvailable: true };
+  const file = { enrollmentPublicId, pdf: btoa('%PDF-1.4\n%%EOF') };
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const create = vi.fn(() => 'blob:local');
+  const original = URL.createObjectURL;
+  URL.createObjectURL = create;
+  try {
+    transport
+      .mockResolvedValueOnce(Response.json(page(external)))
+      .mockResolvedValueOnce(Response.json({ ...file, enrollmentPublicId: 'other' }))
+      .mockResolvedValueOnce(Response.json(file));
+    const { unmount } = render(view());
+    const open = await screen.findByRole('button', { name: /Download training plan/ });
+    expect(transport).toHaveBeenCalledTimes(1);
+    fireEvent.click(open);
+    fireEvent.click(await screen.findByText(/File unavailable/));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][0].type).toBe('application/pdf');
+    expect(transport.mock.lastCall[1].headers['X-LHA-Training-Page']).toBe(enrollmentPublicId);
+    let finish;
+    transport.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    fireEvent.click(open);
+    await waitFor(() => expect(finish).toBeDefined());
+    unmount();
+    await act(async () => finish(Response.json(file)));
+    expect(click).toHaveBeenCalledTimes(1);
+  } finally {
+    URL.createObjectURL = original;
+    click.mockRestore();
   }
 });

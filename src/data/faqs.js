@@ -83,8 +83,8 @@ export const faqCategories = [
           ar: 'كيف أصل إلى البرنامج بعد الشراء؟',
         },
         a: {
-          en: 'Access requires verified payment and activation. For help, contact us with your order number.',
-          ar: 'يمكنك الوصول إلى البرنامج بعد تأكيد الدفع وتفعيله. للمساعدة، تواصل معنا وأرفق رقم طلبك.',
+          en: 'Access starts after payment confirmation, identity verification and activation. Cash orders wait until staff confirm receipt of the full amount. Check My training in your account. Guests can contact us with their order number to arrange handover.',
+          ar: 'يبدأ الوصول بعد تأكيد الدفع والتحقق من الهوية وتفعيل البرنامج. عند الدفع نقدًا، ننتظر تأكيد الموظف استلام المبلغ كاملًا. راجع «تدريباتي» في حسابك. إذا طلبت كضيف، تواصل معنا برقم الطلب لترتيب الاستلام.',
         },
       },
     ],
@@ -109,8 +109,8 @@ export const faqCategories = [
       {
         q: { en: 'Where do you ship?', ar: 'إلى أين تشحنون؟' },
         a: {
-          en: 'We deliver physical orders within Libya. Other destinations require a shipping quote.',
-          ar: 'نوصّل المنتجات داخل ليبيا. للشحن إلى وجهة أخرى، اطلب عرض سعر.',
+          en: 'We deliver physical orders within Libya only. Digital training needs no shipping.',
+          ar: 'نوصّل المنتجات داخل ليبيا فقط. برامج التدريب الرقمية لا تحتاج إلى شحن.',
         },
       },
     ],

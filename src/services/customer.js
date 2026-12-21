@@ -59,7 +59,7 @@ export async function customerRequest(action, options = {}) {
           ...(action === 'orders' && options.orderPage
             ? { 'X-LHA-Orders-Page': options.orderPage }
             : {}),
-          ...(action === 'renewals' && options.trainingPage
+          ...((action === 'renewals' || action === 'training-file') && options.trainingPage
             ? { 'X-LHA-Training-Page': options.trainingPage }
             : {}),
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),

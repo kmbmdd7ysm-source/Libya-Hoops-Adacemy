@@ -33,7 +33,8 @@ function publicPlan(row) {
   )
     return null;
   const plan = { enrollmentPublicId, programPublicId, startDate, endDate, nameAr, nameEn, renewal };
-  if (/^LHA-ONLINE-OT\d{2}$/.test(programPublicId)) return plan;
+  if (/^LHA-ONLINE-OT\d{2}$/.test(programPublicId))
+    return row.fileAvailable === true ? { ...plan, fileAvailable: true } : plan;
   const { materialAr, materialEn } = row;
   return validText(materialAr, 8000) && validText(materialEn, 8000)
     ? { ...plan, materialAr, materialEn }
