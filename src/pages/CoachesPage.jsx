@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
+import ReleasePreview from '../components/academy/ReleasePreview';
 import ReleaseHero from '../components/academy/ReleaseHero';
 import { releaseArt, releaseCopy } from '../data/sectionReleases';
 import AcademyHero from '../components/academy/AcademyHero';
@@ -21,16 +22,23 @@ export default function CoachesPage() {
         image={releaseArt.coaches.src}
       />
       {!hasContent ? (
-        <ReleaseHero
-          art={releaseArt.coaches}
-          title={releaseCopy.coaches.title}
-          description={description}
-          primary={{ to: '/online-training', label: t.nav.onlineTraining }}
-          secondary={{
-            to: '/contact?type=coaching',
-            label: { en: 'Ask about coaching', ar: 'استفسر عن التدريب' },
-          }}
-        />
+        <>
+          <ReleaseHero
+            art={releaseArt.coaches}
+            title={releaseCopy.coaches.title}
+            description={description}
+            primary={{ to: '/online-training', label: t.nav.onlineTraining }}
+            secondary={{
+              to: '/contact?type=coaching',
+              label: { en: 'Ask about coaching', ar: 'استفسر عن التدريب' },
+            }}
+          />
+          <ReleasePreview
+            title={{ en: 'On-court coaching', ar: 'أساليب التدريب في الملعب' }}
+            slugs={['private-training', 'small-group-training', 'team-training']}
+            more={{ to: '/programs', label: { en: 'All programs', ar: 'كل البرامج' } }}
+          />
+        </>
       ) : (
         <AcademyHero
           scene="coaches"

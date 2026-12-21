@@ -450,19 +450,29 @@ function OrderDetail({ orderNumber, auth }) {
                     <dd>
                       <bdi>
                         {receiptField(order, 'displaySubtotal', 'subtotal')} {order.displayCurrency}
-                        {order.discountTotal > 0 &&
-                          pick({ en: ' · Discount ', ar: ' · الخصم ' }) +
-                            receiptField(order, 'discountTotal') +
-                            ' ' +
-                            order.currency}
-                        {order.taxTotal > 0 &&
-                          pick({ en: ' · Tax ', ar: ' · الضريبة ' }) +
-                            receiptField(order, 'taxTotal') +
-                            ' ' +
-                            order.currency}
                       </bdi>
                     </dd>
                   </div>
+                  {order.discountTotal > 0 && (
+                    <div>
+                      <dt>{pick({ en: 'Discount', ar: 'الخصم' })}</dt>
+                      <dd>
+                        <bdi>
+                          {receiptField(order, 'discountTotal')} {order.currency}
+                        </bdi>
+                      </dd>
+                    </div>
+                  )}
+                  {order.taxTotal > 0 && (
+                    <div>
+                      <dt>{pick({ en: 'Tax', ar: 'الضريبة' })}</dt>
+                      <dd>
+                        <bdi>
+                          {receiptField(order, 'taxTotal')} {order.currency}
+                        </bdi>
+                      </dd>
+                    </div>
+                  )}
                   {(!digitalOnly || order.shippingTotal > 0) && (
                     <div>
                       <dt>{pick({ en: 'Shipping', ar: 'الشحن' })}</dt>

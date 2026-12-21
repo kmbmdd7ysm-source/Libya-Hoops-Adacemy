@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../icons/Icon';
 import { useLanguage } from '../../context/LanguageContext';
@@ -21,14 +22,26 @@ export default function TrainingCard({
   preview = false,
 }) {
   const { pick, t } = useLanguage();
+  const titleId = useId();
   const userId = useAuth()?.user?.id;
   const remembered = saved && readScoped(`lha.training-plan.${program.id}`, userId, null);
   const matchingOption = findTrainingOptionForDuration(program, duration);
   const selected = matchingOption || trainingOption(program, remembered);
   const to = trainingDetailPath(program, matchingOption?.id || remembered);
   const showPrices = program.available !== false;
-  const options = matchingOption ? [matchingOption] : program.purchaseOptions || [];
-  const plan = trainingSelection(program, selected);
+  const options = matchingOption
+    ? [matchingOption]
+    : program.purchaseOptions?.length
+      ? program.purchaseOptions
+      : [trainingSelection(program, selected)];
+  const details = program.sourceDocument
+    ? []
+    : [
+        pick(program.level),
+        pick(program.recommendedAge),
+        !showPrices && pick(program.duration),
+        !showPrices && !preview && t.training.comingSoon,
+      ].filter(Boolean);
   const summary = pick(program.marketingCaption || program.description);
   return (
     <article
@@ -55,47 +68,49 @@ export default function TrainingCard({
         </Link>
       )}
       <div className="training-card-body">
-        {program.level && !program.sourceDocument && (
-          <p className="program-level">
-            {pick(program.level)}
-            {!showPrices && !preview && <> · {t.training.comingSoon}</>}
-          </p>
-        )}
         <h3 className="training-card-title">
           <Link to={to} className="training-card-link" data-catalog-link="name">
-            <bdi>{pick(program.title)}</bdi>
+            <bdi id={titleId}>{pick(program.title)}</bdi>
             <Icon name="arrow" size={20} />
           </Link>
         </h3>
+        {details.length > 0 && (
+          <p className="training-card-details">
+            {details.map((value) => (
+              <bdi key={value}>{value}</bdi>
+            ))}
+          </p>
+        )}
         {summary && <p className="training-card-caption">{summary}</p>}
-        {showPrices && options.length > 0 ? (
+        {showPrices && (
           <ul
             className="training-card-plans"
             aria-label={pick({ en: 'Durations and prices', ar: 'المدد والأسعار' })}
           >
-            {options.map((option) => (
-              <li key={option.id}>
-                <Link
-                  to={trainingDetailPath(program, option.id)}
-                  data-catalog-link={option.id}
-                  className="training-card-tier"
-                >
-                  <span>
-                    <span className="sr-only">{pick(program.title)} · </span>
-                    {pick(option.duration || option.label)}
-                  </span>
-                  <Price amount={option.price} size="sm" pending={pending} />
-                </Link>
-              </li>
-            ))}
+            {options.map((option) => {
+              const planId = option.id || 'standard';
+              const linkId = `${titleId}-${planId}`;
+              return (
+                <li key={planId}>
+                  <Link
+                    id={linkId}
+                    aria-labelledby={`${titleId} ${linkId}`}
+                    to={option.id ? trainingDetailPath(program, option.id) : to}
+                    data-catalog-link={planId}
+                    className="training-card-tier"
+                  >
+                    <bdi>{pick(option.duration || option.label)}</bdi>{' '}
+                    <Price
+                      amount={option.price}
+                      compareAt={option.compareAt}
+                      size="sm"
+                      pending={pending}
+                    />
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
-        ) : (
-          showPrices && (
-            <div className="flat-training-plan">
-              <bdi>{pick(plan.duration)}</bdi>
-              <Price amount={plan.price} compareAt={plan.compareAt} size="sm" pending={pending} />
-            </div>
-          )
         )}
       </div>
     </article>

@@ -1,3 +1,4 @@
+import Icon from '../icons/Icon';
 import { useLanguage } from '../../context/LanguageContext';
 
 export const SORT_OPTIONS = [
@@ -33,6 +34,7 @@ export default function SortSelect({ value, onChange }) {
           </option>
         ))}
       </select>
+      <Icon name="chevron" size={20} />
     </label>
   );
 }

@@ -18,7 +18,7 @@ const pathways = [
       '/images/training/full-body-strength.opt.webp 960w, /images/training/full-body-strength.webp 1408w',
     width: 1408,
     height: 768,
-    title: { en: 'Online training', ar: 'التدريب أونلاين' },
+    title: { en: 'Train by goal', ar: 'اختر هدفك التدريبي' },
   },
   {
     id: 'culture',
@@ -28,7 +28,22 @@ const pathways = [
       '/images/categories/courtside-bench-mobile.webp 1000w, /images/categories/courtside-bench.webp 1600w',
     width: 1600,
     height: 900,
-    title: { en: 'Academy shop', ar: 'متجر الأكاديمية' },
+    title: { en: 'Shop all gear', ar: 'كل المنتجات' },
+  },
+];
+
+const collections = [
+  {
+    id: 'clothing',
+    title: { en: 'Apparel', ar: 'الملابس' },
+    width: 1122,
+    height: 1402,
+  },
+  {
+    id: 'accessories',
+    title: { en: 'Accessories', ar: 'الإكسسوارات' },
+    width: 1254,
+    height: 1254,
   },
 ];
 
@@ -98,66 +113,38 @@ export default function HomePage() {
                   width={path.width}
                   height={path.height}
                 />
-                <span className="home-v2-path-shade" aria-hidden="true" />
                 <span className="home-v2-path-content">
                   <strong>{pick(path.title)}</strong>
-                  <span className="home-v2-path-action">
-                    <Icon name="arrow" size={18} />
-                  </span>
+                  <Icon name="arrow" />
                 </span>
               </Link>
             ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="home-v2-gear-feature section" aria-labelledby="home-gear-feature-title">
-        <div className="container">
-          <div className="home-v2-gear-feature-head">
-            <h2 id="home-gear-feature-title" className="section-title">
-              {pick({ en: 'Shop by collection', ar: 'مجموعات المتجر' })}
-            </h2>
-          </div>
-          <div className="home-v2-gear-editorial">
-            <Link to="/shop/clothing" className="home-v2-gear-tile home-v2-gear-tile--clothing">
-              <img
-                src="/images/categories/clothing-hero-player.webp"
-                alt=""
-                width="1122"
-                height="1402"
-                loading="lazy"
-                fetchpriority="low"
-                decoding="async"
-              />
-              <span className="home-v2-gear-tile-shade" aria-hidden="true" />
-              <span className="home-v2-gear-tile-content">
-                <strong>{pick({ en: 'Academy apparel', ar: 'ملابس الأكاديمية' })}</strong>
-                <Icon name="arrow" size={24} />
-              </span>
-            </Link>
-            <Link
-              to="/shop/accessories"
-              className="home-v2-gear-tile home-v2-gear-tile--accessories"
+            <div
+              className="home-v2-gear-editorial"
+              role="group"
+              aria-label={pick({ en: 'Shop by collection', ar: 'مجموعات المتجر' })}
             >
-              <img
-                src="/images/categories/accessories-hero-player.webp"
-                alt=""
-                width="1254"
-                height="1254"
-                loading="lazy"
-                fetchpriority="low"
-                decoding="async"
-              />
-              <span className="home-v2-gear-tile-shade" aria-hidden="true" />
-              <span className="home-v2-gear-tile-content">
-                <strong>{pick({ en: 'Accessories', ar: 'الإكسسوارات' })}</strong>
-                <Icon name="arrow" size={24} />
-              </span>
-            </Link>
+              {collections.map(({ id, title, width, height }) => (
+                <Link key={id} to={'/shop/' + id} className="home-v2-gear-tile">
+                  <img
+                    src={'/images/categories/' + id + '-hero-player.webp'}
+                    alt=""
+                    width={width}
+                    height={height}
+                    loading="lazy"
+                    fetchpriority="low"
+                    decoding="async"
+                  />
+                  <span className="home-v2-gear-tile-content">
+                    <strong>{pick(title)}</strong>
+                    <Icon name="arrow" />
+                  </span>
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       </section>
-
       <DeferredHomeContent />
     </>
   );

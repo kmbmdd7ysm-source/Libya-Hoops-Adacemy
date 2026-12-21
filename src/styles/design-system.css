@@ -53,7 +53,9 @@
   --radius: 6px;
   --radius-lg: 12px;
   --ds-radius-card: 12px;
-  --ds-radius-control: 6px;
+  --ds-radius-control: 4px;
+  --action-height: 48px;
+  --measure: 68ch;
   --ds-ring: 0 0 0 3px rgba(10, 10, 10, 0.18);
   --shadow-sm: 0 1px 3px rgba(10, 10, 10, 0.04);
   --shadow: 0 8px 24px rgba(10, 10, 10, 0.055);
@@ -113,7 +115,11 @@ body {
 /* Buttons, inputs and selections: a single tactile grammar. */
 :is(.btn-primary, .btn-secondary, .btn-ghost, .purchase-primary, .quick-add) {
   border-radius: var(--ds-radius-control);
-  min-height: 44px;
+  min-height: var(--action-height);
+  line-height: 1.4;
+  text-wrap: balance;
+  white-space: normal;
+  overflow-wrap: anywhere;
   transition:
     background-color var(--ease-control),
     border-color var(--ease-control),

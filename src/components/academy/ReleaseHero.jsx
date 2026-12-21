@@ -47,18 +47,18 @@ export default function ReleaseHero({
           }}
         />
       </picture>
-      <div className="container release-inner">
+      <div className="release-inner">
         <p className="release-status">{pick(status)}</p>
         <h1>{pick(title)}</h1>
         <p className="release-description">{pick(description)}</p>
         <div className="release-actions">
           {primary.to.startsWith('#') ? (
-            <a className="release-primary" href={primary.to}>
+            <a className="release-primary btn-primary" href={primary.to}>
               {pick(primary.label)}
               <Icon name="chevron" size={18} />
             </a>
           ) : (
-            <Link className="release-primary" to={primary.to}>
+            <Link className="release-primary btn-primary" to={primary.to}>
               {pick(primary.label)}
               <Icon name="arrow" size={18} />
             </Link>

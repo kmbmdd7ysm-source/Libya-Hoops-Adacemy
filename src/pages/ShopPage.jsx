@@ -411,36 +411,36 @@ export default function ShopPage() {
                   ))}
                 </nav>
               )}
-              <div className="mobile-filter-pills" aria-label={t.common.filters}>
-                <button
-                  type="button"
-                  className="shop-filter-btn"
-                  aria-haspopup="dialog"
-                  onClick={(event) => {
-                    filterTriggerRef.current = event.currentTarget;
-                    openSheet('filter', '');
-                  }}
-                >
-                  <Icon name="filter" /> {t.common.filters}
-                  {chips.length > 0 && <b>{chips.length}</b>}
-                </button>
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  title={labels[sort]}
-                  onClick={(event) => {
-                    sortTriggerRef.current = event.currentTarget;
-                    openSheet('sort');
-                  }}
-                >
-                  <Icon name="sort" size={18} /> {t.shop.sortBy}
-                  {sort !== 'featured' && <Icon name="check" size={16} />}
-                </button>
-              </div>
               <div className="shop-toolbar">
                 <p className="shop-count" role="status">
                   {resultCount(filtered.length, lang)}
                 </p>
+                <div className="mobile-filter-pills" aria-label={t.common.filters}>
+                  <button
+                    type="button"
+                    className="shop-filter-btn"
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      filterTriggerRef.current = event.currentTarget;
+                      openSheet('filter', '');
+                    }}
+                  >
+                    <Icon name="filter" /> {t.common.filters}
+                    {chips.length > 0 && <b>{chips.length}</b>}
+                  </button>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    title={labels[sort]}
+                    onClick={(event) => {
+                      sortTriggerRef.current = event.currentTarget;
+                      openSheet('sort');
+                    }}
+                  >
+                    <Icon name="sort" size={18} /> {t.shop.sortBy}
+                    {sort !== 'featured' && <Icon name="check" size={16} />}
+                  </button>
+                </div>
                 <SortSelect
                   value={sort}
                   onChange={(v) =>
@@ -459,7 +459,7 @@ export default function ShopPage() {
                       onClick={() => updateParams((next) => next.delete(key, value))}
                     >
                       <bdi>{label}</bdi>
-                      <Icon name="close" size={15} />
+                      <Icon name="close" size={18} />
                     </button>
                   ))}
                 </div>
@@ -489,7 +489,6 @@ export default function ShopPage() {
                         })
                       : t.shop.empty
                   }
-                  hint={emptyBest ? undefined : t.shop.emptyHint}
                   action={
                     chips.length
                       ? { label: t.common.clearAll, onClick: onClear }
@@ -566,7 +565,7 @@ export default function ShopPage() {
                       mobilePreviewFilters.colors
                         .map((key) => pick(allColors.find((c) => c.key === key)?.name))
                         .filter(Boolean)
-                        .join(', '),
+                        .join(lang === 'ar' ? '، ' : ', '),
                     ],
                     [
                       'price',
@@ -584,7 +583,7 @@ export default function ShopPage() {
                         mobilePreviewFilters.bestOnly && t.shop.bestOnly,
                       ]
                         .filter(Boolean)
-                        .join(', '),
+                        .join(lang === 'ar' ? '، ' : ', '),
                     ],
                   ].map(([key, label, summary]) => (
                     <button
@@ -640,6 +639,9 @@ export default function ShopPage() {
                     >
                       <ColorDot color={item} />
                       {pick(item.name)}
+                      {mobilePreviewFilters.colors.includes(item.key) && (
+                        <Icon name="check" size={19} />
+                      )}
                     </button>
                   ))}
                 </div>
@@ -680,7 +682,9 @@ export default function ShopPage() {
                         setMobileDraft((draft) => ({ ...draft, priceMin: min, priceMax: max }))
                       }
                     >
-                      {label}
+                      <bdi>{label}</bdi>
+                      {mobilePreviewFilters.priceMin === min &&
+                        mobilePreviewFilters.priceMax === max && <Icon name="check" size={19} />}
                     </button>
                   ))}
                 </div>

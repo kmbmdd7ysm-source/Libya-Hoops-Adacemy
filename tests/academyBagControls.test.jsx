@@ -437,9 +437,9 @@ it('prevents concurrent refreshes and shows exact historic delivery, adjustment 
   expect(screen.getByText('Tracking number').nextElementSibling).toHaveTextContent('TEST-SHIP-02');
   expect(screen.getByText('Shipping status').nextElementSibling).toHaveTextContent('Delivered');
   expect(screen.getByText('Payment status').nextElementSibling).toHaveTextContent('7.1234 USD');
-  expect(screen.getByText('Subtotal').nextElementSibling).toHaveTextContent(
-    '35.00 USD · Discount 2.50 USD · Tax 0.50 USD',
-  );
+  expect(screen.getByText('Subtotal').nextElementSibling).toHaveTextContent(/^35\.00 USD$/);
+  expect(screen.getByText('Discount').nextElementSibling).toHaveTextContent(/^2\.50 USD$/);
+  expect(screen.getByText('Tax').nextElementSibling).toHaveTextContent(/^0\.50 USD$/);
   expect(screen.getByText('Total').nextElementSibling).toHaveTextContent('35.2222 USD');
   reconnect();
   expect(await screen.findByRole('alert')).toHaveTextContent('No order matched');

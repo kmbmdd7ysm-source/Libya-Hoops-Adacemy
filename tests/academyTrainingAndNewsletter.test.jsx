@@ -163,6 +163,30 @@ it('preserves attribution through chip and empty-result resets and quotes the se
   );
 });
 
+it.each(['en', 'ar'])(
+  'keeps tier names accessible without repeating the heading on each card row in %s',
+  async (lang) => {
+    quotes(flight);
+    await act(async () => {
+      show('/online-training', lang);
+    });
+    const program = onlineTraining.find((item) => item.id === 'ot10');
+    const card = document.querySelector('.training-discovery [data-training="vert-code-elite"]');
+    expect(card).toHaveTextContent(program.recommendedAge[lang]);
+    expect(card).toHaveTextContent(program.level[lang]);
+    for (const option of program.purchaseOptions) {
+      const link = card.querySelector(`[data-catalog-link="${option.id}"]`);
+      expect(link).toHaveAttribute('href', '/online-training/vert-code-elite?plan=' + option.id);
+      expect(link).not.toHaveTextContent(program.title[lang]);
+      expect(link).toHaveTextContent(option.duration[lang]);
+      expect(link).toHaveTextContent(flight.tiers[option.id] + ' USD');
+      expect(link).toHaveAccessibleName(
+        [program.title[lang], option.duration[lang], flight.tiers[option.id] + ' USD'].join(' '),
+      );
+    }
+  },
+);
+
 it('does not mistake a suspended catalog for a filter mismatch or a payments outage', async () => {
   onlineTraining.splice(
     0,
@@ -242,6 +266,8 @@ it('allows a draft outline preview without granting purchase or lesson access', 
   });
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(source.title.ar);
   expect(screen.getByText(source.curriculum[0].title.ar)).toBeVisible();
+  expect(document.querySelector('.academy-plan-body .detail-body')).not.toHaveTextContent(/^0/);
+  expect(document.querySelector('.academy-plan-body .accordion')).toBeNull();
   expect(screen.queryByTestId('purchase-actions')).toBeNull();
   expect(screen.getByRole('link', { name: 'تصفح البرامج المتاحة' })).toHaveAttribute(
     'href',

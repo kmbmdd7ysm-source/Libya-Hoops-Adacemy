@@ -133,8 +133,8 @@ export const programs = [
     enabled: true,
     name: { en: 'LHA 1:1', ar: 'تدريب LHA 1:1' },
     summary: {
-      en: 'One player, one coach and a session built around your game.',
-      ar: 'لاعب ومدرّب وحصّة مبنية على احتياجك.',
+      en: 'One player. One coach. A session built around your game.',
+      ar: 'لاعب واحد. مدرّب واحد. حصّة مصمّمة لتطوير مهاراتك.',
     },
     description: {
       en: 'Pick the part of your game that needs attention. The coach builds the session around it, whether that is your handle or your shot.',

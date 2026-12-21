@@ -22,9 +22,11 @@ export default function Filters({ currency, sizes, colors, count, filters, onCha
           {t.common.filters}
           {count > 0 && <bdi> ({count})</bdi>}
         </h2>
-        <button type="button" className="filters-clear" disabled={!count} onClick={onClear}>
-          {t.common.clearAll}
-        </button>
+        {count > 0 && (
+          <button type="button" className="filters-clear" onClick={onClear}>
+            {t.common.clearAll}
+          </button>
+        )}
       </div>
 
       <fieldset className="filter-group">

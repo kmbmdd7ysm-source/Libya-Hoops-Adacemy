@@ -30,6 +30,17 @@ for (const lang of ['en', 'ar'])
           .poll(() => hero.locator('img').evaluate((el) => el.naturalWidth))
           .toBeGreaterThan(0);
         await expect(hero.locator('.release-primary')).toHaveAttribute('href', '/online-training');
+        const formats = page.locator('.release-preview .release-format');
+        const expected =
+          path === 'coaches'
+            ? ['private-training', 'small-group-training', 'team-training']
+            : ['camps-and-clinics'];
+        await expect(formats).toHaveCount(expected.length);
+        for (const [i, slug] of expected.entries()) {
+          await expect(formats.nth(i)).toHaveAttribute('href', '/programs/' + slug);
+          await expect(formats.nth(i).getByRole('heading')).toBeVisible();
+        }
+        await expect(page.locator('.coach-card, .event-card')).toHaveCount(0);
         await hero.locator('.release-secondary').click();
         await expect(
           page

@@ -397,6 +397,13 @@ it('keeps the prior photo through cancelled, invalid, unconfirmed, and rejected 
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
   open('section=profile');
   const input = screen.getByLabelText('Choose profile photo');
+  const editor = input.closest('.account-heading');
+  expect(within(editor).getByLabelText('Change photo')).toBe(input);
+  expect(within(editor).getByRole('button', { name: 'Remove profile photo' })).toHaveAttribute(
+    'type',
+    'button',
+  );
+  expect(button('Save profile').closest('form')).not.toContainElement(editor);
   const choose = async (files) =>
     act(async () => {
       fireEvent.change(input, { target: { files } });

@@ -191,18 +191,12 @@ export default function CinematicHero() {
             ),
           })}
         </h1>
-        <p className="hero-text">
-          {pick({
-            en: 'Online basketball training and gear built for the court.',
-            ar: 'تدريب كرة سلة أونلاين ومستلزمات الأكاديمية للملعب.',
-          })}
-        </p>
         <div className="hero-actions home-v2-hero-actions">
           <Link to="/online-training" className="btn-primary block">
-            {pick({ en: 'Online Training', ar: 'التدريب أونلاين' })}
+            {pick({ en: 'Online training', ar: 'التدريب أونلاين' })}
           </Link>
           <Link to="/shop" className="btn-secondary block">
-            {pick({ en: 'Shop Academy Gear', ar: 'تسوّق منتجات الأكاديمية' })}
+            {pick({ en: 'Shop gear', ar: 'تسوّق الآن' })}
           </Link>
         </div>
       </div>

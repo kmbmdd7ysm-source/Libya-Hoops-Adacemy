@@ -69,7 +69,6 @@ export default function ProductCard({
   const needsSelection = product.variants.length > 1;
   const { addItem } = useCart();
   const { has, toggle } = useWishlist();
-  const compare = useCompare();
   const userId = useAuth()?.user?.id;
   const inventory = useCatalogInventory();
   const remembered = savedList ? savedChoice(savedList, product.id, userId) : {};
@@ -102,7 +101,6 @@ export default function ProductCard({
     );
   const confirmed = inventoryState(inventory) === 'fresh';
   const soldOut = cardColor && unavailable(cardColor);
-  const compareFull = !compare.has(product.id) && compare.count >= compare.max;
 
   const price = catalogPrice(product, inventory, color, size || cardColor?.quoteSize);
   const onSale = product.compareAt && product.compareAt > price;
@@ -117,7 +115,8 @@ export default function ProductCard({
   const badge = badges.find(([visible]) => visible);
   const to = productLink(product, color, size);
   const cardImage = cardColor?.image || product.image;
-
+  const canBuy = !comingSoon && !soldOut;
+  const offerQuickAction = canBuy && (!needsSelection || (savedList === 'favorites' && !size));
   const quickAdd = () => {
     if (soldOut || comingSoon) return;
     if (needsSelection) {
@@ -195,24 +194,33 @@ export default function ProductCard({
         </button>
       </div>
       <div className="product-card-body">
-        <Link to={to} className="product-card-name" data-catalog-link="name">
+        <Link
+          to={to}
+          className={
+            canBuy && !offerQuickAction ? 'product-card-name tile-choose' : 'product-card-name'
+          }
+          data-catalog-link="name"
+        >
           {pick(product.name)}
         </Link>
-        <div className="product-card-meta">
-          {comingSoon ? (
-            <span className="tile-status">{pick({ en: 'Coming soon', ar: 'قريباً' })}</span>
-          ) : (
-            <>
-              <Price amount={price} compareAt={product.compareAt} size="sm" />
-              {confirmed && soldOut && <span className="tile-status">{t.badge.soldOut}</span>}
-            </>
-          )}
+        <div className="product-card-details">
+          <div className="product-card-meta">
+            {comingSoon ? (
+              <span className="tile-status">{pick({ en: 'Coming soon', ar: 'قريباً' })}</span>
+            ) : (
+              <>
+                <Price amount={price} compareAt={product.compareAt} size="sm" />
+                {confirmed && soldOut && <span className="tile-status">{t.badge.soldOut}</span>}
+              </>
+            )}
+            {!editorial && cardColor && (
+              <span className="catalog-color-name" aria-live="polite">
+                {pick(cardColor.name)}
+              </span>
+            )}
+          </div>
+          {!editorial && <CompareButton id={product.id} color={color} size={size} compact />}
         </div>
-        {!editorial && cardColor && (
-          <span className="catalog-color-name" aria-live="polite">
-            {pick(cardColor.name)}
-          </span>
-        )}
         {choices.length > 1 && (
           <div className="tile-colors" role="group" aria-label={t.common.color}>
             {choices.map((choice) => (
@@ -234,55 +242,52 @@ export default function ProductCard({
             ))}
           </div>
         )}
-        {!editorial && (
-          <div className="product-tile-actions">
-            <button
-              type="button"
-              className={`compare-btn${compare.has(product.id) ? ' active' : ''}`}
-              disabled={compareFull}
-              title={
-                compareFull
-                  ? pick({ en: 'Comparison is full', ar: 'قائمة المقارنة ممتلئة' })
-                  : undefined
-              }
-              onClick={() => {
-                if (!compare.has(product.id))
-                  rememberChoice('compare', product.id, userId, color, size);
-                compare.toggle(product.id);
-              }}
-              aria-pressed={compare.has(product.id)}
-              aria-label={pick(
-                compareFull
-                  ? { en: 'Comparison is full', ar: 'قائمة المقارنة ممتلئة' }
-                  : compare.has(product.id)
-                    ? { en: 'Remove from compare', ar: 'إزالة من المقارنة' }
-                    : { en: 'Compare product', ar: 'قارن المنتج' },
-              )}
-            >
-              <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
-            </button>
-            {comingSoon || soldOut ? (
-              <Link className="tile-preview" to={to} data-catalog-link="preview">
-                {t.common.viewProduct} <Icon name="arrow" size={16} />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                className="tile-choose"
-                data-catalog-link="choose"
-                onClick={quickAdd}
-              >
-                {needsSelection
-                  ? savedList === 'favorites' && !size
-                    ? pick({ en: 'Choose options', ar: 'اختر الخيارات' })
-                    : t.common.viewProduct
-                  : t.common.quickAdd}
-                <Icon name={needsSelection ? 'arrow' : 'plus'} size={16} />
-              </button>
-            )}
-          </div>
+        {!editorial && offerQuickAction && (
+          <button
+            type="button"
+            className="tile-choose"
+            data-catalog-link="choose"
+            onClick={quickAdd}
+          >
+            {needsSelection
+              ? pick({ en: 'Choose options', ar: 'اختر الخيارات' })
+              : t.common.quickAdd}
+            <Icon name={needsSelection ? 'arrow' : 'plus'} size={18} />
+          </button>
         )}
       </div>
     </article>
+  );
+}
+
+export function CompareButton({ id, color, size, compact = false }) {
+  const { pick } = useLanguage();
+  const userId = useAuth()?.user?.id;
+  const compare = useCompare();
+  const selected = compare.has(id);
+  const full = !selected && compare.count >= compare.max;
+  const label = pick(
+    full
+      ? { en: 'Comparison is full', ar: 'قائمة المقارنة ممتلئة' }
+      : selected
+        ? { en: 'Remove from compare', ar: 'إزالة من المقارنة' }
+        : { en: 'Compare product', ar: 'قارن المنتج' },
+  );
+  return (
+    <button
+      type="button"
+      className={compact ? 'compare-btn' : 'compare-product'}
+      disabled={full}
+      title={label}
+      aria-label={label}
+      aria-pressed={selected}
+      onClick={() => {
+        if (!selected) rememberChoice('compare', id, userId, color, size);
+        compare.toggle(id);
+      }}
+    >
+      <Icon name={selected ? 'check' : 'compare'} size={20} />
+      {!compact && (full || selected ? label : pick({ en: 'Compare', ar: 'قارن' }))}
+    </button>
   );
 }

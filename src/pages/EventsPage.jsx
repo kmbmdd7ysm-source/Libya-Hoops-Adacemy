@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
+import ReleasePreview from '../components/academy/ReleasePreview';
 import ReleaseHero from '../components/academy/ReleaseHero';
 import { releaseArt, releaseCopy } from '../data/sectionReleases';
 import AcademyHero from '../components/academy/AcademyHero';
@@ -23,16 +24,23 @@ export default function EventsPage() {
         image={releaseArt.events.src}
       />
       {!hasContent ? (
-        <ReleaseHero
-          art={releaseArt.events}
-          title={releaseCopy.events.title}
-          description={description}
-          primary={{ to: '/online-training', label: t.nav.onlineTraining }}
-          secondary={{
-            to: '/contact?type=event',
-            label: { en: 'Ask about events', ar: 'استفسر عن الفعاليات' },
-          }}
-        />
+        <>
+          <ReleaseHero
+            art={releaseArt.events}
+            title={releaseCopy.events.title}
+            description={description}
+            primary={{ to: '/online-training', label: t.nav.onlineTraining }}
+            secondary={{
+              to: '/contact?type=event',
+              label: { en: 'Ask about events', ar: 'استفسر عن الفعاليات' },
+            }}
+          />
+          <ReleasePreview
+            title={{ en: 'Camps and clinics', ar: 'المعسكرات والحصص المتخصصة' }}
+            slugs={['camps-and-clinics']}
+            more={{ to: '/about', label: { en: 'About the academy', ar: 'عن الأكاديمية' } }}
+          />
+        </>
       ) : (
         <AcademyHero
           scene="events"

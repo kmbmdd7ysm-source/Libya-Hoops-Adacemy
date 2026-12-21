@@ -12,7 +12,7 @@ export default function Price({ amount, compareAt, size = 'md', pending = false 
         <span className="sr-only">{lang === 'ar' ? 'جارٍ تحميل السعر…' : 'Loading price…'}</span>
       </span>
     );
-  const onSale = amount != null && compareAt && compareAt > amount;
+  const onSale = amount != null && compareAt != null && compareAt > amount;
   return (
     <span className={`price price--${size}`} dir="ltr">
       <span className={onSale ? 'price-now price-now--sale' : 'price-now'}>
@@ -22,7 +22,12 @@ export default function Price({ amount, compareAt, size = 'md', pending = false 
             : 'Price unavailable'
           : format(amount, lang)}
       </span>
-      {onSale && <span className="price-was">{format(compareAt, lang)}</span>}
+      {onSale && (
+        <>
+          <span className="sr-only">{lang === 'ar' ? 'السعر السابق' : 'Previous price'} </span>
+          <span className="price-was">{format(compareAt, lang)}</span>
+        </>
+      )}
     </span>
   );
 }

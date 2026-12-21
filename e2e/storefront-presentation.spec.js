@@ -3,6 +3,44 @@ import { productPath } from './fixtures/catalog.js';
 import { expect, test } from '@playwright/test';
 
 for (const lang of ['ar', 'en']) {
+  test(`First visit in ${lang} keeps both hero actions clear of consent`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.removeItem('lha-cookie-consent'));
+    await page.goto('/?lang=' + lang);
+    await expect(page.locator('.site-header')).toHaveAttribute('data-hydrated', 'true');
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    const banner = page.locator('.cookie-banner[role="region"]');
+    await expect(banner).toBeVisible();
+    for (const [width, height] of [
+      [390, 844],
+      [320, 568],
+      [375, 667],
+      [844, 390],
+      [896, 414],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => document.fonts.ready);
+      const prompt = await banner.boundingBox();
+      expect(
+        await banner.evaluate((element) => element.scrollWidth - element.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await expect(banner.locator('.cookie-buttons .btn-secondary')).toBeInViewport({ ratio: 1 });
+      for (const path of ['/online-training', '/shop']) {
+        const link = page.locator(`.hero-actions a[href="${path}"]`);
+        await expect(link).toBeInViewport({ ratio: 1 });
+        const box = await link.boundingBox();
+        if (width < height) {
+          expect(box.y + box.height, String(width)).toBeLessThanOrEqual(prompt.y);
+        } else if (lang === 'ar') {
+          expect(box.x).toBeGreaterThanOrEqual(prompt.x + prompt.width);
+        } else {
+          expect(box.x + box.width).toBeLessThanOrEqual(prompt.x);
+        }
+        await link.click({ trial: true });
+      }
+    }
+  });
+
   test(`Shared home in ${lang} preserves saved preferences and keeps controls clear`, async ({
     page,
   }) => {

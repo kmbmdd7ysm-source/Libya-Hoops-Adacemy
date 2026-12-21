@@ -60,7 +60,7 @@
   color: var(--ink-3);
   font-size: var(--lha-reading);
   line-height: 1.8;
-  max-inline-size: 72ch;
+  max-inline-size: var(--measure);
   overflow-wrap: anywhere;
 }
 .service-section .legal-updated {
@@ -95,6 +95,8 @@
 }
 .policy-index nav {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  column-gap: var(--space-6);
   justify-items: start;
   padding-bottom: var(--space-3);
 }
@@ -196,6 +198,8 @@
 }
 .help-topic p,
 .faq-category .accordion-content p {
+  max-inline-size: var(--measure);
+  line-height: 1.75;
   margin-bottom: var(--space-1);
   color: var(--muted);
 }
@@ -218,6 +222,49 @@
 }
 .faq-contact {
   margin-top: var(--space-6);
+}
+
+/* A persistent index beside long answers, in either reading direction. */
+@media (min-width: 60rem) {
+  .service-heading:has(+ .faq-page) {
+    max-width: calc(64rem + 2 * var(--gutter));
+  }
+  .service-section.faq-page {
+    display: grid;
+    grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
+    inline-size: min(calc(100% - 2 * var(--gutter)), 64rem);
+    column-gap: var(--gutter);
+    margin-inline: auto;
+  }
+  .faq-page > .container {
+    min-inline-size: 0;
+    padding-inline: 0;
+    width: 100%;
+  }
+  .faq-page .faq-contact {
+    grid-column: 2;
+  }
+  .faq-page .faq-jump-nav {
+    position: sticky;
+    top: calc(var(--header-h) + 2.5rem);
+    display: grid;
+    justify-items: start;
+    gap: 0;
+    margin: 0;
+  }
+  .faq-page .faq-jump-nav a {
+    border: 0;
+    background: transparent;
+    text-underline-offset: 0.25em;
+  }
+  .faq-page .faq-jump-nav a:hover {
+    text-decoration: underline;
+  }
+}
+@media (max-height: 36rem) {
+  .faq-page .faq-jump-nav {
+    position: static;
+  }
 }
 
 /* Keep inquiry selection and the message together. */
@@ -340,6 +387,7 @@ html[dir='rtl'] .contact-page .contact-consent :is(input, span) {
   border-radius: var(--radius);
 }
 .size-table-wrap .size-table :is(th, td) {
+  font-variant-numeric: tabular-nums;
   padding: var(--space-3) clamp(0.4rem, 2vw, 1rem);
   font-size: 0.9375rem;
 }
@@ -401,19 +449,88 @@ html[dir='rtl'] .contact-page .contact-consent :is(input, span) {
   justify-self: center;
 }
 .academy-court-index .court-program-groups {
-  gap: var(--space-1) var(--space-2);
-  padding-bottom: var(--space-3);
+  gap: var(--space-1) var(--space-6);
+  border: 0;
+  margin-block: var(--space-2) var(--space-6);
 }
 .court-program-groups button {
-  border-radius: var(--radius);
+  padding-inline: 0;
+  line-height: 1.45;
 }
 .court-program-groups button:hover {
-  background: var(--surface);
+  color: var(--ink);
+  text-decoration: underline;
 }
 .court-program-groups button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--bg);
-  text-decoration: none;
+  text-decoration-thickness: 2px;
+}
+.academy-court-index .card-grid,
+.court-related .card-grid {
+  gap: var(--space-8) var(--grid-gap);
+}
+.court-detail .detail-media {
+  border-radius: 0;
+}
+.court-detail .release-status {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 550;
+}
+.court-detail .fact-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  margin-block-start: var(--space-3);
+}
+.court-detail .fact {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+}
+.court-detail .fact dd {
+  text-align: start;
+}
+.court-detail .detail-cta {
+  gap: var(--space-2) var(--space-6);
+  margin-block-start: var(--space-4);
+}
+.court-detail .detail-cta .share-row {
+  margin: 0;
+}
+.court-overview {
+  padding-block: var(--space-6) var(--lha-space);
+  display: grid;
+  gap: var(--space-6) var(--gutter);
+}
+.court-overview .detail-copy p {
+  margin: 0;
+  line-height: 1.75;
+  max-inline-size: var(--measure);
+  font-size: var(--lha-reading);
+}
+.court-overview .academy-subtitle {
+  margin-bottom: var(--space-4);
+}
+.court-overview .practice-details {
+  border-color: var(--line);
+}
+.court-related .card-grid:has(> :nth-child(2):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 901px) {
+  .court-overview:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .court-related .card-grid:has(> :nth-child(2):last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .academy-court-index .court-program-groups {
+    column-gap: var(--space-4);
+  }
 }
 :is(.program-card, .event-card, .coach-card) .academy-card-title-link {
   font-size: clamp(1.125rem, 1rem + 0.45vw, 1.375rem);
@@ -424,8 +541,8 @@ html[dir='rtl'] .contact-page .contact-consent :is(input, span) {
   text-decoration: underline;
 }
 .court-program-card .program-card-body {
-  padding: var(--space-2) 0 var(--space-4);
-  gap: var(--space-1);
+  padding: var(--space-4) 0 0;
+  gap: var(--space-2);
 }
 .court-program-card .program-card-title {
   margin-bottom: 0;

@@ -139,8 +139,8 @@ function Tracking({ auth }) {
             </h2>
             <p>
               {pick({
-                en: 'Enter your order number and checkout email.',
-                ar: 'أدخل رقم الطلب والبريد الإلكتروني الذي استخدمته عند الشراء.',
+                en: 'Use the order number and email from checkout.',
+                ar: 'استخدم رقم الطلب والبريد الإلكتروني المسجّل عند الشراء.',
               })}
             </p>
             <form className="track-form" onSubmit={submit} noValidate>

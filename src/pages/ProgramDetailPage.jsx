@@ -9,6 +9,7 @@ import ShareButtons from '../components/common/ShareButtons';
 import Icon from '../components/icons/Icon';
 import ProgramCard from '../components/programs/ProgramCard';
 import { getProgram, relatedPrograms } from '../data/programs';
+import '../styles/release-hero.css';
 import NotFoundPage from './NotFoundPage';
 
 export default function ProgramDetailPage() {
@@ -23,10 +24,10 @@ export default function ProgramDetailPage() {
 
   // List fields are stored as { en: [...], ar: [...] }; pick() returns the localized array.
   const renderList = (title, field, expanded = false) => {
-    const arr = pick(field);
+    const arr = pick(field)?.filter?.((item) => typeof item === 'string' && item.trim());
     if (!Array.isArray(arr) || arr.length === 0) return null;
     return (
-      <details className="practice-details" open={expanded}>
+      <details key={title} className="practice-details" open={expanded}>
         <summary>
           <span>{title}</span>
           <Icon name="chevron" size={20} />
@@ -47,6 +48,14 @@ export default function ProgramDetailPage() {
     program.location && { label: t.programs.location, value: pick(program.location) },
   ].filter(Boolean);
 
+  const description = pick(program.description)?.trim();
+  const hasOverview = description && description !== pick(program.summary)?.trim();
+  const sections = [
+    renderList(t.programs.skills, program.skills, true),
+    renderList(t.programs.objectives, program.objectives),
+    renderList(t.programs.included, program.included),
+  ].filter(Boolean);
+
   const jsonLd = [
     courseSchema(pick(program.name), pick(program.summary)),
     breadcrumbSchema(t.nav.home, crumbs),
@@ -65,7 +74,7 @@ export default function ProgramDetailPage() {
         <Breadcrumbs items={crumbs} />
       </div>
 
-      <section className="section detail-hero academy-profile-detail">
+      <section className="section detail-hero academy-profile-detail court-detail">
         <div className="container detail-hero-grid">
           <div className="detail-media">
             <SmartImage
@@ -78,7 +87,12 @@ export default function ProgramDetailPage() {
             />
           </div>
           <div className="detail-intro">
-            <h1 className="detail-title">{pick(program.name)}</h1>
+            <p className="inquiry-tag release-status">
+              {pick({ en: 'Registration coming soon', ar: 'التسجيل الحضوري قريبًا' })}
+            </p>
+            <h1 className="detail-title">
+              <bdi>{pick(program.name)}</bdi>
+            </h1>
             <p className="lead">{pick(program.summary)}</p>
             {facts.length > 0 && (
               <dl className="fact-list">
@@ -91,41 +105,33 @@ export default function ProgramDetailPage() {
               </dl>
             )}
             <div className="detail-cta">
-              <span className="inquiry-tag">
-                {pick({
-                  en: 'On-court registration isn’t open yet.',
-                  ar: 'التسجيل الحضوري ما فتحش بعد.',
-                })}
-              </span>
-              <Link to="/online-training" className="btn-primary block">
+              <Link to="/online-training" className="btn-primary">
                 {t.nav.onlineTraining}
               </Link>
+              <ShareButtons
+                title={pick(program.name)}
+                text={pick(program.summary)}
+                label={t.common.share}
+              />
             </div>
-            <ShareButtons
-              title={pick(program.name)}
-              text={pick(program.summary)}
-              label={t.common.share}
-            />
           </div>
         </div>
       </section>
 
-      <section className="section">
-        <div className="container detail-body">
-          <div className="detail-copy">
-            <h2 className="academy-subtitle">{t.programs.overview}</h2>
-            <p>{pick(program.description)}</p>
-          </div>
-          <div className="practice-breakdown">
-            {renderList(t.programs.skills, program.skills, true)}
-            {renderList(t.programs.objectives, program.objectives)}
-            {renderList(t.programs.included, program.included)}
-          </div>
-        </div>
-      </section>
+      {(hasOverview || sections.length > 0) && (
+        <section className="container court-overview">
+          {hasOverview && (
+            <div className="detail-copy">
+              <h2 className="academy-subtitle">{t.programs.overview}</h2>
+              <p>{description}</p>
+            </div>
+          )}
+          {sections.length > 0 && <div className="practice-breakdown">{sections}</div>}
+        </section>
+      )}
 
       {related.length > 0 && (
-        <section className="section section--muted">
+        <section className="section section--muted court-related">
           <div className="container">
             <h2 className="academy-subtitle">{t.programs.related}</h2>
             <div className="card-grid card-grid--3">

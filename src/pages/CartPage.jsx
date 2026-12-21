@@ -45,10 +45,6 @@ export default function CartPage() {
                     <CartLine key={item.key} item={item} />
                   ))}
                 </ul>
-
-                <Link to="/shop" className="link-btn cart-continue">
-                  <Icon name="back" size={18} /> {t.cart.continue}
-                </Link>
               </div>
 
               <aside className="cart-summary">
@@ -58,6 +54,9 @@ export default function CartPage() {
                   {t.cart.checkout}
                 </Link>
               </aside>
+              <Link to="/shop" className="link-btn cart-continue">
+                <Icon name="back" size={18} /> {t.cart.continue}
+              </Link>
             </div>
           )}
         </div>

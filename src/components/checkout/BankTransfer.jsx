@@ -243,7 +243,7 @@ export default function BankTransfer({ transfer, removePurchased, onClose }) {
             {canPay && (
               <button
                 type="button"
-                className="btn-secondary"
+                className="link-btn"
                 disabled={busy}
                 onClick={() => check('cancel')}
               >

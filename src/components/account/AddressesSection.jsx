@@ -306,7 +306,7 @@ export default function AddressesSection({ userId, pick, language }) {
           onSubmit={submit}
           noValidate
         >
-          <h3>
+          <h3 className={editing ? undefined : 'sr-only'}>
             {editing
               ? pick({ en: 'Edit address', ar: 'تعديل العنوان' })
               : pick({ en: 'Add address', ar: 'إضافة عنوان' })}
