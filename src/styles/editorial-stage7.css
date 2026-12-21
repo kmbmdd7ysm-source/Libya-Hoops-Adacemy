@@ -181,10 +181,6 @@
     rgba(0, 0, 0, 0.22) 100%
   );
 }
-.home-v2-hero .hero-title {
-  max-width: 1040px;
-  text-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
-}
 
 /* Academy editorial sections only — never imply unverified staff or events. */
 .academy-editorial-heading {
