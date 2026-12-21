@@ -77,7 +77,7 @@ export default function CheckoutStatusPage({ status }) {
       <section className="checkout-state checkout-return">
         <div className="container status-inner">
           <span className="return-symbol">
-            <Icon name={cancelled ? 'back' : hasReference ? 'clock' : 'orders'} size={32} />
+            <Icon name={cancelled ? 'back' : hasReference ? 'clock' : 'orders'} size={26} />
           </span>
           <h1 className="return-title">{title}</h1>
           <p aria-live="polite">{description}</p>

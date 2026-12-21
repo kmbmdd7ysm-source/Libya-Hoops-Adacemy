@@ -31,15 +31,17 @@ export default function ProgramCard({ program, eager = false }) {
             className="program-card-link academy-card-title-link"
             data-catalog-link="name"
           >
-            {pick(program.name)}
+            <bdi>{pick(program.name)}</bdi>
             <Icon name="arrow" size={19} />
           </Link>
         </h3>
         <p className="program-card-sub">{pick(program.summary)}</p>
-        <ul className="program-card-tags">
-          <li>{pick(program.ages)}</li>
-          <li>{pick(program.level)}</li>
-        </ul>
+        {(pick(program.ages) || pick(program.level)) && (
+          <ul className="program-card-tags">
+            {pick(program.ages) && <li>{pick(program.ages)}</li>}
+            {pick(program.level) && <li>{pick(program.level)}</li>}
+          </ul>
+        )}
       </div>
     </article>
   );

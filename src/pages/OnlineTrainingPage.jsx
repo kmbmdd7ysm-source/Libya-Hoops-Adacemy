@@ -105,6 +105,10 @@ export default function OnlineTrainingPage() {
               <div key={field} className="training-filter-block">
                 <label className="training-filter-native">
                   <span>{label}</span>
+                  <span className="training-filter-value" aria-hidden="true">
+                    {pick(options.find((item) => item.id === value).label)}
+                    <Icon name="chevron" size={20} />
+                  </span>
                   <select
                     name={field}
                     value={value}
@@ -145,7 +149,7 @@ export default function OnlineTrainingPage() {
                       ar: `${filteredPrograms.length} من ${readyPrograms.length} برامج`,
                     })}
               </p>
-              {(goal !== 'all' || duration !== 'all') && (
+              {filteredPrograms.length > 0 && (goal !== 'all' || duration !== 'all') && (
                 <button type="button" className="training-clear-filters" onClick={resetFilters}>
                   {pick({ en: 'Clear filters', ar: 'مسح الفلاتر' })}
                 </button>
@@ -154,10 +158,10 @@ export default function OnlineTrainingPage() {
           </div>
 
           {filteredPrograms.length > 0 && !checking && !paymentsConfigured && (
-            <TrainingPaymentNotice />
+            <TrainingPaymentNotice catalog />
           )}
           {filteredPrograms.length > 0 ? (
-            <div className="card-grid card-grid--3 training-discovery-grid">
+            <div className="card-grid training-discovery-grid">
               {filteredPrograms.map((program, index) => (
                 <TrainingCard
                   eager={index < 2}
@@ -190,7 +194,7 @@ export default function OnlineTrainingPage() {
             <h2 id="training-upcoming-heading" className="training-section-heading">
               {pick({ en: 'Coming soon', ar: 'قيد التجهيز' })}
             </h2>
-            <div className="training-upcoming">
+            <div className="card-grid training-upcoming">
               {upcomingPrograms.map((program) => (
                 <TrainingCard key={program.id} program={program} preview />
               ))}

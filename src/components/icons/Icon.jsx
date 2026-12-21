@@ -137,7 +137,7 @@ const paths = {
   ),
 };
 
-export default function Icon({ name, size = 24, strokeWidth = 1.8, className = '' }) {
+export default function Icon({ name, size = 20, strokeWidth = 1.7, className = '' }) {
   return (
     <svg
       className={className}

@@ -6,7 +6,7 @@
   gap: 1rem;
   margin-block: 1rem 2rem;
   padding: 1rem;
-  border: 1px solid var(--border);
+  border-inline-start: 2px solid currentColor;
   background: var(--paper-2);
 }
 .sync-warning p {
@@ -48,45 +48,49 @@
 }
 
 .account-avatar-editor {
-  display: grid;
-  justify-items: center;
-  gap: 0.45rem;
-  cursor: pointer;
-  font-weight: 700;
+  display: inline-flex;
+  position: relative;
 }
 .account-avatar-editor input {
   position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
   opacity: 0;
-  pointer-events: none;
+  cursor: pointer;
+}
+.account-avatar-editor input::file-selector-button {
+  cursor: inherit;
 }
 .account-avatar-editor:focus-within .avatar,
 .account-avatar-editor:hover .avatar {
-  outline: 3px solid currentColor;
+  outline: 2px solid var(--ink);
   outline-offset: 4px;
 }
 .account-identity-card {
   display: grid;
-  gap: 1rem;
-  padding: 1rem;
-  border: 1px solid var(--border, #d8d8d8);
+  gap: var(--space-2);
 }
 .verification-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0 var(--space-4);
   flex-wrap: wrap;
+}
+.verification-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 /* Email verification state shown immediately after account creation. */
 .account-verification-panel {
   display: grid;
-  gap: 10px;
-  padding: 18px;
-  border: 1px solid #d5d5d5;
-  background: #f7f7f7;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-inline-start: 2px solid currentColor;
+  background: var(--surface);
 }
 .account-verification-panel p {
   margin: 0;
@@ -97,16 +101,5 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-}
-.account-verification-signin {
-  min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
+  gap: 0 var(--space-4);
 }

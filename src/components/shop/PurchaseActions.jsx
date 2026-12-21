@@ -56,7 +56,7 @@ export default function PurchaseActions({
       </button>
       <button
         type="button"
-        className={`btn-secondary block favorite-product${favorite ? ' active' : ''}`}
+        className={`icon-btn favorite-product${favorite ? ' active' : ''}`}
         aria-label={pick({
           en: favorite ? 'Remove from favorites' : 'Save to favorites',
           ar: favorite ? 'إزالة من المفضلة' : 'احفظ في المفضلة',
@@ -64,13 +64,7 @@ export default function PurchaseActions({
         aria-pressed={Boolean(favorite)}
         onClick={onFavorite}
       >
-        <span>
-          {pick({
-            en: favorite ? 'Saved' : 'Save to favorites',
-            ar: favorite ? 'في المفضلة' : 'احفظ في المفضلة',
-          })}
-        </span>
-        <Icon name="heart" size={24} />
+        <Icon name="heart" size={22} />
       </button>
     </div>
   );

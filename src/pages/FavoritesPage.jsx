@@ -95,7 +95,7 @@ export default function FavoritesPage() {
               <h2>
                 {pick({
                   en: 'No local favorites are available',
-                  ar: 'ما فيش عناصر محفوظة على هذا الجهاز',
+                  ar: 'لا توجد عناصر محفوظة على هذا الجهاز',
                 })}
               </h2>
               <p>
@@ -107,7 +107,7 @@ export default function FavoritesPage() {
             </div>
           ) : (
             <div className="empty-state">
-              <Icon name="heart" size={32} />
+              <Icon name="heart" size={24} />
               <h2>{pick({ en: 'No saved items yet', ar: 'لا توجد عناصر محفوظة بعد' })}</h2>
               <p>
                 {pick({

@@ -49,13 +49,14 @@ export default function ShareButtons({ title, text, label, color, size }) {
       <button
         ref={trigger}
         className="share-trigger"
+        aria-label={caption}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
         <Icon name="share" size={20} />
-        {caption}
+        {t.common.share}
       </button>
       <Modal open={open} onClose={close} title={caption} triggerRef={trigger}>
         <div className="share-sheet">
@@ -87,7 +88,7 @@ export default function ShareButtons({ title, text, label, color, size }) {
             {feedback === 'error' &&
               pick({
                 en: 'Sharing is unavailable. You can copy the link.',
-                ar: 'تعذّرت المشاركة. تقدر تنسخ الرابط.',
+                ar: 'تعذّرت المشاركة. يمكنك نسخ الرابط.',
               })}
           </div>
           {feedback === 'manual' && (

@@ -68,7 +68,7 @@ function CheckoutHeading() {
   return (
     <header className="container checkout-heading">
       <Link to="/cart">
-        <Icon name="back" size={16} />
+        <Icon name="back" size={18} />
         {t.cart.title}
       </Link>
       <h1>{t.checkout.title}</h1>
@@ -516,7 +516,7 @@ function CheckoutFlow() {
           <section className="checkout-state">
             <div className="container">
               <div className="order-confirmed">
-                <Icon name="check" size={32} />
+                <Icon name="check" size={26} />
                 <h1 ref={receiptTitle} tabIndex={-1}>
                   {lang === 'ar' ? 'تم استلام طلبك' : 'Order received'}
                 </h1>
@@ -1550,19 +1550,29 @@ function CheckoutFlow() {
                           (paymentMethod === 'online' && !configured)))
                     }
                   >
-                    {busy
-                      ? t.checkout.processing
-                      : recoveryOnly
-                        ? t.orderTracking.track
-                        : checkingMethods && paymentMethod === 'online' && !configured
-                          ? checkingLabel
-                          : transferring
-                            ? `${pick({ en: 'View transfer instructions', ar: 'عرض تعليمات التحويل' })} · ${transferTotal} LYD`
-                            : paymentMethod === 'cash'
-                              ? `${lang === 'ar' ? 'تأكيد الطلب نقداً' : 'Place Cash Order'} · ${quote.totalLabel}`
-                              : configured
-                                ? `${t.checkout.pay} · ${quote.totalLabel}`
-                                : t.checkout.placeOrder}
+                    {busy ? (
+                      t.checkout.processing
+                    ) : recoveryOnly ? (
+                      t.orderTracking.track
+                    ) : checkingMethods && paymentMethod === 'online' && !configured ? (
+                      checkingLabel
+                    ) : transferring ? (
+                      <span>
+                        {pick({ en: 'View transfer instructions', ar: 'عرض تعليمات التحويل' })} ·{' '}
+                        <bdi>{transferTotal} LYD</bdi>
+                      </span>
+                    ) : paymentMethod === 'cash' ? (
+                      <span>
+                        {lang === 'ar' ? 'تأكيد الطلب نقداً' : 'Place Cash Order'} ·{' '}
+                        <bdi>{quote.totalLabel}</bdi>
+                      </span>
+                    ) : configured ? (
+                      <span>
+                        {t.checkout.pay} · <bdi>{quote.totalLabel}</bdi>
+                      </span>
+                    ) : (
+                      t.checkout.placeOrder
+                    )}
                   </button>
 
                   <Link to="/cart" className="link-btn">

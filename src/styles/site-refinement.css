@@ -84,14 +84,8 @@ main,
 }
 :is(.btn-primary, .btn-secondary, .btn-ghost, .purchase-primary, .quick-add, .lang-text-btn) {
   min-height: var(--site-interactive-height);
-  border-radius: var(--site-radius) !important;
   font-weight: 700;
   letter-spacing: 0;
-  transition:
-    background 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease !important;
-  transform: none !important;
 }
 :is(.btn-primary, .btn-secondary, .btn-ghost, .purchase-primary, .quick-add, .lang-text-btn):hover {
   transform: none !important;

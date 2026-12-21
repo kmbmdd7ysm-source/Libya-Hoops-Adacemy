@@ -91,7 +91,7 @@ test('source previews and academy destinations lead to published content', async
   await page.locator('.court-program-groups button').nth(3).click();
   await expect(page.locator('.court-program-card')).toHaveCount(4);
   await page.locator('.court-program-card .program-card-link').first().click();
-  await expect(page.locator('.inquiry-tag')).toContainText('ما فتحش');
+  await expect(page.locator('.inquiry-tag')).toHaveText('التسجيل الحضوري قريبًا');
   await page.goBack();
   await expect(page.locator('.court-program-card')).toHaveCount(4);
 });

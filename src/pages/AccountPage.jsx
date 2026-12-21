@@ -385,6 +385,7 @@ function AccountView({ recoveryId }) {
       </section>
     );
   }
+  const showVerification = verificationEmail && auth.cloudConfigured && !auth.user;
   if (!auth.user || mode === 'reset-password')
     return (
       <>
@@ -573,18 +574,18 @@ function AccountView({ recoveryId }) {
                       }[mode],
                     )}
               </button>
-              {msg && (
+              {msg && !showVerification && (
                 <p id="account-error-summary" role="status">
                   {msg}
                 </p>
               )}
-              {verificationEmail && auth.cloudConfigured && !auth.user && (
+              {showVerification && (
                 <div className="account-verification-panel" role="status" aria-live="polite">
-                  <strong>{pick({ en: 'Verify your email', ar: 'أكد بريدك الإلكتروني' })}</strong>
+                  {msg && <strong id="account-error-summary">{msg}</strong>}
                   <p>
                     {pick({
-                      en: `We sent a verification link to ${verificationEmail}. Open it, then you can sign in on any device.`,
-                      ar: `أرسلنا رابط التأكيد إلى \u2066${verificationEmail}\u2069. افتحه لتتمكّن من تسجيل الدخول من أي جهاز.`,
+                      en: `Open the link sent to ${verificationEmail} before signing in.`,
+                      ar: `افتح الرابط المرسل إلى \u2066${verificationEmail}\u2069 قبل تسجيل الدخول.`,
                     })}
                   </p>
                   <div className="account-verification-actions">
@@ -627,7 +628,7 @@ function AccountView({ recoveryId }) {
                 </div>
               )}
               <div className="account-switch">
-                {mode !== 'signin' && (
+                {mode !== 'signin' && !showVerification && (
                   <button
                     type="button"
                     onClick={() => {
@@ -768,7 +769,7 @@ function AccountView({ recoveryId }) {
       <section className="account-page" data-clarity-mask="true">
         <div className="container">
           <div className="account-heading">
-            <label className="account-avatar-editor" aria-busy={Boolean(photoPreview)}>
+            <div className="account-avatar-editor" aria-busy={Boolean(photoPreview)}>
               <Avatar
                 name={
                   profile.displayName ||
@@ -778,8 +779,8 @@ function AccountView({ recoveryId }) {
                 src={photoPreview || profile.avatarUrl}
                 size="large"
               />
-              <span>{pick({ en: 'Change photo', ar: 'تغيير الصورة' })}</span>
               <input
+                id="account-profile-photo"
                 type="file"
                 accept="image/*"
                 disabled={busy}
@@ -829,15 +830,49 @@ function AccountView({ recoveryId }) {
                   }
                 }}
               />
-            </label>
+            </div>
             <div>
               <h1>{pick({ en: 'Your account', ar: 'حسابك' })}</h1>
               <p>
                 <bdi>{auth.user.email}</bdi>
               </p>
             </div>
+            <div className="account-photo-actions">
+              <label htmlFor="account-profile-photo">
+                {pick({ en: 'Change photo', ar: 'تغيير الصورة' })}
+              </label>
+              {section === 'profile' && profile.avatarUrl && (
+                <button
+                  type="button"
+                  aria-label={pick({ en: 'Remove profile photo', ar: 'إزالة الصورة الشخصية' })}
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const receipt = await data.saveProfile({ avatarUrl: '' });
+                      if (receipt.avatar_url !== null) throw new Error('Avatar unconfirmed');
+                      auth.applyProfileReceipt(receipt);
+                      clearPhotoPreview();
+                      setProfile((current) => ({ ...current, avatarUrl: '' }));
+                      setMsg(
+                        pick({
+                          en: 'Profile photo removed.',
+                          ar: 'تمت إزالة الصورة الشخصية.',
+                        }),
+                      );
+                    } catch (error) {
+                      setMsg(errorText(error, lang));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {pick({ en: 'Remove', ar: 'إزالة' })}
+                </button>
+              )}
+            </div>
             <button
-              className="btn-secondary"
+              className="account-signout"
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
@@ -858,7 +893,7 @@ function AccountView({ recoveryId }) {
           </div>
           <div className="account-layout">
             <label className="account-section-picker">
-              <span>{pick({ en: 'Account section', ar: 'قسم الحساب' })}</span>
+              <span className="sr-only">{pick({ en: 'Account section', ar: 'قسم الحساب' })}</span>
               <select value={section} onChange={(e) => selectSection(e.target.value)}>
                 {Object.entries(t).map(([key, title]) => (
                   <option key={key} value={key}>
@@ -883,7 +918,10 @@ function AccountView({ recoveryId }) {
               ))}
             </nav>
             <div className="account-content" id="account-section-content">
-              <div className="account-section-heading" aria-live="polite">
+              <div
+                className={section === 'orders' ? 'sr-only' : 'account-section-heading'}
+                aria-live="polite"
+              >
                 <h2>{t[section]}</h2>
               </div>
               {['overview', 'saved'].includes(section) &&
@@ -1006,7 +1044,8 @@ function AccountView({ recoveryId }) {
                         </div>
                       )
                     ))}
-                  <Link className="btn-secondary" to="/order-tracking">
+                  <Link className="account-track" to="/order-tracking">
+                    <Icon name="orders" size={20} />
                     {pick({ en: 'Track an order', ar: 'تتبّع طلب' })}
                   </Link>
                 </section>
@@ -1028,11 +1067,16 @@ function AccountView({ recoveryId }) {
                       />
                     </label>
                     <div className="verification-row">
-                      <strong>
-                        {auth.user.email_confirmed_at || auth.user.confirmed_at
-                          ? pick({ en: 'Email verified', ar: 'البريد الإلكتروني مؤكد' })
-                          : pick({ en: 'Email not verified', ar: 'البريد الإلكتروني غير مؤكد' })}
-                      </strong>
+                      {auth.user.email_confirmed_at || auth.user.confirmed_at ? (
+                        <span>
+                          <Icon name="check" size={18} />
+                          {pick({ en: 'Email verified', ar: 'البريد الإلكتروني مؤكد' })}
+                        </span>
+                      ) : (
+                        <strong>
+                          {pick({ en: 'Email not verified', ar: 'البريد الإلكتروني غير مؤكد' })}
+                        </strong>
+                      )}
                       {!auth.user.email_confirmed_at && !auth.user.confirmed_at && (
                         <button
                           type="button"
@@ -1110,35 +1154,6 @@ function AccountView({ recoveryId }) {
                       }}
                     />
                   </label>
-                  {profile.avatarUrl && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        try {
-                          const receipt = await data.saveProfile({ avatarUrl: '' });
-                          if (receipt.avatar_url !== null) throw new Error('Avatar unconfirmed');
-                          auth.applyProfileReceipt(receipt);
-                          clearPhotoPreview();
-                          setProfile((current) => ({ ...current, avatarUrl: '' }));
-                          setMsg(
-                            pick({
-                              en: 'Profile photo removed.',
-                              ar: 'تمت إزالة الصورة الشخصية.',
-                            }),
-                          );
-                        } catch (error) {
-                          setMsg(errorText(error, lang));
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      {pick({ en: 'Remove profile photo', ar: 'إزالة الصورة الشخصية' })}
-                    </button>
-                  )}
                   <button
                     className="btn-primary"
                     disabled={busy}

@@ -58,10 +58,10 @@ export default function CartDrawer() {
           </div>
         ) : items.length === 0 ? (
           <div className="cart-drawer-empty" role="status">
-            <Icon name="bag" size={36} />
+            <Icon name="bag" size={26} />
             <p>{t.cart.empty}</p>
             <span className="muted">{t.cart.emptyHint}</span>
-            <Link to="/shop" className="btn-primary" onClick={closeDrawer}>
+            <Link to="/shop" className="btn-secondary" onClick={closeDrawer}>
               {t.cart.startShopping}
             </Link>
           </div>
@@ -87,8 +87,9 @@ export default function CartDrawer() {
               >
                 {t.cart.checkout}
               </button>
-              <Link to="/cart" className="btn-secondary block" onClick={closeDrawer}>
+              <Link to="/cart" className="link-btn cart-view" onClick={closeDrawer}>
                 {t.cart.viewBag}
+                <Icon name="arrow" size={18} />
               </Link>
             </div>
           </>

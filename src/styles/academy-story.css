@@ -7,7 +7,8 @@
   isolation: isolate;
   display: grid;
   align-items: end;
-  min-height: clamp(20rem, 36vw, 32rem);
+  min-height: clamp(21rem, 39vw, 37rem);
+  --story-edge: 90deg;
   overflow: hidden;
   background: #181918;
   color: #fff;
@@ -27,8 +28,8 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(0deg, rgb(6 7 6 / 83%), transparent 76%),
-    linear-gradient(90deg, rgb(0 0 0 / 32%), transparent 65%);
+    linear-gradient(0deg, rgb(0 0 0 / 44%), transparent 64%),
+    linear-gradient(var(--story-edge), rgb(0 0 0 / 75%) 0%, rgb(0 0 0 / 50%) 26%, transparent 66%);
 }
 .story-cover-type {
   padding-block: clamp(2rem, 4vw, 4rem);
@@ -56,7 +57,7 @@
   grid-template-columns: 0.91fr 1.09fr;
   align-items: center;
   gap: clamp(2rem, 6vw, 5rem);
-  padding-block: clamp(2rem, 5vw, 4rem);
+  padding-block: var(--lha-space);
 }
 .story-practice-copy h2 {
   font-size: var(--section);
@@ -116,10 +117,8 @@
   outline: 2px solid currentColor;
   outline-offset: 4px;
 }
-[dir='rtl'] .story-cover::after {
-  background:
-    linear-gradient(0deg, rgb(6 7 6 / 83%), transparent 76%),
-    linear-gradient(270deg, rgb(0 0 0 / 32%), transparent 65%);
+[dir='rtl'] .story-cover {
+  --story-edge: 270deg;
 }
 [dir='rtl'] .story-cover-type h1,
 [dir='rtl'] .story-practice-copy h2 {
@@ -134,7 +133,10 @@
 }
 @media (max-width: 700px) {
   .story-cover {
-    min-height: clamp(16rem, 80vw, 22rem);
+    min-height: clamp(20rem, 99vw, 28rem);
+  }
+  .story-cover::after {
+    background: linear-gradient(0deg, rgb(0 0 0 / 85%) 0%, rgb(0 0 0 / 48%) 42%, transparent 85%);
   }
   .story-cover > .smart-img {
     object-position: 54% 30%;

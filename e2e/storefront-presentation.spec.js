@@ -3,6 +3,24 @@ import { productPath } from './fixtures/catalog.js';
 import { expect, test } from '@playwright/test';
 
 for (const lang of ['ar', 'en']) {
+  test(`First visit in ${lang} keeps both hero actions usable above consent`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.removeItem('lha-cookie-consent'));
+    await page.goto('/?lang=' + lang);
+    await expect(page.locator('.site-header')).toHaveAttribute('data-hydrated', 'true');
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    const banner = page.locator('.cookie-banner[role="region"]');
+    await expect(banner).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const path of ['/online-training', '/shop']) {
+      const link = page.locator(`.hero-actions a[href="${path}"]`);
+      await expect(link).toBeInViewport({ ratio: 1 });
+      const box = await link.boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual((await banner.boundingBox()).y);
+      await link.click({ trial: true });
+    }
+  });
+
   test(`Shared home in ${lang} preserves saved preferences and keeps controls clear`, async ({
     page,
   }) => {

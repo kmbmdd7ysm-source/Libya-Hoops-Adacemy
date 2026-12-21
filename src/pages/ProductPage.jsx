@@ -23,15 +23,14 @@ import Badge from '../components/common/Badge';
 import Accordion from '../components/common/Accordion';
 import Modal from '../components/common/Modal';
 import ShareButtons from '../components/common/ShareButtons';
-import ProductCard from '../components/shop/ProductCard';
 import { ColorSelector, SizeSelector, sizeLabel } from '../components/shop/VariantSelector';
 import { getProduct, getProductById, relatedProducts } from '../data/products';
 import { getCategory, getSubcategory } from '../data/categories';
 import { getSizeGuide, sizeUnitNote } from '../data/sizeGuide';
 import NotFoundPage from './NotFoundPage';
 import MediaLightbox from '../components/media/MediaLightbox';
-import { useCompare } from '../context/CompareContext';
-import Recommendations from '../components/recommendations/Recommendations';
+import { CompareButton } from '../components/shop/ProductCard';
+import Recommendations, { ProductShelf } from '../components/recommendations/Recommendations';
 import { useWishlist } from '../hooks/useWishlist';
 import Icon from '../components/icons/Icon';
 import SizeGuideUnits, { useSizeGuideUnit } from '../components/shop/SizeGuideUnits';
@@ -44,7 +43,6 @@ export default function ProductPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { t, pick, dir } = useLanguage();
   const { addItem } = useCart();
-  const compare = useCompare();
   const wishlist = useWishlist();
   const { ids, record } = useRecentlyViewed();
 
@@ -177,7 +175,6 @@ export default function ProductPage() {
     if (!wishlist.has(product.id)) rememberChoice('favorites', product.id, userId, color, size);
     wishlist.toggle(product.id);
   };
-  const compareFull = !compare.has(product.id) && compare.count >= compare.max;
   const cat = getCategory(product.category);
   const sub = getSubcategory(product.category, product.subcategory);
   const crumbs = [
@@ -248,15 +245,20 @@ export default function ProductPage() {
 
   const related = relatedProducts(product).filter((p) => !recent.some((item) => item.id === p.id));
 
+  const description = pick(product.description);
+  const features = (pick(product.features) || []).filter(Boolean);
   const details = [
-    product.material && { title: t.product.material, content: <p>{pick(product.material)}</p> },
-    product.fit && { title: t.product.fit, content: <p>{pick(product.fit)}</p> },
-    product.care && { title: t.product.care, content: <p>{pick(product.care)}</p> },
-    (pick(product.features) || []).length > 0 && {
+    pick(product.material) && {
+      title: t.product.material,
+      content: <p>{pick(product.material)}</p>,
+    },
+    pick(product.fit) && { title: t.product.fit, content: <p>{pick(product.fit)}</p> },
+    pick(product.care) && { title: t.product.care, content: <p>{pick(product.care)}</p> },
+    features.length > 0 && {
       title: t.product.features,
       content: (
         <ul className="tick-list">
-          {pick(product.features).map((f, i) => (
+          {features.map((f, i) => (
             <li key={i}>{f}</li>
           ))}
         </ul>
@@ -315,13 +317,11 @@ export default function ProductPage() {
         <div className="container product-layout">
           <header className="piece-heading">
             <h1 className="product-title">{pick(product.name)}</h1>
-            <div className="product-price-row">
-              {comingSoon ? (
-                <span className="status-pill">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</span>
-              ) : (
+            {!comingSoon && (
+              <div className="product-price-row">
                 <Price amount={price} compareAt={product.compareAt} size="lg" />
-              )}
-            </div>
+              </div>
+            )}
           </header>
           <div className="product-gallery">
             <div className="gallery-main">
@@ -372,25 +372,14 @@ export default function ProductPage() {
             </div>
             {gallery.length > 1 && (
               <div className="gallery-controls">
-                <div className="piece-frames">
-                  <button
-                    type="button"
-                    aria-label={pick({ en: 'Previous image', ar: 'الصورة السابقة' })}
-                    onClick={() => advance(-1)}
-                  >
-                    <Icon name="previous" size={16} />
-                  </button>
-                  <bdi dir="ltr" aria-live="polite" aria-atomic="true">
-                    {activeImg + 1} / {gallery.length}
-                  </bdi>
-                  <button
-                    type="button"
-                    aria-label={pick({ en: 'Next image', ar: 'الصورة التالية' })}
-                    onClick={() => advance(1)}
-                  >
-                    <Icon name="next" size={16} />
-                  </button>
-                </div>
+                <button
+                  className="icon-btn"
+                  type="button"
+                  aria-label={pick({ en: 'Previous image', ar: 'الصورة السابقة' })}
+                  onClick={() => advance(-1)}
+                >
+                  <Icon name="previous" size={20} />
+                </button>
                 <div className="gallery-thumbs">
                   {gallery.map((src, i) => (
                     <button
@@ -410,12 +399,24 @@ export default function ProductPage() {
                     </button>
                   ))}
                 </div>
+                <bdi className="sr-only" dir="ltr" aria-live="polite" aria-atomic="true">
+                  {activeImg + 1} / {gallery.length}
+                </bdi>
+                <button
+                  className="icon-btn"
+                  type="button"
+                  aria-label={pick({ en: 'Next image', ar: 'الصورة التالية' })}
+                  onClick={() => advance(1)}
+                >
+                  <Icon name="next" size={20} />
+                </button>
               </div>
             )}
           </div>
 
           {/* Info */}
           <div className="product-info">
+            {comingSoon && description && <p className="product-desc">{description}</p>}
             <ColorSelector
               colors={product.colors}
               unavailable={(key) =>
@@ -515,7 +516,7 @@ export default function ProductPage() {
               </>
             )}
 
-            {(comingSoon || soldOut) && (
+            {(comingSoon || soldOut) && product.sizes.length > 0 && (
               <div className="size-head">
                 <span className="variant-label">
                   {t.common.size} ·{' '}
@@ -525,62 +526,27 @@ export default function ProductPage() {
               </div>
             )}
 
-            {comingSoon && (
+            {(comingSoon || soldOut) && (
               <div className="soldout-block">
                 <PurchaseActions
                   quantity={1}
                   showQuantity={false}
-                  actionLabel={pick({ en: 'Coming soon', ar: 'قريباً' })}
+                  actionLabel={
+                    comingSoon ? pick({ en: 'Coming soon', ar: 'قريباً' }) : noStockLabel
+                  }
                   addDisabled
                   favorite={wishlist.has(product.id)}
                   onFavorite={toggleFavorite}
                 />
-              </div>
-            )}
-
-            {!comingSoon && soldOut && (
-              <div className="soldout-block">
-                <PurchaseActions
-                  quantity={1}
-                  showQuantity={false}
-                  actionLabel={noStockLabel}
-                  addDisabled
-                  favorite={wishlist.has(product.id)}
-                  onFavorite={toggleFavorite}
-                />
-                <Link to="/shop" className="btn-secondary block continue-shopping-link">
+                <Link to="/shop" className="inline-link continue-shopping-link">
                   {t.common.continueShopping}
+                  <Icon name="arrow" size={18} />
                 </Link>
               </div>
             )}
 
             <div className="piece-tools">
-              <button
-                type="button"
-                className={`compare-product${compare.has(product.id) ? ' active' : ''}`}
-                disabled={compareFull}
-                aria-pressed={compare.has(product.id)}
-                onClick={() => {
-                  if (!compare.has(product.id))
-                    rememberChoice('compare', product.id, userId, color, size);
-                  compare.toggle(product.id);
-                }}
-              >
-                <Icon name={compare.has(product.id) ? 'check' : 'compare'} size={20} />
-                {pick({
-                  en: compareFull
-                    ? 'Comparison is full'
-                    : compare.has(product.id)
-                      ? 'Remove from compare'
-                      : 'Compare product',
-                  ar: compareFull
-                    ? 'قائمة المقارنة ممتلئة'
-                    : compare.has(product.id)
-                      ? 'إزالة من المقارنة'
-                      : 'قارن المنتج',
-                })}
-              </button>
-
+              <CompareButton id={product.id} color={color} size={size} />
               <ShareButtons
                 label={t.product.share}
                 color={searchParams.has('color') ? color : undefined}
@@ -590,13 +556,15 @@ export default function ProductPage() {
               />
             </div>
 
-            <p className="product-desc">{pick(product.description)}</p>
+            {!comingSoon && description && <p className="product-desc">{description}</p>}
             <div className="product-accordion">
               <Accordion items={details} />
             </div>
-            <span className="product-sku">
-              {t.product.sku} · <bdi>{product.sku}</bdi>
-            </span>
+            {product.sku && (
+              <span className="product-sku">
+                {t.product.sku} · <bdi>{product.sku}</bdi>
+              </span>
+            )}
           </div>
         </div>
       </section>
@@ -624,33 +592,8 @@ export default function ProductPage() {
         </Modal>
       )}
 
-      {related.length > 0 && (
-        <section className="section section--muted">
-          <div className="container">
-            <h2 className="section-title">{t.product.related}</h2>
-            <div className="product-grid">
-              {related.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <Recommendations current={product} excludedIds={[...related, ...recent].map((p) => p.id)} />
-
-      {recent.length > 0 && (
-        <section className="section">
-          <div className="container">
-            <h2 className="section-title">{t.product.recentlyViewed}</h2>
-            <div className="product-grid">
-              {recent.map((p) => (
-                <ProductCard savedList="recent" key={p.id} product={p} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      <Recommendations current={product} related={related} excludedIds={recent.map((p) => p.id)} />
+      <ProductShelf title={t.product.recentlyViewed} items={recent} recent />
     </>
   );
 }

@@ -50,7 +50,7 @@ export default function HomeDeferredContent() {
         <section className="edition-training" aria-labelledby="edition-training-title">
           <header className="edition-heading">
             <h2 id="edition-training-title">
-              {pick({ en: 'Online training', ar: 'التدريب أونلاين' })}
+              {pick({ en: 'Featured programs', ar: 'برامج مختارة' })}
             </h2>
             <Link to="/online-training">
               {pick({ en: 'All programs', ar: 'كل البرامج' })}
@@ -119,7 +119,7 @@ export default function HomeDeferredContent() {
       {gear.length > 0 && (
         <section className="edition-gear" aria-labelledby="edition-gear-title">
           <header className="edition-heading">
-            <h2 id="edition-gear-title">{pick({ en: 'Academy gear', ar: 'منتجات الأكاديمية' })}</h2>
+            <h2 id="edition-gear-title">{pick({ en: 'Gear picks', ar: 'مختارات المتجر' })}</h2>
             <Link to="/shop">
               {pick({ en: 'Visit the store', ar: 'زيارة المتجر' })}
               <Icon name="arrow" size={18} />

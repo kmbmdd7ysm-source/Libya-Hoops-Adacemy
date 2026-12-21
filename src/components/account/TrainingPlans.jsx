@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
+import Icon from '../icons/Icon';
 import { customerRequest } from '../../services/customer';
 
 function TrainingCard({ plan, userId, reload }) {
@@ -64,7 +65,10 @@ function TrainingCard({ plan, userId, reload }) {
       </div>
       {material && (
         <details>
-          <summary>{pick({ en: 'View training plan', ar: 'عرض خطة التدريب' })}</summary>
+          <summary>
+            {pick({ en: 'View training plan', ar: 'عرض خطة التدريب' })}
+            <Icon name="chevron" size={20} />
+          </summary>
           <p dir="auto">{material}</p>
         </details>
       )}
