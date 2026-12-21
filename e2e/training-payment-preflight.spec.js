@@ -46,17 +46,24 @@ for (const lang of ['en', 'ar']) {
     await page.goto('/online-training');
     const notice = page.getByTestId('training-payment-unavailable');
     await expect(notice).toHaveCount(1);
+    await expect(notice).toHaveText(
+      lang === 'ar'
+        ? 'الدفع غير متاح حاليًا للخطط المعروضة.'
+        : 'Payment is currently unavailable for the plans shown.',
+    );
     const cookie = page.locator('.cookie-banner .btn-secondary').first();
     if (await cookie.isVisible()) await cookie.click();
     await page.locator('a[href="/online-training/bodyweight-work"]').first().click();
     await expect(page).toHaveURL(/\/online-training\/bodyweight-work$/);
     await expect(notice).toHaveCount(1);
     const purchase = page.locator('.purchase-primary');
-    {
-      await expect(notice).toContainText(lang === 'ar' ? 'غير متاح حالياً' : 'not available yet');
-      await expect(purchase).toBeDisabled();
-      await expect(page.locator('.favorite-product')).toBeEnabled();
-    }
+    await expect(notice).toHaveText(
+      lang === 'ar'
+        ? 'الدفع غير متاح حاليًا لهذه الخطة.'
+        : 'Payment is currently unavailable for this plan.',
+    );
+    await expect(purchase).toBeDisabled();
+    await expect(page.locator('.favorite-product')).toBeEnabled();
   });
 }
 

@@ -356,6 +356,9 @@ html {
 html:has(.cookie-banner[role='region']) body {
   padding-bottom: var(--consent-inset, 0px);
 }
+.cookie-banner {
+  container: consent / inline-size;
+}
 .cookie-banner[role='region'] {
   animation: none;
   max-block-size: min(75dvh, 26rem);
@@ -379,10 +382,31 @@ html:has(.cookie-banner[role='region']) body {
   min-height: var(--control);
   text-wrap: balance;
 }
-@media (max-width: 767px) {
+/* Let the panel's own width choose its grid. The short landscape hero
+   leaves a separate column for privacy controls, even before hydration. */
+@media (max-height: 520px) and (orientation: landscape) {
+  body:has(.home-v2-hero) .cookie-banner[role='region'] {
+    inset-inline-start: auto;
+    inset-inline-end: max(env(safe-area-inset-left), env(safe-area-inset-right));
+    width: min(52vw, 24rem);
+    max-height: calc(100dvh - 100px);
+  }
+  body:has(.home-v2-hero) .cookie-banner[role='region'] .cookie-banner-inner {
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
+  }
+}
+@container consent (max-width: 767px) {
   .cookie-banner .cookie-banner-inner {
+    grid-template-columns: minmax(0, 1fr);
     padding: var(--space-4) var(--gutter) max(var(--space-2), env(safe-area-inset-bottom));
     gap: var(--space-3);
+  }
+  @media (max-height: 40rem) {
+    .cookie-banner[role='region'] .cookie-banner-inner {
+      gap: var(--space-2);
+      padding-block-start: var(--space-2);
+    }
   }
   .cookie-banner .cookie-buttons {
     display: grid;
