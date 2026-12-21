@@ -1,5 +1,10 @@
 import { useAuth } from '../context/AuthContext';
-import { useCatalogInventory, stockOf } from '../hooks/useCatalogInventory';
+import {
+  inventoryState,
+  useCatalogInventory,
+  useInventoryPending,
+  stockOf,
+} from '../hooks/useCatalogInventory';
 import { catalogQuote, productLink, rememberChoice, isUpcoming } from '../utils/catalog';
 import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +24,7 @@ import Accordion from '../components/common/Accordion';
 import Modal from '../components/common/Modal';
 import ShareButtons from '../components/common/ShareButtons';
 import ProductCard from '../components/shop/ProductCard';
-import { ColorSelector, SizeSelector } from '../components/shop/VariantSelector';
+import { ColorSelector, SizeSelector, sizeLabel } from '../components/shop/VariantSelector';
 import { getProduct, getProductById, relatedProducts } from '../data/products';
 import { getCategory, getSubcategory } from '../data/categories';
 import { getSizeGuide, sizeUnitNote } from '../data/sizeGuide';
@@ -37,7 +42,7 @@ import PurchaseActions from '../components/shop/PurchaseActions';
 export default function ProductPage() {
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { t, pick } = useLanguage();
+  const { t, pick, dir } = useLanguage();
   const { addItem } = useCart();
   const compare = useCompare();
   const wishlist = useWishlist();
@@ -46,6 +51,7 @@ export default function ProductPage() {
   const product = getProduct(slug);
 
   const sizesRef = useRef(null);
+  const swipe = useRef(null);
   const galleryTrigger = useRef(null);
   const sizeGuideTrigger = useRef(null);
   const [qty, setQty] = useState(1);
@@ -59,6 +65,8 @@ export default function ProductPage() {
   const canSaveHistory = !loading && sessionConfirmed;
   const userId = user?.id;
   const stock = useCatalogInventory(Boolean(product && !isUpcoming(product)));
+  const pendingStock = useInventoryPending();
+  const confirmed = inventoryState(stock) === 'fresh';
   // Keep the local shopping experience, but stop advertising a public
   // offer on disconnect until a new inventory snapshot arrives.
   const [withdrawnStock, withdraw] = useState(null);
@@ -113,6 +121,21 @@ export default function ProductPage() {
       .filter((src, index, arr) => arr.indexOf(src) === index);
   }, [product, color]);
 
+  function advance(step) {
+    setActiveImg((index) => (index + gallery.length + step) % gallery.length);
+  }
+
+  function endSwipe(event) {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start || event.touches.length) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.clientX;
+    if (Math.abs(dx) >= 50 && Math.abs(dx) > 2 * Math.abs(touch.clientY - start.clientY)) {
+      advance(dx < 0 === (dir === 'ltr') ? 1 : -1);
+    }
+  }
+
   const needsColor = product && product.colors.length > 1;
   const needsSize = product && !(product.sizes.length === 1 && product.sizes[0] === 'OS');
 
@@ -136,6 +159,11 @@ export default function ProductPage() {
   const comingSoon = isUpcoming(product);
   const photoColor = product.colors.find((c) => c.image === gallery[activeImg]);
   const soldOut = !product.variants.some((v) => effectiveStock(v) > 0);
+  const noStockLabel = confirmed
+    ? t.badge.soldOut
+    : pendingStock
+      ? t.badge.checkingStock
+      : t.badge.unconfirmedStock;
   const colorStock = product.variants
     .filter((v) => v.color === color)
     .reduce((sum, v) => sum + effectiveStock(v), 0);
@@ -234,7 +262,17 @@ export default function ProductPage() {
         </ul>
       ),
     },
-    { title: t.product.shipping, content: <p>{t.product.shippingText}</p> },
+    {
+      title: t.product.shipping,
+      content: (
+        <>
+          <p>{t.product.shippingText}</p>
+          <Link className="link-btn" to="/shipping-returns">
+            {t.nav.shipping}
+          </Link>
+        </>
+      ),
+    },
   ].filter(Boolean);
 
   const jsonLd = [
@@ -269,14 +307,13 @@ export default function ProductPage() {
         type="product"
         jsonLd={jsonLd}
       />
-      <div className="container">
+      <div className="container product-crumbs">
         <Breadcrumbs items={crumbs} />
       </div>
 
       <section className="section product-detail">
         <div className="container product-layout">
           <header className="piece-heading">
-            {sub && <p className="section-label">{pick(sub.name)}</p>}
             <h1 className="product-title">{pick(product.name)}</h1>
             <div className="product-price-row">
               {comingSoon ? (
@@ -284,9 +321,6 @@ export default function ProductPage() {
               ) : (
                 <Price amount={price} compareAt={product.compareAt} size="lg" />
               )}
-              <span className="product-sku">
-                {t.product.sku}: {product.sku}
-              </span>
             </div>
           </header>
           <div className="product-gallery">
@@ -297,6 +331,20 @@ export default function ProductPage() {
                 ref={galleryTrigger}
                 aria-haspopup="dialog"
                 onClick={() => setLightboxOpen(true)}
+                onTouchStart={(event) => {
+                  swipe.current =
+                    gallery.length > 1 && event.touches.length === 1 ? event.touches[0] : null;
+                }}
+                onTouchCancel={() => {
+                  swipe.current = null;
+                }}
+                onTouchEnd={endSwipe}
+                onKeyDown={(event) => {
+                  if (gallery.length < 2 || !['ArrowLeft', 'ArrowRight'].includes(event.key))
+                    return;
+                  event.preventDefault();
+                  advance((event.key === 'ArrowRight') === (dir === 'ltr') ? 1 : -1);
+                }}
                 aria-label={pick({ en: 'View full screen', ar: 'عرض بملء الشاشة' })}
               >
                 <SmartImage
@@ -309,35 +357,10 @@ export default function ProductPage() {
                   <Icon name="expand" size={19} />
                 </span>
               </button>
-              {gallery.length > 1 && (
-                <div className="piece-frames">
-                  <button
-                    type="button"
-                    aria-label={pick({ en: 'Previous image', ar: 'الصورة السابقة' })}
-                    onClick={() => setActiveImg((i) => (i + gallery.length - 1) % gallery.length)}
-                  >
-                    <Icon name="previous" size={16} />
-                  </button>
-                  {photoColor && photoColor.key !== color && (
-                    <span className="frame-color">{pick(photoColor.name)}</span>
-                  )}
-                  <bdi dir="ltr" aria-live="polite" aria-atomic="true">
-                    {activeImg + 1} / {gallery.length}
-                  </bdi>
-                  <button
-                    type="button"
-                    aria-label={pick({ en: 'Next image', ar: 'الصورة التالية' })}
-                    onClick={() => setActiveImg((i) => (i + 1) % gallery.length)}
-                  >
-                    <Icon name="next" size={16} />
-                  </button>
-                </div>
+              {photoColor && photoColor.key !== color && (
+                <span className="frame-color">{pick(photoColor.name)}</span>
               )}
               <div className="product-card-badges">
-                {comingSoon && (
-                  <Badge tone="limited">{pick({ en: 'Coming Soon', ar: 'قريباً' })}</Badge>
-                )}
-                {!comingSoon && soldOut && <Badge tone="sold">{t.badge.soldOut}</Badge>}
                 {!comingSoon && !soldOut && onSale && <Badge tone="sale">{t.badge.sale}</Badge>}
                 {!comingSoon && !soldOut && !onSale && product.newArrival && (
                   <Badge tone="new">{t.badge.new}</Badge>
@@ -348,24 +371,45 @@ export default function ProductPage() {
               </div>
             </div>
             {gallery.length > 1 && (
-              <div className="gallery-thumbs">
-                {gallery.map((src, i) => (
+              <div className="gallery-controls">
+                <div className="piece-frames">
                   <button
-                    key={i}
                     type="button"
-                    className={`gallery-thumb${activeImg === i ? ' active' : ''}`}
-                    onClick={() => setActiveImg(i)}
-                    aria-pressed={activeImg === i}
-                    aria-label={[
-                      `${pick(product.name)} ${i + 1}`,
-                      pick(product.colors.find((c) => c.image === src)?.name),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                    aria-label={pick({ en: 'Previous image', ar: 'الصورة السابقة' })}
+                    onClick={() => advance(-1)}
                   >
-                    <SmartImage src={src} alt="" />
+                    <Icon name="previous" size={16} />
                   </button>
-                ))}
+                  <bdi dir="ltr" aria-live="polite" aria-atomic="true">
+                    {activeImg + 1} / {gallery.length}
+                  </bdi>
+                  <button
+                    type="button"
+                    aria-label={pick({ en: 'Next image', ar: 'الصورة التالية' })}
+                    onClick={() => advance(1)}
+                  >
+                    <Icon name="next" size={16} />
+                  </button>
+                </div>
+                <div className="gallery-thumbs">
+                  {gallery.map((src, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className={`gallery-thumb${activeImg === i ? ' active' : ''}`}
+                      onClick={() => setActiveImg(i)}
+                      aria-pressed={activeImg === i}
+                      aria-label={[
+                        `${pick(product.name)} ${i + 1}`,
+                        pick(product.colors.find((c) => c.image === src)?.name),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    >
+                      <SmartImage src={src} alt="" />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -374,6 +418,11 @@ export default function ProductPage() {
           <div className="product-info">
             <ColorSelector
               colors={product.colors}
+              unavailable={(key) =>
+                !comingSoon &&
+                confirmed &&
+                !product.variants.some((v) => v.color === key && effectiveStock(v) > 0)
+              }
               value={color}
               onChange={(c) => {
                 if (c === color) return;
@@ -404,7 +453,7 @@ export default function ProductPage() {
                         {size && (
                           <>
                             {' '}
-                            · <bdi>{size}</bdi>
+                            · <bdi>{sizeLabel(size, pick)}</bdi>
                           </>
                         )}
                       </span>
@@ -442,9 +491,9 @@ export default function ProductPage() {
                   onAdd={addToCart}
                   actionLabel={
                     !colorStock
-                      ? t.badge.soldOut
+                      ? noStockLabel
                       : needsSize && !size
-                        ? pick({ en: 'Select a size', ar: 'اختار المقاس' })
+                        ? t.product.selectSize
                         : undefined
                   }
                   addDisabled={
@@ -466,8 +515,15 @@ export default function ProductPage() {
               </>
             )}
 
-            {(comingSoon || soldOut) && sizeGuideButton}
-            <p className="product-desc">{pick(product.description)}</p>
+            {(comingSoon || soldOut) && (
+              <div className="size-head">
+                <span className="variant-label">
+                  {t.common.size} ·{' '}
+                  <bdi>{product.sizes.map((value) => sizeLabel(value, pick)).join(' · ')}</bdi>
+                </span>
+                {sizeGuideButton}
+              </div>
+            )}
 
             {comingSoon && (
               <div className="soldout-block">
@@ -484,11 +540,10 @@ export default function ProductPage() {
 
             {!comingSoon && soldOut && (
               <div className="soldout-block">
-                <p className="stock-note">{t.product.soldOut}</p>
                 <PurchaseActions
                   quantity={1}
                   showQuantity={false}
-                  actionLabel={t.badge.soldOut}
+                  actionLabel={noStockLabel}
                   addDisabled
                   favorite={wishlist.has(product.id)}
                   onFavorite={toggleFavorite}
@@ -535,9 +590,13 @@ export default function ProductPage() {
               />
             </div>
 
+            <p className="product-desc">{pick(product.description)}</p>
             <div className="product-accordion">
               <Accordion items={details} />
             </div>
+            <span className="product-sku">
+              {t.product.sku} · <bdi>{product.sku}</bdi>
+            </span>
           </div>
         </div>
       </section>

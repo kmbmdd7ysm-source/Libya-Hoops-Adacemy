@@ -16,7 +16,7 @@ import Icon from '../components/icons/Icon';
 import SmartImage from '../components/common/SmartImage';
 export default function ComparePage() {
   const c = useCompare(),
-    { pick } = useLanguage(),
+    { pick, dir } = useLanguage(),
     { addItem } = useCart(),
     navigate = useNavigate(),
     location = useLocation();
@@ -29,6 +29,19 @@ export default function ComparePage() {
   const heading = useRef(null);
   const title = pick({ en: 'Compare products', ar: 'مقارنة المنتجات' });
 
+  function navigateColumns(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const step = (event.key === 'ArrowRight' ? 1 : -1) * (dir === 'rtl' ? -1 : 1);
+    const buttons = [...event.currentTarget.closest('tr').querySelectorAll('.compare-remove')];
+    const adjacent = buttons[buttons.indexOf(event.currentTarget) + step];
+    if (adjacent) {
+      event.preventDefault();
+      adjacent.focus();
+      adjacent.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
   function removeProduct(event, id) {
     const buttons = [...event.currentTarget.closest('tr').querySelectorAll('.compare-remove')];
     const index = buttons.indexOf(event.currentTarget);
@@ -40,7 +53,15 @@ export default function ComparePage() {
     [pick({ en: 'Category', ar: 'الفئة' }), (p) => pick(getCategory(p.category)?.name)],
     [pick({ en: 'Collection', ar: 'المجموعة' }), (p) => p.collection],
     [pick({ en: 'Colors', ar: 'الألوان' }), (p) => p.colors?.map((x) => pick(x.name)).join(', ')],
-    [pick({ en: 'Sizes', ar: 'المقاسات' }), (p) => p.sizes?.join(', ')],
+    [
+      pick({ en: 'Sizes', ar: 'المقاسات' }),
+      (p) =>
+        p.sizes
+          ?.map((size) =>
+            size === 'One Size' || size === 'OS' ? pick({ en: 'One size', ar: 'مقاس واحد' }) : size,
+          )
+          .join(', '),
+    ],
     [pick({ en: 'Material', ar: 'الخامة' }), (p) => pick(p.material)],
     [pick({ en: 'Fit', ar: 'القَصّة' }), (p) => pick(p.fit)],
     [
@@ -64,6 +85,14 @@ export default function ComparePage() {
               <h1 ref={heading} tabIndex={-1}>
                 {title}
               </h1>
+              {list.length > 0 && (
+                <span className="compare-count" role="status">
+                  {pick({
+                    en: `${list.length} selected`,
+                    ar: `عدد المنتجات المختارة ${list.length}`,
+                  })}
+                </span>
+              )}
             </div>
             {list.length > 0 && (
               <button
@@ -93,7 +122,7 @@ export default function ComparePage() {
               <p>
                 {pick({
                   en: 'Choose Compare on two products to see their differences.',
-                  ar: 'اختار «قارن» على قطعتين باش تشوف الفرق بينهم.',
+                  ar: 'اختر «قارن» على منتجين لعرض الفروق بينهما.',
                 })}
               </p>
               <Link className="btn-primary" to="/shop">
@@ -112,7 +141,7 @@ export default function ComparePage() {
               <table className="compare-table">
                 <thead>
                   <tr>
-                    <th>{pick({ en: 'Product', ar: 'المنتج' })}</th>
+                    <th scope="col">{pick({ en: 'Product', ar: 'المنتج' })}</th>
                     {list.map((p) => {
                       const choice = savedChoice('compare', p.id, userId);
                       const color = p.colors.find((v) => v.key === choice.color);
@@ -120,9 +149,10 @@ export default function ComparePage() {
                       const to = productLink(p, color?.key, choice.size);
                       const price = catalogPrice(p, stock, color?.key, choice.size);
                       return (
-                        <th key={p.id}>
+                        <th scope="col" key={p.id}>
                           <button
                             className="compare-remove"
+                            onKeyDown={navigateColumns}
                             onClick={(event) => removeProduct(event, p.id)}
                             aria-label={pick({
                               en: `Remove ${pick(p.name)} from comparison`,
@@ -203,7 +233,7 @@ export default function ComparePage() {
                     if (list.length > 1 && differences && !diff) return null;
                     return (
                       <tr className={diff ? 'is-different' : ''} key={label}>
-                        <th>{label}</th>
+                        <th scope="row">{label}</th>
                         {vals.map((v, i) => (
                           <td key={i}>{v || '—'}</td>
                         ))}

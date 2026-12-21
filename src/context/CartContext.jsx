@@ -201,9 +201,10 @@ export function CartProvider({ children }) {
   const stock = useCatalogInventory(
     rawItems.some((line) => line.type === 'product' && cartSku(line)),
   );
-  const offers = useTrainingOffers(
-    rawItems.some((line) => line.type === 'training' && /^ot\d+$/i.test(line.id)),
-  );
+  const needsOffers = rawItems.some((line) => line.type === 'training' && /^ot\d+$/i.test(line.id));
+  const [waitingForOffers, setWaitingForOffers] = useState(true);
+  const offers = useTrainingOffers(needsOffers, setWaitingForOffers);
+  const offersPending = needsOffers && !offers && waitingForOffers;
   const { items, inventoryMismatch } = useMemo(() => {
     let mismatch = false;
     const requested = new Map();
@@ -425,6 +426,7 @@ export function CartProvider({ children }) {
           hydratedFor,
           rawItems,
           purchaseApplied: purchased.current === rawItems,
+          offersPending,
           inventoryMismatch,
           inventorySnapshot: stock,
           items,
@@ -445,6 +447,7 @@ export function CartProvider({ children }) {
         [
           hydratedFor,
           rawItems,
+          offersPending,
           inventoryMismatch,
           stock,
           items,

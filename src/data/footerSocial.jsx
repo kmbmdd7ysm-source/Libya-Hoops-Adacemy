@@ -22,10 +22,7 @@ const iconPaths = {
     />
   ),
   email: (
-    <>
-      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
-      <path d="m4 7 8 6 8-6" />
-    </>
+    <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h6" />
   ),
 };
 

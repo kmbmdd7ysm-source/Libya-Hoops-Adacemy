@@ -143,6 +143,8 @@ it('switches language inside the menu, opens the correct collection and resets t
   click('.menu-language');
   expect(document.documentElement.dir).toBe('rtl');
   expect(pick('.menu-language')).toHaveTextContent('English');
+  expect(menu).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(menu);
   click('.mobile-accordion-btn');
   const link = pick('#mobile-shop-links details a');
   const path = link.getAttribute('href');
@@ -337,8 +339,7 @@ it('keeps editable query, multiple filters and the selected swatch in the URL, w
   facet('Black');
   expect(query().getAll('color')).toEqual(['White']);
   expect(pick('.product-grid a[href*="color=white"]')).toBeInTheDocument();
-  facet('6–9');
-  expect(query().get('age')).toBe('6–9');
+  expect(filters.queryByRole('checkbox', { name: '6–9' })).toBeNull();
   click('.search-filter-done');
   expect(toggle).toHaveFocus();
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -370,7 +371,7 @@ it('matches Arabic academy spelling variants and preserves deep-linked category 
   }
   enter(input, 'تواصل معنا');
   expect(pick('.search-pages a[href="/contact"]')).toHaveTextContent('تواصل معنا');
-  expect(pick('.shop-count')).toHaveTextContent(/^1 /);
+  expect(pick('.shop-count')).toHaveTextContent('نتيجة واحدة');
 });
 
 function countries() {
@@ -485,3 +486,15 @@ it.each([{ isComposing: true }, { keyCode: 229 }])(
     expect(route()).toContain('/products/');
   },
 );
+
+it('keeps selected age filters removable without suggesting irrelevant product colors', () => {
+  show(<SearchPage />, '/search?type=programs&age=6%E2%80%939');
+  const filters = within(pick('#search-filter-body'));
+  expect(filters.queryByRole('checkbox', { name: 'White' })).toBeNull();
+  const choice = filters.getByRole('checkbox', { name: '6–9' });
+  expect(choice).toBeChecked();
+  fireEvent.click(choice);
+  expect(query().has('age')).toBe(false);
+  fireEvent.click(filters.getByRole('checkbox', { name: '6–9' }));
+  expect(query().get('age')).toBe('6–9');
+});

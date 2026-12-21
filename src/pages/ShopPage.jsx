@@ -1,5 +1,5 @@
 import { useCatalogParams } from '../hooks/useCatalogParams';
-import { useMemo, useState, useCallback, useRef } from 'react';
+import { useLayoutEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -7,28 +7,52 @@ import Seo from '../components/common/Seo';
 import { collectionSchema } from '../components/common/structuredData';
 import ReleaseHero from '../components/academy/ReleaseHero';
 import { collectionArtwork, collectionDescription, releaseCopy } from '../data/sectionReleases';
-import { collectionState } from '../data/collectionState';
+import { collectionState, matchesCollection, isUpcoming } from '../data/collectionState';
 import NotFoundPage from './NotFoundPage';
 import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 import Filters from '../components/shop/Filters';
-import SortSelect from '../components/shop/SortSelect';
+import SortSelect, { SORT_OPTIONS, sortLabels } from '../components/shop/SortSelect';
 import ProductCard from '../components/shop/ProductCard';
 import EmptyState from '../components/common/EmptyState';
 import { products } from '../data/products';
 import { categories, getCategory, getSubcategory } from '../data/categories';
 import { allSizes, allColors } from '../data/products';
-import { SORT_OPTIONS } from '../components/shop/SortSelect';
+import { ColorDot, sizeLabel } from '../components/shop/VariantSelector';
 import Icon from '../components/icons/Icon';
 
 import { useCommerce } from '../context/CommerceContext';
 import { useDialogFocus } from '../hooks/useDialogFocus';
-import { useCatalogInventory } from '../hooks/useCatalogInventory';
+import { stockOf, useCatalogInventory } from '../hooks/useCatalogInventory';
 import { convertPrice, formatMoney } from '../services/money';
+import { resultCount } from '../utils/resultCount';
 import { catalogCards } from '../utils/catalog';
 import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 
 const validBound = (raw) => (raw && Number.isFinite(Number(raw)) && Number(raw) >= 0 ? raw : '');
+
+// Combine equivalent colourways only after filtering on individual SKUs.
+// A single-model collection can show each photo side by side. Different
+// quotes also stay separate so a price sort always represents the shown SKU.
+function displayCards(filters, sort, pick, stock, filterPrice, singleModel) {
+  const cards = catalogCards(products, filters, sort, pick, stock, filterPrice);
+  const groups = new Map();
+  for (const { product, color, choices, price } of cards) {
+    const key = product.id + ':' + (singleModel ? color : price);
+    const choice = choices.find((item) => item.key === color);
+    const variant = product.variants.find((v) => v.color === color && v.size === choice.quoteSize);
+    const rank = isUpcoming(product) ? 2 : stockOf(variant, stock) > 0 ? 0 : 1;
+    const group = groups.get(key);
+    if (!group) {
+      groups.set(key, { product, color, choices: [choice], rank });
+    } else {
+      group.choices.push(choice);
+      if (rank < group.rank) Object.assign(group, { color, rank });
+    }
+  }
+  const tiles = [...groups.values()];
+  return sort === 'featured' ? tiles.sort((a, b) => a.rank - b.rank) : tiles;
+}
 
 export default function ShopPage() {
   const { category, subcategory } = useParams();
@@ -67,6 +91,28 @@ export default function ShopPage() {
   const filterPanelRef = useRef(null);
   const sortPanelRef = useRef(null);
 
+  const subcategoryNav = useRef(null);
+  useLayoutEffect(() => {
+    const nav = subcategoryNav.current;
+    const active = nav?.querySelector('[aria-current]');
+    if (!active || nav.scrollWidth <= nav.clientWidth) return;
+    // Reveal the current tab without moving the restored document position.
+    const tab = active.getBoundingClientRect();
+    const list = nav.getBoundingClientRect();
+    nav.scrollLeft += (tab.left + tab.right - list.left - list.right) / 2;
+  }, [lang, category, subcategory]);
+
+  const groupTriggerRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!mobileOpen) return;
+    if (mobileGroup) filterPanelRef.current?.querySelector('.sheet-back')?.focus();
+    else if (groupTriggerRef.current) {
+      filterPanelRef.current
+        ?.querySelector('[data-group="' + groupTriggerRef.current + '"]')
+        ?.focus();
+    }
+  }, [mobileGroup, mobileOpen]);
+
   const cat = category ? getCategory(category) : null;
   const sub = cat && subcategory ? getSubcategory(category, subcategory) : null;
 
@@ -88,12 +134,24 @@ export default function ShopPage() {
     [category, subcategory, params],
   );
 
+  const collectionProducts = products.filter((item) =>
+    matchesCollection(item, category, subcategory),
+  );
+  const singleModel = collectionProducts.length === 1;
+  const sizes = allSizes.filter((size) =>
+    collectionProducts.some((item) => item.sizes.includes(size)),
+  );
+  const colors = allColors.filter(({ key }) =>
+    collectionProducts.some((item) => item.colors.some((color) => color.key === key)),
+  );
   const sort = SORT_OPTIONS.includes(params.get('sort')) ? params.get('sort') : 'featured';
 
+  const labels = sortLabels(t.shop);
   const closeSheets = () => navigate(-1);
   useDialogFocus(mobileOpen, filterPanelRef, closeSheets, { trigger: filterTriggerRef });
   useDialogFocus(sortOpen, sortPanelRef, closeSheets, { trigger: sortTriggerRef });
   function openSheet(kind, group = '') {
+    groupTriggerRef.current = null;
     setMobileDraft({});
     setMobileGroup(group);
     navigate(location.pathname + location.search, {
@@ -164,28 +222,36 @@ export default function ShopPage() {
   const filterKeys = ['size', 'color', 'min', 'max', 'new', 'best', 'instock', 'q', 'filter'];
   const onClear = () => updateParams((next) => filterKeys.forEach((key) => next.delete(key)));
   const filtered = useMemo(
-    () => catalogCards(products, filters, sort, pick, stock, filterPrice),
-    [filters, sort, pick, stock, filterPrice],
+    () => displayCards(filters, sort, pick, stock, filterPrice, singleModel),
+    [filters, sort, pick, stock, filterPrice, singleModel],
   );
+  const showNew = filtered.some(({ product }) => !product.newArrival);
   const mobilePreviewFilters = { ...filters, ...mobileDraft };
   const mobilePreviewCount = mobileOpen
-    ? catalogCards(products, mobilePreviewFilters, sort, pick, stock, filterPrice).length
+    ? displayCards(mobilePreviewFilters, sort, pick, stock, filterPrice, singleModel).length
     : 0;
+  const collections = new Map([
+    ['new', t.nav.newArrivals],
+    ['best', t.nav.bestSellers],
+    ['essentials', t.nav.essentials],
+    ['training', t.nav.trainingGear],
+  ]);
   const chips = [...params]
-    .filter(([key]) => filterKeys.includes(key))
+    .filter(
+      ([key, value], index, entries) =>
+        filterKeys.includes(key) &&
+        value &&
+        entries.findIndex(([k, v]) => k === key && v === value) === index &&
+        (!['new', 'best', 'instock'].includes(key) || value === '1') &&
+        (!['min', 'max'].includes(key) || validBound(value)),
+    )
     .map(([key, value]) => {
       const labels = {
-        size: value,
+        size: sizeLabel(value, pick),
         color: pick(allColors.find((c) => c.key === value)?.name) || value,
         min: t.shop.min,
         max: t.shop.max,
-        filter:
-          {
-            new: t.shop.newOnly,
-            best: t.shop.bestOnly,
-            essentials: t.nav.essentials,
-            training: t.nav.trainingGear,
-          }[value] || value,
+        filter: collections.get(value) || value,
         new: t.shop.newOnly,
         best: t.shop.bestOnly,
         instock: t.shop.inStock,
@@ -196,7 +262,11 @@ export default function ShopPage() {
         : labels[key];
       return { key, value, label };
     });
-  const heading = sub ? pick(sub.name) : cat ? pick(cat.name) : t.shop.allTitle;
+  const collectionTitle =
+    collections.get(filters.collection) ||
+    (filters.bestOnly ? t.nav.bestSellers : filters.newOnly && t.nav.newArrivals);
+  const heading = sub ? pick(sub.name) : cat ? pick(cat.name) : collectionTitle || t.shop.allTitle;
+  const emptyBest = filters.bestOnly && !products.some((item) => item.bestSeller);
   const path = sub ? `/shop/${category}/${subcategory}` : cat ? `/shop/${category}` : '/shop';
 
   /** @type {{ label: string, to?: string }[]} */
@@ -216,7 +286,7 @@ export default function ShopPage() {
   const collectionArt = collectionArtwork(category, subcategory, state);
   const parentLink = sub ? `/shop/${category}` : '/shop';
   const parentLabel = sub
-    ? pick({ en: `Explore ${cat.name.en.toLowerCase()}`, ar: `شوف كل ${cat.name.ar}` })
+    ? pick({ en: `Explore ${cat.name.en.toLowerCase()}`, ar: `تصفّح جميع ${cat.name.ar}` })
     : t.nav.shop;
   const releaseHeader = state !== 'open' && (
     <ReleaseHero
@@ -226,7 +296,10 @@ export default function ShopPage() {
       primary={
         state === 'empty'
           ? { to: parentLink, label: parentLabel }
-          : { to: '#collection-products', label: { en: 'Preview the pieces', ar: 'شوف القطع' } }
+          : {
+              to: '#collection-products',
+              label: { en: 'Preview the pieces', ar: 'استعرض المنتجات' },
+            }
       }
       secondary={
         state === 'empty'
@@ -244,21 +317,23 @@ export default function ShopPage() {
         path={path}
         jsonLd={jsonLd}
       />
-      {releaseHeader || (
-        <PageHero
-          title={heading}
-          image={
-            sub
-              ? undefined
-              : category === 'accessories'
-                ? collectionArt.src
-                : '/images/categories/clothing-hero-player.webp'
-          }
-          position={category === 'accessories' ? collectionArt.focus : 'center 37%'}
-        />
-      )}
-      <div className="container">
-        <Breadcrumbs items={crumbs} />
+      <div className="collection-heading">
+        {releaseHeader || (
+          <PageHero
+            title={heading}
+            image={
+              sub
+                ? undefined
+                : category === 'accessories'
+                  ? collectionArt.src
+                  : '/images/categories/clothing-hero-player.webp'
+            }
+            position={category === 'accessories' ? collectionArt.focus : 'center 25%'}
+          />
+        )}
+        <div className="container">
+          <Breadcrumbs items={crumbs} />
+        </div>
       </div>
 
       {state !== 'empty' && (
@@ -272,6 +347,9 @@ export default function ShopPage() {
             <aside className="shop-sidebar">
               <Filters
                 currency={priceCurrency}
+                sizes={sizes}
+                colors={colors}
+                count={chips.length}
                 filters={filters}
                 onChange={onChange}
                 onClear={onClear}
@@ -306,6 +384,7 @@ export default function ShopPage() {
               {cat && (
                 <nav
                   className="shop-subcategory-scroll"
+                  ref={subcategoryNav}
                   aria-label={pick({
                     en: `${pick(cat.name)} subcategories`,
                     ar: `فئات ${pick(cat.name)}`,
@@ -335,6 +414,8 @@ export default function ShopPage() {
               <div className="mobile-filter-pills" aria-label={t.common.filters}>
                 <button
                   type="button"
+                  className="shop-filter-btn"
+                  aria-haspopup="dialog"
                   onClick={(event) => {
                     filterTriggerRef.current = event.currentTarget;
                     openSheet('filter', '');
@@ -345,27 +426,20 @@ export default function ShopPage() {
                 </button>
                 <button
                   type="button"
+                  aria-haspopup="dialog"
+                  title={labels[sort]}
                   onClick={(event) => {
                     sortTriggerRef.current = event.currentTarget;
                     openSheet('sort');
                   }}
                 >
                   <Icon name="sort" size={18} /> {t.shop.sortBy}
+                  {sort !== 'featured' && <Icon name="check" size={16} />}
                 </button>
               </div>
               <div className="shop-toolbar">
-                <button
-                  type="button"
-                  className="btn-secondary compact shop-filter-btn"
-                  onClick={(event) => {
-                    filterTriggerRef.current = event.currentTarget;
-                    openSheet('filter');
-                  }}
-                >
-                  <Icon name="filter" size={18} /> {t.shop.openFilters}
-                </button>
                 <p className="shop-count" role="status">
-                  {filtered.length} {filtered.length === 1 ? t.common.result : t.common.results}
+                  {resultCount(filtered.length, lang)}
                 </p>
                 <SortSelect
                   value={sort}
@@ -399,6 +473,7 @@ export default function ShopPage() {
                       displayColor={color}
                       choices={choices}
                       preferredSize={filters.sizes.length === 1 ? filters.sizes[0] : ''}
+                      showNew={showNew}
                       eager={i < 4}
                     />
                   ))}
@@ -406,8 +481,15 @@ export default function ShopPage() {
               ) : (
                 <EmptyState
                   icon="filter"
-                  message={t.shop.empty}
-                  hint={t.shop.emptyHint}
+                  message={
+                    emptyBest
+                      ? pick({
+                          en: 'No best sellers yet',
+                          ar: 'لا توجد منتجات ضمن الأكثر مبيعًا بعد',
+                        })
+                      : t.shop.empty
+                  }
+                  hint={emptyBest ? undefined : t.shop.emptyHint}
                   action={
                     chips.length
                       ? { label: t.common.clearAll, onClick: onClear }
@@ -469,7 +551,15 @@ export default function ShopPage() {
                   {[
                     ...(mobilePreviewFilters.category === 'accessories'
                       ? []
-                      : [['size', t.shop.sizeFilter, mobilePreviewFilters.sizes.join(', ')]]),
+                      : [
+                          [
+                            'size',
+                            t.shop.sizeFilter,
+                            mobilePreviewFilters.sizes
+                              .map((s) => sizeLabel(s, pick))
+                              .join(lang === 'ar' ? '، ' : ', '),
+                          ],
+                        ]),
                     [
                       'color',
                       t.shop.colorFilter,
@@ -497,7 +587,15 @@ export default function ShopPage() {
                         .join(', '),
                     ],
                   ].map(([key, label, summary]) => (
-                    <button key={key} type="button" onClick={() => setMobileGroup(key)}>
+                    <button
+                      key={key}
+                      data-group={key}
+                      type="button"
+                      onClick={() => {
+                        groupTriggerRef.current = key;
+                        setMobileGroup(key);
+                      }}
+                    >
                       <span>
                         <strong>{label}</strong>
                         {summary && <small>{summary}</small>}
@@ -509,7 +607,7 @@ export default function ShopPage() {
               )}
               {mobileGroup === 'size' && (
                 <div className="sheet-option-grid">
-                  {allSizes.map((value) => (
+                  {sizes.map((value) => (
                     <button
                       key={value}
                       type="button"
@@ -521,14 +619,14 @@ export default function ShopPage() {
                         setMobileDraft((draft) => ({ ...draft, sizes: [...next] }));
                       }}
                     >
-                      {value}
+                      {sizeLabel(value, pick)}
                     </button>
                   ))}
                 </div>
               )}
               {mobileGroup === 'color' && (
                 <div className="sheet-color-list">
-                  {allColors.map((item) => (
+                  {colors.map((item) => (
                     <button
                       key={item.key}
                       type="button"
@@ -540,7 +638,7 @@ export default function ShopPage() {
                         setMobileDraft((draft) => ({ ...draft, colors: [...next] }));
                       }}
                     >
-                      <span className="swatch-dot" style={{ background: item.hex }} />
+                      <ColorDot color={item} />
                       {pick(item.name)}
                     </button>
                   ))}
@@ -636,8 +734,7 @@ export default function ShopPage() {
                     else closeSheets();
                   }}
                 >
-                  {mobilePreviewCount}{' '}
-                  {mobilePreviewCount === 1 ? t.common.result : t.common.results}
+                  {resultCount(mobilePreviewCount, lang)}
                 </button>
               </div>
             </div>
@@ -668,16 +765,27 @@ export default function ShopPage() {
                   <Icon name="close" />
                 </button>
               </div>
-              <div className="sheet-radio-list" role="radiogroup">
+              <div
+                className="sheet-radio-list"
+                role="radiogroup"
+                tabIndex={-1}
+                aria-label={t.shop.sortBy}
+                onKeyDown={(event) => {
+                  if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+                  event.preventDefault();
+                  const options = [...event.currentTarget.querySelectorAll('button')];
+                  const current = options.indexOf(event.target);
+                  const index =
+                    event.key === 'Home'
+                      ? 0
+                      : event.key === 'End'
+                        ? options.length - 1
+                        : (current + (event.key === 'ArrowUp' ? -1 : 1) + options.length) %
+                          options.length;
+                  options[index]?.focus();
+                }}
+              >
                 {SORT_OPTIONS.map((value) => {
-                  const labels = {
-                    featured: t.shop.sortFeatured,
-                    newest: t.shop.sortNewest,
-                    'price-asc': t.shop.sortPriceAsc,
-                    'price-desc': t.shop.sortPriceDesc,
-                    'name-asc': t.shop.sortNameAsc,
-                    'name-desc': t.shop.sortNameDesc,
-                  };
                   return (
                     <button
                       key={value}

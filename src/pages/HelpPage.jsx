@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../components/common/Seo';
 import ServiceHeading from '../components/common/ServiceHeading';
 import { useLanguage } from '../context/LanguageContext';
-import { useSearchParams } from 'react-router-dom';
 import { normalizeSearchText } from '../utils/search';
 import Icon from '../components/icons/Icon';
 
@@ -13,7 +12,7 @@ const HELP_TOPICS = [
     title: { en: 'Returns & Exchanges', ar: 'الإرجاع والاستبدال' },
     summary: {
       en: 'Check return conditions, exchanges and refunds before sending an item back.',
-      ar: 'راجع شروط الإرجاع والاستبدال والاسترداد قبل ما ترجع أي قطعة.',
+      ar: 'راجع شروط الإرجاع والاستبدال واسترداد المبلغ قبل إعادة أي قطعة.',
     },
     keywords: {
       en: ['return', 'exchange', 'refund', 'damaged item'],
@@ -45,7 +44,7 @@ const HELP_TOPICS = [
     title: { en: 'Orders & Payment', ar: 'الطلبات والدفع' },
     summary: {
       en: 'Track a guest order with its number and checkout email, or open your account orders.',
-      ar: 'تتبّع طلب الضيف برقمه وبريد الشراء، أو افتح طلباتك من الحساب.',
+      ar: 'تتبّع طلبك برقم الطلب والبريد الإلكتروني المستخدم عند الشراء، أو راجع طلباتك في حسابك.',
     },
     keywords: {
       en: ['order', 'payment', 'cash on delivery', 'my orders', 'track'],
@@ -62,7 +61,7 @@ const HELP_TOPICS = [
     title: { en: 'Shopping', ar: 'التسوق' },
     summary: {
       en: 'Find your size, save a favorite or compare pieces before adding to your bag.',
-      ar: 'اختار مقاسك واحفظ القطع في المفضلة أو قارن بينها قبل إضافتها للحقيبة.',
+      ar: 'اختر مقاسك واحفظ القطع في المفضلة أو قارن بينها قبل إضافتها إلى الحقيبة.',
     },
     keywords: {
       en: ['shop', 'variant', 'cart', 'favorites', 'compare', 'size'],
@@ -184,24 +183,28 @@ export default function HelpPage() {
         })}
         path="/help"
       />
-      <ServiceHeading to={null} title={pick({ en: 'How can we help?', ar: 'كيف نقدر نساعدك؟' })} />
-      <section className="section help-page">
+      <ServiceHeading
+        to={null}
+        title={pick({ en: 'How can we help?', ar: 'كيف يمكننا مساعدتك؟' })}
+      />
+      <section className="service-section help-page">
         <div className="container narrow">
-          <div className="help-search">
+          <div className="help-search" role="search">
             <label className="sr-only" htmlFor="help-search-input">
-              {pick({ en: 'What can we help you with?', ar: 'كيف يمكننا مساعدتك؟' })}
+              {pick({ en: 'Search help topics', ar: 'البحث في مواضيع المساعدة' })}
             </label>
             <div className="search-input-wrap">
               <Icon name="search" size={21} />
               <input
                 id="help-search-input"
                 type="search"
+                dir="auto"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 autoComplete="off"
                 placeholder={pick({
-                  en: 'Search orders, delivery, returns or account help',
-                  ar: 'ابحث عن الطلبات أو التوصيل أو الإرجاع أو الحساب',
+                  en: 'Orders, delivery, returns…',
+                  ar: 'الطلبات، التوصيل، الإرجاع…',
                 })}
                 aria-controls="help-topics"
               />
@@ -221,6 +224,7 @@ export default function HelpPage() {
           </div>
           <div
             className="help-featured-links"
+            role="navigation"
             aria-label={pick({ en: 'Quick help', ar: 'مساعدة سريعة' })}
           >
             <Link to="/order-tracking" className="help-featured-link">
@@ -230,7 +234,7 @@ export default function HelpPage() {
                 <small>
                   {pick({
                     en: 'Look up your current order status',
-                    ar: 'اعرف الحالة الحالية لطلبك',
+                    ar: 'تحقّق من حالة طلبك',
                   })}
                 </small>
               </span>

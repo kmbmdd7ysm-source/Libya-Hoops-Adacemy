@@ -98,7 +98,7 @@ function EventRegistrationView({ slug }) {
       if (result.status === 'WAITLISTED') {
         setRegistrationState({
           status: 'waitlisted',
-          message: lang === 'ar' ? 'تسجلت في قائمة الانتظار.' : 'You are on the waiting list.',
+          message: lang === 'ar' ? 'أُدرج اسمك في قائمة الانتظار.' : 'You are on the waiting list.',
         });
         return;
       }
@@ -137,7 +137,7 @@ function EventRegistrationView({ slug }) {
         status: 'pending_payment',
         message:
           lang === 'ar'
-            ? 'التسجيل بانتظار الدفع. أكمل الدفع من السلة.'
+            ? 'التسجيل بانتظار الدفع. أكمل الدفع من الحقيبة.'
             : 'Registration pending payment. Complete payment from your cart.',
       });
     } catch (error) {
@@ -246,6 +246,8 @@ function EventRegistrationView({ slug }) {
           <div className="detail-media">
             <SmartImage
               src={event.coverImage}
+              width={1312}
+              height={816}
               alt={pick(event.title)}
               eager
               className="detail-image"
@@ -297,12 +299,17 @@ function EventRegistrationView({ slug }) {
                           autoComplete="name"
                           value={registration.customerName}
                           aria-invalid={Boolean(registrationErrors.customerName)}
+                          aria-describedby={
+                            registrationErrors.customerName ? 'event-name-error' : undefined
+                          }
                           onChange={(e) =>
                             setRegistration((v) => ({ ...v, customerName: e.target.value }))
                           }
                         />
                         {registrationErrors.customerName && (
-                          <span className="form-error">{registrationErrors.customerName}</span>
+                          <span id="event-name-error" role="alert" className="form-error">
+                            {registrationErrors.customerName}
+                          </span>
                         )}
                       </label>
                       <label className="field">
@@ -310,21 +317,28 @@ function EventRegistrationView({ slug }) {
                         <input
                           required
                           type="email"
+                          dir="ltr"
                           autoComplete="email"
                           value={registration.email}
                           aria-invalid={Boolean(registrationErrors.email)}
+                          aria-describedby={
+                            registrationErrors.email ? 'event-email-error' : undefined
+                          }
                           onChange={(e) =>
                             setRegistration((v) => ({ ...v, email: e.target.value }))
                           }
                         />
                         {registrationErrors.email && (
-                          <span className="form-error">{registrationErrors.email}</span>
+                          <span id="event-email-error" role="alert" className="form-error">
+                            {registrationErrors.email}
+                          </span>
                         )}
                       </label>
                       <label className="field">
                         <span>{lang === 'ar' ? 'رقم الهاتف' : 'Phone'}</span>
                         <input
                           type="tel"
+                          dir="ltr"
                           inputMode="tel"
                           autoComplete="tel"
                           value={registration.phone}
@@ -352,15 +366,18 @@ function EventRegistrationView({ slug }) {
                   <button
                     type="submit"
                     className="btn-primary block event-registration-cta"
-                    disabled={registrationState.status === 'submitting'}
+                    aria-busy={registrationState.status === 'submitting'}
+                    disabled={loading || registrationState.status === 'submitting'}
                   >
-                    {isFree
-                      ? lang === 'ar'
-                        ? 'احجز مكانك'
-                        : 'Reserve your place'
-                      : lang === 'ar'
-                        ? 'أضف التسجيل للسلة'
-                        : 'Add registration to cart'}
+                    {registrationState.status === 'submitting'
+                      ? pick({ en: 'Submitting…', ar: 'جارٍ الإرسال…' })
+                      : isFree
+                        ? lang === 'ar'
+                          ? 'احجز مكانك'
+                          : 'Reserve your place'
+                        : lang === 'ar'
+                          ? 'أضف التسجيل إلى الحقيبة'
+                          : 'Add registration to cart'}
                   </button>
                   {registrationMessage && (
                     <p
@@ -412,7 +429,7 @@ function EventRegistrationView({ slug }) {
       {related.length > 0 && (
         <section className="section section--muted">
           <div className="container">
-            <h2 className="section-title">{t.events.related}</h2>
+            <h2 className="academy-subtitle">{t.events.related}</h2>
             <div className="card-grid card-grid--3">
               {related.map((e) => (
                 <EventCard key={e.id} event={e} />

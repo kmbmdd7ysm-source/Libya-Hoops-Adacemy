@@ -158,7 +158,7 @@ test('a shorter central training window blocks unavailable plans on both payment
   await expect.poll(availability).toEqual(['https://schema.org/OutOfStock']);
   await page.goto('/checkout');
   await expect(page.getByTestId('training-payment-unavailable')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Checkout as Guest' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue as guest' })).toHaveCount(0);
   await expect(page.locator('.checkout-form [type=submit]')).toHaveCount(0);
   expect(await bag(page)).toMatchObject([
     { id: plan.id, purchaseOption: 'three-months', price: 42 },
@@ -185,7 +185,7 @@ test('Libyan training cash uses the chosen central tier, collects an address and
     .poll(() => bag(page))
     .toMatchObject([{ id: plan.id, purchaseOption: 'three-months', price: 42 }]);
   await page.goto('/checkout');
-  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
   const form = page.locator('.checkout-form');
   const submit = form.locator('[type=submit]');
   await expect(form.getByRole('radio', { name: /cash on delivery/i })).toBeChecked();
@@ -263,7 +263,7 @@ test('Arabic mixed cash checkout keeps a standard plan separate from the physica
     currency: 'LYD',
   });
   await page.goto('/checkout');
-  await page.getByRole('button', { name: 'الدفع كضيف' }).click();
+  await page.getByRole('button', { name: 'المتابعة كضيف' }).click();
   const form = page.locator('.checkout-form');
   await details(form);
   await expect(form.locator('[type=submit]')).toContainText('335');
@@ -330,7 +330,7 @@ test('switching to a configured hosted method on digital training sends no colle
 }) => {
   const fixture = await prepare(page, baseURL, { items: [plan], cards: true });
   await page.goto('/checkout');
-  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
   const form = page.locator('.checkout-form');
   await expect(form.getByRole('radio', { name: /cash on delivery/i })).toBeChecked();
   await details(form);

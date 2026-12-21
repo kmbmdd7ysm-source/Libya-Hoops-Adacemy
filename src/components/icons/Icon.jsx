@@ -8,7 +8,7 @@ const paths = {
   share: (
     <path d="M12 15.5V3.5m-4 4 4-4 4 4M6 11v8a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19v-8" />
   ),
-  expand: <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />,
+  expand: <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M4 4l5 5m11-5-5 5M4 20l5-5m11 5-5-5" />,
   eye: (
     <>
       <path d="M2.5 12s3.4-6.4 9.5-6.4 9.5 6.4 9.5 6.4-3.4 6.4-9.5 6.4S2.5 12 2.5 12Z" />
@@ -57,12 +57,12 @@ const paths = {
   ),
   compare: (
     <>
-      <path d="M12 4v16M8 7H4.5v10H8m8-10h3.5v10H16" />
+      <path d="M3 8h17l-4-4m5 12H4l4 4" />
     </>
   ),
   menu: (
     <>
-      <path d="M3.5 8h17M3.5 15.8h17" />
+      <path d="M3 5.5h18M3 12h18M3 18.5h18" />
     </>
   ),
   help: (
@@ -75,6 +75,7 @@ const paths = {
   chat: (
     <path d="M20.5 11a8.3 8.3 0 0 1-8.7 8.2 10 10 0 0 1-3.6-.7L3.4 20l1.3-4.5A8.2 8.2 0 0 1 3.5 11a8.5 8.5 0 0 1 17 0ZM8.5 10.8h7" />
   ),
+  print: <path d="M6 9V3h12v6M6 17H3V9h18v8h-3m-12-3h12v7H6zM17 11.5h1" />,
   orders: (
     <>
       <path d="M5.5 3.5h13v17l-2.2-1.4-2.1 1.4-2.2-1.4-2.2 1.4-2.1-1.4-2.2 1.4zM9 8h6m-6 4h6m-6 4h3" />
@@ -130,13 +131,13 @@ const paths = {
   ),
   ruler: (
     <>
-      <path d="M4 8v10h16V8" />
-      <path d="M7 8v4M10 8v2M13 8v4M16 8v2" />
+      <path d="M3 7h18v10H3Z" />
+      <path d="M7 7v4m3-4v2m3-2v4m3-4v2" />
     </>
   ),
 };
 
-export default function Icon({ name, size = 24, strokeWidth = 1.7, className = '' }) {
+export default function Icon({ name, size = 24, strokeWidth = 1.8, className = '' }) {
   return (
     <svg
       className={className}

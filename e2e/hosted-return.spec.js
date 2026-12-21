@@ -146,7 +146,7 @@ async function checkout({ page, store }, country) {
   );
   await page.goto(origin + '/checkout');
   await page
-    .getByRole('button', { name: language === 'ar' ? 'الدفع كضيف' : 'Checkout as Guest' })
+    .getByRole('button', { name: language === 'ar' ? 'المتابعة كضيف' : 'Continue as guest' })
     .click();
   const form = page.locator('.checkout-form');
   await expect(form.getByRole('radio', { name: /online payment|الدفع الإلكتروني/i })).toBeChecked();

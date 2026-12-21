@@ -19,6 +19,8 @@ import './styles/interface-foundation.css';
 import './styles/selected-storefront.css';
 import './styles/shared-tools.css';
 import './styles/academy-training.css';
+import './styles/catalog.css';
+import './styles/services.css';
 
 const application = (
   <StrictMode>

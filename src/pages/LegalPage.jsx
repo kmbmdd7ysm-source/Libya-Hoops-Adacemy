@@ -33,7 +33,7 @@ export default function LegalPage({ docKey }) {
           )}
           <details className="policy-index">
             <summary>
-              {pick({ en: 'On this page', ar: 'في هالصفحة' })}
+              {pick({ en: 'On this page', ar: 'محتويات الصفحة' })}
               <Icon name="chevron" size={18} />
             </summary>
             <nav aria-label={pick({ en: 'Policy sections', ar: 'أقسام السياسة' })}>

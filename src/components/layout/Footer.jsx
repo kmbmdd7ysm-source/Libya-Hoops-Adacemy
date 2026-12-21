@@ -55,50 +55,27 @@ export default function Footer() {
         </div>
 
         <nav className="footer-col" aria-label={t.footer.shop}>
-          <h3>{t.footer.shop}</h3>
+          <h2>{t.footer.shop}</h2>
           <ul>{renderLinks(footerNav.shop)}</ul>
         </nav>
         <nav className="footer-col" aria-label={t.footer.academy}>
-          <h3>{t.footer.academy}</h3>
+          <h2>{t.footer.academy}</h2>
           <ul>{renderLinks(footerNav.academy)}</ul>
         </nav>
         <nav className="footer-col" aria-label={t.footer.help}>
-          <h3>{t.footer.help}</h3>
+          <h2>{t.footer.help}</h2>
           <ul>{renderLinks(footerNav.help)}</ul>
         </nav>
 
         <div className="footer-col footer-newsletter-col">
-          <h3>{t.footer.newsletter}</h3>
+          <h2>{t.footer.newsletter}</h2>
           <p className="footer-nl-text">{t.newsletter.text}</p>
           <Newsletter compact />
         </div>
       </div>
 
       <div className="container footer-mid">
-        <div
-          className="footer-payments"
-          role="group"
-          aria-label={t.footer.payments}
-          title={t.footer.payments}
-        >
-          {[
-            ['visa', 'Visa', 443, 148],
-            ['mastercard', 'Mastercard', 435, 260],
-            ['apple-pay', 'Apple Pay', 512, 216],
-            ['google-pay', 'Google Pay', 535, 260],
-            ['samsung-pay', 'Samsung Pay', 602, 103],
-          ].map(([key, label, width, height]) => (
-            <img
-              key={key}
-              src={`/images/payments/${key}.png`}
-              alt={label}
-              width={width}
-              height={height}
-              className={`payment-logo payment-logo--${key}`}
-              loading="lazy"
-            />
-          ))}
-        </div>
+        <p className="footer-payment-note">{t.footer.payments}</p>
       </div>
 
       <div className="container footer-bottom">

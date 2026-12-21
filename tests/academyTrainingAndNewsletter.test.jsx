@@ -135,9 +135,7 @@ it('preserves attribution through chip and empty-result resets and quotes the se
     '34 USD',
   );
   fireEvent.click(button('12 Months'));
-  expect(
-    screen.getByText('No training system offers this exact goal and duration combination.'),
-  ).toBeVisible();
+  expect(screen.getByText('No programs match this goal and duration.')).toBeVisible();
   expect(document.querySelector('a[href="' + link + '"]')).toBeNull();
   fireEvent.click(button('Show all programs'));
   expect(route()).toBe('/online-training?ref=coach');
@@ -146,7 +144,7 @@ it('preserves attribution through chip and empty-result resets and quotes the se
   fireEvent.click(button('Any Duration'));
   expect(screen.queryByTestId('training-payment-unavailable')).toBeNull();
   expect(route()).toBe('/online-training?ref=coach');
-  fireEvent.click(button('Strength & Body'));
+  fireEvent.click(button('Strength & Conditioning'));
   fireEvent.click(button('Clear filters'));
   expect(route()).toBe('/online-training?ref=coach');
   await act(async () => fireEvent.click(document.querySelector('a[href="' + link + '"]')));
@@ -183,6 +181,59 @@ it('does not mistake a suspended catalog for a filter mismatch or a payments out
   expect(screen.queryByTestId('training-payment-unavailable')).toBeNull();
   expect(screen.getByText('قيد التجهيز')).toBeVisible();
 });
+it.each(['en', 'ar'])(
+  'keeps Flight prices pending until quoted and shows the selected access period in %s',
+  async (lang) => {
+    const prices = Promise.withResolvers();
+    const payment = Promise.withResolvers();
+    request.mockImplementation((url) =>
+      url.endsWith('training-offers') ? prices.promise : payment.promise,
+    );
+    show('/online-training/vert-code-elite', lang);
+    const detail = document.querySelector('.academy-training-detail');
+    const total = detail.querySelector('.training-active-price');
+    const purchase = detail.querySelector('.purchase-primary');
+    expect(total.querySelector('[aria-busy=true]')).toBeInTheDocument();
+    expect(detail).not.toHaveTextContent(
+      /Price unavailable|السعر غير متاح|Purchases unavailable|الشراء غير متاح/,
+    );
+    expect(screen.queryByTestId('training-payment-unavailable')).toBeNull();
+    expect(purchase).toBeDisabled();
+    await act(async () => prices.resolve(Response.json({ offers: [flight] })));
+    expect(total).toHaveTextContent('32 USD');
+    expect(screen.queryByTestId('training-payment-unavailable')).toBeNull();
+    expect(purchase).toBeDisabled();
+    await act(async () =>
+      payment.resolve(
+        Response.json({ methods: ['cash_on_delivery'], trainingCashCountries: ['LY'] }),
+      ),
+    );
+    expect(purchase).toBeEnabled();
+    const phases = Array.from(
+      document.querySelectorAll('.academy-plan-body .accordion-header button'),
+    );
+    expect(phases.map((button) => button.textContent.match(/\d+/)[0])).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+    ]);
+    fireEvent.click(phases[4]);
+    const program = onlineTraining.find((item) => item.id === 'ot10');
+    expect(screen.getByText(program.phasePreview[0].days[lang])).toBeVisible();
+    expect(detail).not.toHaveTextContent('260');
+    expect(total).toHaveTextContent(lang === 'en' ? 'One month of access' : 'لمدة شهر واحد');
+    fireEvent.click(detail.querySelector('input[value=annual]'));
+    expect(total).toHaveTextContent('260');
+    expect(total).toHaveTextContent('270 USD');
+    expect(detail).toHaveTextContent(lang === 'en' ? 'Renewal is optional' : 'التجديد اختياري');
+  },
+);
+
 it('allows a draft outline preview without granting purchase or lesson access', async () => {
   const source = suppliedTrainingPrograms.find((program) => program.curriculum.length > 0);
   quotes(flight);
@@ -192,7 +243,7 @@ it('allows a draft outline preview without granting purchase or lesson access', 
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(source.title.ar);
   expect(screen.getByText(source.curriculum[0].title.ar)).toBeVisible();
   expect(screen.queryByTestId('purchase-actions')).toBeNull();
-  expect(screen.getByRole('link', { name: 'شوف البرامج المتاحة' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'تصفح البرامج المتاحة' })).toHaveAttribute(
     'href',
     '/online-training',
   );
@@ -345,7 +396,7 @@ function eventForm(price = 0) {
   });
   const refresh = show('/events/workshop', 'ar');
   fireEvent.click(screen.getByText('بيانات التسجيل'));
-  const form = button(price ? 'أضف التسجيل للسلة' : 'احجز مكانك').form;
+  const form = button(price ? 'أضف التسجيل إلى الحقيبة' : 'احجز مكانك').form;
   const name = form.querySelector('input[autocomplete=name]');
   const email = form.querySelector('input[type=email]');
   const submit = () => fireEvent.submit(form);
@@ -372,7 +423,7 @@ it('reports Arabic validation errors locally, waits for session resolution and r
     Response.json({ ok: true, registrationPublicId: 'LHA-EVR-0009091', status: 'WAITLISTED' }),
   );
   await act(async () => submit());
-  expect(within(form).getByRole('status')).toHaveTextContent('تسجلت في قائمة الانتظار.');
+  expect(within(form).getByRole('status')).toHaveTextContent('أُدرج اسمك في قائمة الانتظار.');
   expect(request).toHaveBeenCalledTimes(2);
   for (const [, options] of request.mock.calls) {
     expect(JSON.parse(options.body)).toEqual({

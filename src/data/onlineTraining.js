@@ -16,20 +16,20 @@ export const suppliedTrainingPrograms = suppliedTrainingCatalog.map((item) => ({
   level: { en: 'See program details', ar: 'اطّلع على تفاصيل البرنامج' },
   duration: item.weeks
     ? { en: `${item.weeks} weeks`, ar: `${item.weeks} أسبوعاً` }
-    : { en: 'See source program', ar: 'حسب البرنامج الأصلي' },
+    : { en: 'To be confirmed', ar: 'لم تُحدّد بعد' },
   includedResources: {
-    en: ['Training structure based on the supplied source file'],
-    ar: ['هيكل التدريب مبني على الملف الأصلي المرفق'],
+    en: ['Program outline only'],
+    ar: ['معاينة لمحتوى البرنامج فقط'],
   },
   curriculum: item.sections
-    ? item.sections.map((section) => ({
-        title: { en: section, ar: section },
+    ? item.sections.map((section, index) => ({
+        title: { en: section, ar: item.sectionsAr?.[index] || section },
         lessons: { en: [], ar: [] },
       }))
     : [],
   deliveryType: {
-    en: 'Digital training file — pending release',
-    ar: 'ملف تدريب رقمي — بانتظار الإتاحة',
+    en: 'Digital file, currently unavailable',
+    ar: 'ملف رقمي غير متاح حالياً',
   },
   related: [],
 }));
@@ -50,26 +50,26 @@ export const onlineTraining = [
     category: 'performance',
     title: { en: 'LHA Flight', ar: 'برنامج LHA Flight' },
     description: {
-      en: 'A complete advanced vertical-jump, speed and explosiveness system with progressive phases covering strength, agility and plyometrics. Includes structured weekly progressions, recovery guidance and performance tracking.',
-      ar: 'نظام متكامل ومتقدم لتطوير القفزة العمودية والسرعة والانفجار عبر مراحل متدرجة تجمع القوة والرشاقة والبليومتريكس. يشمل تقدمات أسبوعية وإرشادات الاستشفاء وتتبع الأداء.',
+      en: 'Build your vertical jump and speed with progressive strength, agility and plyometric work. Follow weekly training progressions, track performance and plan your recovery.',
+      ar: 'طوّر قفزتك العمودية وسرعتك بتمارين متدرّجة للقوة والرشاقة والقفز البليومتري. اتبع الخطة الأسبوعية وتابع أداءك ونظّم فترات الاستشفاء.',
     },
     marketingCaption: {
-      en: 'Build your bounce. Train for explosive takeoffs, faster direction changes and athletic control through progressive strength, plyometrics and mobility.',
-      ar: 'طوّر قفزتك وانطلاقتك وتحكمك الرياضي عبر نظام متدرج يجمع القوة والبليومتريكس والرشاقة والحركة.',
+      en: 'Build explosive takeoffs and stay in control as you change direction.',
+      ar: 'طوّر قوة الارتقاء وسرعة تغيير الاتجاه مع الحفاظ على توازنك.',
     },
     coverImage: '/images/training/vert-code-elite.webp',
     price: 25,
     purchaseOptions: [
       {
         id: 'monthly',
-        label: { en: 'Monthly Access', ar: 'اشتراك شهري' },
+        label: { en: 'Monthly Access', ar: 'وصول لمدة شهر' },
         duration: { en: '1 month', ar: 'شهر واحد' },
         price: 25,
       },
       {
         id: 'annual',
         sessions: 260,
-        label: { en: 'Full 12-Month Program', ar: 'البرنامج الكامل 12 شهراً' },
+        label: { en: 'Full 12-Month Program', ar: 'البرنامج الكامل لمدة 12 شهراً' },
         duration: { en: '12 months', ar: '12 شهراً' },
         price: 280,
         compareAt: 300,
@@ -77,17 +77,17 @@ export const onlineTraining = [
       },
     ],
     level: { en: 'Advanced', ar: 'متقدم' },
-    recommendedAge: { en: 'Ages 15+', ar: 'الأعمار 15+' },
+    recommendedAge: { en: 'Ages 15+', ar: '15 سنة فأكثر' },
     duration: { en: '12 months · 5 days/week', ar: '12 شهراً · 5 أيام أسبوعياً' },
     sessions: 260,
-    equipment: { en: ['Weight room'], ar: ['صالة أوزان'] },
+    equipment: { en: ['Weight room'], ar: ['صالة أثقال'] },
     outcomes: {
       en: ['Vertical jump', 'Speed', 'Explosiveness'],
-      ar: ['القفزة العمودية', 'السرعة', 'الانفجار'],
+      ar: ['القفزة العمودية', 'السرعة', 'القوة الانفجارية'],
     },
     forWho: {
-      en: 'Advanced athletes with resistance-training experience.',
-      ar: 'للرياضيين المتقدمين ذوي خبرة المقاومة.',
+      en: 'Advanced athletes with experience in resistance training.',
+      ar: 'للرياضيين المتقدمين ممن لديهم خبرة في تمارين المقاومة.',
     },
     programHighlights: {
       en: [
@@ -97,43 +97,43 @@ export const onlineTraining = [
         'Training intensity and weekly structure vary by phase',
       ],
       ar: [
-        'تدريب متدرج للقوة والقفز الانفجاري',
+        'تمارين متدرّجة للقوة والارتقاء',
         'تمارين القفز والتسارع وتغيير الاتجاه',
-        'حصص للجذع والحركة والاستشفاء',
-        'تختلف الشدة والتوزيعة الأسبوعية حسب المرحلة',
+        'حصص لتقوية الجذع وتحسين الحركة والاستشفاء',
+        'تتغيّر شدة التمارين وتوزيعها الأسبوعي حسب المرحلة',
       ],
     },
     phasePreview: [
       {
         phase: 5,
-        title: { en: 'Strength / Explosion', ar: 'القوة والانفجار' },
+        title: { en: 'Strength and power', ar: 'القوة والقدرة الانفجارية' },
         days: {
-          en: 'Lower-body strength and explosion combinations, plus core',
-          ar: 'القوة والانفجار للجزء السفلي مع تمارين الجذع',
+          en: 'Combine lower-body strength and explosive work with core exercises.',
+          ar: 'تمارين القوة والحركة الانفجارية للجزء السفلي من الجسم مع تمارين الجذع.',
         },
       },
       {
         phase: 6,
-        title: { en: 'Strength / Plyometrics', ar: 'القوة والبليومتريكس' },
+        title: { en: 'Strength and plyometrics', ar: 'القوة والقفز البليومتري' },
         days: {
-          en: 'Strength/plyo combinations, plyometric emphasis and core/mobility',
-          ar: 'دمج القوة والقفز مع أيام تركيز على البليومتريكس والجذع والحركة',
+          en: 'Pair strength work with a focus on plyometrics, core stability and mobility.',
+          ar: 'اجمع بين القوة وتمارين القفز مع التركيز على ثبات الجذع ومرونة الحركة.',
         },
       },
       {
         phase: 7,
-        title: { en: 'Agility / Plyometrics', ar: 'الرشاقة والبليومتريكس' },
+        title: { en: 'Agility and plyometrics', ar: 'الرشاقة والقفز البليومتري' },
         days: {
-          en: 'Two agility/plyo and two lower-strength days, with core/mobility work',
-          ar: 'يومان للرشاقة والقفز ويومان لقوة الجزء السفلي مع تمارين الجذع والحركة',
+          en: 'Two days of agility and plyometrics and two of lower-body strength, plus core and mobility work.',
+          ar: 'يومان للرشاقة والقفز ويومان لتقوية الجزء السفلي من الجسم، مع تمارين الجذع ومرونة الحركة.',
         },
       },
       {
         phase: 8,
-        title: { en: 'Higher-frequency athletic training', ar: 'تدريب رياضي بتكرار أسبوعي أعلى' },
+        title: { en: 'Higher training frequency', ar: 'تدريب رياضي بتكرار أسبوعي أعلى' },
         days: {
-          en: 'Six training days weekly, including agility/plyo, lower strength and core/mobility',
-          ar: 'ستة أيام تدريب أسبوعياً تشمل الرشاقة والقفز والقوة والجذع والحركة',
+          en: 'Six days a week of agility, plyometrics, lower-body strength, core and mobility work.',
+          ar: 'ستة أيام تدريب أسبوعياً تشمل الرشاقة والقفز وتقوية الجزء السفلي من الجسم وتمارين الجذع ومرونة الحركة.',
         },
       },
     ],
@@ -146,7 +146,7 @@ export const onlineTraining = [
             'Strength and joint stability',
             'Injury-risk reduction habits',
           ],
-          ar: ['جودة الحركة وميكانيكا الهبوط', 'القوة وثبات المفاصل', 'عادات تقليل خطر الإصابة'],
+          ar: ['جودة الحركة وأسلوب الهبوط', 'القوة وثبات المفاصل', 'عادات للحد من خطر الإصابة'],
         },
       },
       {
@@ -157,7 +157,7 @@ export const onlineTraining = [
         },
       },
       {
-        title: { en: 'Phase 3 · Explode', ar: 'المرحلة 3 · الانفجار' },
+        title: { en: 'Phase 3 · Explode', ar: 'المرحلة 3 · القوة الانفجارية' },
         lessons: {
           en: ['Rate of force development', 'Concentric power', 'First-step acceleration'],
           ar: ['سرعة إنتاج القوة', 'القوة الانفجارية', 'تسارع الخطوة الأولى'],
@@ -167,15 +167,15 @@ export const onlineTraining = [
         title: { en: 'Phase 4 · Spring', ar: 'المرحلة 4 · المرونة الارتدادية' },
         lessons: {
           en: ['Elasticity and stiffness', 'One-foot and two-foot jumping', 'Reactive plyometrics'],
-          ar: ['المرونة والصلابة', 'القفز بقدم وقدمين', 'البليومتريكس التفاعلي'],
+          ar: ['المرونة والصلابة', 'القفز بقدم وقدمين', 'تمارين القفز التفاعلي'],
         },
       },
     ],
     includedResources: {
       en: ['Nutrition', 'Jump mechanics', 'Recovery', 'Mentality', 'Knee guide'],
-      ar: ['التغذية', 'ميكانيكا القفز', 'الاستشفاء', 'العقلية', 'دليل الركبة'],
+      ar: ['التغذية', 'أسلوب القفز', 'الاستشفاء', 'العقلية', 'دليل الركبة'],
     },
-    deliveryType: { en: 'Digital plan + guides', ar: 'خطة رقمية + أدلة' },
+    deliveryType: { en: 'Digital plan and guides', ar: 'خطة رقمية وأدلة' },
     coach: null,
     related: ['ot11'],
   },
@@ -187,52 +187,52 @@ export const onlineTraining = [
     category: 'performance',
     title: { en: 'LHA Force', ar: 'برنامج LHA Force' },
     description: {
-      en: 'A complete elite athletic-performance system combining acceleration, plyometrics, strength, power, deceleration and change of direction. The weekly split is designed to improve on-court explosiveness without sacrificing movement quality.',
-      ar: 'نظام أداء رياضي متكامل يجمع التسارع والبليومتريكس والقوة والانفجار والتباطؤ وتغيير الاتجاه. صُمم التقسيم الأسبوعي لرفع الانفجار داخل الملعب دون التأثير على جودة الحركة.',
+      en: 'Across 12 weeks, combine sprint drills, plyometrics and strength work. Practice accelerating, slowing down and changing direction while staying in control.',
+      ar: 'على مدى 12 أسبوعاً، تجمع الخطة بين العدو السريع وتمارين القفز البليومتري والقوة. تدرّب على التسارع والتباطؤ وتغيير الاتجاه مع الحفاظ على تحكّمك في الحركة.',
     },
     marketingCaption: {
-      en: 'Train to move with power. A 12-week performance system combining acceleration, strength, deceleration and explosive court movement.',
-      ar: 'تدرّب بقوة وتحرك بسرعة. نظام أداء لمدة 12 أسبوعاً يجمع التسارع والقوة والتباطؤ والحركة الانفجارية داخل الملعب.',
+      en: 'Develop speed and power for quick starts, stops and cuts on the court.',
+      ar: 'طوّر سرعتك وقوتك للانطلاق والتوقف وتغيير الاتجاه في الملعب.',
     },
     coverImage: '/images/training/overtime-athletes-performance.webp',
     price: 90,
-    level: { en: 'Intermediate–advanced', ar: 'متوسط–متقدم' },
-    recommendedAge: { en: 'Ages 15+', ar: 'الأعمار 15+' },
+    level: { en: 'Intermediate to advanced', ar: 'متوسط إلى متقدم' },
+    recommendedAge: { en: 'Ages 15+', ar: '15 سنة فأكثر' },
     duration: { en: '12 weeks · 4 days/week', ar: '12 أسبوعاً · 4 أيام أسبوعياً' },
     sessions: 48,
     equipment: {
       en: ['Weight room', 'Medicine ball', 'Sprint space'],
-      ar: ['صالة أوزان', 'كرة طبية', 'مساحة للسرعة'],
+      ar: ['صالة أثقال', 'كرة طبية', 'مساحة للعدو السريع'],
     },
     outcomes: {
       en: ['Speed', 'Power', 'Strength', 'Change of direction'],
-      ar: ['السرعة', 'الانفجار', 'القوة', 'تغيير الاتجاه'],
+      ar: ['السرعة', 'القوة الانفجارية', 'القوة', 'تغيير الاتجاه'],
     },
     forWho: {
-      en: 'Power athletes seeking a structured performance split.',
-      ar: 'لرياضيي القوة الباحثين عن برنامج أداء منظم.',
+      en: 'Athletes looking for a structured weekly plan to develop power.',
+      ar: 'للرياضيين الذين يريدون تطوير القوة الانفجارية وفق خطة أسبوعية منظّمة.',
     },
     curriculum: [
       {
         title: {
           en: 'Day 1 · Plyometrics + Lower Strength',
-          ar: 'اليوم 1 · بليومتريكس + قوة الجزء السفلي',
+          ar: 'اليوم 1 · تمارين القفز البليومتري + قوة الجزء السفلي',
         },
         lessons: {
           en: ['Landing mechanics', 'Jump progressions', 'Lower-body strength'],
-          ar: ['ميكانيكا الهبوط', 'تدرج القفز', 'قوة الجزء السفلي'],
+          ar: ['أسلوب الهبوط', 'تمارين القفز المتدرّجة', 'قوة الجزء السفلي'],
         },
       },
       {
         title: { en: 'Day 2 · Speed + Upper Strength', ar: 'اليوم 2 · سرعة + قوة الجزء العلوي' },
         lessons: {
           en: ['Acceleration technique', 'Sprint mechanics', 'Upper-body strength'],
-          ar: ['تقنية التسارع', 'ميكانيكا السرعة', 'قوة الجزء العلوي'],
+          ar: ['تقنية التسارع', 'أسلوب العدو السريع', 'قوة الجزء العلوي'],
         },
       },
       {
         title: {
-          en: 'Day 3–4 · COD + Power',
+          en: 'Days 3–4 · Change of direction and power',
           ar: 'اليومان 3–4 · تغيير الاتجاه + القوة الانفجارية',
         },
         lessons: {
@@ -245,7 +245,7 @@ export const onlineTraining = [
       en: ['Goal tracker', 'Dynamic warm-up', 'Deload weeks'],
       ar: ['متتبع الأهداف', 'إحماء ديناميكي', 'أسابيع تخفيف'],
     },
-    deliveryType: { en: 'PDF program', ar: 'برنامج PDF' },
+    deliveryType: { en: 'PDF program', ar: 'برنامج بصيغة PDF' },
     coach: null,
     related: ['ot10'],
   },
@@ -256,12 +256,12 @@ export const onlineTraining = [
     category: 'strength',
     title: { en: 'LHA Base', ar: 'برنامج LHA Base' },
     description: {
-      en: 'A progressive bodyweight strength plan for athletes training at home or without a gym. Each phase develops control, mobility, muscular endurance and athletic conditioning with clear progressions and exercise substitutions.',
-      ar: 'خطة قوة متدرجة بوزن الجسم للرياضيين الذين يتدربون في المنزل أو دون صالة. تطور كل مرحلة التحكم والحركة والتحمل العضلي واللياقة مع تدرجات وبدائل واضحة للتمارين.',
+      en: 'Each phase builds movement control, mobility, muscular endurance and conditioning. Progress through bodyweight exercises with alternatives for each stage.',
+      ar: 'تساعدك كل مرحلة على تحسين التحكم في الحركة ومرونة المفاصل والتحمل العضلي واللياقة. تتدرّج صعوبة تمارين وزن الجسم مع توفّر بدائل للتمارين.',
     },
     marketingCaption: {
-      en: 'No gym? Build your foundation anywhere with progressive bodyweight strength, balance and conditioning.',
-      ar: 'ما عندكش صالة؟ ابنِ أساسك الرياضي من أي مكان بتمارين وزن الجسم المتدرجة للقوة والتوازن واللياقة.',
+      en: 'Build strength, balance and conditioning at home with bodyweight exercises.',
+      ar: 'طوّر قوتك وتوازنك ولياقتك في المنزل بتمارين وزن الجسم.',
     },
     coverImage: '/images/training/bodyweight-work.webp',
     price: 15,
@@ -290,12 +290,15 @@ export const onlineTraining = [
       },
     ],
     level: { en: 'All levels', ar: 'جميع المستويات' },
-    recommendedAge: { en: 'Ages 13+', ar: 'الأعمار 13+' },
+    recommendedAge: { en: 'Ages 13+', ar: '13 سنة فأكثر' },
     duration: { en: '3 months · 4–5 days/week', ar: '3 أشهر · 4–5 أيام أسبوعياً' },
     sessions: 54,
     equipment: { en: ['Open space'], ar: ['مساحة مفتوحة'] },
     outcomes: { en: ['Strength', 'Mobility', 'Conditioning'], ar: ['القوة', 'الحركة', 'اللياقة'] },
-    forWho: { en: 'Home and no-gym athletes.', ar: 'للتدريب المنزلي ودون صالة.' },
+    forWho: {
+      en: 'Athletes training at home or without access to a gym.',
+      ar: 'لمن يتدرّبون في المنزل أو من دون صالة رياضية.',
+    },
     curriculum: [
       {
         title: { en: 'Foundation', ar: 'التأسيس' },
@@ -308,20 +311,24 @@ export const onlineTraining = [
         title: { en: 'Progressive Strength', ar: 'القوة المتدرجة' },
         lessons: {
           en: ['Tempo work', 'Single-leg strength', 'Advanced push-up variations'],
-          ar: ['التحكم بالإيقاع', 'قوة الرجل الواحدة', 'تنويعات ضغط متقدمة'],
+          ar: ['التحكم بالإيقاع', 'القوة على قدم واحدة', 'تنويعات ضغط متقدمة'],
         },
       },
       {
         title: { en: 'Athletic Conditioning', ar: 'اللياقة الرياضية' },
         lessons: {
           en: ['Intervals', 'Low-impact plyometrics', 'Work-capacity circuits'],
-          ar: ['فترات عالية الكثافة', 'بليومتريكس منخفض التأثير', 'دوائر تحمل العمل'],
+          ar: [
+            'فترات عالية الكثافة',
+            'تمارين القفز البليومتري منخفض التأثير',
+            'دوائر تدريبية لزيادة التحمّل',
+          ],
         },
       },
     ],
     includedResources: {
       en: ['Progressions', 'Substitutions', 'Recovery'],
-      ar: ['تدرج', 'بدائل', 'استشفاء'],
+      ar: ['التدرّج في التمارين', 'بدائل للتمارين', 'إرشادات الاستشفاء'],
     },
     deliveryType: { en: 'Digital plan', ar: 'خطة رقمية' },
     coach: null,
@@ -334,12 +341,12 @@ export const onlineTraining = [
     category: 'strength',
     title: { en: 'LHA Build', ar: 'برنامج LHA Build' },
     description: {
-      en: 'A full-body gym program with structured strength, muscle-building and athletic-power phases. Choose one, three or six months and follow clear loading targets, progression rules and recovery guidance.',
-      ar: 'برنامج صالة متكامل للجسم بالكامل بمراحل منظمة للقوة وبناء العضلات والقوة الرياضية. اختر شهراً أو ثلاثة أو ستة أشهر واتبع أهداف تحميل وقواعد تقدم وإرشادات استشفاء واضحة.',
+      en: 'Train your whole body in phases focused on strength, muscle development and power. The plan sets loading targets and explains when to progress and how to recover.',
+      ar: 'يشمل البرنامج مراحل لبناء العضلات وتطوير القوة والقدرة الانفجارية في الجسم بالكامل. تحدد الخطة الأوزان المستهدفة وكيفية زيادتها وإرشادات الاستشفاء.',
     },
     marketingCaption: {
-      en: 'Build strength that carries onto the court. A progressive full-body gym plan for strength, muscle and athletic power.',
-      ar: 'ابنِ قوة تخدم أداءك في الملعب. برنامج صالة متدرج للجسم بالكامل يجمع القوة وبناء العضلات والانفجار الرياضي.',
+      en: 'Turn full-body strength work in the gym into power on the court.',
+      ar: 'طوّر قوة جسمك بالكامل في الصالة لتحسّن أداءك في الملعب.',
     },
     coverImage: '/images/training/full-body-strength.webp',
     price: 20,
@@ -371,24 +378,24 @@ export const onlineTraining = [
       },
     ],
     level: { en: 'Intermediate', ar: 'متوسط' },
-    recommendedAge: { en: 'Ages 15+', ar: 'الأعمار 15+' },
+    recommendedAge: { en: 'Ages 15+', ar: '15 سنة فأكثر' },
     duration: { en: '3–6 months · 4–5 days/week', ar: '3–6 أشهر · 4–5 أيام أسبوعياً' },
     sessions: 108,
-    equipment: { en: ['Full gym'], ar: ['صالة متكاملة'] },
+    equipment: { en: ['Full gym'], ar: ['صالة رياضية متكاملة'] },
     outcomes: {
       en: ['Total-body strength', 'Lean muscle', 'Durability'],
       ar: ['قوة الجسم', 'الكتلة العضلية', 'التحمل'],
     },
     forWho: {
-      en: 'Athletes building long-term strength.',
-      ar: 'للرياضيين الباحثين عن قوة طويلة المدى.',
+      en: 'Athletes working toward long-term strength gains.',
+      ar: 'للرياضيين الذين يهدفون إلى زيادة قوتهم على المدى الطويل.',
     },
     curriculum: [
       {
         title: { en: 'Strength Foundation', ar: 'أساس القوة' },
         lessons: {
           en: ['Squat, hinge, push and pull', 'Technique standards', 'Progressive overload'],
-          ar: ['القرفصاء والسحب والدفع والمفصل', 'معايير التقنية', 'التحميل التدريجي'],
+          ar: ['القرفصاء وثني الورك والدفع والسحب', 'أسس الأداء الصحيح', 'التحميل التدريجي'],
         },
       },
       {
@@ -421,27 +428,27 @@ export const onlineTraining = [
     category: 'strength',
     title: { en: 'LHA Leg Drive', ar: 'برنامج LHA Leg Drive' },
     description: {
-      en: 'An eight-week lower-body specialization plan built around three weekly sessions. Develop stronger legs, better balance, more power and improved durability through progressive strength and athletic movement work.',
-      ar: 'خطة تخصصية للجزء السفلي لمدة ثمانية أسابيع مبنية على ثلاث حصص أسبوعياً. تطور قوة الأرجل والتوازن والانفجار والتحمل عبر قوة متدرجة وحركات رياضية.',
+      en: 'Three sessions a week for eight weeks pair progressive strength work with athletic movement. Focus on leg strength, balance, power and durability.',
+      ar: 'تجمع ثلاث حصص أسبوعية على مدى ثمانية أسابيع بين تمارين القوة المتدرّجة والحركة الرياضية، مع التركيز على تقوية الساقين والتوازن والقوة الانفجارية والتحمّل.',
     },
     marketingCaption: {
-      en: 'Stronger legs. Better control. More power. Focused lower-body training built around progressive strength and single-leg stability.',
-      ar: 'أرجل أقوى وتحكم أفضل وقوة أكبر. تدريب متخصص للجزء السفلي يركز على القوة المتدرجة وثبات الرجل الواحدة.',
+      en: 'Build leg strength and stay balanced on one foot.',
+      ar: 'قوِّ ساقيك وحافظ على توازنك على قدم واحدة.',
     },
     coverImage: '/images/training/full-week-legs.webp',
     price: 55,
     level: { en: 'Intermediate', ar: 'متوسط' },
-    recommendedAge: { en: 'Ages 15+', ar: 'الأعمار 15+' },
+    recommendedAge: { en: 'Ages 15+', ar: '15 سنة فأكثر' },
     duration: { en: '8 weeks · 3 days/week', ar: '8 أسابيع · 3 أيام أسبوعياً' },
     sessions: 24,
-    equipment: { en: ['Weight room'], ar: ['صالة أوزان'] },
+    equipment: { en: ['Weight room'], ar: ['صالة أثقال'] },
     outcomes: {
       en: ['Leg strength', 'Power', 'Balance'],
-      ar: ['قوة الأرجل', 'الانفجار', 'التوازن'],
+      ar: ['قوة الساقين', 'القوة الانفجارية', 'التوازن'],
     },
     forWho: {
-      en: 'Athletes prioritizing lower-body development.',
-      ar: 'للرياضيين الذين يركزون على الجزء السفلي.',
+      en: 'Athletes who want to focus on lower-body strength and control.',
+      ar: 'للرياضيين الذين يركّزون على تقوية الجزء السفلي من الجسم وتحسين التحكم فيه.',
     },
     curriculum: [
       {
@@ -452,17 +459,17 @@ export const onlineTraining = [
         },
       },
       {
-        title: { en: 'Day 2 · Unilateral Control', ar: 'اليوم 2 · التحكم الأحادي' },
+        title: { en: 'Day 2 · Unilateral Control', ar: 'اليوم 2 · التحكم والتوازن على قدم واحدة' },
         lessons: {
           en: ['Single-leg strength', 'Balance', 'Knee and ankle control'],
-          ar: ['قوة الرجل الواحدة', 'التوازن', 'التحكم بالركبة والكاحل'],
+          ar: ['القوة على قدم واحدة', 'التوازن', 'التحكم بالركبة والكاحل'],
         },
       },
       {
-        title: { en: 'Day 3 · Power', ar: 'اليوم 3 · الانفجار' },
+        title: { en: 'Day 3 · Power', ar: 'اليوم 3 · القوة الانفجارية' },
         lessons: {
           en: ['Jump progressions', 'Fast force production', 'Athletic conditioning'],
-          ar: ['تدرجات القفز', 'إنتاج القوة السريع', 'اللياقة الرياضية'],
+          ar: ['تمارين القفز المتدرّجة', 'إنتاج القوة السريع', 'اللياقة الرياضية'],
         },
       },
     ],
@@ -483,19 +490,19 @@ export const onlineTraining = [
     category: 'ball-handling',
     title: { en: 'LHA Handle', ar: 'برنامج LHA Handle' },
     description: {
-      en: 'Four-week ball-handling system with daily control, weak-hand, change-of-pace and game-combination work. Sessions progress from stationary mastery to live movement and pressure-ready reads.',
-      ar: 'نظام تحكم بالكرة لمدة أربعة أسابيع يشمل التحكم اليومي واليد الضعيفة وتغيير الإيقاع والتركيبات المستخدمة في المباريات، ويتدرج من الإتقان الثابت إلى الحركة والقراءة تحت الضغط.',
+      en: 'Over four weeks, progress from stationary dribbling to reading the defense on the move. Daily drills target control, your weaker hand, changes of pace and game combinations.',
+      ar: 'خلال أربعة أسابيع، انتقل من المحاورة في الثبات إلى قراءة الدفاع أثناء الحركة. ركّز يومياً على التحكم بالكرة وتطوير اليد الأضعف وتغيير الإيقاع ودمج الحركات.',
     },
     marketingCaption: {
-      en: 'Own the ball under pressure. Four weeks of handle control, weak-hand development, pace changes and game-ready combinations.',
-      ar: 'سيطر على الكرة حتى تحت الضغط. أربعة أسابيع لتطوير التحكم واليد الضعيفة وتغيير الإيقاع والحركات المستخدمة في المباريات.',
+      en: 'Change pace and keep control of the ball under pressure with either hand.',
+      ar: 'غيّر إيقاع اللعب وحافظ على تحكّمك بالكرة تحت الضغط بكلتا اليدين.',
     },
     coverImage: '/images/training/ball-handling.webp',
     trailerUrl: '',
     price: 20,
     compareAt: 59,
     level: { en: 'All levels', ar: 'جميع المستويات' },
-    recommendedAge: { en: 'Ages 12+', ar: 'الأعمار 12+' },
+    recommendedAge: { en: 'Ages 12+', ar: '12 سنة فأكثر' },
     duration: { en: '4 weeks', ar: '4 أسابيع' },
     sessions: 24,
     equipment: { en: ['Basketball', 'Open space'], ar: ['كرة سلة', 'مساحة مفتوحة'] },
@@ -504,37 +511,37 @@ export const onlineTraining = [
       ar: ['تحكم أسرع وأدق', 'ثقة تحت الضغط', 'تحكم أفضل باليد الضعيفة'],
     },
     forWho: {
-      en: 'Players who want a reliable handle in games, not just in the driveway.',
-      ar: 'اللاعبون الذين يريدون تحكماً موثوقاً في المباريات، لا في التمرين فقط.',
+      en: 'Players who want more control when facing live defense.',
+      ar: 'للاعبين الذين يسعون إلى تحسين التحكم بالكرة في مواجهة المدافعين.',
     },
     curriculum: [
       {
         title: { en: 'Week 1 · Foundations', ar: 'الأسبوع 1 · الأساسيات' },
         lessons: {
           en: ['Hand positioning', 'Pound series', 'Control dribbles'],
-          ar: ['وضع اليد', 'سلسلة الطرق', 'محاورات التحكم'],
+          ar: ['وضع اليد', 'تمارين المحاورة القوية', 'المحاورة مع التحكم بالكرة'],
         },
       },
       {
-        title: { en: 'Week 2 · Combos', ar: 'الأسبوع 2 · التوليفات' },
+        title: { en: 'Week 2 · Combos', ar: 'الأسبوع 2 · دمج الحركات' },
         lessons: {
           en: ['Crossover chains', 'Between-the-legs', 'Behind-the-back'],
-          ar: ['سلاسل الكروس', 'بين الساقين', 'خلف الظهر'],
+          ar: ['تبديل الكرة بين اليدين', 'بين الساقين', 'خلف الظهر'],
         },
       },
       {
         title: { en: 'Weeks 3–4 · Game Application', ar: 'الأسابيع 3–4 · التطبيق' },
         lessons: {
           en: ['Change of pace', 'Creating separation', 'Live reads'],
-          ar: ['تغيير الإيقاع', 'خلق المساحة', 'القراءة الحية'],
+          ar: ['تغيير الإيقاع', 'صنع المساحة', 'قراءة الدفاع أثناء اللعب'],
         },
       },
     ],
     includedResources: {
       en: ['Downloadable drill sheet', 'Progress tracker', 'Program access'],
-      ar: ['ورقة تمارين للتحميل', 'متتبع التقدم', 'الوصول للبرنامج'],
+      ar: ['ورقة تمارين للتحميل', 'متتبع التقدم', 'الوصول إلى البرنامج'],
     },
-    deliveryType: { en: 'On-demand video + PDF', ar: 'فيديو عند الطلب + PDF' },
+    deliveryType: { en: 'On-demand video and PDF', ar: 'فيديو عند الطلب وملف PDF' },
     coach: null,
     related: ['ot02', 'ot06'],
   },
@@ -546,58 +553,58 @@ export const onlineTraining = [
     category: 'shooting',
     title: { en: 'LHA Pure Shot', ar: 'برنامج LHA Pure Shot' },
     description: {
-      en: 'Four-week shooting system focused on balance, alignment, release consistency, footwork, range and game-speed repetition. Includes clear daily shot targets and progress checks.',
-      ar: 'نظام تسديد لمدة أربعة أسابيع يركز على التوازن والمحاذاة وثبات الإطلاق وحركة القدمين والمدى والتكرار بسرعة المباراة، مع أهداف يومية واضحة ومتابعة للتقدم.',
+      en: 'Four weeks of shooting drills cover balance, alignment, release, footwork and range at game speed. Follow daily shot targets and check your progress.',
+      ar: 'على مدى أربعة أسابيع، تدرّب على التوازن ووضعية الجسم وحركة التصويب والقدمين وزيادة المدى بإيقاع المباراة. اتبع أهداف التصويب اليومية وتابع تقدّمك.',
     },
     marketingCaption: {
-      en: 'Make every shot count. Develop balance, repeatable shooting mechanics, range and confident game-speed execution.',
-      ar: 'خلّي كل تسديدة محسوبة. طوّر التوازن وثبات ميكانيكية التسديد والمدى والثقة في التسديد بسرعة المباراة.',
+      en: 'Find a consistent shooting motion and extend your range at game speed.',
+      ar: 'ثبّت حركة التصويب ووسّع مداك بإيقاع المباراة.',
     },
     coverImage: '/images/training/shooting.webp',
     trailerUrl: '',
     price: 25,
     compareAt: 65,
     level: { en: 'All levels', ar: 'جميع المستويات' },
-    recommendedAge: { en: 'Ages 12+', ar: 'الأعمار 12+' },
+    recommendedAge: { en: 'Ages 12+', ar: '12 سنة فأكثر' },
     duration: { en: '4 weeks', ar: '4 أسابيع' },
     sessions: 20,
     equipment: { en: ['Basketball', 'Hoop'], ar: ['كرة سلة', 'سلة'] },
     outcomes: {
-      en: ['Consistent release', 'Extended range', 'Higher makes %'],
-      ar: ['إطلاق ثابت', 'مدى أوسع', 'نسبة نجاح أعلى'],
+      en: ['Consistent release', 'Extended range', 'Improved shooting percentage'],
+      ar: ['حركة تصويب ثابتة', 'مدى أوسع', 'رفع نسبة التصويبات الناجحة'],
     },
     forWho: {
-      en: 'Anyone who wants to shoot it the same way every time.',
-      ar: 'كل من يريد التسديد بنفس الطريقة في كل مرة.',
+      en: 'Players working on a repeatable shot from any position.',
+      ar: 'للاعبين الذين يسعون إلى ثبات حركة التصويب من مختلف المواقع.',
     },
     curriculum: [
       {
         title: { en: 'Base & Balance', ar: 'القاعدة والتوازن' },
         lessons: {
           en: ['Stance & alignment', 'Footwork into the shot'],
-          ar: ['الوقفة والمحاذاة', 'حركة القدمين نحو التسديد'],
+          ar: ['الوقفة والمحاذاة', 'حركة القدمين قبل التصويب'],
         },
       },
       {
-        title: { en: 'Release', ar: 'الإطلاق' },
+        title: { en: 'Release', ar: 'حركة التصويب' },
         lessons: {
           en: ['Hand placement', 'One-motion release', 'Follow-through'],
-          ar: ['وضع اليد', 'إطلاق بحركة واحدة', 'المتابعة'],
+          ar: ['وضع اليد', 'التصويب بحركة واحدة', 'متابعة حركة اليد'],
         },
       },
       {
         title: { en: 'Range & Application', ar: 'المدى والتطبيق' },
         lessons: {
           en: ['Extending range', 'Off-the-catch', 'Off-the-dribble'],
-          ar: ['توسيع المدى', 'من الاستلام', 'من المحاورة'],
+          ar: ['توسيع المدى', 'التصويب بعد الاستلام', 'التصويب بعد المحاورة'],
         },
       },
     ],
     includedResources: {
       en: ['Form checklist', 'Shot-tracking sheet', 'Program access'],
-      ar: ['قائمة فحص الشكل', 'ورقة تتبع التسديد', 'الوصول للبرنامج'],
+      ar: ['قائمة مراجعة أسلوب التصويب', 'سجلّ التصويبات', 'الوصول إلى البرنامج'],
     },
-    deliveryType: { en: 'On-demand video + PDF', ar: 'فيديو عند الطلب + PDF' },
+    deliveryType: { en: 'On-demand video and PDF', ar: 'فيديو عند الطلب وملف PDF' },
     coach: null,
     related: ['ot01', 'ot03'],
   },
@@ -608,35 +615,35 @@ export const onlineTraining = [
     category: 'finishing',
     title: { en: 'LHA Finish', ar: 'برنامج LHA Finish' },
     description: {
-      en: 'Four-week finishing package covering both-hand touch, footwork, angles, contact balance, floaters and finishing decisions around the rim.',
-      ar: 'برنامج إنهاء لمدة أربعة أسابيع يغطي اللمسة بكلتا اليدين وحركة القدمين والزوايا والتوازن مع الاحتكاك والفلوتر واتخاذ القرار حول السلة.',
+      en: 'Practice finishing with either hand over four weeks. Work on footwork, angles, balance through contact, floaters and decisions at the rim.',
+      ar: 'تدرّب على الإنهاء بكلتا اليدين على مدى أربعة أسابيع. طوّر حركة القدمين واختيار الزوايا والتوازن تحت الاحتكاك والتصويبات العائمة واتخاذ القرار قرب السلة.',
     },
     marketingCaption: {
-      en: 'Get to the rim. Finish the play. Build touch, angles, footwork and control through contact.',
-      ar: 'اوصل للسلة وكمّل الهجمة. طوّر اللمسة والزوايا وحركة القدمين والتحكم أثناء الاحتكاك.',
+      en: 'Use angles, footwork and touch to finish through contact at the rim.',
+      ar: 'استفد من الزوايا وحركة القدمين ودقة اللمسة للإنهاء تحت الاحتكاك قرب السلة.',
     },
     coverImage: '/images/training/finishing.webp',
     trailerUrl: '',
     price: 20,
     level: { en: 'Intermediate', ar: 'متوسط' },
-    recommendedAge: { en: 'Ages 13+', ar: 'الأعمار 13+' },
+    recommendedAge: { en: 'Ages 13+', ar: '13 سنة فأكثر' },
     duration: { en: '4 weeks', ar: '4 أسابيع' },
     sessions: 16,
     equipment: { en: ['Basketball', 'Hoop'], ar: ['كرة سلة', 'سلة'] },
     outcomes: {
       en: ['Finish through contact', 'Ambidextrous layups', 'Advanced touch'],
-      ar: ['الإنهاء عبر الاحتكاك', 'لياب بكلتا اليدين', 'لمسة متقدمة'],
+      ar: ['الإنهاء تحت الاحتكاك', 'التصويب السلمي بكلتا اليدين', 'دقة اللمسة'],
     },
     forWho: {
-      en: 'Drivers who get to the rim but need to convert.',
-      ar: 'المخترقون الذين يصلون للسلة لكن يحتاجون التسجيل.',
+      en: 'Players who drive to the basket and want to finish more consistently.',
+      ar: 'للاعبين الذين يخترقون الدفاع ويريدون تحسين دقة الإنهاء قرب السلة.',
     },
     curriculum: [
       {
-        title: { en: 'Layup Library', ar: 'مكتبة اللياب' },
+        title: { en: 'Layup Library', ar: 'تمارين الإنهاء حول السلة' },
         lessons: {
           en: ['Euro & reverse', 'Floaters', 'Contact layups'],
-          ar: ['يورو وعكسي', 'التسديدة العائمة', 'لياب الاحتكاك'],
+          ar: ['خطوة اليورو والتصويب العكسي', 'التصويبة العائمة', 'التصويب السلمي تحت الاحتكاك'],
         },
       },
       {
@@ -646,7 +653,7 @@ export const onlineTraining = [
     ],
     includedResources: {
       en: ['Finishing checklist', 'Program access'],
-      ar: ['قائمة الإنهاء', 'الوصول للبرنامج'],
+      ar: ['قائمة مراجعة مهارات الإنهاء', 'الوصول إلى البرنامج'],
     },
     deliveryType: { en: 'On-demand video', ar: 'فيديو عند الطلب' },
     coach: null,
@@ -659,43 +666,43 @@ export const onlineTraining = [
     category: 'footwork',
     title: { en: 'LHA Footwork', ar: 'برنامج LHA Footwork' },
     description: {
-      en: 'Four-week footwork program for pivots, jab steps, stops, starts, separation and efficient movement before the dribble, during attacks and into shots.',
-      ar: 'برنامج حركة قدمين لمدة أربعة أسابيع للارتكاز والخطوات الخادعة والتوقف والانطلاق وصناعة المساحة والحركة الفعالة قبل المحاورة وأثناء الاختراق والتسديد.',
+      en: 'Four weeks of pivots, jab steps, stops and starts. Practice creating space before the dribble, on drives and as you move into your shot.',
+      ar: 'تدرّب لأربعة أسابيع على الارتكاز والخطوات الخادعة والتوقف والانطلاق. تعلّم كيف تصنع مساحة قبل المحاورة وأثناء الاختراق والاستعداد للتصويب.',
     },
     marketingCaption: {
-      en: 'Create space with your feet. Sharpen pivots, stops, starts and the movement that sets up every attack.',
-      ar: 'اصنع المساحة بحركة رجليك. طوّر الارتكاز والتوقف والانطلاق والحركة اللي تجهز كل هجمة.',
+      en: 'Create space for a drive or a shot with sharper footwork.',
+      ar: 'اصنع مساحة للاختراق أو التصويب بحركة قدمين أدق.',
     },
     coverImage: '/images/training/footwork.webp',
     trailerUrl: '',
     price: 20,
     level: { en: 'All levels', ar: 'جميع المستويات' },
-    recommendedAge: { en: 'Ages 12+', ar: 'الأعمار 12+' },
+    recommendedAge: { en: 'Ages 12+', ar: '12 سنة فأكثر' },
     duration: { en: '4 weeks', ar: '4 أسابيع' },
     sessions: 12,
     equipment: { en: ['Basketball'], ar: ['كرة سلة'] },
     outcomes: {
       en: ['Balanced footwork', 'Cleaner moves', 'More space'],
-      ar: ['توازن في القدمين', 'حركات أنظف', 'مساحة أكبر'],
+      ar: ['توازن حركة القدمين', 'حركات أدق', 'مساحة أكبر'],
     },
     forWho: {
-      en: 'Players building a sound skill base.',
-      ar: 'اللاعبون الذين يبنون قاعدة مهارية سليمة.',
+      en: 'Players developing a balanced foundation for their offensive moves.',
+      ar: 'للاعبين الذين يتدرّبون على التوازن في الحركات الهجومية.',
     },
     curriculum: [
       {
         title: { en: 'Pivots & Triple Threat', ar: 'الارتكاز والتهديد الثلاثي' },
         lessons: {
           en: ['Front & reverse pivot', 'Jab series'],
-          ar: ['ارتكاز أمامي وعكسي', 'سلسلة الخطوات'],
+          ar: ['ارتكاز أمامي وعكسي', 'سلسلة الخطوات الخادعة'],
         },
       },
     ],
     includedResources: {
       en: ['Footwork drills PDF', 'Program access'],
-      ar: ['PDF تمارين القدمين', 'الوصول للبرنامج'],
+      ar: ['تمارين حركة القدمين بصيغة PDF', 'الوصول إلى البرنامج'],
     },
-    deliveryType: { en: 'On-demand video + PDF', ar: 'فيديو عند الطلب + PDF' },
+    deliveryType: { en: 'On-demand video and PDF', ar: 'فيديو عند الطلب وملف PDF' },
     coach: null,
     related: ['ot01', 'ot03'],
   },
@@ -706,41 +713,44 @@ export const onlineTraining = [
     category: 'basketball-iq',
     title: { en: 'LHA Vision', ar: 'برنامج LHA Vision' },
     description: {
-      en: 'Basketball IQ development through spacing, reads, pick-and-roll decisions, transition recognition, defensive positioning and film-study habits.',
-      ar: 'تطوير ذكاء كرة السلة عبر التمركز والقراءة وقرارات البيك آند رول والتحول والتمركز الدفاعي وعادات دراسة الفيديو.',
+      en: 'Build your basketball IQ through film study. Practice spacing, pick-and-roll reads, decisions in transition and defensive positioning.',
+      ar: 'طوّر ذكاءك في كرة السلة بتحليل لقطات المباريات. تدرّب على توزيع المساحات وقراءة البيك آند رول واتخاذ القرار في التحوّل والتمركز الدفاعي.',
     },
     marketingCaption: {
-      en: 'See the game before it happens. Improve spacing, reads, decisions and defensive awareness through basketball IQ training.',
-      ar: 'اقرأ اللعب قبل ما يصير. طوّر التمركز وقراءة الدفاع واتخاذ القرار والوعي التكتيكي داخل الملعب.',
+      en: 'Read the defense and make better decisions with and without the ball.',
+      ar: 'اقرأ الدفاع وحسّن قراراتك بالكرة ومن دونها.',
     },
     coverImage: '/images/training/basketball-iq.webp',
     trailerUrl: '',
     price: 30,
-    level: { en: 'Intermediate+', ar: 'متوسط فأعلى' },
-    recommendedAge: { en: 'Ages 13+', ar: 'الأعمار 13+' },
+    level: { en: 'Intermediate and above', ar: 'متوسط فأعلى' },
+    recommendedAge: { en: 'Ages 13+', ar: '13 سنة فأكثر' },
     duration: { en: '4 weeks', ar: '4 أسابيع' },
     sessions: 14,
-    equipment: { en: ['None — film & concepts'], ar: ['لا شيء — مفاهيم وفيديو'] },
+    equipment: {
+      en: ['None — film & concepts'],
+      ar: ['لا تحتاج إلى معدات. يعتمد التدريب على تحليل الفيديو.'],
+    },
     outcomes: {
       en: ['Better decisions', 'Read defenses', 'Play off-ball'],
-      ar: ['قرارات أفضل', 'قراءة الدفاع', 'اللعب بدون كرة'],
+      ar: ['قرارات أفضل', 'قراءة الدفاع', 'اللعب من دون كرة'],
     },
     forWho: {
-      en: 'Players who want to think the game, not just play it.',
-      ar: 'اللاعبون الذين يريدون فهم اللعبة لا لعبها فقط.',
+      en: 'Players who want to understand how plays develop on the court.',
+      ar: 'للاعبين الذين يريدون فهم تطوّر اللعب وقراءة تحركات الفريقين.',
     },
     curriculum: [
       {
-        title: { en: 'Spacing & Reads', ar: 'التموضع والقراءة' },
+        title: { en: 'Spacing & Reads', ar: 'التمركز وقراءة اللعب' },
         lessons: {
           en: ['Court spacing', 'Reading help', 'PnR reads'],
-          ar: ['تموضع الملعب', 'قراءة المساعدة', 'قراءة الحجب'],
+          ar: ['توزيع المساحات في الملعب', 'قراءة المساندة الدفاعية', 'قراءة البيك آند رول'],
         },
       },
     ],
     includedResources: {
       en: ['Concept guide', 'Program access'],
-      ar: ['دليل المفاهيم', 'الوصول للبرنامج'],
+      ar: ['دليل المفاهيم', 'الوصول إلى البرنامج'],
     },
     deliveryType: { en: 'On-demand video', ar: 'فيديو عند الطلب' },
     coach: null,
@@ -754,29 +764,32 @@ export const onlineTraining = [
     category: 'strength-conditioning',
     title: { en: 'LHA Engine', ar: 'برنامج LHA Engine' },
     description: {
-      en: 'A complete strength and conditioning system is being prepared with progressive strength, speed, power, mobility and recovery blocks.',
-      ar: 'يجري إعداد نظام متكامل للقوة واللياقة يشمل مراحل متدرجة للقوة والسرعة والانفجار والحركة والاستشفاء.',
+      en: 'The strength and conditioning program is in preparation. Planned training blocks cover strength, speed, power, mobility and recovery.',
+      ar: 'نعمل على إعداد برنامج للقوة واللياقة يشمل مراحل متدرّجة لتطوير القوة والسرعة والقوة الانفجارية ومرونة الحركة، إلى جانب الاستشفاء.',
     },
     marketingCaption: {
-      en: 'Coming soon: a structured strength and conditioning system focused on power, speed, movement and recovery.',
-      ar: 'قريباً: نظام متكامل للقوة واللياقة يركز على الانفجار والسرعة وجودة الحركة والاستشفاء.',
+      en: 'Build a foundation for explosive movement with strength and conditioning work.',
+      ar: 'استعد للحركات الانفجارية بتمارين القوة واللياقة البدنية.',
     },
     coverImage: '/images/training/strength.webp',
     trailerUrl: '',
     price: 44,
     compareAt: 60,
     level: { en: 'All levels', ar: 'جميع المستويات' },
-    recommendedAge: { en: 'Ages 14+', ar: 'الأعمار 14+' },
+    recommendedAge: { en: 'Ages 14+', ar: '14 سنة فأكثر' },
     duration: { en: '8 weeks', ar: '8 أسابيع' },
     sessions: 32,
-    equipment: { en: ['Optional dumbbells / bands'], ar: ['دمبل / أشرطة (اختياري)'] },
+    equipment: {
+      en: ['Optional dumbbells / bands'],
+      ar: ['أثقال يدوية أو أشرطة مقاومة (اختيارية)'],
+    },
     outcomes: {
-      en: ['More explosive', 'Stronger & faster', 'Injury-resilient'],
-      ar: ['انفجارية أكبر', 'أقوى وأسرع', 'مقاومة للإصابة'],
+      en: ['Explosive movement', 'Strength and speed', 'Injury prevention'],
+      ar: ['الحركة الانفجارية', 'القوة والسرعة', 'الحد من خطر الإصابة'],
     },
     forWho: {
-      en: 'Athletes ready to build a real physical base.',
-      ar: 'الرياضيون المستعدون لبناء قاعدة بدنية حقيقية.',
+      en: 'Athletes building a base of strength and conditioning.',
+      ar: 'للرياضيين الذين يريدون بناء أساس من القوة واللياقة البدنية.',
     },
     curriculum: [
       {
@@ -793,9 +806,9 @@ export const onlineTraining = [
     ],
     includedResources: {
       en: ['8-week plan PDF', 'Home & gym tracks', 'Program access'],
-      ar: ['خطة 8 أسابيع PDF', 'مسارا المنزل والنادي', 'الوصول للبرنامج'],
+      ar: ['خطة 8 أسابيع بصيغة PDF', 'مساران للمنزل والصالة الرياضية', 'الوصول إلى البرنامج'],
     },
-    deliveryType: { en: 'On-demand video + PDF', ar: 'فيديو عند الطلب + PDF' },
+    deliveryType: { en: 'On-demand video and PDF', ar: 'فيديو عند الطلب وملف PDF' },
     coach: null,
     related: ['ot01', 'ot02'],
   },
@@ -804,7 +817,7 @@ export const onlineTraining = [
 // Optional filter categories for the Online Training page.
 export const trainingCategories = [
   { slug: 'ball-handling', name: { en: 'Ball Handling', ar: 'التحكم بالكرة' } },
-  { slug: 'shooting', name: { en: 'Shooting', ar: 'التسديد' } },
+  { slug: 'shooting', name: { en: 'Shooting', ar: 'التصويب' } },
   { slug: 'finishing', name: { en: 'Finishing', ar: 'الإنهاء' } },
   { slug: 'footwork', name: { en: 'Footwork', ar: 'حركة القدمين' } },
   { slug: 'basketball-iq', name: { en: 'Basketball IQ', ar: 'ذكاء كرة السلة' } },

@@ -101,9 +101,9 @@ export default function BankTransfer({ transfer, removePurchased, onClose }) {
   }
 
   return (
-    <section className="section">
+    <section className="checkout-state">
       <div className="container">
-        <div className="order-confirmed">
+        <div className="order-confirmed transfer-details">
           <h1 ref={heading} tabIndex={-1} aria-live="polite">
             {pick(headings[status] || { en: 'Bank transfer', ar: 'تحويل مصرفي' })}
           </h1>
@@ -176,7 +176,7 @@ export default function BankTransfer({ transfer, removePurchased, onClose }) {
                   </dd>
                 </div>
               </dl>
-              <form className="checkout-form" onSubmit={submit}>
+              <form className="checkout-form" onSubmit={submit} aria-busy={busy}>
                 <fieldset className="form-block" disabled={busy}>
                   <legend>{pick({ en: 'Proof of transfer', ar: 'إثبات التحويل' })}</legend>
                   <label className="field">
@@ -191,6 +191,9 @@ export default function BankTransfer({ transfer, removePurchased, onClose }) {
                       autoComplete="off"
                       required
                       maxLength={64}
+                      spellCheck={false}
+                      aria-invalid={invalid}
+                      aria-describedby={invalid ? 'transfer-error' : undefined}
                       value={reference}
                       onChange={(event) => setReference(event.target.value)}
                     />
@@ -203,12 +206,14 @@ export default function BankTransfer({ transfer, removePurchased, onClose }) {
                       autoComplete="off"
                       required
                       maxLength={20}
+                      aria-invalid={invalid}
+                      aria-describedby={invalid ? 'transfer-error' : undefined}
                       value={amount}
                       onChange={(event) => setAmount(event.target.value)}
                     />
                   </label>
                   {invalid && (
-                    <p className="form-error" role="alert">
+                    <p id="transfer-error" className="form-error" role="alert">
                       {pick({
                         en: 'Enter the exact amount and the bank’s 6–64 character reference using letters A–Z, digits or hyphens.',
                         ar: 'أدخل المبلغ المطابق ورقم العملية من المصرف (6–64 حرفًا إنجليزيًا أو رقمًا أو شرطة).',

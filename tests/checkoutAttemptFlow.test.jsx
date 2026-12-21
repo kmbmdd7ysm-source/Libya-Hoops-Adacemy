@@ -396,7 +396,7 @@ it.each([false, true])(
     show();
     expect(transport).toHaveBeenCalledOnce();
     expect(screen.queryByText(number)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Checkout as Guest' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue as guest' }));
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('button', { name: /Place Cash Order/ })).toBeNull();
     const update = (name, value) =>

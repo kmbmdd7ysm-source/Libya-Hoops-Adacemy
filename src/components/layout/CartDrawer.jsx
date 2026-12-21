@@ -1,9 +1,10 @@
-import { useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useLayoutEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
-import { useCommerce } from '../../context/CommerceContext';
-import { getLibyaFreeShippingProgress, SHIPPING_MESSAGES } from '../../config/shipping';
+import BagDelivery from '../cart/BagDelivery';
+import BagTotals from '../cart/BagTotals';
 import useBagQuote from '../../hooks/useBagQuote';
 import CartLine from '../cart/CartLine';
 import Icon from '../icons/Icon';
@@ -11,15 +12,19 @@ import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 export default function CartDrawer() {
   const { t, lang } = useLanguage();
-  const { format, countryCode } = useCommerce();
+  const { key } = useLocation();
+  const opened = useRef({ key, lang });
   const quote = useBagQuote();
-  const { items, drawerOpen, closeDrawer, subtotal, count, hasPhysical } = useCart();
+  const { loading } = useAuth();
+  const { items, drawerOpen, closeDrawer, count } = useCart();
   const ref = useRef(null);
   const navigate = useNavigate();
 
   useDialogFocus(drawerOpen, ref, closeDrawer, { initial: '.cart-drawer-head button' });
 
-  const freeShipping = getLibyaFreeShippingProgress(subtotal);
+  useLayoutEffect(() => {
+    if (key !== opened.current.key || lang !== opened.current.lang) closeDrawer();
+  }, [closeDrawer, key, lang]);
 
   return (
     <>
@@ -47,8 +52,12 @@ export default function CartDrawer() {
           </button>
         </div>
 
-        {items.length === 0 ? (
-          <div className="cart-drawer-empty">
+        {loading && !items.length ? (
+          <div className="cart-drawer-empty" role="status">
+            {t.common.loading}…
+          </div>
+        ) : items.length === 0 ? (
+          <div className="cart-drawer-empty" role="status">
             <Icon name="bag" size={36} />
             <p>{t.cart.empty}</p>
             <span className="muted">{t.cart.emptyHint}</span>
@@ -58,53 +67,16 @@ export default function CartDrawer() {
           </div>
         ) : (
           <>
-            {hasPhysical && countryCode === 'LY' ? (
-              <div className="freeship-bar">
-                <p>
-                  {freeShipping.remainingUsd > 0 ? (
-                    <>
-                      {format(freeShipping.remainingUsd, lang)} {SHIPPING_MESSAGES.progress[lang]}
-                    </>
-                  ) : (
-                    SHIPPING_MESSAGES.unlocked[lang]
-                  )}
-                </p>
-                <div className="freeship-track">
-                  <span style={{ width: `${freeShipping.progressPercent}%` }} />
-                </div>
-              </div>
-            ) : (
-              !hasPhysical && (
-                <div className="freeship-bar">
-                  <p>
-                    {items.some((item) => item.type === 'training') &&
-                    items.some((item) => item.type === 'event')
-                      ? lang === 'ar'
-                        ? 'توصيل التدريب رقمياً وتأكيد تسجيل الفعالية — دون شحن مادي'
-                        : 'Digital training delivery and event registration confirmation — no physical shipping'
-                      : items.some((item) => item.type === 'event')
-                        ? lang === 'ar'
-                          ? 'تأكيد تسجيل الفعالية — دون شحن مادي'
-                          : 'Event registration confirmation — no physical shipping'
-                        : SHIPPING_MESSAGES.digitalDelivery[lang]}
-                  </p>
-                </div>
-              )
-            )}
-            <ul className="cart-drawer-items">
-              {items.map((item) => (
-                <CartLine key={item.key} item={item} onNavigate={closeDrawer} />
-              ))}
-            </ul>
-
+            <div className="bag-contents">
+              <BagDelivery />
+              <ul className="cart-drawer-items">
+                {items.map((item) => (
+                  <CartLine key={item.key} item={item} onNavigate={closeDrawer} />
+                ))}
+              </ul>
+            </div>
             <div className="cart-drawer-foot">
-              <div className="cart-subtotal-row">
-                <span>{t.cart.subtotal}</span>
-                <strong dir="ltr">{quote.money(quote.displaySubtotal)}</strong>
-              </div>
-              <p className="cart-shipping-note">
-                {t.cart.shipping} · <bdi>{quote.shippingLabel}</bdi>
-              </p>
+              <BagTotals quote={quote} />
               <button
                 type="button"
                 className="btn-primary block"

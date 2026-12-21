@@ -19,7 +19,7 @@ export const faqCategories = [
         q: { en: 'Who can join?', ar: 'من يمكنه الانضمام؟' },
         a: {
           en: 'Each program lists its age group and level so you can choose a starting point.',
-          ar: 'تلقى الفئة العمرية والمستوى في صفحة كل برنامج وتقدر تختار نقطة البداية المناسبة ليك.',
+          ar: 'تجد في صفحة كل برنامج الفئة العمرية والمستوى لتختار ما يناسبك.',
         },
       },
     ],
@@ -30,19 +30,19 @@ export const faqCategories = [
     items: [
       {
         q: {
-          en: 'What is the difference between programs and online training?',
-          ar: 'ما الفرق بين البرامج والتدريب عبر الإنترنت؟',
+          en: 'How does on-court training differ from online training?',
+          ar: 'ما الفرق بين التدريب في الملعب والتدريب أونلاين؟',
         },
         a: {
           en: 'Programs are in-person academy sessions on our court. Online training programs are digital, on-demand courses you can follow anywhere.',
-          ar: 'البرامج هي جلسات حضورية في ملعب الأكاديمية. أما التدريب عبر الإنترنت فهو دورات رقمية عند الطلب يمكنك متابعتها في أي مكان.',
+          ar: 'تُقام الحصص الحضورية في ملعب الأكاديمية. ويمكنك متابعة برامج التدريب أونلاين في أي وقت ومن أي مكان.',
         },
       },
       {
         q: { en: 'How do I enrol in a program?', ar: 'كيف أسجّل في برنامج؟' },
         a: {
           en: 'You can preview the on-court programs by age and level. In-person registration will open after sessions are confirmed. For a question about a program, choose “Program” on the contact page.',
-          ar: 'تقدر تشوف برامج الملعب حسب العمر والمستوى. يفتح التسجيل الحضوري بعد تأكيد الحصص. للاستفسار عن برنامج، اختار قسم البرامج في صفحة التواصل.',
+          ar: 'تصفّح برامج الملعب حسب العمر والمستوى. يفتح التسجيل بعد تأكيد الحصص. للاستفسار، اختر «برنامج» في نموذج التواصل.',
         },
       },
     ],
@@ -55,7 +55,7 @@ export const faqCategories = [
         q: { en: 'How do I register for an event?', ar: 'كيف أسجّل في فعالية؟' },
         a: {
           en: 'When an event opens for registration, its page lists the date, places and how to register. Paid registration requires confirmed payment when available.',
-          ar: 'لما يفتح التسجيل، تلقى في صفحة الفعالية الموعد والأماكن المتاحة وطريقة التسجيل. لما يتاح التسجيل برسوم، يتطلب تأكيد الدفع.',
+          ar: 'عند فتح التسجيل ستجد الموعد والأماكن المتاحة وطريقة التسجيل في صفحة الفعالية. الفعاليات المدفوعة تتطلّب تأكيد الدفع.',
         },
       },
     ],
@@ -84,7 +84,7 @@ export const faqCategories = [
         },
         a: {
           en: 'Access requires verified payment and activation. For help, contact us with your order number.',
-          ar: 'الوصول يتطلب تأكيد الدفع وتفعيل الاشتراك. لو احتجت مساعدة، تواصل معنا برقم طلبك.',
+          ar: 'يمكنك الوصول إلى البرنامج بعد تأكيد الدفع وتفعيله. للمساعدة، تواصل معنا وأرفق رقم طلبك.',
         },
       },
     ],
@@ -110,7 +110,7 @@ export const faqCategories = [
         q: { en: 'Where do you ship?', ar: 'إلى أين تشحنون؟' },
         a: {
           en: 'We deliver physical orders within Libya. Other destinations require a shipping quote.',
-          ar: 'نوصّل الطلبات داخل ليبيا. الشحن لوجهة ثانية يحتاج عرض سعر.',
+          ar: 'نوصّل المنتجات داخل ليبيا. للشحن إلى وجهة أخرى، اطلب عرض سعر.',
         },
       },
     ],
@@ -123,7 +123,7 @@ export const faqCategories = [
         q: { en: 'What is your return policy?', ar: 'ما هي سياسة الإرجاع لديكم؟' },
         a: {
           en: 'Unworn items in original condition may be eligible for return. Digital programs and event registrations may be non-refundable. See the Refund Policy.',
-          ar: 'قد تكون العناصر غير المستخدمة بحالتها الأصلية مؤهلة للإرجاع. قد تكون البرامج الرقمية وتسجيلات الفعاليات غير قابلة للاسترداد. راجع سياسة الاسترداد.',
+          ar: 'قد يُقبل إرجاع المنتجات التي لم تُلبس وما زالت بحالتها الأصلية. قد تكون البرامج الرقمية وتسجيلات الفعاليات غير قابلة للاسترداد. راجع سياسة الاسترداد.',
         },
       },
     ],
@@ -136,14 +136,14 @@ export const faqCategories = [
         q: { en: 'Which payment methods are accepted?', ar: 'ما وسائل الدفع المقبولة؟' },
         a: {
           en: 'Pay cash on delivery for eligible products or in cash for eligible online training in Libya only.',
-          ar: 'تقدر تدفع نقدًا للمنتجات عند الاستلام ولبرامج التدريب أونلاين المؤهلة داخل ليبيا فقط.',
+          ar: 'يمكنك الدفع نقداً عند استلام المنتجات المؤهلة، والدفع نقداً لبرامج التدريب أونلاين المؤهلة داخل ليبيا فقط.',
         },
       },
       {
         q: { en: 'Is my payment secure?', ar: 'هل الدفع آمن؟' },
         a: {
           en: 'Card and wallet payments are currently unavailable. Do not send us your card details.',
-          ar: 'الدفع بالبطاقات والمحافظ الإلكترونية غير متاح حاليًا. ما ترسلش لنا بيانات بطاقتك.',
+          ar: 'الدفع بالبطاقات والمحافظ الإلكترونية غير متاح حاليًا. لا ترسل إلينا بيانات بطاقتك.',
         },
       },
     ],
@@ -156,7 +156,7 @@ export const faqCategories = [
         q: { en: 'How do I choose the right size?', ar: 'كيف أختار المقاس المناسب؟' },
         a: {
           en: 'Choose the type of garment and compare your measurements with the size table. You can switch between centimetres and inches.',
-          ar: 'اختار نوع القطعة وقارن قياساتك بجدولها. تقدر تبدّل بين السنتيمتر والبوصة.',
+          ar: 'اختر نوع القطعة وقارن قياساتك بجدول المقاسات. يمكنك التبديل بين السنتيمتر والبوصة.',
         },
       },
     ],

@@ -21,7 +21,7 @@ const receipt = {
 };
 
 async function customer(page, address = owner['address-line1']) {
-  await page.getByRole('button', { name: /Checkout as Guest|الدفع كضيف/ }).click();
+  await page.getByRole('button', { name: /Continue as guest|المتابعة كضيف/ }).click();
   const form = page.locator('.checkout-form');
   for (const [key, value] of Object.entries({ ...owner, 'address-line1': address })) {
     await form.locator('[autocomplete="' + key + '"]').fill(value);

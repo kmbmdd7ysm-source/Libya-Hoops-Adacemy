@@ -60,6 +60,9 @@ test('390px hero loads the muted inline film behind the primary links', async ({
   await page.goto('/');
   await filmRequest;
   const video = page.locator('.home-v2-hero video');
+  const poster = await page.locator('.hero-poster').evaluate((image) => image.currentSrc);
+  expect(poster).toMatch(/lha-hero-poster-mobile\.webp$/);
+  await expect(video).toHaveJSProperty('poster', poster);
   await expect(video).toHaveJSProperty('muted', true);
   await expect(video).toHaveJSProperty('playsInline', true);
   await expect(video).toHaveJSProperty('controls', false);

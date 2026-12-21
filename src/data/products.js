@@ -141,8 +141,8 @@ export const products = [
     sku: 'LHA-TEE-HOOPERS',
     name: { en: 'LHA Hoopers Tee', ar: 'LHA Hoopers Tee' },
     description: {
-      en: 'A black training tee with the Hoopers badge, Dri-Fit detail and a woven label at the hem.',
-      ar: 'تيشيرت تدريب أسود بشارة هوبرز وتفصيل Dri-Fit وملصق منسوج عند الحافة.',
+      en: 'A training tee with the Hoopers badge, Dri-Fit detail and a woven label at the hem.',
+      ar: 'تيشيرت تدريب بشارة هوبرز وتفصيل Dri-Fit وبطاقة منسوجة عند الحافة.',
     },
     category: 'clothing',
     subcategory: 't-shirts',
@@ -171,8 +171,8 @@ export const products = [
     sku: 'LHA-LS-HOOPERS',
     name: { en: 'LHA Hoopers Long Sleeve', ar: 'LHA Hoopers Long Sleeve' },
     description: {
-      en: 'A grey long-sleeve training top with the Hoopers badge.',
-      ar: 'قميص تدريب رمادي بأكمام طويلة وشارة Hoopers.',
+      en: 'A long-sleeve training top with the Hoopers badge.',
+      ar: 'قميص تدريب بأكمام طويلة وشارة Hoopers.',
     },
     category: 'clothing',
     subcategory: 'tops',

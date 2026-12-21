@@ -49,6 +49,7 @@ async function refresh(isRetry = false) {
   request?.abort();
   const controller = new AbortController();
   request = controller;
+  notifyPending();
   const timer = setTimeout(() => controller.abort(), 15000);
   controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   try {
@@ -93,7 +94,10 @@ async function refresh(isRetry = false) {
     // A temporary outage keeps the most recent inventory for this visit.
   } finally {
     clearTimeout(timer);
-    if (request === controller) request = null;
+    if (request === controller) {
+      request = null;
+      notifyPending();
+    }
   }
 }
 
@@ -109,6 +113,20 @@ function onOffline() {
   offline = true;
   request?.abort();
   request = null;
+  notifyPending();
+}
+
+// Only the product view needs request progress. Don't invalidate inventory
+// snapshots or start another poll just to display that status.
+const pendingListeners = new Set();
+const notifyPending = () => pendingListeners.forEach((notify) => notify());
+const pending = () => !listeners.size || Boolean(request);
+function watchPending(notify) {
+  pendingListeners.add(notify);
+  return () => pendingListeners.delete(notify);
+}
+export function useInventoryPending() {
+  return useSyncExternalStore(watchPending, pending, () => true);
 }
 
 function subscribe(notify) {

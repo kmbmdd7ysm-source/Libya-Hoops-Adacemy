@@ -9,8 +9,11 @@ import EmptyState from '../components/common/EmptyState';
 import { faqCategories, allFaqs } from '../data/faqs';
 
 const destinations = {
+  academy: ['/about', { en: 'About the academy', ar: 'عن الأكاديمية' }],
+  programs: ['/programs', { en: 'On-court training', ar: 'التدريب في الملعب' }],
+  events: ['/events', { en: 'View events', ar: 'عرض الفعاليات' }],
   onlineTraining: ['/order-tracking', { en: 'Track your order', ar: 'تتبّع طلبك' }],
-  registration: ['/events', { en: 'View events', ar: 'شوف الفعاليات' }],
+  registration: ['/events', { en: 'View events', ar: 'عرض الفعاليات' }],
   shipping: ['/shipping-returns', { en: 'Shipping and returns', ar: 'الشحن والإرجاع' }],
   returns: ['/refund-policy', { en: 'Refund policy', ar: 'سياسة الاسترداد' }],
   sizing: ['/size-guide', { en: 'Open the size guide', ar: 'افتح دليل المقاسات' }],
@@ -27,7 +30,7 @@ export default function FaqPage() {
     <>
       <Seo title={t.faq.title} description={t.faq.sub} path="/faq" jsonLd={jsonLd} />
       <ServiceHeading title={t.faq.title} />
-      <section className="service-section">
+      <section className="service-section faq-page">
         <div className="container">
           <nav
             className="faq-jump-nav"
@@ -43,8 +46,14 @@ export default function FaqPage() {
         <div className="container faq-layout">
           {faqCategories.length > 0 ? (
             faqCategories.map((cat) => (
-              <div key={cat.key} id={`faq-${cat.key}`} className="faq-category" tabIndex={-1}>
-                <h2 className="section-title">{pick(cat.title)}</h2>
+              <section
+                key={cat.key}
+                id={`faq-${cat.key}`}
+                className="faq-category"
+                tabIndex={-1}
+                aria-labelledby={`topic-${cat.key}`}
+              >
+                <h2 id={`topic-${cat.key}`}>{pick(cat.title)}</h2>
                 <Accordion
                   items={cat.items.map((item) => ({
                     title: pick(item.q),
@@ -63,7 +72,7 @@ export default function FaqPage() {
                     ),
                   }))}
                 />
-              </div>
+              </section>
             ))
           ) : (
             <EmptyState

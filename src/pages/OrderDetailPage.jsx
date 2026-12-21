@@ -12,6 +12,7 @@ import { getOrderDetails } from '../services/orders';
 import { presentOrderStatus, receiptField } from '../services/orderStatus';
 import OrderItemVariant from '../components/account/OrderItemVariant';
 import Seo from '../components/common/Seo';
+import Icon from '../components/icons/Icon';
 import Breadcrumbs from '../components/common/Breadcrumbs';
 
 export default function OrderDetailPage() {
@@ -211,7 +212,7 @@ function OrderDetail({ orderNumber, auth }) {
         path="/order-tracking"
         noindex
       />
-      <section className="section">
+      <section className="receipt-section">
         <div className="container narrow receipt-page">
           <Breadcrumbs
             items={[
@@ -219,7 +220,15 @@ function OrderDetail({ orderNumber, auth }) {
               { label: pick({ en: 'Order Details', ar: 'تفاصيل الطلب' }) },
             ]}
           />
-          <h1>{pick({ en: 'Order Details', ar: 'تفاصيل الطلب' })}</h1>
+          <header className="receipt-heading">
+            <h1>{pick({ en: 'Order Details', ar: 'تفاصيل الطلب' })}</h1>
+            {order && (
+              <button type="button" className="link-btn" onClick={() => window.print()}>
+                <Icon name="print" size={20} />
+                {pick({ en: 'Print or save PDF', ar: 'طباعة أو حفظ بصيغة PDF' })}
+              </button>
+            )}
+          </header>
           {state.state === 'loading' && (
             <p role="status">{pick({ en: 'Loading order…', ar: 'جارٍ تحميل الطلب…' })}</p>
           )}
@@ -240,7 +249,7 @@ function OrderDetail({ orderNumber, auth }) {
               <p>
                 {pick({
                   en: 'Enter the email you used for this order.',
-                  ar: 'أدخل البريد اللي استخدمته لهذا الطلب.',
+                  ar: 'أدخل البريد الإلكتروني الذي استخدمته عند تقديم الطلب.',
                 })}
               </p>
               <label className="field">
@@ -276,7 +285,7 @@ function OrderDetail({ orderNumber, auth }) {
                 {state.state === 'not-found'
                   ? pick({
                       en: 'No order matched these details. Check the order number and email.',
-                      ar: 'ما لقيناش طلب بهذه البيانات. راجع رقم الطلب والبريد.',
+                      ar: 'لا يوجد طلب مطابق لهذه البيانات. راجع رقم الطلب والبريد الإلكتروني.',
                     })
                   : pick({
                       en: 'Order details are temporarily unavailable.',
@@ -293,171 +302,188 @@ function OrderDetail({ orderNumber, auth }) {
                   </button>
                 )}
                 <button className="link-btn" onClick={changeEmail}>
-                  {pick({ en: 'Change email', ar: 'تغيير البريد' })}
+                  {pick({ en: 'Change email', ar: 'تغيير البريد الإلكتروني' })}
                 </button>
               </div>
             </div>
           )}
           {order && (
             <article className="order-detail">
-              <div className="order-detail-head">
-                <div>
-                  <p className="section-label">{pick({ en: 'Order number', ar: 'رقم الطلب' })}</p>
-                  <h2>
-                    <bdi>{order.orderNumber}</bdi>
-                  </h2>
-                  <time dateTime={order.createdAt}>
-                    {new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', {
-                      dateStyle: 'long',
-                    }).format(new Date(order.createdAt))}
-                  </time>
+              <section className="receipt-status">
+                <div className="order-detail-head">
+                  <div>
+                    <p>{pick({ en: 'Order number', ar: 'رقم الطلب' })}</p>
+                    <h2>
+                      <bdi>{order.orderNumber}</bdi>
+                    </h2>
+                    <time dateTime={order.createdAt}>
+                      {new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', {
+                        dateStyle: 'long',
+                      }).format(new Date(order.createdAt))}
+                    </time>
+                  </div>
+                  {order.syncState === 'local-only' && (
+                    <div className="notice notice--muted">
+                      {pick({
+                        en: 'Saved on this device. Store confirmation is pending.',
+                        ar: 'طلبك محفوظ على هذا الجهاز وبانتظار تأكيد المتجر.',
+                      })}
+                    </div>
+                  )}
                 </div>
-                {order.syncState === 'local-only' && (
-                  <div className="notice notice--muted">
+                {state.source === 'local' && order.syncState !== 'local-only' && (
+                  <p className="receipt-snapshot" role="status">
                     {pick({
-                      en: 'Saved on this device. Store confirmation is pending.',
-                      ar: 'طلبك محفوظ على هذا الجهاز وبانتظار تأكيد المتجر.',
+                      en: 'Showing the last order update saved on this device.',
+                      ar: 'هذا آخر تحديث للطلب محفوظ على جهازك.',
                     })}
-                  </div>
+                  </p>
                 )}
-              </div>
-              {state.source === 'local' && order.syncState !== 'local-only' && (
-                <p className="receipt-snapshot" role="status">
-                  {pick({
-                    en: 'Showing the last order update saved on this device.',
-                    ar: 'هذا آخر تحديث للطلب محفوظ على جهازك.',
-                  })}
-                </p>
-              )}
-              <dl className="order-detail-status">
-                <div>
-                  <dt>{pick({ en: 'Order status', ar: 'حالة الطلب' })}</dt>
-                  <dd className="receipt-current">{status.label}</dd>
-                </div>
-                <div>
-                  <dt>{pick({ en: 'Payment status', ar: 'حالة الدفع' })}</dt>
-                  <dd>
-                    {payment.label}
-                    {order.refundTotal > 0 &&
-                      ' · ' + receiptField(order, 'refundTotal') + ' ' + order.currency}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{pick({ en: 'Fulfillment status', ar: 'حالة التنفيذ' })}</dt>
-                  <dd>{fulfillment.label}</dd>
-                </div>
-                {shipment && (
+                <dl className="order-detail-status">
                   <div>
-                    <dt>{pick({ en: 'Shipping status', ar: 'حالة الشحن' })}</dt>
-                    <dd>{shipment.label}</dd>
+                    <dt>{pick({ en: 'Order status', ar: 'حالة الطلب' })}</dt>
+                    <dd className="receipt-current">{status.label}</dd>
                   </div>
-                )}
-                {order.shipment?.trackingNumber && (
                   <div>
-                    <dt>{pick({ en: 'Tracking number', ar: 'رقم تتبع الشحنة' })}</dt>
+                    <dt>{pick({ en: 'Payment status', ar: 'حالة الدفع' })}</dt>
                     <dd>
-                      <bdi>{order.shipment.trackingNumber}</bdi>
+                      {payment.label}
+                      {order.refundTotal > 0 && (
+                        <>
+                          {' '}
+                          ·{' '}
+                          <bdi>
+                            {receiptField(order, 'refundTotal')} {order.currency}
+                          </bdi>
+                        </>
+                      )}
                     </dd>
                   </div>
-                )}
-                <div>
-                  <dt>{pick({ en: 'Payment method', ar: 'طريقة الدفع' })}</dt>
-                  <dd>
-                    {order.paymentMethod === 'unknown'
-                      ? pick({ en: 'Not recorded', ar: 'غير مسجلة' })
-                      : order.paymentMethod === 'cash_on_delivery'
-                        ? pick({ en: 'Cash on Delivery', ar: 'الدفع عند الاستلام' })
-                        : order.paymentMethod === 'bank_transfer'
-                          ? pick({ en: 'Bank transfer', ar: 'تحويل مصرفي' })
-                          : pick({ en: 'Online payment', ar: 'الدفع الإلكتروني' })}
-                  </dd>
-                </div>
-              </dl>
-              {verifiedTraining && (
-                <section className="receipt-training">
-                  <h3>{pick({ en: 'Digital training', ar: 'التدريب الرقمي' })}</h3>
-                  <p>
-                    {order.paymentStatus === 'paid' &&
-                    !['cancelled', 'refunded'].includes(order.orderStatus)
-                      ? pick({
-                          en: 'Training access follows verification and recorded delivery by the academy.',
-                          ar: 'يُفعّل التدريب بعد التحقق وتوثيق التسليم من الأكاديمية.',
-                        })
-                      : pick({
-                          en: 'Training access requires confirmed payment.',
-                          ar: 'الوصول إلى التدريب يحتاج إلى دفع مؤكّد.',
-                        })}
-                  </p>
-                </section>
-              )}
-              <h2>{pick({ en: 'Order items', ar: 'محتويات الطلب' })}</h2>
-              <ul className="order-detail-items">
-                {order.items.map((item, index) => (
-                  <li key={`${item.id || item.sku}-${index}`}>
+                  <div>
+                    <dt>{pick({ en: 'Fulfillment status', ar: 'حالة التنفيذ' })}</dt>
+                    <dd>{fulfillment.label}</dd>
+                  </div>
+                  {shipment && (
                     <div>
+                      <dt>{pick({ en: 'Shipping status', ar: 'حالة الشحن' })}</dt>
+                      <dd>{shipment.label}</dd>
+                    </div>
+                  )}
+                  {order.shipment?.trackingNumber && (
+                    <div>
+                      <dt>{pick({ en: 'Tracking number', ar: 'رقم تتبع الشحنة' })}</dt>
+                      <dd>
+                        <bdi>{order.shipment.trackingNumber}</bdi>
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>{pick({ en: 'Payment method', ar: 'طريقة الدفع' })}</dt>
+                    <dd>
+                      {order.paymentMethod === 'unknown'
+                        ? pick({ en: 'Not recorded', ar: 'غير مسجلة' })
+                        : order.paymentMethod === 'cash_on_delivery'
+                          ? pick({ en: 'Cash on Delivery', ar: 'الدفع عند الاستلام' })
+                          : order.paymentMethod === 'bank_transfer'
+                            ? pick({ en: 'Bank transfer', ar: 'تحويل مصرفي' })
+                            : pick({ en: 'Online payment', ar: 'الدفع الإلكتروني' })}
+                    </dd>
+                  </div>
+                </dl>
+                {verifiedTraining && (
+                  <section className="receipt-training">
+                    <h3>{pick({ en: 'Digital training', ar: 'التدريب الرقمي' })}</h3>
+                    <p>
+                      {order.paymentStatus === 'paid' &&
+                      !['cancelled', 'refunded'].includes(order.orderStatus)
+                        ? pick({
+                            en: 'Training access follows verification and recorded delivery by the academy.',
+                            ar: 'يُفعّل التدريب بعد التحقق وتوثيق التسليم من الأكاديمية.',
+                          })
+                        : pick({
+                            en: 'Training access requires confirmed payment.',
+                            ar: 'الوصول إلى التدريب يحتاج إلى دفع مؤكّد.',
+                          })}
+                    </p>
+                  </section>
+                )}
+              </section>
+              <section className="receipt-lines">
+                <h2>{pick({ en: 'Order items', ar: 'محتويات الطلب' })}</h2>
+                <ul className="order-detail-items">
+                  {order.items.map((item, index) => (
+                    <li key={`${item.id || item.sku}-${index}`}>
+                      <div>
+                        <strong>
+                          <bdi>
+                            {item.name}
+                            {item.durationDays &&
+                              ' · ' + item.durationDays + pick({ en: ' days', ar: ' يوم' })}
+                          </bdi>
+                        </strong>
+                        <OrderItemVariant item={item} />
+                        {(item.type === 'training' ||
+                          item.type === 'digital_training' ||
+                          item.fulfillmentType === 'digital_training') && (
+                          <small>{t.cart.digital}</small>
+                        )}
+                        {item.type === 'event' && <small>{t.cart.event}</small>}
+                      </div>
+                      <span>
+                        <bdi>
+                          {item.quantity} × {receiptField(item, 'displayUnitPrice', 'unitPrice')}{' '}
+                          {order.displayCurrency}
+                        </bdi>
+                      </span>
                       <strong>
                         <bdi>
-                          {item.name}
-                          {item.durationDays &&
-                            ' · ' + item.durationDays + pick({ en: ' days', ar: ' يوم' })}
+                          {receiptField(item, 'displayLineTotal', 'lineTotal')}{' '}
+                          {order.displayCurrency}
                         </bdi>
                       </strong>
-                      <OrderItemVariant item={item} />
-                    </div>
-                    <span>
-                      <bdi>
-                        {item.quantity} × {receiptField(item, 'displayUnitPrice', 'unitPrice')}{' '}
-                        {order.displayCurrency}
-                      </bdi>
-                    </span>
-                    <strong>
-                      <bdi>
-                        {receiptField(item, 'displayLineTotal', 'lineTotal')}{' '}
-                        {order.displayCurrency}
-                      </bdi>
-                    </strong>
-                  </li>
-                ))}
-              </ul>
-              <dl className="order-totals">
-                <div>
-                  <dt>{pick({ en: 'Subtotal', ar: 'المجموع الفرعي' })}</dt>
-                  <dd>
-                    <bdi>
-                      {receiptField(order, 'displaySubtotal', 'subtotal')} {order.displayCurrency}
-                      {order.discountTotal > 0 &&
-                        pick({ en: ' · Discount ', ar: ' · الخصم ' }) +
-                          receiptField(order, 'discountTotal') +
-                          ' ' +
-                          order.currency}
-                      {order.taxTotal > 0 &&
-                        pick({ en: ' · Tax ', ar: ' · الضريبة ' }) +
-                          receiptField(order, 'taxTotal') +
-                          ' ' +
-                          order.currency}
-                    </bdi>
-                  </dd>
-                </div>
-                {(!digitalOnly || order.shippingTotal > 0) && (
+                    </li>
+                  ))}
+                </ul>
+                <dl className="order-totals">
                   <div>
-                    <dt>{pick({ en: 'Shipping', ar: 'الشحن' })}</dt>
+                    <dt>{pick({ en: 'Subtotal', ar: 'المجموع الفرعي' })}</dt>
                     <dd>
                       <bdi>
-                        {receiptField(order, 'displayShippingTotal', 'shippingTotal')}{' '}
-                        {order.displayCurrency}
+                        {receiptField(order, 'displaySubtotal', 'subtotal')} {order.displayCurrency}
+                        {order.discountTotal > 0 &&
+                          pick({ en: ' · Discount ', ar: ' · الخصم ' }) +
+                            receiptField(order, 'discountTotal') +
+                            ' ' +
+                            order.currency}
+                        {order.taxTotal > 0 &&
+                          pick({ en: ' · Tax ', ar: ' · الضريبة ' }) +
+                            receiptField(order, 'taxTotal') +
+                            ' ' +
+                            order.currency}
                       </bdi>
                     </dd>
                   </div>
-                )}
-                <div>
-                  <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
-                  <dd>
-                    <bdi>
-                      {receiptField(order, 'displayTotal', 'total')} {order.displayCurrency}
-                    </bdi>
-                  </dd>
-                </div>
-              </dl>
+                  {(!digitalOnly || order.shippingTotal > 0) && (
+                    <div>
+                      <dt>{pick({ en: 'Shipping', ar: 'الشحن' })}</dt>
+                      <dd>
+                        <bdi>
+                          {receiptField(order, 'displayShippingTotal', 'shippingTotal')}{' '}
+                          {order.displayCurrency}
+                        </bdi>
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>{pick({ en: 'Total', ar: 'الإجمالي' })}</dt>
+                    <dd>
+                      <bdi>
+                        {receiptField(order, 'displayTotal', 'total')} {order.displayCurrency}
+                      </bdi>
+                    </dd>
+                  </div>
+                </dl>
+              </section>
               <Link
                 className="inline-link receipt-enquiry"
                 to="/contact?type=order"
@@ -468,6 +494,7 @@ function OrderDetail({ orderNumber, auth }) {
             </article>
           )}
           <Link className="link-btn" to="/order-tracking" state={{ orderNumber }}>
+            <Icon name="back" size={18} />
             {pick({ en: 'Back to Order Tracking', ar: 'العودة إلى تتبع الطلب' })}
           </Link>
         </div>

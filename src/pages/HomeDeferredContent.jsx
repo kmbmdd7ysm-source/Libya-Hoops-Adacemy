@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import SmartImage from '../components/common/SmartImage';
@@ -12,7 +13,8 @@ import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers
 
 export default function HomeDeferredContent() {
   const { pick } = useLanguage();
-  const offers = useTrainingOffers();
+  const [pending, setPending] = useState(true);
+  const offers = useTrainingOffers(true, setPending);
 
   const availableTraining = onlineTraining.filter((program) => program.available !== false);
   const featuredTrainingIds = new Set(
@@ -95,7 +97,7 @@ export default function HomeDeferredContent() {
                             data-catalog-link={tier.id}
                           >
                             <bdi>{pick(tier.duration || tier.label)}</bdi>
-                            <Price amount={tier.price} size="sm" />
+                            <Price pending={!offers && pending} amount={tier.price} size="sm" />
                             <Icon name="arrow" size={17} />
                           </Link>
                         ))}
@@ -103,7 +105,7 @@ export default function HomeDeferredContent() {
                     ) : (
                       <Link to={to} className="edition-plan-meta" data-catalog-link="details">
                         <bdi>{pick(selection.duration)}</bdi>
-                        <Price amount={selection.price} size="sm" />
+                        <Price pending={!offers && pending} amount={selection.price} size="sm" />
                         <Icon name="arrow" size={17} />
                       </Link>
                     )}
@@ -119,7 +121,7 @@ export default function HomeDeferredContent() {
           <header className="edition-heading">
             <h2 id="edition-gear-title">{pick({ en: 'Academy gear', ar: 'منتجات الأكاديمية' })}</h2>
             <Link to="/shop">
-              {pick({ en: 'Visit the store', ar: 'ادخل للمتجر' })}
+              {pick({ en: 'Visit the store', ar: 'زيارة المتجر' })}
               <Icon name="arrow" size={18} />
             </Link>
           </header>

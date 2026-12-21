@@ -28,14 +28,15 @@ function renderSearch() {
 }
 
 describe('final focused visual corrections', () => {
-  it('uses white footer brand assets and supplied Apple Pay asset while preserving black header branding', () => {
+  it('keeps the supplied Apple Pay asset off the storefront and preserves both brand marks', () => {
     const footer = readFileSync('src/components/layout/Footer.jsx', 'utf8');
     const header = readFileSync('src/components/layout/Header.jsx', 'utf8');
     const css = readFileSync('src/styles/global.css', 'utf8');
     expect(footer).not.toContain('src={SITE.logoLight}');
     expect(footer).toContain('src={SITE.wordmarkLight}');
     expect(footer.match(/footer-brand-wordmark/g)).toHaveLength(1);
-    expect(footer).toMatch(/\['apple-pay', 'Apple Pay', \d+, \d+\]/);
+    expect(footer).not.toContain('/images/payments/');
+    expect(readFileSync('public/images/payments/apple-pay.png').length).toBeGreaterThan(0);
     expect(header).toContain('src={SITE.logo}');
     expect(css).not.toMatch(/payment-logo--apple-pay\s*\{[^}]*background:\s*#fff/s);
   });

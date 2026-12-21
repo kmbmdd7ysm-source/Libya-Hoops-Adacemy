@@ -12,8 +12,15 @@ import {
   trainingSelection,
 } from '../../data/trainingDiscovery';
 
-export default function TrainingCard({ program, eager = false, duration = 'all', saved = false }) {
-  const { pick } = useLanguage();
+export default function TrainingCard({
+  program,
+  eager = false,
+  duration = 'all',
+  saved = false,
+  pending = false,
+  preview = false,
+}) {
+  const { pick, t } = useLanguage();
   const userId = useAuth()?.user?.id;
   const remembered = saved && readScoped(`lha.training-plan.${program.id}`, userId, null);
   const matchingOption = findTrainingOptionForDuration(program, duration);
@@ -22,8 +29,7 @@ export default function TrainingCard({ program, eager = false, duration = 'all',
   const showPrices = program.available !== false;
   const options = matchingOption ? [matchingOption] : program.purchaseOptions || [];
   const plan = trainingSelection(program, selected);
-  const summary =
-    pick(program.outcomes)?.[0] || pick(program.marketingCaption || program.description);
+  const summary = pick(program.marketingCaption || program.description);
   return (
     <article
       className={`training-card academy-program-card${program.coverImage ? '' : ' text-program'}`}
@@ -50,7 +56,10 @@ export default function TrainingCard({ program, eager = false, duration = 'all',
       )}
       <div className="training-card-body">
         {program.level && !program.sourceDocument && (
-          <p className="program-level">{pick(program.level)}</p>
+          <p className="program-level">
+            {pick(program.level)}
+            {!showPrices && !preview && <> · {t.training.comingSoon}</>}
+          </p>
         )}
         <h3 className="training-card-title">
           <Link to={to} className="training-card-link" data-catalog-link="name">
@@ -71,8 +80,11 @@ export default function TrainingCard({ program, eager = false, duration = 'all',
                   data-catalog-link={option.id}
                   className="training-card-tier"
                 >
-                  <span>{pick(option.duration || option.label)}</span>
-                  <Price amount={option.price} size="sm" />
+                  <span>
+                    <span className="sr-only">{pick(program.title)} · </span>
+                    {pick(option.duration || option.label)}
+                  </span>
+                  <Price amount={option.price} size="sm" pending={pending} />
                 </Link>
               </li>
             ))}
@@ -81,7 +93,7 @@ export default function TrainingCard({ program, eager = false, duration = 'all',
           showPrices && (
             <div className="flat-training-plan">
               <bdi>{pick(plan.duration)}</bdi>
-              <Price amount={plan.price} compareAt={plan.compareAt} size="sm" />
+              <Price amount={plan.price} compareAt={plan.compareAt} size="sm" pending={pending} />
             </div>
           )
         )}

@@ -96,7 +96,7 @@ function Tracking({ auth }) {
                 )}
               </div>
               {ordersState.state === 'loading' && (
-                <p role="status">{pick({ en: 'Loading orders…', ar: 'جاري تحميل الطلبات…' })}</p>
+                <p role="status">{pick({ en: 'Loading orders…', ar: 'جارٍ تحميل الطلبات…' })}</p>
               )}
               {ordersState.state === 'partial' && (
                 <div className="notice notice--info" role="status">
@@ -140,7 +140,7 @@ function Tracking({ auth }) {
             <p>
               {pick({
                 en: 'Enter your order number and checkout email.',
-                ar: 'أدخل رقم طلبك والبريد اللي استخدمته عند الشراء.',
+                ar: 'أدخل رقم الطلب والبريد الإلكتروني الذي استخدمته عند الشراء.',
               })}
             </p>
             <form className="track-form" onSubmit={submit} noValidate>
@@ -148,6 +148,7 @@ function Tracking({ auth }) {
                 <span>{t.orderTracking.orderNumber}</span>
                 <input
                   name="orderNumber"
+                  enterKeyHint="next"
                   dir="ltr"
                   autoCapitalize="characters"
                   spellCheck={false}
@@ -160,7 +161,7 @@ function Tracking({ auth }) {
                 />
                 {missingNumber && (
                   <span id="track-number-error" className="form-error">
-                    {pick({ en: 'Enter your order number.', ar: 'اكتب رقم طلبك.' })}
+                    {pick({ en: 'Enter your order number.', ar: 'أدخل رقم الطلب.' })}
                   </span>
                 )}
               </label>
@@ -168,6 +169,7 @@ function Tracking({ auth }) {
                 <span>{t.orderTracking.email}</span>
                 <input
                   type="email"
+                  enterKeyHint="go"
                   name="email"
                   dir="ltr"
                   aria-invalid={missingEmail}
@@ -186,6 +188,7 @@ function Tracking({ auth }) {
               <button
                 type="submit"
                 className="btn-primary block"
+                aria-busy={lookup.state === 'loading'}
                 disabled={lookup.state === 'loading'}
               >
                 {lookup.state === 'loading'
@@ -212,7 +215,11 @@ function Tracking({ auth }) {
           </section>
           <p className="tracking-support">
             {t.orderTracking.note}{' '}
-            <Link to="/contact?type=order" state={{ orderNumber: orderNumber.trim() }}>
+            <Link
+              className="inline-link"
+              to="/contact?type=order"
+              state={{ orderNumber: orderNumber.trim() }}
+            >
               {t.orderTracking.contact}
             </Link>
           </p>

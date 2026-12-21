@@ -70,6 +70,8 @@ export default function ProgramDetailPage() {
           <div className="detail-media">
             <SmartImage
               src={program.image}
+              width={1312}
+              height={816}
               alt={pick(program.name)}
               eager
               className="detail-image"
@@ -91,8 +93,8 @@ export default function ProgramDetailPage() {
             <div className="detail-cta">
               <span className="inquiry-tag">
                 {pick({
-                  en: 'In-person registration has yet to open.',
-                  ar: 'التسجيل في الملعب ما فتحش توا.',
+                  en: 'On-court registration isn’t open yet.',
+                  ar: 'التسجيل الحضوري ما فتحش بعد.',
                 })}
               </span>
               <Link to="/online-training" className="btn-primary block">
@@ -111,7 +113,7 @@ export default function ProgramDetailPage() {
       <section className="section">
         <div className="container detail-body">
           <div className="detail-copy">
-            <h2 className="section-title">{t.programs.overview}</h2>
+            <h2 className="academy-subtitle">{t.programs.overview}</h2>
             <p>{pick(program.description)}</p>
           </div>
           <div className="practice-breakdown">
@@ -125,7 +127,7 @@ export default function ProgramDetailPage() {
       {related.length > 0 && (
         <section className="section section--muted">
           <div className="container">
-            <h2 className="section-title">{t.programs.related}</h2>
+            <h2 className="academy-subtitle">{t.programs.related}</h2>
             <div className="card-grid card-grid--3">
               {related.map((p) => (
                 <ProgramCard key={p.id} program={p} />

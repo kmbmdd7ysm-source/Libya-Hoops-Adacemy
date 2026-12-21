@@ -18,7 +18,6 @@ export default function CoachProfilePage() {
 
   const langs = pick(coach.languages);
   const facts = [
-    coach.role && { label: t.coaches.role, value: pick(coach.role) },
     coach.nationality && { label: t.coaches.nationality, value: pick(coach.nationality) },
     coach.organization &&
       pick(coach.organization) && {
@@ -77,6 +76,8 @@ export default function CoachProfilePage() {
           <div className="detail-media">
             <SmartImage
               src={coach.image}
+              width={800}
+              height={1000}
               alt={pick(coach.name)}
               eager
               className="detail-image coach-portrait"
@@ -107,7 +108,7 @@ export default function CoachProfilePage() {
         <div className="container detail-body">
           {coach.bio && (
             <div className="detail-copy">
-              <h2 className="section-title">{t.coaches.bio}</h2>
+              <h2 className="academy-subtitle">{t.coaches.bio}</h2>
               <p>{pick(coach.bio)}</p>
             </div>
           )}

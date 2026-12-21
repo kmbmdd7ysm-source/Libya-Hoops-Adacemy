@@ -18,12 +18,13 @@ export default function SizeGuidePage() {
     <>
       <Seo title={t.sizeGuide.title} description={t.sizeGuide.sub} path="/size-guide" />
       <ServiceHeading title={t.sizeGuide.title} />
-      <section className="service-section">
+      <section className="service-section guide-page">
         <div className="container size-guide-layout">
           <div className="guide-tools">
             <label className="guide-picker">
               <span>{pick({ en: 'Garment type', ar: 'نوع القطعة' })}</span>
               <select
+                aria-controls="guide-tables"
                 value={selected?.key || 'all'}
                 onChange={(e) => {
                   const next = new URLSearchParams(params);
@@ -42,13 +43,15 @@ export default function SizeGuidePage() {
             <SizeGuideUnits unit={unit} onChange={chooseUnit} />
           </div>
           <p className="size-guide-note">{pick(sizeUnitNote)}</p>
-          {(selected ? [selected] : sizeGuides).map((g) => (
-            <div key={g.key} className="size-guide-block">
-              <h2 className="section-title">{pick(g.title)}</h2>
-              {g.note && <p className="size-guide-note">{pick(g.note)}</p>}
-              <SizeGuideTable guide={g} unit={unit} />
-            </div>
-          ))}
+          <div id="guide-tables">
+            {(selected ? [selected] : sizeGuides).map((g) => (
+              <div key={g.key} className="size-guide-block">
+                <h2>{pick(g.title)}</h2>
+                {g.note && <p className="size-guide-note">{pick(g.note)}</p>}
+                <SizeGuideTable guide={g} unit={unit} />
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </>

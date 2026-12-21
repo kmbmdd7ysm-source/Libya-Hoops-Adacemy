@@ -119,7 +119,13 @@ for (const language of ['en', 'ar']) {
         const brand = rect('.header-inner > .brand');
         const actions = rect('.header-actions');
         const header = rect('.header-inner');
-        return { brand, actions, header, dir: document.documentElement.dir };
+        return {
+          brand,
+          mark: rect('.brand-logo--header'),
+          actions,
+          header,
+          dir: document.documentElement.dir,
+        };
       });
       expect(geometry.brand.width).toBeGreaterThan(0);
       expect(geometry.actions.width).toBeGreaterThan(0);
@@ -127,14 +133,18 @@ for (const language of ['en', 'ar']) {
         geometry.brand.right <= geometry.actions.left + 1 ||
           geometry.actions.right <= geometry.brand.left + 1,
       ).toBe(true);
-      // The approved 320px header keeps the wordmark on the physical left in both
-      // languages. The Arabic wordmark has a different inset inside the same row.
-      expect(geometry.dir).toBe(language === 'ar' ? 'rtl' : 'ltr');
-      const logoInset = geometry.brand.left - geometry.header.left;
-      const controlsInset = geometry.header.right - geometry.actions.right;
-      expect(Math.abs(logoInset - (language === 'ar' ? 19 : 12))).toBeLessThanOrEqual(1);
-      expect(Math.abs(controlsInset - 12)).toBeLessThanOrEqual(1);
-      expect(geometry.brand.right).toBeLessThanOrEqual(geometry.actions.left);
+      // The logo starts the row and the utilities end it in each reading direction.
+      const rtl = language === 'ar';
+      expect(geometry.dir).toBe(rtl ? 'rtl' : 'ltr');
+      const { brand, mark, header, actions } = geometry;
+      const start = (rect) => (rtl ? header.right - rect.right : rect.left - header.left);
+      const end = (rect) => (rtl ? rect.left - header.left : header.right - rect.right);
+      expect(Math.abs(start(brand) - 16)).toBeLessThanOrEqual(1);
+      expect(Math.abs(start(mark) - 16)).toBeLessThanOrEqual(1);
+      expect(Math.abs(end(actions) - 16)).toBeLessThanOrEqual(1);
+      expect(rtl ? brand.left - actions.right : actions.left - brand.right).toBeGreaterThanOrEqual(
+        8,
+      );
     },
   );
 }

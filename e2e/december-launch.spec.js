@@ -48,8 +48,9 @@ for (const { lang, width, notice } of locales) {
     const detail = page.locator('.program-card-link').first();
     await expect(detail).toBeVisible();
     await detail.click();
-    await expect(page.locator('main a[href^="/contact?type=program"]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/programs\/[^/?]+$/);
     await expect(page.locator('main .detail-cta a[href="/online-training"]')).toBeVisible();
+    await expect(page.locator('main a[href^="/contact?type=program"]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width + 2,
     );

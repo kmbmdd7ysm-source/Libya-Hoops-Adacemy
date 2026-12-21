@@ -186,6 +186,7 @@ export default function AddressesSection({ userId, pick, language }) {
           className="btn-secondary"
           type="button"
           aria-expanded={formOpen}
+          aria-controls={formOpen ? 'account-address-editor' : undefined}
           disabled={busy}
           onClick={() => openForm(null)}
         >
@@ -229,17 +230,19 @@ export default function AddressesSection({ userId, pick, language }) {
             <article key={a.id} className="address-card">
               <div>
                 <strong>
-                  {a.label}
+                  <bdi>{a.label}</bdi>
                   {a.is_default ? ` · ${pick({ en: 'Default', ar: 'افتراضي' })}` : ''}
                 </strong>
                 <p>
-                  {a.first_name} {a.last_name}
+                  <bdi>
+                    {a.first_name} {a.last_name}
+                  </bdi>
                   <br />
-                  {a.address_line_1}
+                  <bdi>{a.address_line_1}</bdi>
                   {a.address_line_2 ? (
                     <>
                       <br />
-                      {a.address_line_2}
+                      <bdi>{a.address_line_2}</bdi>
                     </>
                   ) : null}
                   <br />
@@ -296,7 +299,13 @@ export default function AddressesSection({ userId, pick, language }) {
         </div>
       )}
       {formOpen && (
-        <form ref={formRef} className="account-form address-form" onSubmit={submit} noValidate>
+        <form
+          id="account-address-editor"
+          ref={formRef}
+          className="account-form address-form"
+          onSubmit={submit}
+          noValidate
+        >
           <h3>
             {editing
               ? pick({ en: 'Edit address', ar: 'تعديل العنوان' })
@@ -305,7 +314,7 @@ export default function AddressesSection({ userId, pick, language }) {
           <div className="form-grid">
             <Field
               name="label"
-              label={pick({ en: 'Label', ar: 'التسمية' })}
+              label={pick({ en: 'Label', ar: 'اسم العنوان' })}
               value={form.label}
               set={updateForm}
               form={form}
@@ -361,7 +370,7 @@ export default function AddressesSection({ userId, pick, language }) {
             </div>
             <Field
               name="addressLine1"
-              label={pick({ en: 'Address line 1', ar: 'العنوان 1' })}
+              label={pick({ en: 'Address line 1', ar: 'الشارع ورقم المبنى' })}
               value={form.addressLine1}
               set={updateForm}
               form={form}
@@ -370,7 +379,7 @@ export default function AddressesSection({ userId, pick, language }) {
             />
             <Field
               name="addressLine2"
-              label={pick({ en: 'Address line 2 (optional)', ar: 'العنوان 2 (اختياري)' })}
+              label={pick({ en: 'Address line 2 (optional)', ar: 'تفاصيل العنوان (اختياري)' })}
               value={form.addressLine2}
               set={updateForm}
               form={form}
@@ -479,6 +488,7 @@ function Field({ name, label, value, set, form, error, auto, inputMode, maxLengt
         value={value}
         onChange={(e) => set({ ...form, [name]: e.target.value })}
         autoComplete={auto}
+        dir={name === 'phone' || name === 'postalCode' ? 'ltr' : 'auto'}
         inputMode={inputMode}
         maxLength={maxLength || 180}
         aria-invalid={Boolean(error)}

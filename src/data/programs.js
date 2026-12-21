@@ -18,7 +18,7 @@ export const programs = [
     },
     description: {
       en: 'Young players learn to move with the ball, then put their passing and layups to work in small groups.',
-      ar: 'يتعلّم اللاعب الصغير كيف يتحرّك بالكرة، وبعدها يجرّب التمرير والتصويب من تحت السلّة في مجموعة صغيرة.',
+      ar: 'يتعلّم الناشئون التحرّك بالكرة ثم يتدرّبون على التمرير والتصويب السلمي في مجموعات صغيرة.',
     },
     image: '/images/programs/youth-development.webp',
     ages: { en: 'Ages 6–11', ar: 'الأعمار 6–11' },
@@ -39,7 +39,7 @@ export const programs = [
     },
     skills: {
       en: ['Dribbling basics', 'Passing', 'Layups', 'Defensive stance'],
-      ar: ['أساسيات المحاورة', 'التمرير', 'اللياب', 'وضعية الدفاع'],
+      ar: ['أساسيات المحاورة', 'التمرير', 'التصويب السلمي', 'وضعية الدفاع'],
     },
     included: {
       en: ['Certified youth coaching', 'Small-group ratios', 'Progress feedback'],
@@ -58,11 +58,11 @@ export const programs = [
     name: { en: 'LHA Next', ar: 'برنامج LHA Next' },
     summary: {
       en: 'Handle the ball under pressure and read the next pass.',
-      ar: 'التحكّم بالكرة تحت الضغط وقراءة التمريرة الجاية.',
+      ar: 'التحكّم بالكرة تحت الضغط وقراءة التمريرة التالية.',
     },
     description: {
       en: 'Sessions connect footwork, finishing and shooting. Video feedback helps each player see what to work on next.',
-      ar: 'تربط الحصّة بين حركة القدمين والإنهاء والتصويب. ومراجعة الفيديو توضّح للاعب شنو يحتاج يشتغل عليه في التمرين الجاي.',
+      ar: 'تربط الحصّة بين حركة القدمين والإنهاء والتصويب. وتساعد مراجعة الفيديو كل لاعب على تحديد ما يحتاج إلى تطويره في التمرين التالي.',
     },
     image: '/images/programs/player-development.webp',
     ages: { en: 'Ages 12–17', ar: 'الأعمار 12–17' },
@@ -75,7 +75,7 @@ export const programs = [
     },
     skills: {
       en: ['Advanced dribbling', 'Finishing', 'Shooting mechanics', 'Reads & spacing'],
-      ar: ['محاورة متقدمة', 'الإنهاء', 'ميكانيكا التسديد', 'القراءة والتموضع'],
+      ar: ['محاورة متقدمة', 'الإنهاء', 'أسلوب التصويب', 'القراءة والتموضع'],
     },
     included: {
       en: ['Skill assessments', 'Video feedback', 'Individual development notes'],
@@ -111,7 +111,12 @@ export const programs = [
     },
     skills: {
       en: ['Position skills', 'Strength & power', 'Live reads', 'Game situations'],
-      ar: ['مهارات المركز', 'القوة والانفجار', 'القراءة الحية', 'مواقف المباراة'],
+      ar: [
+        'مهارات المركز',
+        'القوة والقدرة الانفجارية',
+        'قراءة اللعب أثناء المباراة',
+        'مواقف المباراة',
+      ],
     },
     included: {
       en: ['Individual plan', 'Performance tracking', 'Competitive reps'],
@@ -133,7 +138,7 @@ export const programs = [
     },
     description: {
       en: 'Pick the part of your game that needs attention. The coach builds the session around it, whether that is your handle or your shot.',
-      ar: 'اختار المهارة اللي تبي تعطيها وقت أكثر. يبني المدرّب الحصّة عليها، سواء كانت التحكّم بالكرة أو التصويب.',
+      ar: 'اختر المهارة التي تريد تطويرها، مثل التحكّم بالكرة أو التصويب، ليصمّم المدرّب الحصّة حولها.',
     },
     image: '/images/programs/private-training.webp',
     ages: { en: 'All ages', ar: 'جميع الأعمار' },
@@ -165,7 +170,7 @@ export const programs = [
     },
     description: {
       en: 'Train alongside friends or teammates. Small-group drills give everyone time on the ball and an opponent to read.',
-      ar: 'تمرّن مع أصحابك أو زملائك. المجموعة الصغيرة تعطي كل لاعب وقت بالكرة وخصم يقرأ حركته.',
+      ar: 'تمرّن مع أصدقائك أو زملائك في الفريق. تتيح المجموعة الصغيرة لكل لاعب وقتاً للتحكّم بالكرة وقراءة حركة الخصم.',
     },
     image: '/images/programs/small-group.webp',
     ages: { en: 'All ages', ar: 'جميع الأعمار' },
@@ -180,7 +185,10 @@ export const programs = [
       en: ['Skill circuits', 'Competitive drills'],
       ar: ['دوائر مهارية', 'تمارين تنافسية'],
     },
-    included: { en: ['Small ratio', 'Structured plan'], ar: ['نسبة صغيرة', 'خطة منظمة'] },
+    included: {
+      en: ['Small training groups', 'Structured plan'],
+      ar: ['مجموعات صغيرة', 'خطة منظمة'],
+    },
     coach: null,
     price: null,
     inquiryOnly: true,
@@ -197,7 +205,7 @@ export const programs = [
     },
     description: {
       en: 'The academy works with your coach on offensive sets, defensive coverage and conditioning for the whole team.',
-      ar: 'تشتغل الأكاديمية مع مدرّب الفريق على التحرّكات الهجومية والتغطية الدفاعية والإعداد البدني للمجموعة.',
+      ar: 'تعمل الأكاديمية مع مدرّب الفريق على التحرّكات الهجومية والتغطية الدفاعية والإعداد البدني للمجموعة.',
     },
     image: '/images/programs/team-training.webp',
     ages: { en: 'Team-based', ar: 'حسب الفريق' },
@@ -229,7 +237,7 @@ export const programs = [
     },
     description: {
       en: 'Work begins with form shooting. Repeated attempts and feedback help you carry the same release farther from the basket.',
-      ar: 'يبدأ التدريب من قرب السلّة لضبط حركة اليد. ومع التكرار وملاحظات المدرّب، تشتغل على نفس التصويبة من مسافة أبعد.',
+      ar: 'يبدأ التدريب من قرب السلّة لضبط حركة اليد. يساعدك التكرار وتوجيه المدرّب على الحفاظ على حركة التصويب نفسها من مسافات أبعد.',
     },
     image: '/images/programs/shooting-lab.webp',
     ages: { en: 'Ages 12+', ar: 'الأعمار 12+' },
@@ -238,15 +246,15 @@ export const programs = [
     location: { en: 'Academy court', ar: 'ملعب الأكاديمية' },
     objectives: {
       en: ['Cleaner mechanics', 'Extend range', 'Raise consistency'],
-      ar: ['ميكانيكا أنظف', 'توسيع المدى', 'رفع الثبات'],
+      ar: ['تحسين أسلوب التصويب', 'توسيع المدى', 'رفع الثبات'],
     },
     skills: {
       en: ['Form shooting', 'Off-the-dribble', 'Catch-and-shoot'],
-      ar: ['تسديد الشكل', 'من المحاورة', 'الاستلام والتسديد'],
+      ar: ['أساسيات حركة التصويب', 'التصويب بعد المحاورة', 'التصويب بعد الاستلام'],
     },
     included: {
       en: ['Shot tracking', 'Mechanics feedback'],
-      ar: ['تتبع التسديد', 'ملاحظات الميكانيكا'],
+      ar: ['متابعة التصويبات', 'ملاحظات على حركة التصويب'],
     },
     coach: null,
     price: null,
@@ -264,7 +272,7 @@ export const programs = [
     },
     description: {
       en: 'Guards work on the dribble that creates separation and the pass that follows when the defense shifts.',
-      ar: 'يتدرّب صانع اللعب على المحاورة اللي تخلق له مساحة، وعلى اختيار التمريرة وقت يتحرّك الدفاع.',
+      ar: 'يتدرّب صانع اللعب على خلق مساحة بالمحاورة واختيار التمريرة المناسبة عند تحرّك الدفاع.',
     },
     image: '/images/programs/guard-development.webp',
     ages: { en: 'Ages 13+', ar: 'الأعمار 13+' },
@@ -279,7 +287,10 @@ export const programs = [
       en: ['Ball-handling', 'Creating space', 'Reads & passing'],
       ar: ['التحكم بالكرة', 'خلق المساحة', 'القراءة والتمرير'],
     },
-    included: { en: ['Guard drills', 'Decision training'], ar: ['تمارين الصنّاع', 'تدريب القرار'] },
+    included: {
+      en: ['Guard drills', 'Decision training'],
+      ar: ['تمارين صنّاع اللعب', 'تمارين اتخاذ القرار'],
+    },
     coach: null,
     price: null,
     inquiryOnly: true,
@@ -292,7 +303,7 @@ export const programs = [
     name: { en: 'LHA Post Lab', ar: 'برنامج LHA Post Lab' },
     summary: {
       en: 'Footwork in the post, finishing through contact and protecting the rim.',
-      ar: 'حركة القدمين تحت السلّة والإنهاء مع الاحتكاك وحماية الحلقة.',
+      ar: 'حركة القدمين تحت السلّة والإنهاء تحت الاحتكاك وحماية السلة.',
     },
     description: {
       en: 'Forwards and centers work on screens, rebounds and finishes from the paint.',
@@ -305,7 +316,7 @@ export const programs = [
     location: { en: 'Academy court', ar: 'ملعب الأكاديمية' },
     objectives: {
       en: ['Post footwork', 'Finish through contact', 'Protect the rim'],
-      ar: ['حركة القدمين', 'الإنهاء عبر الاحتكاك', 'حماية السلة'],
+      ar: ['حركة القدمين', 'الإنهاء تحت الاحتكاك', 'حماية السلة'],
     },
     skills: {
       en: ['Post moves', 'Rebounding', 'Screening', 'Rim protection'],
@@ -313,7 +324,7 @@ export const programs = [
     },
     included: {
       en: ['Interior drills', 'Contact finishing'],
-      ar: ['تمارين داخلية', 'إنهاء بالاحتكاك'],
+      ar: ['تمارين داخل المنطقة', 'الإنهاء تحت الاحتكاك'],
     },
     coach: null,
     price: null,
@@ -331,7 +342,7 @@ export const programs = [
     },
     description: {
       en: 'Strength and agility sessions focus on how players change speed, change direction and leave the floor.',
-      ar: 'تركّز تمارين القوة والرشاقة على كيف يبدّل اللاعب سرعته واتجاهه وكيف يرتقي عن الأرض.',
+      ar: 'تركّز تمارين القوة والرشاقة على تغيير السرعة والاتجاه والارتقاء عن الأرض.',
     },
     image: '/images/programs/athletic-performance.webp',
     ages: { en: 'Ages 13+', ar: 'الأعمار 13+' },
@@ -340,11 +351,11 @@ export const programs = [
     location: { en: 'Performance area', ar: 'منطقة الأداء' },
     objectives: {
       en: ['Improve speed & power', 'Raise vertical', 'Move more efficiently'],
-      ar: ['تحسين السرعة والقوة', 'رفع القفز', 'حركة أكثر كفاءة'],
+      ar: ['تحسين السرعة والقوة', 'زيادة ارتفاع القفزة', 'حركة أكثر كفاءة'],
     },
     skills: {
       en: ['Strength', 'Speed & agility', 'Jump mechanics'],
-      ar: ['القوة', 'السرعة والرشاقة', 'ميكانيكا القفز'],
+      ar: ['القوة', 'السرعة والرشاقة', 'أسلوب القفز'],
     },
     included: { en: ['Performance plan', 'Movement coaching'], ar: ['خطة أداء', 'تدريب الحركة'] },
     coach: null,

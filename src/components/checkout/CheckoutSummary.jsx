@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { useLanguage } from '../../context/LanguageContext';
+import BagTotals from '../cart/BagTotals';
 import CartVariant from '../cart/CartVariant';
 import SmartImage from '../common/SmartImage';
 import Icon from '../icons/Icon';
@@ -13,7 +14,9 @@ export default function CheckoutSummary({ quote }) {
   return (
     <aside className="checkout-summary" aria-label={t.checkout.summary}>
       <div className="checkout-summary-heading">
-        <h2>{t.checkout.summary}</h2>
+        <h2>
+          {t.checkout.summary} <small>({count})</small>
+        </h2>
         <Link to="/cart">{pick({ en: 'Edit bag', ar: 'تعديل الحقيبة' })}</Link>
       </div>
       <button
@@ -43,24 +46,14 @@ export default function CheckoutSummary({ quote }) {
                 <small>
                   {t.cart.qty} <bdi>{item.quantity}</bdi>
                   {item.type === 'training' && <> · {t.cart.digital}</>}
+                  {item.type === 'event' && <> · {t.cart.event}</>}
                 </small>
               </div>
               <bdi className="summary-item-price">{quote.money(quote.lineAmount(item))}</bdi>
             </li>
           ))}
         </ul>
-        <div className="summary-row">
-          <span>{t.cart.subtotal}</span>
-          <bdi>{quote.money(quote.displaySubtotal)}</bdi>
-        </div>
-        <div className="summary-row">
-          <span>{t.cart.shipping}</span>
-          <bdi>{quote.shippingLabel}</bdi>
-        </div>
-        <div className="summary-row total">
-          <span>{t.cart.total}</span>
-          <bdi>{quote.totalLabel}</bdi>
-        </div>
+        <BagTotals quote={quote} checkout />
         <Link className="review-edit" to="/cart">
           {pick({ en: 'Edit bag', ar: 'تعديل الحقيبة' })}
         </Link>

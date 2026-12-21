@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import Icon from '../components/icons/Icon';
 import { useCatalogParams } from '../hooks/useCatalogParams';
 import { Link } from 'react-router-dom';
+import { resultCount } from '../utils/resultCount';
 import { useLanguage } from '../context/LanguageContext';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
@@ -25,7 +26,15 @@ export default function SearchPage() {
   const filterButton = useRef(null);
   const searchInput = useRef(null);
   const R = searchSite(query, 999, { types, colors, ages });
-  const offers = useTrainingOffers(Boolean((query.trim() || filterCount) && R.training.length));
+  const [pending, setPending] = useState(true);
+  const offers = useTrainingOffers(
+    Boolean((query.trim() || filterCount) && R.training.length),
+    setPending,
+  );
+  // Only physical goods have colors and only on-court programs have age
+  // ranges. Keep applied filters accessible even for an empty result set.
+  const showAges = ages.length > 0 || R.programs.length > 0;
+  const showColors = colors.length > 0 || R.products.length > 0;
   function update(mutate) {
     const next = new URLSearchParams(params);
     mutate(next);
@@ -108,22 +117,26 @@ export default function SearchPage() {
                 toggle={(v) => toggle('type', v)}
                 labels={L}
               />
-              <Facet
-                title={lang === 'ar' ? 'العمر' : 'Age'}
-                vals={searchFacets.ages}
-                labels={{ 'All ages': pick({ en: 'All ages', ar: 'كل الأعمار' }) }}
-                active={ages}
-                toggle={(v) => toggle('age', v)}
-              />
-              <Facet
-                title={lang === 'ar' ? 'اللون' : 'Color'}
-                vals={searchFacets.colors}
-                labels={Object.fromEntries(
-                  searchFacets.colors.map((color) => [color, pick(searchColorLabels[color])]),
-                )}
-                active={colors}
-                toggle={(v) => toggle('color', v)}
-              />
+              {showAges && (
+                <Facet
+                  title={lang === 'ar' ? 'العمر' : 'Age'}
+                  vals={searchFacets.ages}
+                  labels={{ 'All ages': pick({ en: 'All ages', ar: 'كل الأعمار' }) }}
+                  active={ages}
+                  toggle={(v) => toggle('age', v)}
+                />
+              )}
+              {showColors && (
+                <Facet
+                  title={lang === 'ar' ? 'اللون' : 'Color'}
+                  vals={searchFacets.colors}
+                  labels={Object.fromEntries(
+                    searchFacets.colors.map((color) => [color, pick(searchColorLabels[color])]),
+                  )}
+                  active={colors}
+                  toggle={(v) => toggle('color', v)}
+                />
+              )}
               <button
                 type="button"
                 className="search-filter-done btn-primary"
@@ -157,7 +170,7 @@ export default function SearchPage() {
             ) : (
               <div className="search-results">
                 <p className="shop-count" role="status">
-                  {R.total} {R.total === 1 ? t.common.result : t.common.results}
+                  {resultCount(R.total, lang)}
                 </p>
                 {R.products.length > 0 && (
                   <G title={t.search.products}>
@@ -199,7 +212,11 @@ export default function SearchPage() {
                   <G title={t.search.training}>
                     <div className="card-grid card-grid--3">
                       {R.training.map((x) => (
-                        <TrainingCard key={x.id} program={withTrainingOffer(x, offers)} />
+                        <TrainingCard
+                          pending={!offers && pending}
+                          key={x.id}
+                          program={withTrainingOffer(x, offers)}
+                        />
                       ))}
                     </div>
                   </G>

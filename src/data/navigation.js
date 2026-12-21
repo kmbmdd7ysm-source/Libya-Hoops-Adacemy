@@ -84,7 +84,6 @@ export const footerNav = {
     { to: '/programs', label: { en: 'On-court training', ar: 'التدريب في الملعب' } },
     { to: '/events', key: 'events' },
     { to: '/coaches', key: 'coaches' },
-    { to: '/contact', key: 'contact' },
   ],
   help: [
     { to: '/faq', key: 'faq' },

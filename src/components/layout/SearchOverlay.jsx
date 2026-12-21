@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { resultCount } from '../../utils/resultCount';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   getSearchSuggestions,
@@ -98,7 +99,7 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
       setActiveIndex((index) => (index <= 0 ? suggestions.length - 1 : index - 1));
     }
   };
-  const resultLabel = pick({ en: `${results.total} results`, ar: `${results.total} نتيجة` });
+  const resultLabel = resultCount(results.total, lang);
 
   return (
     <div

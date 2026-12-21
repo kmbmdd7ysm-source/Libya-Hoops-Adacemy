@@ -24,14 +24,17 @@ export default function OfflinePage() {
       <h1 aria-live="polite">{title}</h1>
       <p>
         {online
-          ? pick({ en: 'You can return to the academy.', ar: 'تقدر ترجع لموقع الأكاديمية.' })
+          ? pick({
+              en: 'You’re back online. Return home to continue.',
+              ar: 'عاد الاتصال بالإنترنت. يمكنك الآن العودة إلى الصفحة الرئيسية.',
+            })
           : pick({
-              en: 'Previously visited pages may still be available. Live actions require internet access.',
-              ar: 'قد تظل الصفحات التي زرتها متاحة. الإجراءات المباشرة تحتاج إلى اتصال بالإنترنت.',
+              en: 'You may still be able to browse pages you’ve visited. Reconnect to sign in, place an order or check its status.',
+              ar: 'قد تتمكّن من تصفّح الصفحات التي زرتها سابقاً. اتصل بالإنترنت لتسجيل الدخول أو إتمام طلبك أو تتبّعه.',
             })}
       </p>
       <Link to="/" className="btn-primary">
-        {pick({ en: 'Return home', ar: 'العودة للرئيسية' })}
+        {pick({ en: 'Return home', ar: 'العودة إلى الرئيسية' })}
       </Link>
     </section>
   );

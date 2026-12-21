@@ -12,6 +12,7 @@ export default function PwaPrompt() {
     () =>
       onPwaEvent((e) => {
         if (e.type === 'install-available') setInstall(true);
+        if (e.type === 'installed') setInstall(false);
         if (e.type === 'update-ready') setUpdate(true);
         // A first-time service worker takeover must never interrupt keyboard
         // navigation, an active bag, or a form. Reload only when the visitor
@@ -35,7 +36,7 @@ export default function PwaPrompt() {
   }, []);
   if (isStandalone() && online && !update) return null;
   return (
-    <div className="pwa-stack" aria-live="polite">
+    <div className="pwa-stack" aria-live="polite" aria-atomic="true">
       {!online && (
         <div className="pwa-banner">
           {pick({
@@ -44,10 +45,10 @@ export default function PwaPrompt() {
           })}
         </div>
       )}
-      {install && !isStandalone() && (
+      {online && install && !update && !isStandalone() && (
         <div className="pwa-banner">
           <span>
-            {pick({ en: 'Install LHA for faster access.', ar: 'ثبّت تطبيق LHA للوصول بشكل أسرع.' })}
+            {pick({ en: 'Install LHA on this device.', ar: 'ثبّت تطبيق LHA على هذا الجهاز.' })}
           </span>
           <button
             onClick={async () => {
@@ -65,9 +66,14 @@ export default function PwaPrompt() {
           </button>
         </div>
       )}
-      {update && (
+      {online && update && (
         <div className="pwa-banner">
-          <span>{pick({ en: 'A new version is ready.', ar: 'يتوفر إصدار جديد.' })}</span>
+          <span>
+            {pick({
+              en: 'Update ready. Updating reloads this page.',
+              ar: 'يتوفر تحديث. سيُعاد تحميل الصفحة عند التحديث.',
+            })}
+          </span>
           <button
             onClick={() => {
               if (document.querySelector('form :focus')) return;

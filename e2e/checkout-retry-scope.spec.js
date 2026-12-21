@@ -31,7 +31,7 @@ function unavailableReceipt(route, lookups, expectedKey) {
 
 async function guestForm(page) {
   await page.goto('/checkout');
-  const guest = page.getByRole('button', { name: 'Checkout as Guest' });
+  const guest = page.getByRole('button', { name: 'Continue as guest' });
   await guest.click();
   const form = page.locator('.checkout-form');
   for (const [key, value] of Object.entries({

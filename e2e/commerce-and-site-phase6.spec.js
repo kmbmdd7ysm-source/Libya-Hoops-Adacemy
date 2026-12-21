@@ -19,7 +19,7 @@ test('training checkout without a central cash grant only presents the approved 
   await expect(page.locator('.cart-drawer.open')).toBeVisible();
   await page.locator('.cart-drawer.open .cart-drawer-foot .btn-primary').click();
   await expect(page).toHaveURL(/\/checkout$/);
-  const guest = page.getByRole('button', { name: /Checkout as Guest|الدفع كضيف/i });
+  const guest = page.getByRole('button', { name: /Continue as guest|المتابعة كضيف/i });
   await guest.click();
   const methods = page.locator('.payment-methods');
   await expect(methods).toBeVisible();

@@ -94,7 +94,7 @@ async function openGuestTracker(page, baseURL, { previousOwner, capture } = {}) 
   await page.goto('/checkout');
   const cookie = page.locator('.cookie-banner .btn-secondary').first();
   if (await cookie.isVisible()) await cookie.click();
-  await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
   const cash = page.getByRole('radio', { name: /cash on delivery/i });
   await expect(cash).toBeEnabled();
   await cash.check();
@@ -238,7 +238,7 @@ for (const storageOnly of [false, true]) {
         });
       });
       await page.goto('/checkout');
-      await page.getByRole('button', { name: 'Checkout as Guest' }).click();
+      await page.getByRole('button', { name: 'Continue as guest' }).click();
       const form = page.locator('.checkout-form');
       for (const [name, value] of Object.entries({
         email: 'fixture@example.invalid',

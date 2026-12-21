@@ -323,7 +323,7 @@ for (const lang of ['en', 'ar']) {
       const number = form.locator('[name=orderNumber]');
       await expect(number).toBeFocused();
       await expect(number).toHaveAccessibleDescription(
-        lang === 'ar' ? 'اكتب رقم طلبك.' : 'Enter your order number.',
+        lang === 'ar' ? 'أدخل رقم الطلب.' : 'Enter your order number.',
       );
       await number.fill('LHA-EXAMPLE');
       await expect(page.locator('#track-number-error')).toHaveCount(0);
@@ -348,6 +348,11 @@ for (const lang of ['en', 'ar']) {
       await page.goto('/compare');
       const remove = page.locator('.compare-remove');
       await expect(remove).toHaveCount(3);
+      const forward =
+        (await page.locator('html').getAttribute('dir')) === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+      await remove.first().focus();
+      await remove.first().press(forward);
+      await expect(remove.nth(1)).toBeFocused();
       const trigger = page.locator('.compare-head button');
       await trigger.click();
       await page.keyboard.press('Escape');

@@ -74,13 +74,13 @@ export default function CheckoutStatusPage({ status }) {
         path={cancelled ? '/checkout/cancelled' : '/checkout/success'}
         noindex
       />
-      <section className="section status-page checkout-return">
+      <section className="checkout-state checkout-return">
         <div className="container status-inner">
           <span className="return-symbol">
             <Icon name={cancelled ? 'back' : hasReference ? 'clock' : 'orders'} size={32} />
           </span>
           <h1 className="return-title">{title}</h1>
-          <p>{description}</p>
+          <p aria-live="polite">{description}</p>
           {orderNumber && !cancelled && (
             <p className="return-reference">
               {t.orderTracking.orderNumber} <bdi>{orderNumber}</bdi>

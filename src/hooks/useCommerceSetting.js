@@ -13,6 +13,13 @@ function settingReader(view, parse, empty, refreshMs) {
   // provider outage cannot start an unbounded background retry loop.
   const grants = view === 'payment-methods';
   let current = empty;
+  // Loading is presentation metadata. Never substitute a sentinel for the
+  // actual empty value, which is also used to refuse unverified payments.
+  let pending = true;
+  function signalLoading(next) {
+    pending = next;
+    listeners.forEach((notify) => notify(current, pending));
+  }
   let request;
   let offline;
   let poll;
@@ -31,7 +38,7 @@ function settingReader(view, parse, empty, refreshMs) {
       expiry = setTimeout(() => publish(empty), lifetime);
     }
     current = next;
-    listeners.forEach((notify) => notify(next));
+    signalLoading(false);
   }
   async function refresh(isRetry = false) {
     if (offline || document.visibilityState === 'hidden' || !recovery.ready()) return;
@@ -39,6 +46,7 @@ function settingReader(view, parse, empty, refreshMs) {
     request?.abort();
     const controller = new AbortController();
     request = controller;
+    if (current === empty && !pending) signalLoading(true);
     const timer = setTimeout(() => {
       controller.abort();
       publish(empty);
@@ -81,9 +89,10 @@ function settingReader(view, parse, empty, refreshMs) {
 
   return (notify) => {
     listeners.add(notify);
-    notify(current);
+    notify(current, pending);
     if (listeners.size === 1) {
       offline = navigator.onLine === false;
+      if (offline) publish(empty);
       recovery.resume();
       void refresh();
       if (!grants && refreshMs) poll = setInterval(onVisible, refreshMs);
@@ -103,25 +112,30 @@ function settingReader(view, parse, empty, refreshMs) {
       request?.abort();
       request = null;
       publish(empty);
+      pending = true;
       if (grants) catalogs.delete(parse);
     };
   };
 }
 
-export function useCommerceSetting(view, parse, empty, enabled = true, refreshMs = 0) {
+export function useCommerceSetting(view, parse, empty, enabled = true, refreshMs = 0, onPending) {
   const [value, setValue] = useState(empty);
   useEffect(() => {
+    const notify = (next, pending) => {
+      setValue(next);
+      onPending?.(pending);
+    };
     if (!enabled) {
-      setValue(empty);
+      notify(empty, false);
       return;
     }
-    if (!refreshMs) return settingReader(view, parse, empty, refreshMs)(setValue);
+    if (!refreshMs) return settingReader(view, parse, empty, refreshMs)(notify);
     let subscribe = catalogs.get(parse);
     if (!subscribe) {
       subscribe = settingReader(view, parse, empty, refreshMs);
       catalogs.set(parse, subscribe);
     }
-    return subscribe(setValue);
-  }, [view, parse, empty, enabled, refreshMs]);
+    return subscribe(notify);
+  }, [view, parse, empty, enabled, refreshMs, onPending]);
   return enabled ? value : empty;
 }
