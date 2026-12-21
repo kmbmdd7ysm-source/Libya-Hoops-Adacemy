@@ -356,7 +356,7 @@
   inset-inline-end: var(--space-1);
   width: var(--control);
   height: var(--control);
-  color: var(--ink);
+  color: #111;
   border: 0;
   background: transparent;
 }

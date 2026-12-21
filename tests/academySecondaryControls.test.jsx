@@ -216,9 +216,17 @@ describe('editorial content delivery', () => {
         act(() => notify([{ isIntersecting: true }]));
         expect(targets.has(anchor)).toBe(false);
       }
-      expect(await within(anchor).findByRole('heading', { name: 'Academy gear' })).toBeVisible();
-      expect(anchor.querySelector('a[href="/about"]')).toBeInTheDocument();
-      expect(anchor.querySelector('a[href^="/products/"]')).toBeInTheDocument();
+      const gear = await within(anchor).findByRole('region', { name: 'Gear picks' });
+      expect(within(gear).getByRole('heading', { name: 'Gear picks', level: 2 })).toBeVisible();
+      expect(within(gear).getByRole('link', { name: 'Visit the store' })).toHaveAttribute(
+        'href',
+        '/shop',
+      );
+      expect(gear.querySelector('a[href^="/products/"]')).toBeVisible();
+      expect(within(anchor).getByRole('link', { name: 'About the academy' })).toHaveAttribute(
+        'href',
+        '/about',
+      );
     },
   );
 

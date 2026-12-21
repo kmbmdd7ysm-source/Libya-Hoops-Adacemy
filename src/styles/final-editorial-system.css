@@ -841,16 +841,10 @@ html[lang^='ar'] .section-label {
   .home-v2-hero {
     display: flex;
     align-items: end;
-    min-height: clamp(30rem, calc(100svh - 98px), 43rem);
-    background: #050505;
-  }
-  /* Reserve room on first arrival for the consent choices. Keep
-     the links in the document flow on shorter screens and at text zoom. */
-  html:has(.cookie-banner[role='region']) .home-v2-hero {
+    /* Leave space for consent and the next collection. Keep the same geometry
+       when consent is dismissed before hydration or in a different tab. */
     min-height: clamp(22rem, calc(100svh - 21.5rem - env(safe-area-inset-bottom)), 39rem);
-  }
-  html:has(.cookie-banner[role='region']) .home-v2-hero .hero-inner {
-    padding-block: clamp(8rem, 23svh, 15rem) var(--space-6);
+    background: #050505;
   }
   .home-v2-hero .hero-media {
     inset-inline: 0;
@@ -873,7 +867,7 @@ html[lang^='ar'] .section-label {
     ) !important;
   }
   .home-v2-hero .hero-inner {
-    padding-block: clamp(9rem, 24svh, 16rem) clamp(2rem, 7svh, 4rem);
+    padding-block: clamp(8rem, 23svh, 15rem) var(--space-6);
     padding-inline: 0;
     width: calc(100% - 2 * var(--gutter));
   }
