@@ -4,7 +4,7 @@ import { inventoryState } from '../hooks/useCatalogInventory';
 import { checkoutEmailMatches, checkoutErrors } from '../utils/checkoutValidation';
 import { currentCommerceSetting } from '../services/commerceSettings';
 import { rememberTrackingEmail } from '../services/orderVerification';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart } from '../context/CartContext';
@@ -22,6 +22,7 @@ import {
 import {
   bankTransferEnabled,
   hostedPaymentMethod,
+  isPaymentsConfigured,
   createCheckoutSession,
   isTrainingCashConfigured,
   usePaymentSettings,
@@ -57,11 +58,7 @@ import EmptyState from '../components/common/EmptyState';
 import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice';
 import { sendFormspree } from '../services/formspree';
 import { listAddresses } from '../services/account/addressService';
-import {
-  canSubmitCodCart,
-  requiresNonCodCheckout,
-  validTrainingSelection,
-} from '../utils/commerceGuard';
+import { canSubmitCodCart, validTrainingSelection } from '../utils/commerceGuard';
 
 function CheckoutHeading() {
   const { t } = useLanguage();
@@ -84,7 +81,6 @@ export default function CheckoutPage() {
 function CheckoutFlow() {
   const [paymentPending, setPaymentPending] = useState(true);
   const [offersPending, setOffersPending] = useState(true);
-  const payment = usePaymentSettings(setPaymentPending);
   const { t, pick, lang } = useLanguage();
   const { items, subtotal, digitalOnly, hasPhysical, removePurchased, inventorySnapshot } =
     useCart();
@@ -112,7 +108,6 @@ function CheckoutFlow() {
   // A previously checked box is not evidence for the other language.
   useLayoutEffect(() => setAgree(false), [lang]);
   const [preferredMethod, setPaymentMethod] = useState('');
-  const [eligibilityNotice, setEligibilityNotice] = useState('');
   const [orderConfirmed, setOrderConfirmed] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -148,6 +143,7 @@ function CheckoutFlow() {
   const ownerReady = !auth.loading && !auth.recovering && auth.sessionConfirmed !== false;
   const scope = auth.user?.id || 'guest';
   const [transfer, setTransfer] = useState(null);
+  const payment = usePaymentSettings(setPaymentPending, hasItems && !orderConfirmed && !transfer);
   const [savedTransfers, setSavedTransfers] = useState(() => pendingTransfers(scope));
   // An interrupted cart debit can outlive both the tab and its private
   // draft. Reuse checkout's existing owner fields as a read-only path.
@@ -197,26 +193,35 @@ function CheckoutFlow() {
   const addressRequirements = getAddressRequirements(shippingCountryCode);
   const isLibyaAddress = shippingCountryCode === 'LY';
   const hasTrainingItems = items.some((item) => item.type === 'training');
-  const hostedCountry = digitalOnly ? countryCode : shippingCountryCode;
+  const hostedCountry = shippingCountryCode;
   const hostedMethod = hostedPaymentMethod(payment.methods, hostedCountry, currency);
   const trainingCash = isTrainingCashConfigured(payment, 'LY');
-  const transferConfigured = bankTransferEnabled(payment, 'LY') && rateStatus === 'ready';
+  const transferOffered = bankTransferEnabled(payment, 'LY');
+  const transferConfigured = transferOffered && rateStatus === 'ready';
+  const needsPaymentCountry = !shippingCountryCode && isPaymentsConfigured(payment.methods);
   const needsOffers =
-    hasTrainingItems && (trainingCash || transferConfigured || Boolean(hostedMethod));
+    hasTrainingItems &&
+    (trainingCash || transferOffered || needsPaymentCountry || Boolean(hostedMethod));
   const trainingOffers = useTrainingOffers(needsOffers, needsOffers ? setOffersPending : undefined);
   const checkingMethods =
     (paymentPending && !payment.methods.length) ||
     (offersPending && needsOffers && !trainingOffers) ||
-    (rateStatus === 'loading' && bankTransferEnabled(payment, 'LY'));
+    (rateStatus === 'loading' && transferOffered && isLibyaAddress);
   const checkingLabel = pick({ en: 'Checking payment options…', ar: 'جارٍ التحقق من طرق الدفع…' });
   // A restored foreign address must not hide the selector needed to change it.
   // Validate the bag independently, then enforce LY on the actual cash address.
-  const localBag = canSubmitCodCart(items, 'LY', trainingOffers);
+  const localBag = useMemo(
+    () => canSubmitCodCart(items, 'LY', trainingOffers),
+    [items, trainingOffers],
+  );
   const cashBag = (!hasTrainingItems || trainingCash) && localBag;
   const transferBag = transferConfigured && localBag;
   const transferEligible = transferBag && isLibyaAddress;
   const codEligible = cashBag && isLibyaAddress;
-  const configured = Boolean(hostedMethod) && validTrainingSelection(items, trainingOffers);
+  const configured =
+    (!hasPhysical || isLibyaAddress) &&
+    Boolean(hostedMethod) &&
+    validTrainingSelection(items, trainingOffers);
   const paymentMethod =
     configured && preferredMethod === 'online'
       ? 'online'
@@ -228,8 +233,9 @@ function CheckoutFlow() {
   const transferring = paymentMethod === 'bank_transfer';
   const needsAddress = recoveryOnly || !digitalOnly || paymentMethod !== 'online';
   const showAddress =
-    needsAddress || (hasTrainingItems && (cashBag || transferBag) && !isLibyaAddress);
-  const hasNonCodItems = requiresNonCodCheckout(items);
+    needsAddress ||
+    needsPaymentCountry ||
+    (hasTrainingItems && (cashBag || transferOffered) && !isLibyaAddress);
 
   const changeCountry = (nextCode) => {
     const normalized = normalizeCountryCode(nextCode);
@@ -251,21 +257,7 @@ function CheckoutFlow() {
       postal: undefined,
       state: undefined,
     }));
-    if (cashBag && normalized === 'LY') {
-      setPaymentMethod('cash');
-      setEligibilityNotice('');
-    } else {
-      if (paymentMethod === 'cash') {
-        setEligibilityNotice(
-          lang === 'ar'
-            ? 'تمت إزالة الدفع النقدي لأن عنوان التوصيل خارج ليبيا.'
-            : 'Cash payment was removed because the delivery country is outside Libya.',
-        );
-      } else {
-        setEligibilityNotice('');
-      }
-      setPaymentMethod('online');
-    }
+    setPaymentMethod('');
   };
 
   const applySavedAddress = (address, preservePhone = false) => {
@@ -287,7 +279,6 @@ function CheckoutFlow() {
     }));
     setCountryCode(nextCountry);
     setPaymentMethod('');
-    setEligibilityNotice('');
     setErrors({});
   };
 
@@ -318,10 +309,16 @@ function CheckoutFlow() {
   const { shipping } = quote;
   const shippingEstimate = shipping.canonicalAmount ?? 0;
   const shippingQuoteRequired = shipping.status === 'quote_required';
+  const foreignDelivery = hasPhysical && shippingCountryCode && !isLibyaAddress;
+  const needsDestination = !shippingCountryCode && showAddress;
   const total = subtotal + shippingEstimate;
-  const transferTotal = transferEligible
-    ? transferQuote(items, shipping.amount, usdToLydRate)
-    : null;
+  const transferTotal = useMemo(
+    () =>
+      transferEligible && !shippingQuoteRequired && quote.priced !== false
+        ? transferQuote(items, shipping.amount, usdToLydRate)
+        : null,
+    [items, shipping.amount, shippingQuoteRequired, quote.priced, transferEligible, usdToLydRate],
+  );
 
   // A Web Lock, IndexedDB fallback or receipt read may outlive the
   // customer's approval. Compare committed business values, not the array
@@ -334,18 +331,22 @@ function CheckoutFlow() {
     stockAtDispatch.current = inventorySnapshot;
   }, [inventorySnapshot]);
   const approval = useRef(0);
-  const selection = JSON.stringify(
-    items.map((item) => [
-      item.key,
-      item.type,
-      item.id,
-      item.sku,
-      item.quantity,
-      item.price,
-      item.purchaseOption,
-      item.registrationId,
-      item.eventPublicId,
-    ]),
+  const selection = useMemo(
+    () =>
+      JSON.stringify(
+        items.map((item) => [
+          item.key,
+          item.type,
+          item.id,
+          item.sku,
+          item.quantity,
+          item.price,
+          item.purchaseOption,
+          item.registrationId,
+          item.eventPublicId,
+        ]),
+      ),
+    [items],
   );
   useLayoutEffect(() => {
     approval.current++;
@@ -528,7 +529,7 @@ function CheckoutFlow() {
                 </p>
                 <p>
                   {lang === 'ar'
-                    ? 'الدفع نقداً عند الاستلام. سنتواصل معك لتأكيد الطلب.'
+                    ? 'الدفع نقدًا. سنتواصل معك لتأكيد الطلب.'
                     : 'Cash on delivery selected. We will contact you to confirm the order.'}
                 </p>
                 <div className="button-row">
@@ -567,8 +568,16 @@ function CheckoutFlow() {
     );
   }
 
-  // Preserve legacy preflight when neither central payment path is available.
-  if (!configured && hasTrainingItems && !cashBag && !transferBag) {
+  // An unselected country must not strand a valid plan behind preflight.
+  if (
+    !recoveryOnly &&
+    !configured &&
+    hasTrainingItems &&
+    !cashBag &&
+    !transferBag &&
+    !needsPaymentCountry &&
+    !(transferOffered && localBag && !isLibyaAddress)
+  ) {
     return (
       <>
         <Seo title={t.checkout.title} description={t.checkout.title} path="/checkout" noindex />
@@ -625,7 +634,13 @@ function CheckoutFlow() {
     );
     setErrors(e);
     if (Object.keys(e).length)
-      requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
+      requestAnimationFrame(() =>
+        formRef.current
+          ?.querySelector(
+            '[aria-invalid="true"], button[aria-describedby="checkout-country-error"]',
+          )
+          ?.focus(),
+      );
     return Object.keys(e).length === 0;
   };
 
@@ -658,12 +673,11 @@ function CheckoutFlow() {
       auth.recovering ||
       auth.sessionConfirmed === false ||
       (transferring && !transferTotal) ||
-      (paymentMethod === 'cash' && checkoutPaused(scope)) ||
-      (paymentMethod === 'online' && !configured)
+      (paymentMethod === 'cash' && checkoutPaused(scope))
     )
       return;
     setFailed('');
-    if (!validate()) return;
+    if (!validate() || (paymentMethod === 'online' && !configured)) return;
     const approved = approval.current;
     const stillApproved = () => approval.current === approved && currentTerms();
     const submittedDraft = draftRef.current;
@@ -1073,17 +1087,14 @@ function CheckoutFlow() {
             )}
             {(auth.user || checkoutMode) && (
               <>
-                {(recoveryOnly ||
-                  (!checkingMethods && !configured && paymentMethod === 'online')) && (
+                {recoveryOnly && (
                   <div className="notice notice--info" role="status">
-                    <h2>{recoveryOnly ? t.orderTracking.title : t.checkout.notConfiguredTitle}</h2>
+                    <h2>{t.orderTracking.title}</h2>
                     <p>
-                      {recoveryOnly
-                        ? pick({
-                            en: 'Enter the original order details to verify your receipt. No new order will be placed.',
-                            ar: 'أدخل بيانات الطلب الأصلية للتحقق من الإيصال. لن يتم إنشاء طلب جديد.',
-                          })
-                        : t.checkout.notConfigured}
+                      {pick({
+                        en: 'Enter the original order details to verify your receipt. No new order will be placed.',
+                        ar: 'أدخل بيانات الطلب الأصلية للتحقق من الإيصال. لن يتم إنشاء طلب جديد.',
+                      })}
                     </p>
                     <Link to="/contact" className="btn-primary block">
                       {t.checkout.contactToOrder}
@@ -1300,7 +1311,7 @@ function CheckoutFlow() {
                           </span>
                         )}
                       </label>
-                      {!isLibyaAddress && (
+                      {shippingCountryCode && !isLibyaAddress && (
                         <label className="field">
                           <span>{t.checkout.apartment}</span>
                           <input
@@ -1327,7 +1338,7 @@ function CheckoutFlow() {
                             </span>
                           )}
                         </label>
-                        {!isLibyaAddress && (
+                        {shippingCountryCode && !isLibyaAddress && (
                           <>
                             <label className="field">
                               <span>{t.checkout.state}</span>
@@ -1372,94 +1383,102 @@ function CheckoutFlow() {
 
                   {!recoveryOnly && (
                     <>
-                      <fieldset className="form-block payment-methods">
-                        <legend>{lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}</legend>
-                        {checkingMethods && !codEligible ? (
-                          <p role="status" className="checkout-progress">
-                            {checkingLabel}
-                          </p>
-                        ) : codEligible ? (
-                          <label
-                            className={`payment-choice ${paymentMethod === 'cash' ? 'active' : ''}`}
-                          >
-                            <input
-                              type="radio"
-                              name="checkout-payment"
-                              checked={paymentMethod === 'cash'}
-                              onChange={() => setPaymentMethod('cash')}
-                            />
-                            <span>
-                              <strong>
-                                {lang === 'ar' ? 'الدفع نقداً عند الاستلام' : 'Cash on Delivery'}
-                              </strong>
-                              <small>
-                                {lang === 'ar'
-                                  ? 'متاح لعناوين التوصيل داخل ليبيا فقط'
-                                  : 'Available for delivery addresses in Libya only'}
-                              </small>
-                            </span>
-                          </label>
-                        ) : (
-                          <p className="notice notice--muted" role="status">
-                            {hasNonCodItems
-                              ? pick({
-                                  en: 'Cash payment is unavailable for this selection. Eligible training plans support cash only in Libya.',
-                                  ar: 'الدفع النقدي غير متاح لهذا الاختيار. تقبل خطط التدريب المؤهلة الدفع النقدي داخل ليبيا فقط.',
-                                })
-                              : pick({
-                                  en: 'Cash payment is available only for eligible physical products delivered within Libya.',
-                                  ar: 'الدفع النقدي متاح فقط للمنتجات المادية المؤهلة للتوصيل داخل ليبيا.',
-                                })}
-                          </p>
-                        )}
-                        {transferEligible && transferTotal && (
-                          <label className={`payment-choice ${transferring ? 'active' : ''}`}>
-                            <input
-                              type="radio"
-                              name="checkout-payment"
-                              checked={transferring}
-                              onChange={() => setPaymentMethod('bank_transfer')}
-                            />
-                            <span>
-                              <strong>{pick({ en: 'Bank transfer', ar: 'تحويل مصرفي' })}</strong>
-                              <small>
-                                {pick({
-                                  en: 'Inside Libya only. Payment requires verification.',
-                                  ar: 'داخل ليبيا فقط. الدفع يتطلب التحقق.',
-                                })}
-                              </small>
-                            </span>
-                          </label>
-                        )}
-                        <label
-                          className={`payment-choice ${configured && paymentMethod === 'online' ? 'active' : ''}`}
-                        >
-                          <input
-                            type="radio"
-                            name="checkout-payment"
-                            disabled={!configured}
-                            checked={configured && paymentMethod === 'online'}
-                            onChange={() => setPaymentMethod('online')}
-                          />
-                          <span>
-                            <strong>{lang === 'ar' ? 'الدفع الإلكتروني' : 'Online payment'}</strong>
-                            <small>
-                              {configured
-                                ? pick({
+                      {codEligible || (transferEligible && transferTotal) || configured ? (
+                        <fieldset className="form-block payment-methods">
+                          <legend>{lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}</legend>
+                          {codEligible && (
+                            <label
+                              className={`payment-choice ${paymentMethod === 'cash' ? 'active' : ''}`}
+                            >
+                              <input
+                                type="radio"
+                                name="checkout-payment"
+                                checked={paymentMethod === 'cash'}
+                                onChange={() => setPaymentMethod('cash')}
+                              />
+                              <span>
+                                <strong>
+                                  {lang === 'ar' ? 'الدفع نقدًا' : 'Cash on Delivery'}
+                                </strong>
+                                <small>
+                                  {lang === 'ar'
+                                    ? 'متاح لعناوين التوصيل داخل ليبيا فقط'
+                                    : 'Available for delivery addresses in Libya only'}
+                                </small>
+                              </span>
+                            </label>
+                          )}
+                          {transferEligible && transferTotal && (
+                            <label className={`payment-choice ${transferring ? 'active' : ''}`}>
+                              <input
+                                type="radio"
+                                name="checkout-payment"
+                                checked={transferring}
+                                onChange={() => setPaymentMethod('bank_transfer')}
+                              />
+                              <span>
+                                <strong>
+                                  {pick({ en: 'Bank Transfer', ar: 'التحويل المصرفي' })}
+                                </strong>
+                                <small>
+                                  {pick({
+                                    en: 'Inside Libya only. Payment requires verification.',
+                                    ar: 'داخل ليبيا فقط. الدفع يتطلب التحقق.',
+                                  })}
+                                </small>
+                              </span>
+                            </label>
+                          )}
+                          {configured && (
+                            <label
+                              className={`payment-choice ${paymentMethod === 'online' ? 'active' : ''}`}
+                            >
+                              <input
+                                type="radio"
+                                name="checkout-payment"
+                                checked={paymentMethod === 'online'}
+                                onChange={() => setPaymentMethod('online')}
+                              />
+                              <span>
+                                <strong>
+                                  {lang === 'ar' ? 'الدفع الإلكتروني' : 'Online payment'}
+                                </strong>
+                                <small>
+                                  {pick({
                                     en: 'Continue to secure payment',
                                     ar: 'المتابعة إلى الدفع الآمن',
-                                  })
-                                : checkingMethods
-                                  ? checkingLabel
-                                  : pick({ en: 'Currently unavailable', ar: 'غير متاح حالياً' })}
-                            </small>
-                          </span>
-                        </label>
-                      </fieldset>
-
-                      {eligibilityNotice && (
+                                  })}
+                                </small>
+                              </span>
+                            </label>
+                          )}
+                        </fieldset>
+                      ) : (
                         <div className="notice notice--info" role="status">
-                          {eligibilityNotice}
+                          {needsDestination
+                            ? pick({
+                                en: hasPhysical
+                                  ? 'Select a delivery country to calculate shipping and see payment options.'
+                                  : 'Select your country to see payment options.',
+                                ar: hasPhysical
+                                  ? 'اختر بلد التوصيل لحساب الشحن وعرض طرق الدفع.'
+                                  : 'اختر بلدك لعرض طرق الدفع.',
+                              })
+                            : foreignDelivery
+                              ? pick(SHIPPING_MESSAGES.quoteRequired)
+                              : checkingMethods
+                                ? checkingLabel
+                                : !isLibyaAddress && hasTrainingItems
+                                  ? pick({
+                                      en: 'Payment for this plan is available only in Libya.',
+                                      ar: 'الدفع لهذه الخطة متاح داخل ليبيا فقط.',
+                                    })
+                                  : t.checkout.notConfigured}
+                          {!needsDestination && (foreignDelivery || !checkingMethods) && (
+                            <Link to="/contact" className="btn-secondary block">
+                              {t.checkout.contactToOrder}
+                            </Link>
+                          )}
                         </div>
                       )}
                       {errors.payment && (
@@ -1515,24 +1534,18 @@ function CheckoutFlow() {
                           </Link>
                         </div>
                       )}
-                      {shippingQuoteRequired && quote.priced !== false && (
-                        <div className="notice notice--info" role="status">
-                          <p>{pick(SHIPPING_MESSAGES.quoteRequired)}</p>
-                          <Link to="/contact" className="btn-secondary block">
-                            {t.checkout.contactToOrder}
-                          </Link>
-                        </div>
-                      )}
                     </>
                   )}
                   {failed && (
                     <div className="notice notice--info" role="alert">
                       <p>{failed}</p>
-                      {!hasTrainingItems && (
-                        <Link to="/contact" className="btn-secondary block">
-                          {t.checkout.contactToOrder}
-                        </Link>
-                      )}
+                      {!hasTrainingItems &&
+                        !recoveryOnly &&
+                        (codEligible || transferEligible || configured) && (
+                          <Link to="/contact" className="btn-secondary block">
+                            {t.checkout.contactToOrder}
+                          </Link>
+                        )}
                     </div>
                   )}
 

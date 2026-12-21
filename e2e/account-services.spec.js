@@ -99,6 +99,14 @@ for (const lang of ['ar', 'en']) {
         city: 'Tripoli',
       }))
         await form.locator('#address-' + k).fill(v);
+      const country = form.locator('#address-country');
+      await expect(form.locator('input[name=country]')).toHaveValue('');
+      await country.click();
+      await form.getByRole('combobox').fill('LY');
+      await form.getByRole('combobox').press('Enter');
+      await expect(form.locator('input[name=country]')).toHaveValue('LY');
+      await expect(country).not.toHaveAttribute('aria-describedby', 'address-country-error');
+      await expect(form.locator('#address-country-error')).toHaveCount(0);
       await expect(form.locator('#address-postalCode')).toHaveCount(0);
       await form.locator('.btn-primary').click();
       await expect(page.locator('.address-card')).toContainText('QA street');

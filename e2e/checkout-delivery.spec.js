@@ -45,6 +45,7 @@ async function prepare(
       localStorage.setItem('lha-language', lang);
       localStorage.setItem('lha-cookie-consent', '{}');
       localStorage.setItem('lha-cart:guest', JSON.stringify(items));
+      localStorage.setItem('lha-commerce-version-country:guest', '1');
       localStorage.setItem('lha-checkout-country:guest', JSON.stringify(country));
       localStorage.setItem('lha-display-currency:guest', JSON.stringify(currency));
       sessionStorage.setItem('fixture-ready', '1');
@@ -115,11 +116,12 @@ test('quantity and delivery country change the final amount', async ({ page, bas
   await page.locator('.country-combobox__trigger').click();
   await page.getByRole('combobox').fill('CA');
   await page.getByRole('combobox').press('Enter');
-  await expect(page.locator('.checkout-summary-toggle')).toContainText('After shipping quote');
+  await expect(page.locator('.checkout-summary-toggle')).toContainText(/subtotal.*70.00/i);
   await expect(page.locator('.checkout-form [type=submit]')).toBeDisabled();
   await expect(page.getByRole('radio', { name: /cash on delivery/i })).toHaveCount(0);
   await page.locator('.checkout-heading a').click();
-  await expect(page.locator('.cart-summary .total')).toContainText('After shipping quote');
+  await expect(page.locator('.cart-summary .total')).toHaveCount(0);
+  await expect(page.locator('.cart-summary')).toContainText('Quote required');
   await expect(page.locator('.cart-lines .freeship-note')).toHaveCount(0);
 });
 
@@ -259,4 +261,101 @@ test('a restored event seat keeps its registration and guest scope through check
     unitPrice: 18.5,
   });
   await expect(form.getByRole('alert')).toBeVisible();
+});
+
+for (const [lang, width, detected] of [
+  ['en', 1366, 'TN'],
+  ['ar', 390, 'LY'],
+]) {
+  test(`destination follows detection through drawer, bag and checkout · ${lang}`, async ({
+    page,
+    baseURL,
+  }) => {
+    await prepare(page, baseURL, { lang, width, country: '', currency: 'LYD' });
+    const release = Promise.withResolvers();
+    let requests = 0;
+    await page.route('**/api/geo', async (route) => {
+      requests++;
+      await release.promise;
+      await route.fulfill({ json: { country: detected } });
+    });
+    await page.goto('/cart', { waitUntil: 'domcontentloaded' });
+    const totals = page.locator('.cart-summary .bag-totals');
+    await expect(totals).toContainText('220');
+    await expect(totals.locator('.total')).toHaveCount(0);
+    await expect(totals).toContainText(/after country selection|بعد اختيار البلد/);
+    await page.locator('header .cart-btn:visible').first().click();
+    const drawer = page.locator('.cart-drawer.open');
+    await expect(drawer.locator('.bag-totals')).toContainText('220');
+    await expect(drawer.locator('.summary-row.total')).toHaveCount(0);
+    release.resolve();
+    for (const region of [drawer, page.locator('.cart-summary')]) {
+      if (detected === 'LY') {
+        await expect(region.locator('.summary-row.total')).toContainText('240');
+      } else {
+        await expect(region).toContainText('Quote required');
+        await expect(region.locator('.summary-row.total')).toHaveCount(0);
+        await expect(region.locator('.freeship-track')).toHaveCount(0);
+      }
+    }
+    await drawer.locator('.cart-drawer-foot .btn-primary').click();
+    await page.getByRole('button', { name: /Continue as guest|المتابعة كضيف/i }).click();
+    const form = page.locator('.checkout-form');
+    const summary = page.locator('.checkout-summary');
+    const cash = form.getByRole('radio', { name: /Cash on Delivery|الدفع نقدًا/ });
+    await expect(form.locator('input[name=country]')).toHaveValue(detected);
+    const next = detected === 'LY' ? 'TN' : 'LY';
+    for (const country of [detected, next]) {
+      if (country === next) {
+        await form.locator('.country-combobox__trigger').click();
+        const search = form.getByRole('combobox');
+        await search.fill(country);
+        await search.press('Enter');
+        await expect(form.locator('input[name=country]')).toHaveValue(country);
+      }
+      if (country === 'LY') {
+        await expect(summary.locator('.summary-row.total')).toContainText('240');
+        await expect(cash).toBeChecked();
+        await expect(form.locator('a[href="/contact"]')).toHaveCount(0);
+      } else {
+        await expect(summary.locator('.summary-row.total')).toHaveCount(0);
+        await expect(form.getByRole('radio')).toHaveCount(0);
+        await expect(form.locator('a[href="/contact"]')).toHaveCount(1);
+        await expect(form.locator('[type=submit]')).toBeDisabled();
+      }
+    }
+    expect(requests).toBe(1);
+  });
+}
+
+test('failed geo never infers Libya from Arabic or LYD and recovers on an explicit destination', async ({
+  page,
+  baseURL,
+}) => {
+  await prepare(page, baseURL, { country: '', currency: 'LYD', lang: 'ar', width: 320 });
+  let reads = 0;
+  await page.route('**/api/geo', (route) => {
+    reads++;
+    return route.fulfill({ status: 503, json: { country: 'LY' } });
+  });
+  await page.goto('/checkout');
+  await page.getByRole('button', { name: /المتابعة كضيف/ }).click();
+  const form = page.locator('.checkout-form');
+  const country = form.locator('.country-combobox__trigger');
+  await expect(country).toContainText('اختر البلد');
+  await expect(form.locator('input[name=country]')).toHaveValue('');
+  await expect(form.getByRole('radio')).toHaveCount(0);
+  await expect(form.locator('button[type=submit]')).toBeDisabled();
+  await expect(page.locator('.checkout-summary-toggle')).toContainText('220');
+  await expect(page.locator('.checkout-summary .total, .freeship-track')).toHaveCount(0);
+  await expect(form.locator('a[href="/contact"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await country.click();
+  await form.getByRole('combobox').fill('LY');
+  await form.getByRole('combobox').press('Enter');
+  await expect(form.getByRole('radio', { name: /الدفع نقدًا/ })).toBeChecked();
+  await expect(page.locator('.checkout-summary-toggle')).toContainText('240');
+  await page.reload();
+  await expect(page.locator('.checkout-summary-toggle')).toContainText('240');
+  expect(reads).toBe(1);
 });

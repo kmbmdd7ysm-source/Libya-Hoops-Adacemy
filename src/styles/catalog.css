@@ -618,6 +618,18 @@
   flex-wrap: wrap;
   column-gap: var(--space-2);
 }
+.product-detail .size-heading {
+  display: flex;
+  flex: 1 1 8rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+.product-detail .size-heading .stock-note {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted);
+}
 .product-detail .size-head .link-btn,
 .soldout-block .continue-shopping-link {
   display: inline-flex;
@@ -655,10 +667,33 @@
   color: white !important;
   border: 1px solid var(--ink) !important;
 }
+/* Leave the whole size legible, including narrow letters such as S. */
+.product-detail .size-row .size-pill:enabled:not(.selected) {
+  background: var(--bg);
+  border-color: var(--line);
+}
+.product-detail .size-row .size-pill:enabled:hover {
+  border-color: var(--ink);
+}
 .product-detail .size-row .size-pill:disabled {
   opacity: 1;
-  background: transparent;
   color: var(--muted);
+  text-decoration: none;
+  background: linear-gradient(
+      to bottom right,
+      transparent calc(50% - 0.65px),
+      var(--border-strong) calc(50% - 0.65px) calc(50% + 0.65px),
+      transparent calc(50% + 0.65px)
+    )
+    center / 72% 72% no-repeat;
+}
+.product-detail :is(.size-pill, .swatch):focus-visible {
+  outline-color: var(--ink);
+  outline-offset: 2px;
+}
+.product-detail .qty-selector button:disabled {
+  opacity: 1;
+  color: #888;
 }
 .product-detail .soldout-block .purchase-primary {
   background: transparent;

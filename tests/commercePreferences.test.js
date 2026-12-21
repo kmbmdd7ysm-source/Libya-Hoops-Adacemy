@@ -28,7 +28,7 @@ describe('scoped commerce preferences', () => {
     expect(readCountryPreference(null)).toBe('US');
     expect(readCountryPreference('account-a')).toBe('JP');
     writeCountryPreference('account-a', 'BAD');
-    expect(readCountryPreference('account-a')).toBe('LY');
+    expect(readCountryPreference('account-a')).toBe('');
   });
 });
 
@@ -82,6 +82,6 @@ describe('commerce preference synchronization helpers', () => {
       'CA',
     );
     expect(resolveCountryPreference({ profileCountry: 'JP' })).toBe('JP');
-    expect(resolveCountryPreference({ profileCountry: 'BAD' })).toBe('LY');
+    expect(resolveCountryPreference({ profileCountry: 'BAD' })).toBe('');
   });
 });

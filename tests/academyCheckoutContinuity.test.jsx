@@ -121,7 +121,12 @@ const language = (lang) => {
 };
 function addresses(userId = buyer.id) {
   return (
-    <AddressesSection userId={userId} language={state.language.lang} pick={state.language.pick} />
+    <AddressesSection
+      initialCountry="LY"
+      userId={userId}
+      language={state.language.lang}
+      pick={state.language.pick}
+    />
   );
 }
 const choose = (id, country) => {
@@ -455,7 +460,9 @@ it('focuses invalid guest contact, flags foreign requirements and disallows a sh
   expect(preference()).toHaveAttribute('aria-invalid', 'true');
   change(email, buyer.email);
   choose('checkout-country', 'US');
-  expect(screen.getByText(/Cash payment was removed/i)).toBeVisible();
+  expect(screen.getByText(/cannot deliver outside Libya/i)).toBeVisible();
+  expect(document.querySelectorAll('a[href="/contact"]')).toHaveLength(1);
+  expect(screen.queryByRole('radio', { name: /Online payment/ })).toBeNull();
   expect(document.querySelector('button[type=submit]')).toBeDisabled();
   expect(screen.queryByRole('radio', { name: /Cash on Delivery/ })).toBeNull();
   await submit();
@@ -702,7 +709,9 @@ it('revokes Arabic cash eligibility when switching away from the default Libyan 
   attempts.saveCheckoutDraft(null, { ...draft, country: '' });
   checkout();
   choose('checkout-country', 'TN');
-  expect(screen.getByText('تمت إزالة الدفع النقدي لأن عنوان التوصيل خارج ليبيا.')).toBeVisible();
+  expect(
+    screen.getByText('التوصيل غير متاح خارج ليبيا. تواصل مع الأكاديمية للمساعدة.'),
+  ).toBeVisible();
   expect(readDraft().country).toBe('TN');
   expect(document.querySelector('button[type=submit]')).toBeDisabled();
 });

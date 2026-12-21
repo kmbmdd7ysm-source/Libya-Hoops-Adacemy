@@ -165,10 +165,24 @@ export default function ProductPage() {
   const colorStock = product.variants
     .filter((v) => v.color === color)
     .reduce((sum, v) => sum + effectiveStock(v), 0);
+  const previewOnly = comingSoon || soldOut;
+  const purchaseUnavailable = previewOnly || (needsColor && confirmed && !colorStock);
   const shownStock = matchedVariant ? effectiveStock(matchedVariant) : colorStock;
   const low = shownStock > 0 && shownStock <= (product.lowStockThreshold || 3);
+  const stockNote = matchedVariant && low && (
+    <span className="stock-note" role="status">
+      {t.product.lowStock}
+    </span>
+  );
   const { price, variant, quoted } = catalogQuote(product, stock, color, size);
   const onSale = product.compareAt && product.compareAt > price;
+  const galleryBadge = onSale
+    ? 'sale'
+    : product.newArrival
+      ? 'new'
+      : low && !matchedVariant
+        ? 'limited'
+        : null;
   const maxStock = matchedVariant ? effectiveStock(matchedVariant) : 1;
 
   const toggleFavorite = () => {
@@ -360,15 +374,11 @@ export default function ProductPage() {
               {photoColor && photoColor.key !== color && (
                 <span className="frame-color">{pick(photoColor.name)}</span>
               )}
-              <div className="product-card-badges">
-                {!comingSoon && !soldOut && onSale && <Badge tone="sale">{t.badge.sale}</Badge>}
-                {!comingSoon && !soldOut && !onSale && product.newArrival && (
-                  <Badge tone="new">{t.badge.new}</Badge>
-                )}
-                {!comingSoon && !soldOut && !onSale && !product.newArrival && low && (
-                  <Badge tone="limited">{t.badge.limited}</Badge>
-                )}
-              </div>
+              {!purchaseUnavailable && galleryBadge && (
+                <div className="product-card-badges">
+                  <Badge tone={galleryBadge}>{t.badge[galleryBadge]}</Badge>
+                </div>
+              )}
             </div>
             {gallery.length > 1 && (
               <div className="gallery-controls">
@@ -444,47 +454,39 @@ export default function ProductPage() {
                 );
               }}
             />
-            {!comingSoon && !soldOut && (
-              <>
-                {needsSize && (
-                  <div className="size-block" ref={sizesRef}>
-                    <div className="size-head">
-                      <span className="variant-label">
-                        {t.common.size}
-                        {size && (
-                          <>
-                            {' '}
-                            · <bdi>{sizeLabel(size, pick)}</bdi>
-                          </>
-                        )}
-                      </span>
-                      {sizeGuideButton}
-                    </div>
-                    <SizeSelector
-                      sizes={product.sizes}
-                      value={size}
-                      onChange={(s) => {
-                        if (s === size) return;
-                        setSearchParams(
-                          (params) => {
-                            params.set('size', s);
-                            params.set('color', color);
-                            return params;
-                          },
-                          { replace: true },
-                        );
-                        setQty(1);
-                        setError('');
-                      }}
-                      stockFor={stockForSize}
-                    />
+            {!previewOnly && needsSize && (
+              <div className="size-block" ref={sizesRef}>
+                <div className="size-head">
+                  <div className="size-heading">
+                    <span className="variant-label">{t.common.size}</span>
+                    {stockNote}
                   </div>
-                )}
+                  {sizeGuideButton}
+                </div>
+                <SizeSelector
+                  sizes={product.sizes}
+                  value={size}
+                  onChange={(s) => {
+                    if (s === size) return;
+                    setSearchParams(
+                      (params) => {
+                        params.set('size', s);
+                        params.set('color', color);
+                        return params;
+                      },
+                      { replace: true },
+                    );
+                    setQty(1);
+                    setError('');
+                  }}
+                  stockFor={stockForSize}
+                />
+              </div>
+            )}
 
-                {matchedVariant && low && effectiveStock(matchedVariant) > 0 && (
-                  <p className="stock-note">{t.product.lowStock}</p>
-                )}
-
+            {!purchaseUnavailable && (
+              <>
+                {!needsSize && stockNote}
                 <PurchaseActions
                   quantity={qty}
                   onQuantityChange={setQty}
@@ -516,7 +518,7 @@ export default function ProductPage() {
               </>
             )}
 
-            {(comingSoon || soldOut) && product.sizes.length > 0 && (
+            {previewOnly && product.sizes.length > 0 && (
               <div className="size-head">
                 <span className="variant-label">
                   {t.common.size} ·{' '}
@@ -526,7 +528,7 @@ export default function ProductPage() {
               </div>
             )}
 
-            {(comingSoon || soldOut) && (
+            {purchaseUnavailable && (
               <div className="soldout-block">
                 <PurchaseActions
                   quantity={1}
@@ -538,10 +540,12 @@ export default function ProductPage() {
                   favorite={wishlist.has(product.id)}
                   onFavorite={toggleFavorite}
                 />
-                <Link to="/shop" className="inline-link continue-shopping-link">
-                  {t.common.continueShopping}
-                  <Icon name="arrow" size={18} />
-                </Link>
+                {previewOnly && (
+                  <Link to="/shop" className="inline-link continue-shopping-link">
+                    {t.common.continueShopping}
+                    <Icon name="arrow" size={18} />
+                  </Link>
+                )}
               </div>
             )}
 

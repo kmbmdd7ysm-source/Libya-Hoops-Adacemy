@@ -177,7 +177,7 @@ it.each(['/', '/cart'])('keeps quantity controls and Libyan shipping in sync on 
   expect(screen.queryByText(SHIPPING_MESSAGES.unlocked.en)).toBeNull();
   expect(screen.getByText('Quote required')).toBeVisible();
   if (path === '/cart') {
-    expect(screen.getByText('After shipping quote')).toBeVisible();
+    expect(document.querySelector('.cart-summary .total')).toBeNull();
     fireEvent.click(link(t.cart.checkout));
   } else {
     expect(button(t.a11y.closeCart)).toHaveFocus();
@@ -185,9 +185,9 @@ it.each(['/', '/cart'])('keeps quantity controls and Libyan shipping in sync on 
     expect(state.bag.closeDrawer).toHaveBeenCalledOnce();
   }
   expect(state.location.pathname).toBe('/checkout');
-  expect(screen.getByRole('complementary', { name: t.checkout.summary })).toHaveTextContent(
-    'After shipping quote',
-  );
+  const summary = screen.getByRole('complementary', { name: t.checkout.summary });
+  expect(summary).toHaveTextContent(t.cart.subtotal);
+  expect(summary.querySelector('.summary-row.total')).toBeNull();
 });
 
 it.each(['en', 'ar'])(
@@ -219,9 +219,10 @@ it.each(['en', 'ar'])(
     fireEvent.click(link(translations[lang].cart.viewBag));
     expect(state.bag.closeDrawer).toHaveBeenCalledOnce();
     expect(state.location.pathname).toBe('/cart');
-    expect(screen.getByRole('complementary')).toHaveTextContent(
-      lang === 'en' ? 'No shipping needed' : 'بدون شحن',
-    );
+    const totals = screen.getByRole('complementary').querySelector('.bag-totals');
+    expect(totals).not.toHaveTextContent(translations[lang].cart.shipping);
+    expect(totals.querySelectorAll('.summary-row')).toHaveLength(2);
+    expect(totals.querySelector('.total')).toHaveTextContent(/\d/);
   },
 );
 
@@ -327,9 +328,10 @@ it.each(['en', 'ar'])(
       ),
     ).toBeVisible();
     expect(document.getElementById('checkout-country')).toBeNull();
-    expect(screen.getByRole('complementary')).toHaveTextContent(
-      lang === 'ar' ? 'بدون شحن' : 'No shipping needed',
-    );
+    const totals = screen.getByRole('complementary').querySelector('.bag-totals');
+    expect(totals).not.toHaveTextContent(translations[lang].cart.shipping);
+    expect(totals.querySelectorAll('.summary-row')).toHaveLength(2);
+    expect(totals.querySelector('.total')).toHaveTextContent(/\d/);
     expect(fetch).not.toHaveBeenCalled();
   },
 );

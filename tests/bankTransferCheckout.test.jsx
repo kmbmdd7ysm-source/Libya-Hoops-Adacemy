@@ -160,10 +160,30 @@ it('starts a transfer-only training reservation, verifies the exact bank proof a
     .mockResolvedValueOnce(reply('review'))
     .mockResolvedValueOnce(reply('paid'));
   show();
-  expect(screen.getByRole('radio', { name: /Bank transfer/ })).toBeChecked();
-  expect(screen.getByRole('radio', { name: /Online payment/ })).toBeDisabled();
+  expect(screen.getByRole('radio', { name: /Bank Transfer/ })).toBeChecked();
+  expect(screen.queryByRole('radio', { name: /Online payment/ })).toBeNull();
   approve();
   await screen.findByText(instructions.accountNumber);
+  const writeText = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('Clipboard blocked'))
+    .mockResolvedValue(undefined);
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  try {
+    click('Copy transfer instructions');
+    await screen.findByText('Select and copy the details above.');
+    click('Copy transfer instructions');
+    await screen.findByText('Copied');
+    const copied = writeText.mock.lastCall[0];
+    for (const value of [...Object.values(instructions), orderNumber, '360 LYD'])
+      expect(copied).toContain(value);
+    expect(copied).not.toContain(buyer.email);
+    expect(transport).toHaveBeenCalledOnce();
+  } finally {
+    if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+    else delete navigator.clipboard;
+  }
   expect(call(0)).toMatchObject({
     accountScope: 'guest',
     expectedSubtotal: 40,
@@ -185,6 +205,7 @@ it('starts a transfer-only training reservation, verifies the exact bank proof a
   expect(transport).toHaveBeenCalledTimes(1);
   proof('360.000', 'R-123456');
   await screen.findByText('Transfer under review');
+  expect(screen.queryByRole('button', { name: 'Copy transfer instructions' })).toBeNull();
   expect(call(1)).toEqual({
     orderNumber,
     accountScope: 'guest',
@@ -220,7 +241,7 @@ it('keeps physical cash as default, rounds LYD per unit, and retires cancelled r
     .mockResolvedValueOnce(reply('cancelled', '230'));
   show();
   expect(screen.getByRole('radio', { name: /Cash on Delivery/ })).toBeChecked();
-  fireEvent.click(screen.getByRole('radio', { name: /Bank transfer/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /Bank Transfer/ }));
   expect(screen.getByRole('button', { name: /View transfer instructions/ })).toHaveTextContent(
     '230 LYD',
   );
@@ -328,7 +349,7 @@ it('never advertises bank transfer for a foreign address, withdrawn grant or fal
     rateStatus = status;
     saveCheckoutDraft(null, { ...buyer, country });
     const view = show();
-    expect(screen.queryByRole('radio', { name: /Bank transfer/ })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /Bank Transfer/ })).toBeNull();
     view.unmount();
   }
   expect(transport).not.toHaveBeenCalled();
@@ -342,8 +363,8 @@ it('preserves cash as default for eligible mixed carts and renders transfer inst
   grant = { methods: ['cash_on_delivery', 'bank_transfer'], trainingCashCountries: ['LY'] };
   transport.mockResolvedValueOnce(reply('pending', '590'));
   show();
-  expect(screen.getByRole('radio', { name: /الدفع نقداً عند الاستلام/ })).toBeChecked();
-  fireEvent.click(screen.getByRole('radio', { name: /تحويل مصرفي/ }));
+  expect(screen.getByRole('radio', { name: /الدفع نقدًا/ })).toBeChecked();
+  fireEvent.click(screen.getByRole('radio', { name: /التحويل المصرفي/ }));
   fireEvent.click(screen.getByRole('checkbox'));
   click(/عرض تعليمات التحويل/);
   await screen.findByText('بانتظار التحويل المصرفي');

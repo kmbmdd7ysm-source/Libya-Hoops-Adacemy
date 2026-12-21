@@ -92,7 +92,7 @@ test('shop, wishlist, comparison, cart and checkout country/cash flows', async (
   await search.fill('United States');
   await page.getByRole('option', { name: /United States/i }).click();
   await expect(page.locator('body')).toContainText(
-    /outside Libya|Cash payment is available only|الدفع النقدي متاح فقط/i,
+    /cannot deliver outside Libya|التوصيل غير متاح خارج ليبيا/i,
   );
   const cash = page.getByRole('radio', { name: /Cash|نقد/i });
   if (await cash.count()) await expect(cash).not.toBeChecked();

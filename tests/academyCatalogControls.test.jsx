@@ -238,7 +238,8 @@ it('keeps Libya the sole eligible cash destination across localized country list
   });
   expect(getAddressRequirements('LBA')).toBeNull();
   expect(isCashEligibleCountry('')).toBe(false);
-  expect(getCountryName(null, 'ar')).toBe(getCountryName('LY', 'ar'));
+  expect(getCountryName(null, 'ar')).toBe('');
+  expect(getCountryName('LY', 'ar')).toBe('ليبيا');
   expect(normalizeCountrySearch(null)).toBe('');
   expect(normalizeCountrySearch(' إِمَارَات ')).toBe(normalizeCountrySearch('امارات'));
   vi.stubGlobal('Intl', Object.create(Intl, { DisplayNames: { value: undefined } }));

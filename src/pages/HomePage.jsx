@@ -12,7 +12,7 @@ const HomeDeferredContent = lazy(() => import('./HomeDeferredContent'));
 const pathways = [
   {
     id: 'digital',
-    href: '/online-training',
+    href: '/online-training#training-goals',
     image: '/images/training/full-body-strength.webp',
     sources:
       '/images/training/full-body-strength.opt.webp 960w, /images/training/full-body-strength.webp 1408w',

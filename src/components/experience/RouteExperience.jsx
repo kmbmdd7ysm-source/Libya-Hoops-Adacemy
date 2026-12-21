@@ -28,7 +28,11 @@ export default function RouteExperience({ children }) {
       live.textContent = heading.innerText.trim().replace(/\s+/g, ' ');
       if (
         navigated &&
+        !heading.matches(
+          '[contenteditable], [role]:not([role="heading"]), [tabindex]:not([tabindex="-1"])',
+        ) &&
         document.activeElement === originalFocus &&
+        !shell.contains(originalFocus) &&
         !document.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])')
       ) {
         heading.tabIndex = -1;

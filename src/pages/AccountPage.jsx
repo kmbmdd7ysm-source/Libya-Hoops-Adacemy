@@ -1190,7 +1190,12 @@ function AccountView({ recoveryId }) {
                       {pick({ en: 'Return to checkout', ar: 'العودة لإتمام الطلب' })}
                     </Link>
                   )}
-                  <AddressesSection userId={auth.user.id} pick={pick} language={lang} />
+                  <AddressesSection
+                    initialCountry={commerce.countryCode}
+                    userId={auth.user.id}
+                    pick={pick}
+                    language={lang}
+                  />
                 </>
               )}{' '}
               {section === 'preferences' && (

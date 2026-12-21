@@ -13,11 +13,11 @@ export function normalizeCurrency(value) {
 }
 
 export function hasCurrencyPreference(userId) {
-  return safeRead(scopeKey(BASES.currency, userId), null) != null;
+  return isSupportedDisplayCurrency(safeRead(scopeKey(BASES.currency, userId), null));
 }
 
 export function hasCountryPreference(userId) {
-  return safeRead(scopeKey(BASES.country, userId), null) != null;
+  return isSupportedCountryCode(safeRead(scopeKey(BASES.country, userId), null));
 }
 
 export function readCurrencyPreference(userId) {

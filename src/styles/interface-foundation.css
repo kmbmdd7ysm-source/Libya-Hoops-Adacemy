@@ -426,3 +426,38 @@ html:has(.cookie-banner[role='region']) body {
     text-align: center;
   }
 }
+
+/* Announce navigation targets without painting an interactive control around
+   the title or an entire section. Child controls keep their own focus rings. */
+#training-goals[role='group'][tabindex='-1']:focus,
+.route-shell
+  :is(
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    section[id],
+    .contact-form-wrap,
+    .notice[role='status']
+  )[tabindex='-1']:not(
+    [contenteditable],
+    [role]:not([role='heading'], [role='status'], [role='region'])
+  ):focus {
+  outline: none;
+}
+
+/* One high-contrast focus boundary, aligned with the existing field edge. */
+.field
+  :is(
+    input:not([type='checkbox'], [type='radio'], [type='range']),
+    textarea,
+    select,
+    .country-combobox__trigger
+  ):focus-visible,
+.country-combobox .country-combobox__search input:focus-visible {
+  outline: 2px solid var(--black);
+  outline-offset: -2px;
+  box-shadow: none;
+}

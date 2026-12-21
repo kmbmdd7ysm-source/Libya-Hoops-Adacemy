@@ -58,6 +58,7 @@ export async function openCheckoutForm(page) {
   };
   await page.evaluate((item) => {
     localStorage.setItem('lha-cart:guest', JSON.stringify([item]));
+    localStorage.setItem('lha-commerce-version-country:guest', '1');
     localStorage.setItem('lha-checkout-country:guest', '"LY"');
   }, line);
   await page.goto('/checkout');

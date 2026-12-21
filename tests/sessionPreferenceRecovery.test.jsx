@@ -196,7 +196,7 @@ it('aborts preference replay on logout and retries the original changes on the n
     blocked.resolve({ preferred_country: 'TN' });
   });
   expect(customerRequest).toHaveBeenCalledTimes(3);
-  expect(result.current.commerce).toMatchObject({ countryCode: 'LY', preferenceStatus: 'local' });
+  expect(result.current.commerce).toMatchObject({ countryCode: '', preferenceStatus: 'local' });
   await act(async () => {
     await result.current.auth.signIn('owner@example.invalid', 'fixture');
   });
@@ -269,14 +269,28 @@ it('uses the shopper country for the bag until a delivery address is selected', 
       <Providers>{children}</Providers>
     </LanguageProvider>
   );
+  localStorage.setItem('lha-display-currency:guest', '"USD"');
+  const transport = fetch.getMockImplementation();
+  fetch.mockImplementation((url, options) =>
+    url === '/api/geo' ? Response.json({ country: 'LY' }) : transport(url, options),
+  );
   const { result, rerender } = renderHook((country) => useBagQuote(country), { wrapper });
-  await waitFor(() => expect(result.current.displayShipping).toBe(2));
-  expect(result.current).toMatchObject({ displaySubtotal: 24, displayTotal: 26 });
+  expect(result.current).toMatchObject({
+    displaySubtotal: 24,
+    displayShipping: null,
+    displayTotal: null,
+  });
   await act(async () => {
     window.dispatchEvent(new Event('pointerdown'));
   });
   expect(fetch).toHaveBeenCalledWith('/api/geo', expect.objectContaining({ cache: 'no-store' }));
-  expect(result.current.displayTotal).toBe(26);
+  await waitFor(() =>
+    expect(result.current).toMatchObject({
+      displaySubtotal: 24,
+      displayShipping: 2,
+      displayTotal: 26,
+    }),
+  );
   rerender('TN');
   expect(result.current).toMatchObject({
     displaySubtotal: 24,

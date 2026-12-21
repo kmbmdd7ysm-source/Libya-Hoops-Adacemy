@@ -130,7 +130,7 @@ export const SHIPPING_MESSAGES = Object.freeze({
     ar: 'التوصيل داخل ليبيا: 20 د.ل',
   }),
   quoteRequired: Object.freeze({
-    en: 'Shipping price is not configured for this country yet. Please contact us before completing your order.',
-    ar: 'سعر الشحن غير محدد لهذه الدولة حالياً. يرجى التواصل معنا قبل إكمال الطلب.',
+    en: 'We cannot deliver outside Libya. For assistance, contact the academy.',
+    ar: 'التوصيل غير متاح خارج ليبيا. تواصل مع الأكاديمية للمساعدة.',
   }),
 });

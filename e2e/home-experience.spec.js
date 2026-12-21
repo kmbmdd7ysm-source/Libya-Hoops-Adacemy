@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const widths = [320, 390, 768, 1440];
 const paths = [
-  { id: 'digital', href: '/online-training' },
+  { id: 'digital', href: '/online-training#training-goals' },
   { id: 'culture', href: '/shop' },
 ];
 
@@ -36,6 +36,43 @@ for (const width of widths) {
     });
   }
 }
+
+test('Train by goal opens the keyboard-accessible goal controls and preserves deep links', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('lha-cookie-consent', '{}'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const link = page.getByRole('link', { name: 'Train by goal' });
+  const goals = page.locator('#training-goals');
+  await expect(page.locator('.site-header')).toHaveAttribute('data-hydrated', 'true');
+  for (const visit of ['first', 'cached']) {
+    if (visit === 'cached') await page.goBack();
+    await link.press('Enter');
+    await expect(page).toHaveURL(/\/online-training#training-goals$/);
+    await expect(goals).toBeFocused();
+    await expect(goals).toHaveCSS('outline-style', 'none');
+    await expect(goals).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Tab');
+    await expect(goals.getByRole('button', { name: 'All Training' })).toBeFocused();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('lha-language', 'ar'));
+  await page.goto('/online-training?goal=skills&duration=4w#training-goals');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(goals).toBeFocused();
+  await expect(goals).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Tab');
+  const goal = goals.getByRole('combobox', { name: 'هدف التدريب' });
+  await expect(goal).toBeFocused();
+  await expect(goal).toHaveValue('skills');
+  await expect(page.locator('select[name="duration"]')).toHaveValue('4w');
+  await expect(page.locator('link[rel="canonical"][data-rh]')).toHaveAttribute(
+    'href',
+    /\/online-training$/,
+  );
+});
 
 test('home shows verified offers, no empty coaching or expired event placeholders', async ({
   page,
@@ -98,3 +135,39 @@ test('failed film keeps the Arabic poster and both destinations visible', async 
   await expect(hero.locator('a[href="/online-training"]')).toBeVisible();
   await expect(hero.locator('a[href="/shop"]')).toBeVisible();
 });
+
+for (const lang of ['en', 'ar']) {
+  test(`route titles announce without a box and fields retain keyboard focus · ${lang}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => {
+      localStorage.setItem('lha-language', value);
+      localStorage.setItem('lha-cookie-consent', '{}');
+    }, lang);
+    await page.goto('/contact');
+    await expect(page.locator('#contact-form')).toBeVisible();
+    const field = page.locator('#contact-form .field input:visible').first();
+    await page.keyboard.press('Tab');
+    await field.focus();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveCSS('outline-style', 'solid');
+    await expect(field).toHaveCSS('outline-width', '2px');
+    await expect(field).toHaveCSS('box-shadow', 'none');
+    await expect(field).toHaveCSS('outline-offset', '-2px');
+    const brand = page.locator('header a.brand:visible').first();
+    await brand.focus();
+    await brand.press('Enter');
+    const heading = page.locator('.home-v2-hero h1');
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS('outline-style', 'none');
+    await expect(page.locator('#route-announcer')).toHaveText(/\S/);
+    const shop = page.locator('.home-v2-hero-actions a[href="/shop"]');
+    await shop.focus();
+    await expect(shop).toHaveCSS('outline-style', 'solid');
+    await shop.press('Enter');
+    const title = page.locator('main h1').first();
+    await expect(title).toBeFocused();
+    await expect(title).toHaveCSS('outline-style', 'none');
+    await expect(page.locator('#route-announcer')).toHaveText(/\S/);
+  });
+}

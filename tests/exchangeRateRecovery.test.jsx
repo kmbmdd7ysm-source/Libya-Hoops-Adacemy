@@ -194,20 +194,25 @@ it.each(['hidden', 'offline'])(
   },
 );
 
-it('ignores deferred readers that are no longer active after a currency change', async () => {
+it('keeps one rate reader through a currency change and refreshes on reconnect', async () => {
   const events = vi.spyOn(window, 'addEventListener');
   transport
     .mockResolvedValueOnce(rate(10))
     .mockResolvedValueOnce(rate(11))
     .mockResolvedValueOnce(rate(12));
-  const { result } = shop();
+  const { result, unmount } = shop();
   await advance();
   const oldReaders = events.mock.calls.filter(([name]) => name === 'online');
   expect(oldReaders.length).toBeGreaterThan(0);
   await act(async () => result.current.setCurrency('LYD'));
+  expect(transport).toHaveBeenCalledTimes(1);
+  await signal('online');
+  expect(transport).toHaveBeenCalledTimes(2);
+  expect(result.current.usdToLydRate).toBe(11);
+
+  unmount();
   await act(async () => {
     for (const [, read] of oldReaders) read(new Event('online'));
   });
   expect(transport).toHaveBeenCalledTimes(2);
-  expect(result.current.usdToLydRate).toBe(11);
 });
