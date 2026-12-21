@@ -72,7 +72,9 @@ describe('digital, physical and mixed fulfillment shipping', () => {
     ).toBe('no_physical_shipping');
   });
   it('contains English and Arabic digital delivery messaging', () => {
-    expect(SHIPPING_MESSAGES.digitalDelivery.en).toBe('Digital delivery by email');
-    expect(SHIPPING_MESSAGES.digitalDelivery.ar).toBe('توصيل رقمي عبر البريد الإلكتروني');
+    expect(SHIPPING_MESSAGES.digitalDelivery.en).toBe(
+      'Access after payment confirmation and activation',
+    );
+    expect(SHIPPING_MESSAGES.digitalDelivery.ar).toBe('الوصول بعد تأكيد الدفع والتفعيل');
   });
 });

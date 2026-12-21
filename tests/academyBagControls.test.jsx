@@ -175,7 +175,7 @@ it.each(['/', '/cart'])('keeps quantity controls and Libyan shipping in sync on 
   state.commerce.countryCode = 'TN';
   refresh();
   expect(screen.queryByText(SHIPPING_MESSAGES.unlocked.en)).toBeNull();
-  expect(screen.getByText('Quote required')).toBeVisible();
+  expect(screen.getByText('Libya only')).toBeVisible();
   if (path === '/cart') {
     expect(document.querySelector('.cart-summary .total')).toBeNull();
     fireEvent.click(link(t.cart.checkout));
@@ -278,7 +278,7 @@ it('preserves a missing-price warning and follows the exact product route when l
   state.bag.drawerOpen = true;
   refresh();
   expect(screen.getByRole('listitem')).toHaveTextContent('Price unavailable');
-  expect(screen.getByText('Quote required')).toBeVisible();
+  expect(screen.getByText('Unavailable')).toBeVisible();
   fireEvent.click(screen.getByText('Jersey'));
   expect(state.bag.closeDrawer).toHaveBeenCalledOnce();
   expect(state.location.pathname + state.location.search).toBe(href);

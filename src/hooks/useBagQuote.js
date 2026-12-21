@@ -60,14 +60,16 @@ export default function useBagQuote(deliveryCountry) {
       !destination && hasPhysical
         ? pick({ en: 'Calculated after country selection', ar: 'يُحسب بعد اختيار البلد' })
         : !quoted
-          ? pick({ en: 'Quote required', ar: 'يحتاج تسعيرة' })
+          ? destination === 'LY'
+            ? pick({ en: 'Unavailable', ar: 'غير متاح' })
+            : pick({ en: 'Libya only', ar: 'داخل ليبيا فقط' })
           : !hasPhysical
             ? pick({ en: 'No shipping needed', ar: 'بدون شحن' })
             : displayShipping === 0
               ? t.common.free
               : money(displayShipping);
     const totalLabel = !quoted
-      ? pick({ en: 'After shipping quote', ar: 'بعد تسعير الشحن' })
+      ? '—'
       : !rateReady
         ? pick({ en: 'Updating…', ar: 'جارٍ التحديث…' })
         : money(displayTotal);

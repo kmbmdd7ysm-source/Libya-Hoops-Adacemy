@@ -1,7 +1,57 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import Icon from '../icons/Icon';
 import { customerRequest } from '../../services/customer';
+
+function PrivatePlanFile({ userId, enrollmentPublicId }) {
+  const { pick } = useLanguage();
+  const [state, setState] = useState('idle');
+  const active = useRef(null);
+  useEffect(() => () => active.current?.abort(), []);
+  async function download() {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setState('loading');
+    try {
+      const result = await customerRequest('training-file', {
+        userId,
+        trainingPage: enrollmentPublicId,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (result.enrollmentPublicId !== enrollmentPublicId || !result.pdf.startsWith('JVBERi0'))
+        throw Error();
+      const bytes = Uint8Array.from(atob(result.pdf), (ch) => ch.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.download = 'LHA-training.pdf';
+      link.href = url;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setState('idle');
+    } catch {
+      if (!controller.signal.aborted) setState('failed');
+    } finally {
+      active.current = null;
+    }
+  }
+  return (
+    <button
+      type="button"
+      className="btn-secondary"
+      onClick={download}
+      disabled={state === 'loading'}
+      aria-live="polite"
+    >
+      {state === 'loading'
+        ? pick({ en: 'Loading…', ar: 'جارٍ التحميل…' })
+        : state === 'failed'
+          ? pick({ en: 'File unavailable. Retry', ar: 'الملف غير متاح. أعد المحاولة' })
+          : pick({ en: 'Download training plan (PDF)', ar: 'تحميل خطة التدريب (PDF)' })}
+    </button>
+  );
+}
 
 function TrainingCard({ plan, userId, reload }) {
   const { lang, pick } = useLanguage();
@@ -63,6 +113,13 @@ function TrainingCard({ plan, userId, reload }) {
           )}
         </div>
       </div>
+      {plan.fileAvailable === true && (
+        <PrivatePlanFile
+          key={userId + enrollmentPublicId}
+          userId={userId}
+          enrollmentPublicId={enrollmentPublicId}
+        />
+      )}
       {material && (
         <details>
           <summary>

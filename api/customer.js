@@ -22,6 +22,7 @@ const routes = {
   addresses: ['GET POST', 'data/addresses'],
   orders: ['GET', 'data/orders'],
   training: ['GET', 'data/training'],
+  'training-file': ['GET', 'data/training-file'],
   renewals: ['GET POST', 'data/renewals'],
 };
 
@@ -251,8 +252,17 @@ export default async function handler(req, res) {
     };
   }
   const headers = { accept: 'application/json' };
-  if (action === 'renewals' && (!token || !req.headers['x-lha-customer-id']))
+  if (
+    (action === 'renewals' || action === 'training-file') &&
+    (!token || !req.headers['x-lha-customer-id'])
+  )
     return res.status(401).json({ error: 'Account required' });
+  if (action === 'training-file') {
+    const ref = req.headers['x-lha-training-page'];
+    if (typeof ref !== 'string' || !/^LHA-E-\d{1,20}$/.test(ref))
+      return res.status(400).json({ error: 'Invalid enrollment' });
+    headers['x-lha-training-page'] = ref;
+  }
   if (action === 'training' || (action === 'renewals' && req.method === 'GET')) {
     const page = req.headers['x-lha-training-page'] ?? 'first';
     if (typeof page !== 'string' || (page !== 'first' && !/^LHA-E-\d{1,20}$/.test(page)))
@@ -301,6 +311,20 @@ export default async function handler(req, res) {
     }
     if (action === 'orders' && upstream.status !== 200) return invalidResponse(res);
     const result = upstream.status === 204 ? {} : await upstream.json();
+    if (action === 'training-file') {
+      const ref = headers['x-lha-training-page'];
+      const pdf = result?.pdf;
+      if (
+        upstream.status !== 200 ||
+        result?.enrollmentPublicId !== ref ||
+        typeof pdf !== 'string' ||
+        pdf.length > 4194304 ||
+        !pdf.startsWith('JVBERi0') ||
+        Buffer.from(pdf, 'base64').toString('base64') !== pdf
+      )
+        return invalidResponse(res);
+      return res.status(200).json({ enrollmentPublicId: ref, pdf });
+    }
     if (action === 'status') {
       if (result?.authority !== 'center-vision' || typeof result.available !== 'boolean')
         return invalidResponse(res);
