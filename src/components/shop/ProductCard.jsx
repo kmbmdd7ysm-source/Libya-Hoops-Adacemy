@@ -1,3 +1,5 @@
+import { editionFeed } from '../../utils/publicInventory';
+import { storeCatalog } from '../../utils/storeCatalog';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { inventoryState, useCatalogInventory, stockOf } from '../../hooks/useCatalogInventory';
@@ -55,22 +57,27 @@ const previews = new Map();
  * }} props
  */
 export default function ProductCard({
-  product,
+  product: source,
   eager = false,
   displayColor = null,
   editorial = false,
   showNew = true,
-  choices = product.colors,
+  choices: filtered,
   preferredSize = '',
   savedList,
 }) {
   const { t, pick } = useLanguage();
   const navigate = useNavigate();
+  const inventory = useCatalogInventory();
+  /** @type {CardProduct} */
+  const product =
+    (editionFeed(inventory) && storeCatalog(inventory).find((row) => row.id === source.id)) ||
+    source;
+  const choices = filtered ?? product.colors;
   const needsSelection = product.variants.length > 1;
   const { addItem } = useCart();
   const { has, toggle } = useWishlist();
   const userId = useAuth()?.user?.id;
-  const inventory = useCatalogInventory();
   const remembered = savedList ? savedChoice(savedList, product.id, userId) : {};
   const initialColor = displayColor || remembered.color;
   const entryKey = useLocation().key;

@@ -40,6 +40,11 @@ const editionSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'S/M', 'L/XL', 'OS'];
 const editionColors = ['black', 'white', 'grey', 'red', 'beige', 'cream', 'camo'];
 const validText = (value, limit) =>
   typeof value === 'string' && value.trim() && value.length <= limit && !/[<>\0]/.test(value);
+const gearImage = (value) =>
+  typeof value === 'string' &&
+  value.length <= 180 &&
+  (/^\/images\/products\/[a-z0-9_-]+\.(?:webp|png|jpg)$/i.test(value) ||
+    /^\/api\/center-vision-inventory\?image=g-[0-9a-f]{64}$/.test(value));
 function publicEditions(raw, variants) {
   if (!Array.isArray(raw) || raw.length > 100) return [];
   const seen = new Set(),
@@ -64,9 +69,7 @@ function publicEditions(raw, variants) {
       !validText(descriptionEn, 900) ||
       !['clothing', 'accessories'].includes(category) ||
       !validText(subcategory, 70) ||
-      typeof image !== 'string' ||
-      image.length > 180 ||
-      !/^\/images\/products\/[a-z0-9_-]+\.(?:webp|png|jpg)$/i.test(image) ||
+      !gearImage(image) ||
       !Array.isArray(options) ||
       options.length > 60 ||
       slug.startsWith('lha-cv-') !== Boolean(options.length)
@@ -90,10 +93,34 @@ function publicEditions(raw, variants) {
       keys.add(size + ':' + color);
       ids.push({ sku, size, color });
     }
+    const gallery = [];
+    if (fields.gallery !== undefined) {
+      if (!Array.isArray(fields.gallery) || fields.gallery.length > 12) return [];
+      for (const photo of fields.gallery) {
+        if (
+          !gearImage(photo?.image) ||
+          (photo.color !== 'all' &&
+            (!editionColors.includes(photo.color) ||
+              (ids.length && !ids.some((v) => v.color === photo.color)))) ||
+          gallery.some((v) => v.color === photo.color && v.image === photo.image)
+        )
+          return [];
+        gallery.push({ image: photo.image, color: photo.color });
+      }
+    }
     seen.add(slug);
     pages.push({
       slug,
-      fields: { nameAr, nameEn, descriptionAr, descriptionEn, category, subcategory, image },
+      fields: {
+        nameAr,
+        nameEn,
+        descriptionAr,
+        descriptionEn,
+        category,
+        subcategory,
+        image,
+        ...(gallery.length ? { gallery } : {}),
+      },
       variants: ids,
     });
   }

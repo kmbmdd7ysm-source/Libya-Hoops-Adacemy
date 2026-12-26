@@ -45,6 +45,7 @@ import {
 import { useTrainingOffers } from '../services/trainingOffers';
 import { pendingCustomerEdits, rememberPurchase } from '../services/sync/customerEdits';
 import { deductPurchase } from '../services/sync/customerSnapshot';
+import { claimGuestAdd, pendingGuestAdds, stageGuestAdd } from '../services/guestAdd';
 import { mutationId } from '../services/sync/protocol';
 const CartContext = createContext(null);
 const validLegacyEntry = (entry) =>
@@ -277,17 +278,25 @@ export function CartProvider({ children }) {
     };
   }, [scope, show, isCurrent, auth.loading]);
   const dispatch = useCallback(
-    (action) => {
+    (action, replay = false) => {
       if (!isCurrent()) return false;
-      const report = captureActivity(cartEvents[action.type]);
+      const report = !replay && captureActivity(cartEvents[action.type]);
       if (auth.loading) {
         // A first gesture belongs to the session being resolved. Never commit
         // it under a provisional guest identity.
         if (action.type !== 'REMOVE_PURCHASED') early.current.push(action);
         return false;
       }
+      const locked = !scope && globalThis.navigator?.locks?.request;
+      const staged =
+        replay ||
+        (locked &&
+          action.type === 'ADD' &&
+          action.item.type === 'product' &&
+          stageGuestAdd(action));
       function commit() {
         if (!isCurrent()) return false;
+        if (staged && !claimGuestAdd(action.generation)) return false;
         const stored = !scope ? readScoped(STORAGE_KEYS.cart, null, [], null) : current.current;
         const previous =
           !stored || stored === current.current
@@ -352,7 +361,7 @@ export function CartProvider({ children }) {
         if (!scope && saved) channel.current?.post('cart', next, { scope: 'guest' });
         if (pending && !acknowledged) return false;
       }
-      if (!scope && globalThis.navigator?.locks?.request) {
+      if (locked) {
         let entered = false;
         return navigator.locks
           .request('lha-guest-cart', () => {
@@ -368,6 +377,12 @@ export function CartProvider({ children }) {
     },
     [show, scope, isCurrent, auth.loading],
   );
+  useLayoutEffect(() => {
+    if (auth.loading) return;
+    for (const { generation, item } of pendingGuestAdds(Boolean(scope))) {
+      dispatch({ type: 'ADD', generation, item }, true);
+    }
+  }, [scope, auth.loading, dispatch]);
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const addItem = useCallback(

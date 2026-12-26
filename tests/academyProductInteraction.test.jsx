@@ -606,3 +606,47 @@ it('rejects an unlabelled variant from a legacy catalog until a real color is se
   expect(params().get('color')).toBe('white');
   expect(info().queryByRole('alert')).toBeNull();
 });
+
+it('shows only the selected colour gallery in staff order and uses that colour’s photo for the bag', async () => {
+  const picture = (ch) => '/api/center-vision-inventory?image=g-' + ch.repeat(64);
+  const galleryRows = [
+    { image: picture('a'), color: 'black' },
+    { image: picture('b'), color: 'black' },
+    { image: picture('c'), color: 'white' },
+    { image: picture('d'), color: 'all' },
+  ];
+  request.mockResolvedValueOnce(
+    Response.json({
+      authority: 'center-vision',
+      variants: offers,
+      editions: [
+        {
+          slug: tee.slug,
+          variants: [],
+          fields: {
+            nameAr: 'قميص',
+            nameEn: 'Published tee',
+            descriptionAr: 'الوصف',
+            descriptionEn: 'Soft',
+            image: picture('e'),
+            category: 'clothing',
+            subcategory: 't-shirts',
+            gallery: galleryRows,
+          },
+        },
+      ],
+    }),
+  );
+  await visit(route + '?color=black&size=M');
+  const thumbnails = () =>
+    Array.from(
+      document.querySelectorAll('.gallery-thumb img'),
+      (x) => x.getAttribute('src').split('&v=')[0],
+    );
+  expect(thumbnails()).toEqual(['a', 'b', 'd', 'e'].map(picture));
+  fireEvent.click(radio('White'));
+  expect(thumbnails()).toEqual(['c', 'd', 'e'].map(picture));
+  fireEvent.click(radio('M'));
+  click('Add to bag', info());
+  await waitFor(() => expect(cart()[0]).toMatchObject({ sku: offers[2].sku, image: picture('c') }));
+});

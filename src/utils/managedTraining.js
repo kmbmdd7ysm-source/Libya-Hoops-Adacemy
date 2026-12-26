@@ -1,3 +1,4 @@
+import { managedFields } from './managedOptions.js';
 import { currentCommerceSetting } from '../services/commerceSettings.js';
 
 // The server reserves this namespace for approved, immutable, bilingual editions.
@@ -17,7 +18,6 @@ export function managedProgram(id, offers) {
     !Number.isFinite(offer.price) ||
     offer.price <= 0 ||
     offer.tiers?.standard !== offer.price ||
-    Object.keys(offer.tiers).length !== 1 ||
     !text(nameAr, 160) ||
     !/\p{Script=Arabic}/u.test(nameAr) ||
     !text(nameEn, 160) ||
@@ -30,7 +30,11 @@ export function managedProgram(id, offers) {
     revision < 1
   )
     return null;
-  const weeks = durationDays / 7;
+  const fields = managedFields(offer.publication, offer.tiers);
+  if (!fields) return null;
+  const choices = fields.options
+    ? [{ period: 'standard', durationDays, price: offer.price }, ...fields.options]
+    : null;
   return {
     id,
     slug: id,
@@ -38,27 +42,15 @@ export function managedProgram(id, offers) {
     available: true,
     price: offer.price,
     title: { en: nameEn, ar: nameAr },
-    description: { en: eligibility, ar: eligibility },
-    coverImage: '/images/training/full-body-strength.webp',
-    duration: Number.isInteger(weeks)
-      ? {
-          en: weeks + (weeks === 1 ? ' week' : ' weeks'),
-          ar:
-            weeks === 1
-              ? 'أسبوع'
-              : weeks === 2
-                ? 'أسبوعان'
-                : weeks + (weeks <= 10 ? ' أسابيع' : ' أسبوعًا'),
-        }
-      : {
-          en: durationDays + (durationDays === 1 ? ' day' : ' days'),
-          ar:
-            durationDays === 1
-              ? 'يوم'
-              : durationDays === 2
-                ? 'يومان'
-                : durationDays + (durationDays <= 10 ? ' أيام' : ' يومًا'),
-        },
+    description: { en: eligibility, ar: fields.eligibilityAr ?? eligibility },
+    coverImage: fields.coverImage ?? '/images/training/full-body-strength.webp',
+    duration: planLength(durationDays),
+    ...(choices && {
+      purchaseOptions: choices.map(({ period, durationDays: days, price }) => {
+        const label = planLength(days);
+        return { id: period, price, label, duration: label };
+      }),
+    }),
   };
 }
 
@@ -71,4 +63,27 @@ export function managedPrograms(offers) {
     if (program) result.push(program);
   }
   return result;
+}
+
+function planLength(durationDays) {
+  const weeks = durationDays / 7;
+  return Number.isInteger(weeks)
+    ? {
+        en: weeks + (weeks === 1 ? ' week' : ' weeks'),
+        ar:
+          weeks === 1
+            ? 'أسبوع'
+            : weeks === 2
+              ? 'أسبوعان'
+              : weeks + (weeks <= 10 ? ' أسابيع' : ' أسبوعًا'),
+      }
+    : {
+        en: durationDays + (durationDays === 1 ? ' day' : ' days'),
+        ar:
+          durationDays === 1
+            ? 'يوم'
+            : durationDays === 2
+              ? 'يومان'
+              : durationDays + (durationDays <= 10 ? ' أيام' : ' يومًا'),
+      };
 }

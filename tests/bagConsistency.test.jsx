@@ -149,3 +149,40 @@ it('handles corrupt saved stock without returning a non-finite subtotal', () => 
   expect(item.quantity).toBe(1);
   expect(item.maxStock).toBe(1);
 });
+
+it('replays a discarded guest lock once against the latest bag, preserving edits in other tabs', async () => {
+  const wait = Promise.withResolvers();
+  vi.stubGlobal('navigator', { locks: { request: vi.fn((_, run) => wait.promise.then(run)) } });
+  const first = mount();
+  act(() => first.result.current.addItem(line));
+  expect(localStorage.getItem('lha-cart:guest')).toBeNull();
+  first.unmount();
+  writeScoped('lha-cart', null, [{ ...line, quantity: 1 }]);
+  const current = mount();
+  await act(async () => {
+    wait.resolve();
+    await wait.promise;
+  });
+  expect(current.result.current.count).toBe(3);
+  expect(navigator.locks.request).toHaveBeenCalledTimes(2);
+  expect(sessionStorage.getItem('lha-guest-adds')).toBeNull();
+  current.unmount();
+  expect(mount().result.current.count).toBe(3);
+});
+
+it('does not repeat a staged product when a cloned tab also gets the cart lock', async () => {
+  const wait = Promise.withResolvers();
+  vi.stubGlobal('navigator', { locks: { request: vi.fn((_, run) => wait.promise.then(run)) } });
+  const first = mount();
+  act(() => first.result.current.addItem(line));
+  const duplicate = mount();
+  expect(navigator.locks.request).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    wait.resolve();
+    await wait.promise;
+  });
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  expect(duplicate.result.current.count).toBe(2);
+  expect(first.result.current.count).toBe(2);
+  expect(JSON.parse(localStorage.getItem('lha-cart:guest'))).toMatchObject([line]);
+});

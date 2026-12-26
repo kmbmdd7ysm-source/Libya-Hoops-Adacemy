@@ -1,9 +1,11 @@
+import { additionalPeriods, managedFields } from '../src/utils/managedOptions.js';
 import { centerVisionBase } from '../server/center-vision.js';
 import { sharePublicRead, indicateBusy } from '../server/public-read.js';
 import { validTrainingPeriods } from '../src/utils/trainingLine.js';
 import { commerceConfig, deliveryPolicy } from '../src/config/commerce.js';
 
 const publicPeriods = new Set([
+  ...additionalPeriods,
   'standard',
   'monthly',
   'annual',
@@ -13,7 +15,7 @@ const publicPeriods = new Set([
 ]);
 const validPrice = (value) => Number.isFinite(value) && value >= 0;
 
-function publishedFields({ publicId, publication }) {
+function publishedFields({ publicId, publication, tiers, price }) {
   if (!/^LHA-ONLINE-OT9\d{12}$/.test(publicId)) return {};
   const { nameAr, nameEn, eligibility, durationDays, revision } = publication ?? {};
   const text = (value, limit) =>
@@ -32,7 +34,10 @@ function publishedFields({ publicId, publication }) {
   )
     throw new Error('invalid_training_publication');
   // Staff references, course materials and entitlement details are private.
-  return { publication: { nameAr, nameEn, eligibility, durationDays, revision } };
+  const extra = managedFields(publication, tiers);
+  if (!extra || tiers.standard !== price || price <= 0)
+    throw new Error('invalid_training_publication');
+  return { publication: { nameAr, nameEn, eligibility, durationDays, revision, ...extra } };
 }
 
 function publicTrainingOffers(data) {

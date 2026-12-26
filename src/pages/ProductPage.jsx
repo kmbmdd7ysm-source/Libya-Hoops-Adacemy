@@ -58,7 +58,7 @@ export default function ProductPage() {
   const galleryTrigger = useRef(null);
   const sizeGuideTrigger = useRef(null);
   const [qty, setQty] = useState(1);
-  const [activeImg, setActiveImg] = useState(0);
+  const [selectedImg, setActiveImg] = useState(0);
   const [unit, chooseUnit] = useSizeGuideUnit();
   const [guideOpen, setGuideOpen] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -112,6 +112,19 @@ export default function ProductPage() {
   const gallery = useMemo(() => {
     if (!product) return [];
     const selected = product.colors.find((c) => c.key === color);
+    if ('editionPhotos' in product && Array.isArray(product.editionPhotos)) {
+      const photos = product.editionPhotos;
+      return [
+        ...new Set(
+          [
+            selected?.image || product.image,
+            ...photos.filter((row) => row.color === color).map((row) => row.image),
+            ...photos.filter((row) => row.color === 'all').map((row) => row.image),
+            product.image,
+          ].filter(Boolean),
+        ),
+      ];
+    }
     const variantImages = product.colors.map((c) => c.image).filter(Boolean);
     return [
       selected?.image || product.image,
@@ -123,6 +136,7 @@ export default function ProductPage() {
       .filter((src, index, arr) => arr.indexOf(src) === index);
   }, [product, color]);
 
+  const activeImg = selectedImg < gallery.length ? selectedImg : 0;
   function advance(step) {
     setActiveImg((index) => (index + gallery.length + step) % gallery.length);
   }

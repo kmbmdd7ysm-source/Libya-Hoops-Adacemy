@@ -71,7 +71,7 @@ function firstStyles(css, markup) {
   // Controls mounted on demand aren't in the anonymous template. Keep their
   // rules, including the nested shop menu, while the full sheet is in flight.
   const navigation =
-    /\.(?:mobile-(?:accordion|sublink|account)|menu-(?:collection|count)|rotated\b)/;
+    /\.(?:mobile-(?:accordion|sublink|account|menu|link|quick-actions|auth-links)|menu-(?:collection|count|language)|rotated\b)/;
   const overlays =
     /\.(?:search-(?!page|facet|result|layout|filter|submit)|cart-(?:count|drawer|line\b|qty|subtotal|shipping|variant)|drawer-)/;
   const deferred =

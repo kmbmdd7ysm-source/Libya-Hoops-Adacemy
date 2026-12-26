@@ -75,6 +75,31 @@ async function offlineDocument() {
   return new Response(await shell.arrayBuffer(), { headers });
 }
 
+// WebKit can keep a failed navigation alive across a same-URL retry. Remember
+// only the public path in memory, never a visitor's query or a private URL.
+let lastFallback;
+async function fetchPage(request, url, fresh, timeout) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('Navigation timed out'));
+        controller.abort();
+      }, timeout);
+    });
+    // A new public GET is independent of the abandoned navigation and its
+    // signal. Keep the exact requested URL, with no redirect or credentials.
+    const network = fresh
+      ? fetch(url.href, { signal: controller.signal, credentials: 'omit', mode: 'same-origin',
+        redirect: 'error', cache: 'no-store', headers: { Accept: 'text/html' } })
+      : fetch(request, { signal: controller.signal, ...(url.search ? {cache:'no-store'} : {}) });
+    const response = await Promise.race([network, deadline]);
+    if (response.type === 'error') throw new Error('Network response unavailable');
+    return response;
+  } finally { clearTimeout(timer); }
+}
+
 async function installPublicCore() {
   const cache = await caches.open(STATIC);
   const assets = await Promise.all(CORE.map(async path => {
@@ -129,15 +154,24 @@ self.addEventListener('fetch', event => {
   const epoch = publicEpoch;
   if (r.mode === 'navigate' && PUBLIC_PAGE.test(u.pathname)) {
     event.respondWith((async()=>{
-      const ctrl = new AbortController();
-      const timer = setTimeout(()=>ctrl.abort(),4500);
+      const reconnect = lastFallback?.path === u.pathname && lastFallback.expires > Date.now();
       try {
-        const response = await fetch(r,{signal:ctrl.signal, ...(u.search ? {cache:'no-store'} : {})});
+        let response;
+        try {
+          response = await fetchPage(r, u, reconnect, reconnect ? 2000 : 4500);
+        } catch (error) {
+          if (!reconnect) throw error;
+          response = await fetchPage(r, u, true, 2500);
+        }
+        if (reconnect) lastFallback = undefined;
         if (!u.search) event.waitUntil(store(PAGES,r,response.clone(),24,epoch));
         return response;
       } catch {
-        return (!u.search && await match(PAGES,r)) || offlineDocument();
-      } finally { clearTimeout(timer); }
+        const cached = !u.search && await match(PAGES,r);
+        if (cached) return cached;
+        lastFallback = {path: u.pathname, expires: Date.now() + 120000};
+        return offlineDocument();
+      }
     })());
     return;
   }
@@ -163,6 +197,7 @@ self.addEventListener('fetch', event => {
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
   if (event.data?.type === 'CLEAR_SAFE_CACHES') {
+    lastFallback = undefined;
     publicEpoch++;
     event.waitUntil(Promise.all([caches.delete(MEDIA),caches.delete(PAGES)]));
   }

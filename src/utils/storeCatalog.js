@@ -16,7 +16,10 @@ export function storeCatalog(stock) {
     if (!getSubcategory(category, subcategory)) continue;
     const name = { ar: nameAr, en: nameEn },
       description = { ar: descriptionAr, en: descriptionEn };
+    const images = fields.gallery ?? [];
+    const cover = (key, fallback) => images.find((row) => row.color === key)?.image ?? fallback;
     const details = {
+      ...(images.length ? { editionPhotos: images } : {}),
       slug,
       name,
       description,
@@ -41,12 +44,15 @@ export function storeCatalog(stock) {
       result[index] = {
         ...original,
         ...details,
-        colors: original.colors.map((color, i) => (i === 0 ? { ...color, image } : color)),
+        colors: original.colors.map((color, i) => ({
+          ...color,
+          image: cover(color.key, i === 0 ? image : color.image),
+        })),
       };
     } else if (slug.startsWith('lha-cv-') && variants.length) {
       const colors = [...new Set(variants.map((v) => v.color))].map((key) => ({
         ...productColor(key),
-        image,
+        image: cover(key, image),
       }));
       const sizes = [...new Set(variants.map((v) => v.size))];
       // Pricing and stock always come from the same validated response. No

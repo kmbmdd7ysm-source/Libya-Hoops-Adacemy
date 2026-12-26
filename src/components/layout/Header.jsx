@@ -49,6 +49,9 @@ const HeaderView = memo(function HeaderView({
   const { t, pick, lang, setLang } = useLanguage();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Avoid hydrating the off-screen navigation on every route. Keep the
+  // shell and its focus target stable, and retain links through close animations.
+  const [mobileMounted, setMobileMounted] = useState(false);
   const [mobileShopOpen, setMobileShopOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
   // The desktop menu is hidden on initial visits. Keep its aria-controls target
@@ -283,6 +286,7 @@ const HeaderView = memo(function HeaderView({
               ref={menuButton}
               className="icon-btn mobile-more-action"
               onClick={() => {
+                setMobileMounted(true);
                 setMobileOpen(true);
               }}
               aria-expanded={mobileOpen}
@@ -369,133 +373,141 @@ const HeaderView = memo(function HeaderView({
             <Icon name="close" />
           </button>
         </div>
-        <nav className="mobile-menu-body" aria-label={t.a11y.mainNav}>
-          {mainNav.map((item) =>
-            item.mega ? (
-              <div key={item.to} className="mobile-accordion">
-                <button
-                  className="mobile-accordion-btn"
-                  aria-expanded={mobileShopOpen}
-                  aria-controls={mobileShopOpen ? 'mobile-shop-links' : undefined}
-                  onClick={() => setMobileShopOpen((v) => !v)}
-                >
-                  <span>{navLabel(item)}</span>
-                  <Icon name="chevron" className={mobileShopOpen ? 'rotated' : ''} />
-                </button>
-                {mobileShopOpen && (
-                  <div id="mobile-shop-links" className="mobile-accordion-panel">
-                    {megaMenu.featured.map((l) => (
-                      <NavLink key={l.to} to={l.to} onClick={close} className="mobile-sublink">
-                        {t.nav[l.key]}
-                      </NavLink>
-                    ))}
-                    {megaMenu.columns.map((col) => (
-                      <details className="menu-collection" key={col.links[0].to}>
-                        <summary>
-                          {pick(col.title)}
-                          <Icon name="chevron" size={18} />
-                        </summary>
-                        <div>
-                          {col.links.map((link) => (
-                            <NavLink
-                              key={link.to}
-                              to={link.to}
-                              onClick={close}
-                              className="mobile-sublink"
-                            >
-                              {pick(link.label)}
-                            </NavLink>
-                          ))}
-                        </div>
-                      </details>
-                    ))}
+        {mobileMounted && (
+          <>
+            <nav className="mobile-menu-body" aria-label={t.a11y.mainNav}>
+              {mainNav.map((item) =>
+                item.mega ? (
+                  <div key={item.to} className="mobile-accordion">
+                    <button
+                      className="mobile-accordion-btn"
+                      aria-expanded={mobileShopOpen}
+                      aria-controls={mobileShopOpen ? 'mobile-shop-links' : undefined}
+                      onClick={() => setMobileShopOpen((v) => !v)}
+                    >
+                      <span>{navLabel(item)}</span>
+                      <Icon name="chevron" className={mobileShopOpen ? 'rotated' : ''} />
+                    </button>
+                    {mobileShopOpen && (
+                      <div id="mobile-shop-links" className="mobile-accordion-panel">
+                        {megaMenu.featured.map((l) => (
+                          <NavLink key={l.to} to={l.to} onClick={close} className="mobile-sublink">
+                            {t.nav[l.key]}
+                          </NavLink>
+                        ))}
+                        {megaMenu.columns.map((col) => (
+                          <details className="menu-collection" key={col.links[0].to}>
+                            <summary>
+                              {pick(col.title)}
+                              <Icon name="chevron" size={18} />
+                            </summary>
+                            <div>
+                              {col.links.map((link) => (
+                                <NavLink
+                                  key={link.to}
+                                  to={link.to}
+                                  onClick={close}
+                                  className="mobile-sublink"
+                                >
+                                  {pick(link.label)}
+                                </NavLink>
+                              ))}
+                            </div>
+                          </details>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            ) : (
-              <NavLink key={item.to} to={item.to} onClick={close} className="mobile-link">
-                {navLabel(item)}
+                ) : (
+                  <NavLink key={item.to} to={item.to} onClick={close} className="mobile-link">
+                    {navLabel(item)}
+                  </NavLink>
+                ),
+              )}
+              <NavLink to="/favorites" onClick={close} className="mobile-link">
+                {pick({ en: 'Favorites', ar: 'المفضلة' })}
+                {wishlistCount > 0 && <bdi className="menu-count">{wishlistCount}</bdi>}
               </NavLink>
-            ),
-          )}
-          <NavLink to="/favorites" onClick={close} className="mobile-link">
-            {pick({ en: 'Favorites', ar: 'المفضلة' })}
-            {wishlistCount > 0 && <bdi className="menu-count">{wishlistCount}</bdi>}
-          </NavLink>
-          <NavLink to="/compare" onClick={close} className="mobile-link">
-            {pick({ en: 'Compare', ar: 'المقارنة' })}
-            {compareCount > 0 && <bdi className="menu-count">{compareCount}</bdi>}
-          </NavLink>
-          <div className="mobile-menu-divider" aria-hidden="true" />
-          {user ? (
-            <div className="mobile-account-signed-in mobile-menu-integrated-account">
-              <span className="mobile-account-identity">
-                {user.user_metadata?.display_name || user.email}
-              </span>
-              <Link to="/account" onClick={close}>
-                {pick({ en: 'View Account', ar: 'عرض الحساب' })}
-              </Link>
+              <NavLink to="/compare" onClick={close} className="mobile-link">
+                {pick({ en: 'Compare', ar: 'المقارنة' })}
+                {compareCount > 0 && <bdi className="menu-count">{compareCount}</bdi>}
+              </NavLink>
+              <div className="mobile-menu-divider" aria-hidden="true" />
+              {user ? (
+                <div className="mobile-account-signed-in mobile-menu-integrated-account">
+                  <span className="mobile-account-identity">
+                    {user.user_metadata?.display_name || user.email}
+                  </span>
+                  <Link to="/account" onClick={close}>
+                    {pick({ en: 'View Account', ar: 'عرض الحساب' })}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const result = await signOut();
+                        if (result?.error) return;
+                        const session = await refresh?.();
+                        if (!session?.user) close();
+                      } catch {
+                        // Keep the menu open until a new session read can confirm sign-out.
+                      }
+                    }}
+                  >
+                    {pick({ en: 'Sign Out', ar: 'تسجيل الخروج' })}
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className="mobile-auth-links mobile-menu-integrated-account"
+                  aria-label={pick({ en: 'Account access', ar: 'الدخول إلى الحساب' })}
+                >
+                  <Link to="/account?mode=signup" onClick={close}>
+                    {pick({ en: 'Join Us', ar: 'انضم إلينا' })}
+                  </Link>
+                  <Link to="/account" onClick={close}>
+                    {pick({ en: 'Sign In', ar: 'تسجيل الدخول' })}
+                  </Link>
+                </div>
+              )}
+            </nav>
+            <div className="mobile-quick-actions">
+              <NavLink to="/account" onClick={close}>
+                <Icon name="user" />
+                <span>{pick({ en: 'Account', ar: 'الحساب' })}</span>
+              </NavLink>
               <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    const result = await signOut();
-                    if (result?.error) return;
-                    const session = await refresh?.();
-                    if (!session?.user) close();
-                  } catch {
-                    // Keep the menu open until a new session read can confirm sign-out.
-                  }
+                onClick={() => {
+                  close();
+                  openDrawer();
                 }}
               >
-                {pick({ en: 'Sign Out', ar: 'تسجيل الخروج' })}
+                <Icon name="bag" />
+                <span>{pick({ en: 'Bag', ar: 'الحقيبة' })}</span>
+                {count > 0 && <b>{count}</b>}
+              </button>
+              <NavLink to="/order-tracking" onClick={close}>
+                <Icon name="orders" />
+                <span>{pick({ en: 'Orders', ar: 'الطلبات' })}</span>
+              </NavLink>
+              <NavLink to="/help" onClick={close}>
+                <Icon name="help" />
+                <span>{pick({ en: 'Help', ar: 'المساعدة' })}</span>
+              </NavLink>
+            </div>
+            <div className="mobile-menu-foot">
+              <CurrencySelector />
+              <button
+                className="menu-language"
+                lang={lang === 'ar' ? 'en' : 'ar'}
+                onClick={toggleLang}
+              >
+                <Icon name="globe" size={19} />
+                {lang === 'en' ? 'العربية' : 'English'}
               </button>
             </div>
-          ) : (
-            <div
-              className="mobile-auth-links mobile-menu-integrated-account"
-              aria-label={pick({ en: 'Account access', ar: 'الدخول إلى الحساب' })}
-            >
-              <Link to="/account?mode=signup" onClick={close}>
-                {pick({ en: 'Join Us', ar: 'انضم إلينا' })}
-              </Link>
-              <Link to="/account" onClick={close}>
-                {pick({ en: 'Sign In', ar: 'تسجيل الدخول' })}
-              </Link>
-            </div>
-          )}
-        </nav>
-        <div className="mobile-quick-actions">
-          <NavLink to="/account" onClick={close}>
-            <Icon name="user" />
-            <span>{pick({ en: 'Account', ar: 'الحساب' })}</span>
-          </NavLink>
-          <button
-            onClick={() => {
-              close();
-              openDrawer();
-            }}
-          >
-            <Icon name="bag" />
-            <span>{pick({ en: 'Bag', ar: 'الحقيبة' })}</span>
-            {count > 0 && <b>{count}</b>}
-          </button>
-          <NavLink to="/order-tracking" onClick={close}>
-            <Icon name="orders" />
-            <span>{pick({ en: 'Orders', ar: 'الطلبات' })}</span>
-          </NavLink>
-          <NavLink to="/help" onClick={close}>
-            <Icon name="help" />
-            <span>{pick({ en: 'Help', ar: 'المساعدة' })}</span>
-          </NavLink>
-        </div>
-        <div className="mobile-menu-foot">
-          <CurrencySelector />
-          <button className="menu-language" lang={lang === 'ar' ? 'en' : 'ar'} onClick={toggleLang}>
-            <Icon name="globe" size={19} />
-            {lang === 'en' ? 'العربية' : 'English'}
-          </button>
-        </div>
+          </>
+        )}
       </div>
       {searchOpen && (
         <Suspense fallback={null}>
