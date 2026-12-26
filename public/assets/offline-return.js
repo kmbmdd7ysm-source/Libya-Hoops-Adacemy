@@ -21,14 +21,29 @@
     const timer = setTimeout(() => controller.abort(), 4500);
     let sheet, root;
     try {
-      const response = await fetch(url, {
-        signal: controller.signal,
-        cache: 'no-store',
-        credentials: 'omit',
-        redirect: 'error',
-        mode: 'same-origin',
-        headers: { Accept: 'text/html' },
-      });
+      const read = () =>
+        fetch(url, {
+          signal: controller.signal,
+          cache: 'no-store',
+          credentials: 'omit',
+          redirect: 'error',
+          mode: 'same-origin',
+          referrerPolicy: 'no-referrer',
+          headers: { Accept: 'text/html' },
+        });
+      // WebKit can reject the first fetch before headers after an interrupted
+      // navigation. Allow one fresh public GET within the original deadline.
+      // An HTTP response, aborted signal or changed route must end the attempt.
+      let response;
+      try {
+        response = await read();
+      } catch (error) {
+        if (error?.name !== 'TypeError' || controller.signal.aborted || location.href !== url)
+          return;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        if (controller.signal.aborted || location.href !== url) return;
+        response = await read();
+      }
       if (
         response.status !== 200 ||
         !/^text\/html\b/i.test(response.headers.get('content-type') || '')
