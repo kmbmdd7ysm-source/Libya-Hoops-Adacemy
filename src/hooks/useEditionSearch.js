@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useCatalogInventory } from './useCatalogInventory';
-import { useTrainingOffers } from '../services/trainingOffers';
+import { useTrainingOffers, withTrainingListing } from '../services/trainingOffers';
 import { managedPrograms } from '../utils/managedTraining';
 import { storeCatalog } from '../utils/storeCatalog';
 import { onlineTraining } from '../data/onlineTraining';
@@ -11,7 +11,10 @@ export function useEditionSearch(enabled, onPending = undefined) {
   const catalog = useMemo(
     () => ({
       goods: storeCatalog(stock),
-      programs: [...onlineTraining, ...managedPrograms(offers)],
+      programs: [
+        ...onlineTraining.map((p) => withTrainingListing(p, offers)),
+        ...managedPrograms(offers),
+      ],
     }),
     [stock, offers],
   );

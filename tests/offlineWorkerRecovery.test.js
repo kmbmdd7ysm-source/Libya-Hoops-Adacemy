@@ -190,3 +190,92 @@ it('delivers a fresh script while the browser is still persisting its offline co
     'main',
   );
 });
+
+it.each(['internal error', 'network response', 'stalled fetch'])(
+  'recovers one failed public reconnect after %s without losing the requested URL',
+  async (kind) => {
+    vi.useFakeTimers();
+    try {
+      const w = fixture();
+      const path = '/faq?lang=ar&offline-check=1';
+      await (await w.cache('STATIC')).put('/offline-fallback', new Response('offline'));
+      expect(await (await w.request(path)).text()).toBe('offline');
+      if (kind === 'internal error') w.fetch.mockRejectedValueOnce(new TypeError('Internal error'));
+      if (kind === 'network response') w.fetch.mockResolvedValueOnce(Response.error());
+      if (kind === 'stalled fetch') w.fetch.mockImplementationOnce(() => new Promise(() => {}));
+      w.fetch.mockResolvedValueOnce(new Response('reconnected'));
+      const request = w.request(path);
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(await (await request).text()).toBe('reconnected');
+      expect(w.fetch).toHaveBeenCalledTimes(3);
+      for (const [input, options] of w.fetch.mock.calls.slice(1)) {
+        expect(input).toBe(origin + path);
+        expect(options).toMatchObject({
+          credentials: 'omit',
+          cache: 'no-store',
+          mode: 'same-origin',
+          redirect: 'error',
+        });
+      }
+      expect(w.fetch.mock.calls[1][1].signal.aborted).toBe(kind === 'stalled fetch');
+      expect(await (await w.cache('PAGES')).keys()).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+it('bounds failed reconnects and never transparently retries private or unrelated paths', async () => {
+  const w = fixture();
+  await (await w.cache('STATIC')).put('/offline-fallback', new Response('offline'));
+  expect(await (await w.request('/shop')).text()).toBe('offline');
+  expect(await (await w.request('/shop')).text()).toBe('offline');
+  expect(w.fetch).toHaveBeenCalledTimes(3);
+  await expect(w.request('/checkout')).rejects.toThrow('offline');
+  expect(w.fetch).toHaveBeenCalledTimes(4);
+  expect(await (await w.request('/help')).text()).toBe('offline');
+  expect(w.fetch).toHaveBeenCalledTimes(5);
+});
+
+it.each(['stalled', 'aborted'])(
+  'keeps a %s public HTML body inside the reconnect deadline after headers arrive',
+  async (kind) => {
+    vi.useFakeTimers();
+    try {
+      const w = fixture();
+      const path = '/faq?offline-check=1';
+      await (await w.cache('STATIC')).put('/offline-fallback', new Response('offline'));
+      expect(await (await w.request(path)).text()).toBe('offline');
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('<html>partial'));
+          if (kind === 'aborted') controller.error(new TypeError('disconnected'));
+        },
+      });
+      const headers = {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': "default-src 'self'",
+        'Content-Encoding': 'gzip',
+        'Content-Length': '12',
+        'Cache-Control': 'no-store',
+      };
+      const fresh = new Response('<html>FAQ</html>', { headers });
+      w.fetch.mockResolvedValueOnce(new Response(stream, { headers })).mockResolvedValueOnce(fresh);
+      const opening = w.request(path);
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(w.fetch).toHaveBeenCalledTimes(3);
+      const page = await opening;
+      expect(page).not.toBe(fresh);
+      expect(await page.text()).toBe('<html>FAQ</html>');
+      expect(page.headers.get('content-security-policy')).toBe("default-src 'self'");
+      expect(page.headers.get('cache-control')).toBe('no-store');
+      expect(page.headers.has('content-length')).toBe(false);
+      expect(page.headers.has('content-encoding')).toBe(false);
+      expect(w.fetch.mock.calls[1][1].signal.aborted).toBe(kind === 'stalled');
+      expect(await (await w.cache('PAGES')).keys()).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

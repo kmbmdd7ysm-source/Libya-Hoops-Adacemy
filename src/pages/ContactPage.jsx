@@ -7,6 +7,7 @@ import { SITE } from '../config';
 import Seo from '../components/common/Seo';
 import PageHero from '../components/common/PageHero';
 import Breadcrumbs from '../components/common/Breadcrumbs';
+import { useTrainingOffers, withTrainingListing } from '../services/trainingOffers';
 import { onlineTraining } from '../data/onlineTraining';
 import { enabledPrograms } from '../data/programs';
 import { upcomingEvents } from '../data/events';
@@ -50,6 +51,7 @@ export default function ContactPage() {
     event: params.get('event') || '',
     orderNumber: params.get('type') === 'order' ? location.state?.orderNumber || '' : '',
   });
+  const offers = useTrainingOffers(form.inquiryType === 'program');
   const formRef = useRef(null);
   const submitting = useRef(false);
   const draftRevision = useRef(0);
@@ -180,7 +182,7 @@ export default function ContactPage() {
                             .filter((p) => p.available !== false)
                             .map((p) => (
                               <option key={p.id} value={'online/' + p.slug}>
-                                {pick(p.title)}
+                                {pick(withTrainingListing(p, offers).title)}
                               </option>
                             ))}
                         </optgroup>

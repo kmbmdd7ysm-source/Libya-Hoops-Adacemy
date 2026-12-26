@@ -149,3 +149,98 @@ it('handles corrupt saved stock without returning a non-finite subtotal', () => 
   expect(item.quantity).toBe(1);
   expect(item.maxStock).toBe(1);
 });
+
+it('replays a discarded guest lock once against the latest bag, preserving edits in other tabs', async () => {
+  const wait = Promise.withResolvers();
+  vi.stubGlobal('navigator', { locks: { request: vi.fn((_, run) => wait.promise.then(run)) } });
+  const first = mount();
+  act(() => first.result.current.addItem(line));
+  expect(localStorage.getItem('lha-cart:guest')).toBeNull();
+  first.unmount();
+  writeScoped('lha-cart', null, [{ ...line, quantity: 1 }]);
+  const current = mount();
+  await act(async () => {
+    wait.resolve();
+    await wait.promise;
+  });
+  expect(current.result.current.count).toBe(3);
+  expect(navigator.locks.request).toHaveBeenCalledTimes(2);
+  expect(sessionStorage.getItem('lha-guest-adds')).toBeNull();
+  current.unmount();
+  expect(mount().result.current.count).toBe(3);
+});
+
+it('does not repeat a staged product when a cloned tab also gets the cart lock', async () => {
+  const wait = Promise.withResolvers();
+  vi.stubGlobal('navigator', { locks: { request: vi.fn((_, run) => wait.promise.then(run)) } });
+  const first = mount();
+  act(() => first.result.current.addItem(line));
+  const duplicate = mount();
+  expect(navigator.locks.request).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    wait.resolve();
+    await wait.promise;
+  });
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  expect(duplicate.result.current.count).toBe(2);
+  expect(first.result.current.count).toBe(2);
+  expect(JSON.parse(localStorage.getItem('lha-cart:guest'))).toMatchObject([line]);
+});
+
+it('acknowledges a saved addition only after the lock and never resurrects a removed variant', async () => {
+  const gate = Promise.withResolvers();
+  vi.stubGlobal('navigator', { locks: { request: (_, run) => gate.promise.then(run) } });
+  const view = mount();
+  const variant = { ...line, key: 'product:tee:red-L', size: 'L', color: 'red' };
+  act(() => view.result.current.addItem(variant));
+  const cloned = sessionStorage.getItem('lha-guest-adds');
+  expect(cloned).not.toBeNull();
+  expect(view.result.current.drawerOpen).toBe(false);
+  await act(async () => gate.resolve());
+  expect(view.result.current.drawerOpen).toBe(true);
+  expect(view.result.current.items).toMatchObject([variant]);
+  await act(async () => view.result.current.removeItem(variant.key));
+  view.unmount();
+  sessionStorage.setItem('lha-guest-adds', cloned);
+  expect(mount().result.current.items).toEqual([]);
+  expect(sessionStorage.getItem('lha-guest-adds')).toBeNull();
+});
+
+it('restores the selected training duration and approved revision after a suspended add', async () => {
+  const gate = Promise.withResolvers();
+  vi.stubGlobal('navigator', { locks: { request: (_, run) => gate.promise.then(run) } });
+  const training = {
+    type: 'training',
+    fulfillmentType: 'digital_training',
+    id: 'ot9000000000001',
+    key: 'training:ot9000000000001:option-c',
+    quantity: 1,
+    purchaseOption: 'option-c',
+    publicationRevision: 3,
+    price: 39.95,
+  };
+  const first = mount();
+  act(() => first.result.current.addItem(training));
+  first.unmount();
+  const second = mount();
+  await act(async () => gate.resolve());
+  expect(second.result.current.drawerOpen).toBe(false);
+  expect(JSON.parse(localStorage.getItem('lha-cart:guest'))).toMatchObject([training]);
+  expect(sessionStorage.getItem('lha-guest-adds')).toBeNull();
+});
+
+it('rebases an unsaved addition without showing the success drawer or repeating it', async () => {
+  const first = mount();
+  const quota = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+  act(() => first.result.current.addItem(line));
+  expect(first.result.current.drawerOpen).toBe(false);
+  expect(localStorage.getItem('lha-cart:guest')).toBeNull();
+  quota.mockRestore();
+  writeScoped('lha-cart', null, [{ ...line, quantity: 1 }]);
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  expect(first.result.current.count).toBe(3);
+  first.unmount();
+  expect(mount().result.current.count).toBe(3);
+});

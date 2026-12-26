@@ -13,7 +13,8 @@ async function openStore() {
     emailVerifiedAt: '2026-01-01',
     profile: {},
   };
-  let reads = 0,
+  let faqReads = 0,
+    reads = 0,
     disconnected = false;
   const mime = {
     '.js': 'text/javascript',
@@ -29,6 +30,7 @@ async function openStore() {
     if (disconnected) return req.socket.destroy();
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET' && req.url === '/faq?offline-check=1') faqReads++;
       if (url.pathname === '/offline-fallback.html') {
         res.writeHead(308, { Location: '/offline-fallback' });
         return res.end();
@@ -83,6 +85,7 @@ async function openStore() {
   return {
     origin,
     reads: () => reads,
+    faqReads: () => faqReads,
     disconnect: (value) => {
       disconnected = value;
     },
@@ -97,7 +100,7 @@ test('offline navigation can retry the original public URL after reconnecting', 
   context,
   browserName,
 }) => {
-  const { origin, disconnect, stop } = await openStore();
+  const { origin, disconnect, stop, faqReads } = await openStore();
   try {
     await page.goto(origin + '/help');
     await page.evaluate(async () => {
@@ -131,11 +134,28 @@ test('offline navigation can retry the original public URL after reconnecting', 
       .poll(() => page.locator('main img').evaluate((img) => img.naturalWidth))
       .toBeGreaterThan(0);
     await expect(page).toHaveURL(/faq\?offline-check=1/);
+    expect(faqReads()).toBe(0);
     disconnect(false);
     if (browserName !== 'webkit') await context.setOffline(false);
+    // A second WebKit navigation can fail before it ever reaches the worker.
+    // Prove retry mounts the current release in this document with its CSS.
+    await page.evaluate(() => {
+      window.offlineRecoveryDocument = document;
+    });
     await page.locator('nav a').first().click();
     await expect(page.locator('.faq-jump-nav')).toBeVisible();
     await expect(page).toHaveURL(origin + '/faq?offline-check=1');
+    expect(faqReads()).toBeGreaterThan(0);
+    expect(faqReads()).toBe(1);
+    expect(
+      await page.evaluate(
+        () =>
+          window.offlineRecoveryDocument === document &&
+          !!document.querySelector('link[rel=stylesheet][media=all]')?.sheet,
+      ),
+    ).toBe(true);
+    await expect(page.locator('nav a[href=""]')).toHaveCount(0);
+    expect(await page.evaluate(async () => !!(await caches.match(location.href)))).toBe(false);
   } finally {
     await stop();
   }

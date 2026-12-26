@@ -284,3 +284,16 @@ it('keeps the fallback in install storage without lending its HTTP policy to a d
   w.fetch.mockResolvedValueOnce(live);
   expect(await w.request('/faq?lang=ar')).toBe(live);
 });
+
+it('rejects extra fallback scripts even when the installed retry handler is present', async () => {
+  const w = worker();
+  const original = readFileSync('public/offline-fallback.html', 'utf8');
+  w.fetch.mockImplementation(async (path) =>
+    path === '/offline-fallback'
+      ? new Response(original + '<script src="/assets/unapproved.js"></script>', {
+          headers: { 'Content-Type': 'text/html' },
+        })
+      : new Response(path),
+  );
+  await expect(w.install()).rejects.toThrow('Invalid offline fallback');
+});

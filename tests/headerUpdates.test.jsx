@@ -80,9 +80,15 @@ it('skips unchanged navigation work while keeping all counts and the cart action
   ).toBe('2');
   state.favorites = ['first'];
   rerender(page());
+  const menuButton = container.querySelector('.mobile-more-action');
+  expect(container.querySelector('.mobile-menu-body')).toBeNull();
+  fireEvent.click(menuButton);
   expect(container.querySelector('.mobile-menu [href="/favorites"] .menu-count').textContent).toBe(
     '1',
   );
+  fireEvent.click(container.querySelector('.mobile-menu-head button'));
+  expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+  expect(container.querySelector('.mobile-menu-body')).toBeTruthy();
   const open = vi.fn();
   state.cart.openDrawer = open;
   rerender(page());

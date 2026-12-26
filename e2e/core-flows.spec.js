@@ -73,10 +73,10 @@ test('shop, wishlist, comparison, cart and checkout country/cash flows', async (
   await page.locator('.size-pill:enabled').first().click();
   await page.locator('.purchase-primary').click();
   const drawer = page.locator('.cart-drawer');
-  if (await drawer.isVisible().catch(() => false)) {
-    const close = drawer.getByRole('button', { name: /close|إغلاق/i });
-    if (await close.isVisible().catch(() => false)) await close.click();
-  }
+  // The button may be busy before the Web Lock is granted. Confirm the
+  // selected line, then verify it also survives a new document.
+  await expect(drawer.locator('.cart-line-name')).toContainText(addedProductName);
+  await drawer.getByRole('button', { name: /close|إغلاق/i }).click();
   await page.goto('/cart');
   expect(addedProductName).toBeTruthy();
   await expect(page.locator('main')).toContainText(addedProductName);
@@ -299,7 +299,16 @@ test.describe('mandatory production mobile flows', () => {
         await expect(page.locator('.mobile-menu-integrated-account')).toBeVisible();
         await expect(page.locator('.mobile-account-panel')).toHaveCount(0);
         await expect(page.locator('.mobile-menu-foot')).toBeVisible();
+        const currency = page.locator('.mobile-menu-foot select');
+        await expect(currency).toBeVisible();
+        await expect(page.locator('.mobile-menu-head button')).toBeFocused();
         await page.getByRole('button', { name: /close menu|إغلاق القائمة/i }).click();
+        await expect(page.locator('#mobile-menu')).toHaveAttribute('inert', '');
+        await expect(page.locator('.mobile-more-action')).toBeFocused();
+        await page.locator('.mobile-more-action').click();
+        await expect(currency).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(currency).toBeHidden();
 
         await page.getByRole('button', { name: /open search|فتح البحث/i }).click();
         const overlay = page.locator('.search-overlay');
@@ -412,4 +421,40 @@ test('product rejects an incomplete selection and an unavailable size before add
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest') || '[]')),
   ).toEqual([]);
+});
+
+test('a guest navigation before the bag lock is granted restores exactly one item', async ({
+  page,
+}) => {
+  await inventoryFixture(page);
+  await page.goto(productPath(tee));
+  await dismissCookie(page);
+  await assertProduct(page, productPath(tee));
+  await page.getByRole('radio', { name: 'L', exact: true }).click();
+  // Block the real write in this document only. The next document gets the
+  // browser implementation. Never seed a basket, journal or success signal.
+  await page.evaluate(() => {
+    const locks = navigator.locks;
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (name, ...args) => {
+          if (name !== 'lha-guest-cart') return locks.request(name, ...args);
+          window.__guestAddWaiting = true;
+          return new Promise(() => {});
+        },
+      },
+    });
+  });
+  await page.locator('.purchase-primary').click();
+  await expect.poll(() => page.evaluate(() => window.__guestAddWaiting)).toBe(true);
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest') || '[]')),
+  ).toEqual([]);
+  await page.goto('/cart');
+  for (let i = 0; i < 2; i++) {
+    if (i) await page.reload();
+    await expect(page.locator('main .cart-line-name')).toContainText(tee.name.en);
+    await expect(page.locator('main .qty-selector span')).toHaveText('1');
+  }
 });

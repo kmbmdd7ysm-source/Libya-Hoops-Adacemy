@@ -2,7 +2,7 @@
 const VERSION = 'lha-v10-public-cache';
 const STATIC = VERSION + '-static', MEDIA = VERSION + '-media', PAGES = VERSION + '-pages';
 // Vercel cleanUrls redirects .html. Never follow redirects while installing.
-const CORE = ['/', '/offline', '/offline-fallback', '/favicon.svg', '/site.webmanifest',
+const CORE = ['/', '/offline', '/offline-fallback', '/assets/offline-return.js', '/favicon.svg', '/site.webmanifest',
   '/brand/lha-mark-black.png', '/brand/lha-mark-white.png', '/brand/lha-wordmark-black.svg',
   '/brand/lha-wordmark-white.svg'];
 const PRIVATE=/\/api(?:\/|\?|$)|\/auth\b|\/account\b|\/checkout\b|\/order-tracking\b|\/(?:orders|cart|favorites|compare)\b/i;
@@ -75,6 +75,43 @@ async function offlineDocument() {
   return new Response(await shell.arrayBuffer(), { headers });
 }
 
+// A fetch resolves on headers. A broken HTML stream must still be able to
+// reach the bounded second attempt before the browser commits the document.
+// Give WebKit a completed, navigation-local response, independent of the old
+// network load. Normal first visits retain their streaming response.
+async function recoveredPage(response) {
+  if (response.status !== 200 || !/^text\/html\b/i.test(response.headers.get('content-type') || ''))
+    return response;
+  const headers = new Headers(response.headers);
+  for (const name of ['content-length', 'content-encoding', 'etag']) headers.delete(name);
+  return new Response(await response.arrayBuffer(), { headers, statusText: response.statusText });
+}
+
+// WebKit can keep a failed navigation alive across a same-URL retry. Remember
+// only the public path in memory, never a visitor's query or a private URL.
+let lastFallback;
+async function fetchPage(request, url, fresh, timeout) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('Navigation timed out'));
+        controller.abort();
+      }, timeout);
+    });
+    // A new public GET is independent of the abandoned navigation and its
+    // signal. Keep the exact requested URL, with no redirect or credentials.
+    const network = fresh
+      ? fetch(url.href, { signal: controller.signal, credentials: 'omit', mode: 'same-origin',
+        redirect: 'error', cache: 'no-store', headers: { Accept: 'text/html' } })
+      : fetch(request, { signal: controller.signal, ...(url.search ? {cache:'no-store'} : {}) });
+    const response = await Promise.race([fresh ? network.then(recoveredPage) : network, deadline]);
+    if (response.type === 'error') throw new Error('Network response unavailable');
+    return response;
+  } finally { clearTimeout(timer); }
+}
+
 async function installPublicCore() {
   const cache = await caches.open(STATIC);
   const assets = await Promise.all(CORE.map(async path => {
@@ -85,10 +122,14 @@ async function installPublicCore() {
   // Keep the previous worker if the fallback cannot be safely served offline.
   const fallback = assets.find(asset => asset.path === '/offline-fallback');
   if (!cacheable(fallback.response, fallback.path)) throw new Error('Offline fallback is not public');
-  // Reject a successful SPA rewrite: a shell requiring online scripts cannot
-  // replace a working standalone fallback during an upgrade.
+  // Only the optional, locally installed retry handler belongs in the
+  // standalone fallback. A rewritten SPA document must still fail install.
+  const body = await fallback.response.clone().text();
+  const retry = '<script defer src="/assets/offline-return.js"></script>';
+  const handler = assets.find(asset => asset.path === '/assets/offline-return.js');
   if (!/^text\/html\b/i.test(fallback.response.headers.get('content-type') || '') ||
-      /<script\b/i.test(await fallback.response.clone().text()))
+      /<script\b/i.test(body.replace(retry, '')) ||
+      (body.includes(retry) && !cacheable(handler.response, handler.path)))
     throw new Error('Invalid offline fallback');
   await Promise.all(assets.filter(asset => asset !== fallback && cacheable(asset.response, asset.path))
     .map(({ path, response }) => cache.put(path, response)));
@@ -129,15 +170,24 @@ self.addEventListener('fetch', event => {
   const epoch = publicEpoch;
   if (r.mode === 'navigate' && PUBLIC_PAGE.test(u.pathname)) {
     event.respondWith((async()=>{
-      const ctrl = new AbortController();
-      const timer = setTimeout(()=>ctrl.abort(),4500);
+      const reconnect = lastFallback?.path === u.pathname && lastFallback.expires > Date.now();
       try {
-        const response = await fetch(r,{signal:ctrl.signal, ...(u.search ? {cache:'no-store'} : {})});
+        let response;
+        try {
+          response = await fetchPage(r, u, reconnect, reconnect ? 2000 : 4500);
+        } catch (error) {
+          if (!reconnect) throw error;
+          response = await fetchPage(r, u, true, 2500);
+        }
+        if (reconnect) lastFallback = undefined;
         if (!u.search) event.waitUntil(store(PAGES,r,response.clone(),24,epoch));
         return response;
       } catch {
-        return (!u.search && await match(PAGES,r)) || offlineDocument();
-      } finally { clearTimeout(timer); }
+        const cached = !u.search && await match(PAGES,r);
+        if (cached) return cached;
+        lastFallback = {path: u.pathname, expires: Date.now() + 120000};
+        return offlineDocument();
+      }
     })());
     return;
   }
@@ -163,6 +213,7 @@ self.addEventListener('fetch', event => {
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
   if (event.data?.type === 'CLEAR_SAFE_CACHES') {
+    lastFallback = undefined;
     publicEpoch++;
     event.waitUntil(Promise.all([caches.delete(MEDIA),caches.delete(PAGES)]));
   }

@@ -110,6 +110,30 @@ it('projects only reviewed public fields for managed training and refuses incomp
   expect(
     (await read({ ...publication, materialEn: 'private', contentReference: 'internal' })).body,
   ).toEqual({ offers: [{ ...offer, publication }] });
+  const options = [{ period: 'option-d', durationDays: 87, price: 18 }];
+  const extended = { ...offer, tiers: { standard: 10, 'option-d': 18 } };
+  const project = async (price) => {
+    fetch.mockResolvedValueOnce(
+      Response.json({
+        offers: [
+          {
+            ...extended,
+            publication: {
+              ...publication,
+              options: [{ ...options[0], price, materialEn: 'private' }],
+            },
+          },
+        ],
+      }),
+    );
+    const res = response();
+    await handler({ method: 'GET', query: { view: 'training-offers' } }, res);
+    return res;
+  };
+  expect((await project(18)).body).toEqual({
+    offers: [{ ...extended, publication: { ...publication, options } }],
+  });
+  expect((await project(19)).statusCode).toBe(503);
   for (const patch of [
     undefined,
     { nameAr: 'bad' },

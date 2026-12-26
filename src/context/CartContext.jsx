@@ -45,6 +45,7 @@ import {
 import { useTrainingOffers } from '../services/trainingOffers';
 import { pendingCustomerEdits, rememberPurchase } from '../services/sync/customerEdits';
 import { deductPurchase } from '../services/sync/customerSnapshot';
+import { claimGuestAdd, pendingGuestAdds, stageGuestAdd } from '../services/guestAdd';
 import { mutationId } from '../services/sync/protocol';
 const CartContext = createContext(null);
 const validLegacyEntry = (entry) =>
@@ -233,8 +234,12 @@ export function CartProvider({ children }) {
     purchased.current = null;
     const actions = early.current.splice(0);
     const next = actions.reduce(reducer, readCheckoutCart(scope));
-    if (actions.length && !writeScoped(STORAGE_KEYS.cart, scope, next) && !scope)
-      unsaved.current = actions;
+    if (actions.length) {
+      const saved = writeScoped(STORAGE_KEYS.cart, scope, next);
+      if (!saved && !scope) unsaved.current = actions;
+      if (saved && actions.some((a) => a.openDrawer && next.some((i) => i.key === a.item.key)))
+        setDrawerOpen(true);
+    }
     show(next);
     setHydratedFor(scope);
   }, [scope, auth.loading, show]);
@@ -277,17 +282,20 @@ export function CartProvider({ children }) {
     };
   }, [scope, show, isCurrent, auth.loading]);
   const dispatch = useCallback(
-    (action) => {
+    (action, replay = false) => {
       if (!isCurrent()) return false;
-      const report = captureActivity(cartEvents[action.type]);
+      const report = !replay && captureActivity(cartEvents[action.type]);
       if (auth.loading) {
         // A first gesture belongs to the session being resolved. Never commit
         // it under a provisional guest identity.
         if (action.type !== 'REMOVE_PURCHASED') early.current.push(action);
         return false;
       }
+      const locked = !scope && globalThis.navigator?.locks?.request;
+      const staged = replay || (locked && action.type === 'ADD' && stageGuestAdd(action));
       function commit() {
         if (!isCurrent()) return false;
+        if (staged && !claimGuestAdd(action.generation)) return false;
         const stored = !scope ? readScoped(STORAGE_KEYS.cart, null, [], null) : current.current;
         const previous =
           !stored || stored === current.current
@@ -348,11 +356,14 @@ export function CartProvider({ children }) {
         purchased.current = receipt && scope ? next : null;
         const acknowledged = !receipt || acknowledge();
         show(next);
-        if (report && changedCart(action, previous, next)) report();
+        // Do not acknowledge an edit while the browser lock is pending, on
+        // a storage failure or when a navigation replays an earlier gesture.
+        if (saved && !replay && action.openDrawer) setDrawerOpen(true);
+        if (saved && report && changedCart(action, previous, next)) report();
         if (!scope && saved) channel.current?.post('cart', next, { scope: 'guest' });
         if (pending && !acknowledged) return false;
       }
-      if (!scope && globalThis.navigator?.locks?.request) {
+      if (locked) {
         let entered = false;
         return navigator.locks
           .request('lha-guest-cart', () => {
@@ -368,6 +379,12 @@ export function CartProvider({ children }) {
     },
     [show, scope, isCurrent, auth.loading],
   );
+  useLayoutEffect(() => {
+    if (auth.loading) return;
+    for (const { generation, item } of pendingGuestAdds(Boolean(scope))) {
+      dispatch({ type: 'ADD', generation, item }, true);
+    }
+  }, [scope, auth.loading, dispatch]);
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const addItem = useCallback(
@@ -385,8 +402,12 @@ export function CartProvider({ children }) {
         if (quantityLimit(item) < 1) return;
         const quantity = Math.min(item.quantity, quantityLimit(item));
         if (!validCartLine({ ...item, quantity })) return;
-        dispatch({ type: 'ADD', item: { ...item, quantity }, generation: mutationId() });
-        if (openDrawer) setDrawerOpen(true);
+        dispatch({
+          type: 'ADD',
+          item: { ...item, quantity },
+          generation: mutationId(),
+          openDrawer,
+        });
       },
       [dispatch, isCurrent, stock],
     ),
