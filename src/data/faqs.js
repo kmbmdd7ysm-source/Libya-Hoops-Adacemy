@@ -83,8 +83,8 @@ export const faqCategories = [
           ar: 'كيف أصل إلى البرنامج بعد الشراء؟',
         },
         a: {
-          en: 'Access starts after payment confirmation, identity verification and activation. Cash orders wait until staff confirm receipt of the full amount. Check My training in your account. Guests can contact us with their order number to arrange handover.',
-          ar: 'يبدأ الوصول بعد تأكيد الدفع والتحقق من الهوية وتفعيل البرنامج. عند الدفع نقدًا، ننتظر تأكيد الموظف استلام المبلغ كاملًا. راجع «تدريباتي» في حسابك. إذا طلبت كضيف، تواصل معنا برقم الطلب لترتيب الاستلام.',
+          en: 'Access starts after payment confirmation, identity verification and activation. Cash orders wait until staff confirm receipt of the full amount. Check My training in your account. For guest orders, we email the approved program to the address used at checkout. If it hasn’t arrived, contact us with your order number.',
+          ar: 'يبدأ الوصول بعد تأكيد الدفع والتحقق من الهوية وتفعيل البرنامج. عند الدفع نقدًا، ننتظر تأكيد الموظف استلام المبلغ كاملًا. راجع «تدريباتي» في حسابك. إذا طلبت كضيف، نرسل البرنامج المعتمد تلقائيًا إلى بريد الطلب. إذا لم يصلك، تواصل معنا برقم الطلب.',
         },
       },
     ],
