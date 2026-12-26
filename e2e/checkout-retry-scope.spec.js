@@ -36,6 +36,7 @@ async function guestForm(page) {
   const form = page.locator('.checkout-form');
   for (const [key, value] of Object.entries({
     email: 'fixture@example.invalid',
+    tel: '0910000000',
     'given-name': 'Fixture',
     'family-name': 'Buyer',
     'address-line1': 'Test street',

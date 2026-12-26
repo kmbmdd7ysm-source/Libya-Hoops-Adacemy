@@ -15,7 +15,7 @@ import Filters from '../components/shop/Filters';
 import SortSelect, { SORT_OPTIONS, sortLabels } from '../components/shop/SortSelect';
 import ProductCard from '../components/shop/ProductCard';
 import EmptyState from '../components/common/EmptyState';
-import { products } from '../data/products';
+import { storeCatalog } from '../utils/storeCatalog';
 import { categories, getCategory, getSubcategory } from '../data/categories';
 import { allSizes, allColors } from '../data/products';
 import { ColorDot, sizeLabel } from '../components/shop/VariantSelector';
@@ -35,7 +35,7 @@ const validBound = (raw) => (raw && Number.isFinite(Number(raw)) && Number(raw) 
 // A single-model collection can show each photo side by side. Different
 // quotes also stay separate so a price sort always represents the shown SKU.
 function displayCards(filters, sort, pick, stock, filterPrice, singleModel) {
-  const cards = catalogCards(products, filters, sort, pick, stock, filterPrice);
+  const cards = catalogCards(storeCatalog(stock), filters, sort, pick, stock, filterPrice);
   const groups = new Map();
   for (const { product, color, choices, price } of cards) {
     const key = product.id + ':' + (singleModel ? color : price);
@@ -81,6 +81,7 @@ export default function ShopPage() {
     [priceCurrency, usdToLydRate],
   );
   const stock = useCatalogInventory();
+  const products = storeCatalog(stock);
   const location = useLocation();
   const mobileOpen = location.state?.catalogSheet === 'filter';
   const [mobileGroup, setMobileGroup] = useState('');
@@ -138,10 +139,14 @@ export default function ShopPage() {
     matchesCollection(item, category, subcategory),
   );
   const singleModel = collectionProducts.length === 1;
-  const sizes = allSizes.filter((size) =>
-    collectionProducts.some((item) => item.sizes.includes(size)),
+  const sizes = [...new Set([...allSizes, ...collectionProducts.flatMap((p) => p.sizes)])].filter(
+    (size) => collectionProducts.some((item) => item.sizes.includes(size)),
   );
-  const colors = allColors.filter(({ key }) =>
+  const colors = [
+    ...new Map(
+      [...allColors, ...collectionProducts.flatMap((p) => p.colors)].map((c) => [c.key, c]),
+    ).values(),
+  ].filter(({ key }) =>
     collectionProducts.some((item) => item.colors.some((color) => color.key === key)),
   );
   const sort = SORT_OPTIONS.includes(params.get('sort')) ? params.get('sort') : 'featured';
@@ -248,7 +253,7 @@ export default function ShopPage() {
     .map(([key, value]) => {
       const labels = {
         size: sizeLabel(value, pick),
-        color: pick(allColors.find((c) => c.key === value)?.name) || value,
+        color: pick(colors.find((c) => c.key === value)?.name) || value,
         min: t.shop.min,
         max: t.shop.max,
         filter: collections.get(value) || value,
@@ -280,7 +285,7 @@ export default function ShopPage() {
   const jsonLd = [collectionSchema(heading, path), breadcrumbSchema(t.nav.home, crumbs)];
 
   if ((category && !cat) || (subcategory && !sub)) return <NotFoundPage />;
-  const state = sub || cat ? collectionState(category, subcategory) : 'open';
+  const state = sub || cat ? collectionState(category, subcategory, products) : 'open';
   const releaseDescription =
     state === 'empty' ? releaseCopy.emptyCollection : releaseCopy.previewCollection;
   const collectionArt = collectionArtwork(category, subcategory, state);
@@ -563,7 +568,7 @@ export default function ShopPage() {
                       'color',
                       t.shop.colorFilter,
                       mobilePreviewFilters.colors
-                        .map((key) => pick(allColors.find((c) => c.key === key)?.name))
+                        .map((key) => pick(colors.find((c) => c.key === key)?.name))
                         .filter(Boolean)
                         .join(lang === 'ar' ? '، ' : ', '),
                     ],

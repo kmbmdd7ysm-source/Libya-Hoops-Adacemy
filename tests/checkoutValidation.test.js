@@ -5,6 +5,7 @@ import { checkoutEmailMatches, checkoutErrors } from '../src/utils/checkoutValid
 const user = { email: 'athlete@example.test' };
 const form = {
   email: '  Athlete@example.TEST ',
+  phone: '0910000000',
   firstName: 'Demo',
   lastName: 'Player',
   address: 'Training hall',
@@ -28,6 +29,24 @@ const draft = {
 for (const lang of ['ar', 'en']) {
   const language = { lang, t: translations[lang], pick: (v) => v[lang] };
   const errors = (change = {}) => checkoutErrors({ ...draft, ...change }, language);
+  it('requires a reachable delivery number for physical and mixed bags only in ' + lang, () => {
+    for (const phone of [
+      '',
+      undefined,
+      12345678,
+      '123456',
+      '++1234567',
+      '1234567x',
+      '1'.repeat(16),
+      ' '.repeat(30) + '1234567',
+    ]) {
+      expect(errors({ form: { ...form, phone } })).toEqual({ phone: expect.any(String) });
+    }
+    for (const phone of ['+218 91 000 0000', '(091) 000-0000', '٠٩١٠٠٠٠٠٠٠', '۰۹۱۰۰۰۰۰۰۰']) {
+      expect(errors({ form: { ...form, phone } })).toEqual({});
+    }
+    expect(errors({ hasPhysical: false, form: { ...form, phone: '' } })).toEqual({});
+  });
   it('checks the restored destination, cash grant and buyer together in ' + lang, () => {
     expect(errors()).toEqual({});
     expect(errors({ country: 'ZZ' })).toMatchObject({

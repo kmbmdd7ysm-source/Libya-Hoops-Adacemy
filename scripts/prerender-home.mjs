@@ -58,6 +58,14 @@ function firstStyles(css, markup) {
       markup +
       '</div></body></html>',
   );
+  // The desktop menu is populated on demand. Match its structure only in the
+  // build-time selector probe, including shared rules such as h3. The starter
+  // and hydrated page keep the same empty, hidden menu until first use.
+  const menu = dom.window.document.getElementById('shop-mega-menu');
+  if (menu) {
+    menu.innerHTML =
+      '<div class="container mega-inner"><div class="mega-col mega-featured"><a></a></div><div class="mega-col"><h3></h3><a></a></div></div>';
+  }
   const sheet = postcss.parse(css);
   const matches = new Map();
   // Controls mounted on demand aren't in the anonymous template. Keep their

@@ -5,7 +5,7 @@ import { catalogPrice, savedChoice, productLink, isUpcoming } from '../utils/cat
 import { getCategory } from '../data/categories';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useCompare } from '../context/CompareContext';
-import { products } from '../data/products';
+import { storeCatalog } from '../utils/storeCatalog';
 import { useLanguage } from '../context/LanguageContext';
 import { useCart, cartKey } from '../context/CartContext';
 import ClearListDialog from '../components/common/ClearListDialog';
@@ -21,6 +21,7 @@ export default function ComparePage() {
     navigate = useNavigate(),
     location = useLocation();
   const stock = useCatalogInventory();
+  const products = storeCatalog(stock);
   const userId = useAuth()?.user?.id;
   const [differences, setDifferences] = useState(false);
   const list = c.ids.map((id) => products.find((p) => p.id === id)).filter(Boolean);

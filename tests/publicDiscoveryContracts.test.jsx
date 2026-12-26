@@ -235,7 +235,19 @@ it.each(['annual', 'monthly'])(
         '274',
       ),
     );
-    expect(screen.getByTestId('training-payment-unavailable')).toBeInTheDocument();
+    expect(screen.getByTestId('training-payment-unavailable')).toHaveTextContent(
+      'address in Libya',
+    );
+    expect(foreign.container.querySelector('#training-country')).toBeVisible();
+    foreign.unmount();
+    const unavailable = show(route + '?plan=' + (valid === 'annual' ? 'monthly' : 'annual'));
+    await screen.findByTestId('training-payment-unavailable');
+    expect(unavailable.container.querySelector('#training-country')).toBeNull();
+    unavailable.unmount();
+    const address = show(route + '?plan=' + valid);
+    await screen.findByTestId('training-payment-unavailable');
+    expect(address.container.querySelector('#training-country')).toBeVisible();
+    expect(address.container.querySelector('.purchase-primary')).toBeDisabled();
   },
 );
 

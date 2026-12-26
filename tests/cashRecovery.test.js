@@ -663,8 +663,8 @@ it('locks claim selection through both fallback publication and database recover
   expect(right.createdWithoutDb).not.toBe(true);
 });
 
-it('relays only the original policy version from a #85 checkout while issuing the current policy to new clients', async () => {
-  const previous = 'sha256:35d3e34808be1dde134cf0e3c239e6a99344bcb0ce747574f8726480c8de0f88';
+it('relays only the original policy version from a #87 checkout while issuing the current policy to new clients', async () => {
+  const previous = 'sha256:4c164f6e21575b1084c2dd11fc14c3def351f8a315082db460b7f37f9637c52e';
   const current = checkoutTerms(true, 'ar');
   expect(current.version).not.toBe(previous);
   const terms = { ...current, version: previous };

@@ -5,6 +5,17 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const blank = (v) => typeof v !== 'string' || !v.trim();
 
+// Keep restored drafts untouched so their original order identity remains recoverable.
+export function phoneDigits(value) {
+  return value.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 15));
+}
+
+function deliveryPhone(value) {
+  if (blank(value) || value.length > 30) return false;
+  const compact = phoneDigits(value.trim()).replace(/[ ().-]/g, '');
+  return /^\+?\d{7,15}$/.test(compact);
+}
+
 export function checkoutEmailMatches(email, user) {
   return (
     typeof email === 'string' &&
@@ -36,6 +47,11 @@ export function checkoutErrors(
   const e = {};
   const addressRequirements = getAddressRequirements(country);
   if (!checkoutEmailMatches(form.email, user)) e.email = t.checkout.emailError;
+  if (hasPhysical && !deliveryPhone(form.phone))
+    e.phone = pick({
+      en: 'Enter a contact number with 7 to 15 digits for delivery.',
+      ar: 'أدخل رقم هاتف للتوصيل من 7 إلى 15 رقمًا.',
+    });
   if (needsAddress) {
     ['firstName', 'lastName', 'address', 'city'].forEach((k) => {
       if (blank(form[k])) e[k] = t.checkout.requiredError;

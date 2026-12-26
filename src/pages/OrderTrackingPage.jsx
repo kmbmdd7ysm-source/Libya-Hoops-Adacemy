@@ -1,3 +1,4 @@
+import GuestReminder from '../components/account/GuestReminder';
 import { rememberTrackingEmail } from '../services/orderVerification';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -79,6 +80,9 @@ function Tracking({ auth }) {
       </header>
       <section className="tracking-section">
         <div className="container narrow order-destination">
+          {location.hash?.startsWith('#guest_renewal=') && (
+            <GuestReminder key={location.key} link={location.hash} />
+          )}
           {auth.user && (
             <section aria-labelledby="my-orders-title">
               <div className="section-heading-row">

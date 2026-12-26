@@ -25,6 +25,8 @@ const C = {
   camo: { key: 'camo', name: { en: 'Grey Camo', ar: 'تمويه رمادي' }, hex: '#6f7175' },
 };
 
+export const productColor = (key) => C[key];
+
 // Factory: fills defaults + builds variants/inventory from sizes × colours.
 function product(p) {
   const isPhysicalActive =

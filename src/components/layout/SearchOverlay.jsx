@@ -11,7 +11,7 @@ import {
 import { trackEvent } from '../../utils/analytics';
 import SmartImage from '../common/SmartImage';
 import { catalogPrice, isUpcoming, productLink } from '../../utils/catalog';
-import { useCatalogInventory } from '../../hooks/useCatalogInventory';
+import { useEditionSearch } from '../../hooks/useEditionSearch';
 import Price from '../common/Price';
 import Icon from '../icons/Icon';
 
@@ -41,9 +41,9 @@ export default function SearchOverlay({ open, onClose, triggerRef }) {
   const inputRef = useRef(null);
   const dialogRef = useRef(null);
   const listId = useId();
-  const results = useMemo(() => searchSite(query, 6), [query]);
-  const stock = useCatalogInventory(Boolean(open && query.trim() && results.products.length));
-  const suggestions = useMemo(() => getSearchSuggestions(query, 7), [query]);
+  const { stock, catalog } = useEditionSearch(Boolean(open && query.trim()));
+  const results = useMemo(() => searchSite(query, 6, {}, catalog), [query, catalog]);
+  const suggestions = useMemo(() => getSearchSuggestions(query, 7, catalog), [query, catalog]);
 
   const replace = Boolean(location.state?.lhaSearchOverlay);
   function close(source) {

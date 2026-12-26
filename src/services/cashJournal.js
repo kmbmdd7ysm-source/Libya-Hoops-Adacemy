@@ -95,7 +95,17 @@ export function rememberCashAttempt(
   // insertion. A legacy attempt without markers can debit legacy lines only.
   const keys = lineOrder(items);
   const lines = items.map(
-    ({ key, type, id, sku, quantity, purchaseOption, price, cartGeneration }) => ({
+    ({
+      key,
+      type,
+      id,
+      sku,
+      quantity,
+      purchaseOption,
+      price,
+      cartGeneration,
+      publicationRevision,
+    }) => ({
       ...purchaseMarker({
         cartGeneration:
           duplicate === false ? cartGeneration : attempt.generations?.[keys.indexOf(key)],
@@ -104,7 +114,13 @@ export function rememberCashAttempt(
       type,
       quantity: Number(quantity),
       ...(type === 'training'
-        ? { productId: id, purchaseOption, unitPrice: price, fulfillmentType: 'digital_training' }
+        ? {
+            productId: id,
+            purchaseOption,
+            unitPrice: price,
+            ...(publicationRevision ? { publicationRevision } : {}),
+            fulfillmentType: 'digital_training',
+          }
         : { sku }),
     }),
   );

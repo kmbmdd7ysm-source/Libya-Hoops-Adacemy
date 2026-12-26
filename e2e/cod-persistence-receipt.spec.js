@@ -244,6 +244,7 @@ for (const storageOnly of [false, true]) {
       const form = page.locator('.checkout-form');
       for (const [name, value] of Object.entries({
         email: 'fixture@example.invalid',
+        tel: '0910000000',
         'given-name': 'Test',
         'family-name': 'Player',
         'address-line1': 'Fixture street',

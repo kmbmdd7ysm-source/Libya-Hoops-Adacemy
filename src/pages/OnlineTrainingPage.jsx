@@ -13,6 +13,7 @@ import TrainingPaymentNotice from '../components/training/TrainingPaymentNotice'
 import { useCommerce } from '../context/CommerceContext';
 import { isQuotedTrainingPlan } from '../utils/commerceGuard';
 import EmptyState from '../components/common/EmptyState';
+import { managedPrograms } from '../utils/managedTraining';
 import { onlineTraining, suppliedTrainingPrograms } from '../data/onlineTraining';
 import {
   durationFilters,
@@ -51,23 +52,22 @@ export default function OnlineTrainingPage() {
     ? requestedDuration
     : 'all';
 
-  const readyPrograms = onlineTraining
+  const readyPrograms = [...onlineTraining, ...managedPrograms(offers)]
     .filter((program) => program.available !== false)
     .map((program) => withTrainingOffer(program, offers));
   const upcomingPrograms = onlineTraining.filter((program) => program.available === false);
   const filteredPrograms = readyPrograms.filter((program) =>
     matchesTraining(program, goal, duration),
   );
-  const paymentsConfigured =
-    canChoosePlan(payment, countryCode, currency) &&
-    (filteredPrograms.length ? filteredPrograms : readyPrograms).some((program) => {
-      if (!program.purchaseOptions?.length)
-        return isQuotedTrainingPlan(program.id, null, program.price, offers);
-      const selected = findTrainingOptionForDuration(program, duration);
-      return (selected ? [selected] : program.purchaseOptions).some((option) =>
-        isQuotedTrainingPlan(program.id, option.id, option.price, offers),
-      );
-    });
+  const quoted = (filteredPrograms.length ? filteredPrograms : readyPrograms).some((program) => {
+    if (!program.purchaseOptions?.length)
+      return isQuotedTrainingPlan(program.id, null, program.price, offers);
+    const selected = findTrainingOptionForDuration(program, duration);
+    return (selected ? [selected] : program.purchaseOptions).some((option) =>
+      isQuotedTrainingPlan(program.id, option.id, option.price, offers),
+    );
+  });
+  const paymentsConfigured = quoted && canChoosePlan(payment, countryCode, currency);
   // Keep both filters in the URL so a route remount, refresh or shared link
   // preserves the complete selection instead of silently resetting the goal.
   const changeFilter = (field, value) => {
@@ -179,7 +179,10 @@ export default function OnlineTrainingPage() {
           </div>
 
           {filteredPrograms.length > 0 && !checking && !paymentsConfigured && (
-            <TrainingPaymentNotice catalog />
+            <TrainingPaymentNotice
+              catalog
+              correctCountry={quoted && canChoosePlan(payment, 'LY', currency)}
+            />
           )}
           {filteredPrograms.length > 0 ? (
             <div className="card-grid training-discovery-grid">

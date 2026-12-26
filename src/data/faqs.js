@@ -122,8 +122,8 @@ export const faqCategories = [
       {
         q: { en: 'What is your return policy?', ar: 'ما هي سياسة الإرجاع لديكم؟' },
         a: {
-          en: 'Unworn items in original condition may be eligible for return. Digital programs and event registrations may be non-refundable. See the Refund Policy.',
-          ar: 'قد يُقبل إرجاع المنتجات التي لم تُلبس وما زالت بحالتها الأصلية. قد تكون البرامج الرقمية وتسجيلات الفعاليات غير قابلة للاسترداد. راجع سياسة الاسترداد.',
+          en: 'Request a return within 14 days of delivery for unused gear with its original tags. Digital programs and event registrations may be non-refundable. See the Refund Policy.',
+          ar: 'يمكنك طلب الإرجاع خلال 14 يومًا من استلام المنتج بشرط عدم استعماله والاحتفاظ ببطاقاته الأصلية. قد تكون البرامج الرقمية وتسجيلات الفعاليات غير قابلة للاسترداد. راجع سياسة الاسترداد.',
         },
       },
     ],

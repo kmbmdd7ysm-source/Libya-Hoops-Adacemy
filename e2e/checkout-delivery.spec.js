@@ -181,6 +181,10 @@ test('mixed order sends the selected plan and physical address and reuses the at
     await form.locator('[autocomplete="' + name + '"]').fill(value);
   }
   await form.locator('[type=checkbox]').check();
+  await form.locator('[type=submit]').click();
+  await expect(form.locator('#checkout-phone-error')).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await form.locator('[autocomplete=tel]').fill('0910000000');
   for (let i = 0; i < 3; i++) {
     if (i === 2) await form.locator('[autocomplete="address-line1"]').fill('Second fixture street');
     await form.locator('[type=submit]').click();
