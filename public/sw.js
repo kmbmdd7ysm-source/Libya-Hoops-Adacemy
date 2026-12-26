@@ -2,7 +2,7 @@
 const VERSION = 'lha-v10-public-cache';
 const STATIC = VERSION + '-static', MEDIA = VERSION + '-media', PAGES = VERSION + '-pages';
 // Vercel cleanUrls redirects .html. Never follow redirects while installing.
-const CORE = ['/', '/offline', '/offline-fallback', '/favicon.svg', '/site.webmanifest',
+const CORE = ['/', '/offline', '/offline-fallback', '/assets/offline-return.js', '/favicon.svg', '/site.webmanifest',
   '/brand/lha-mark-black.png', '/brand/lha-mark-white.png', '/brand/lha-wordmark-black.svg',
   '/brand/lha-wordmark-white.svg'];
 const PRIVATE=/\/api(?:\/|\?|$)|\/auth\b|\/account\b|\/checkout\b|\/order-tracking\b|\/(?:orders|cart|favorites|compare)\b/i;
@@ -122,10 +122,14 @@ async function installPublicCore() {
   // Keep the previous worker if the fallback cannot be safely served offline.
   const fallback = assets.find(asset => asset.path === '/offline-fallback');
   if (!cacheable(fallback.response, fallback.path)) throw new Error('Offline fallback is not public');
-  // Reject a successful SPA rewrite: a shell requiring online scripts cannot
-  // replace a working standalone fallback during an upgrade.
+  // Only the optional, locally installed retry handler belongs in the
+  // standalone fallback. A rewritten SPA document must still fail install.
+  const body = await fallback.response.clone().text();
+  const retry = '<script defer src="/assets/offline-return.js"></script>';
+  const handler = assets.find(asset => asset.path === '/assets/offline-return.js');
   if (!/^text\/html\b/i.test(fallback.response.headers.get('content-type') || '') ||
-      /<script\b/i.test(await fallback.response.clone().text()))
+      /<script\b/i.test(body.replace(retry, '')) ||
+      (body.includes(retry) && !cacheable(handler.response, handler.path)))
     throw new Error('Invalid offline fallback');
   await Promise.all(assets.filter(asset => asset !== fallback && cacheable(asset.response, asset.path))
     .map(({ path, response }) => cache.put(path, response)));

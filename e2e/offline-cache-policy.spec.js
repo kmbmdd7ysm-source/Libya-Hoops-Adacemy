@@ -137,10 +137,24 @@ test('offline navigation can retry the original public URL after reconnecting', 
     expect(faqReads()).toBe(0);
     disconnect(false);
     if (browserName !== 'webkit') await context.setOffline(false);
+    // A second WebKit navigation can fail before it ever reaches the worker.
+    // Prove retry mounts the current release in this document with its CSS.
+    await page.evaluate(() => {
+      window.offlineRecoveryDocument = document;
+    });
     await page.locator('nav a').first().click();
     await expect(page.locator('.faq-jump-nav')).toBeVisible();
     await expect(page).toHaveURL(origin + '/faq?offline-check=1');
     expect(faqReads()).toBeGreaterThan(0);
+    expect(faqReads()).toBe(1);
+    expect(
+      await page.evaluate(
+        () =>
+          window.offlineRecoveryDocument === document &&
+          !!document.querySelector('link[rel=stylesheet][media=all]')?.sheet,
+      ),
+    ).toBe(true);
+    await expect(page.locator('nav a[href=""]')).toHaveCount(0);
     expect(await page.evaluate(async () => !!(await caches.match(location.href)))).toBe(false);
   } finally {
     await stop();
