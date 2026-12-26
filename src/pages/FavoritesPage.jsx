@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useWishlist } from '../hooks/useWishlist';
 import { useUserData } from '../context/UserDataContext';
-import { products } from '../data/products';
+import { storeCatalog } from '../utils/storeCatalog';
+import { useCatalogInventory } from '../hooks/useCatalogInventory';
+import { managedId, managedPrograms } from '../utils/managedTraining';
 import { onlineTraining } from '../data/onlineTraining';
 import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers';
 import Icon from '../components/icons/Icon';
@@ -15,10 +17,17 @@ export default function FavoritesPage() {
   const { pick } = useLanguage();
   const { ids } = useWishlist();
   const userData = useUserData();
+  const products = storeCatalog(
+    useCatalogInventory(ids.some((id) => id.startsWith('p') || id.startsWith('lha-cv-'))),
+  );
   const savedProducts = ids.map((id) => products.find((p) => p.id === id)).filter(Boolean);
-  const savedTraining = ids.map((id) => onlineTraining.find((p) => p.id === id)).filter(Boolean);
   const [pending, setPending] = useState(true);
-  const offers = useTrainingOffers(savedTraining.length > 0, setPending);
+  const offers = useTrainingOffers(
+    ids.some((id) => managedId(id) || onlineTraining.some((p) => p.id === id)),
+    setPending,
+  );
+  const programs = [...onlineTraining, ...managedPrograms(offers)];
+  const savedTraining = ids.map((id) => programs.find((p) => p.id === id)).filter(Boolean);
   const savedCount = savedProducts.length + savedTraining.length;
 
   return (

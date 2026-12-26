@@ -10,8 +10,8 @@ export function matchesCollection(product, category, subcategory) {
 }
 export const isUpcoming = (product) => product.available === false || product.comingSoon === true;
 
-export function collectionState(category, subcategory) {
-  const entries = products.filter((product) => matchesCollection(product, category, subcategory));
+export function collectionState(category, subcategory, catalogue = products) {
+  const entries = catalogue.filter((product) => matchesCollection(product, category, subcategory));
   if (!entries.length) return 'empty';
   return entries.every(isUpcoming) ? 'preview' : 'open';
 }

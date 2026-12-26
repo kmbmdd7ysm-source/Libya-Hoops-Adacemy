@@ -18,7 +18,7 @@ const buyer = {
   email: 'test@example.invalid',
   firstName: 'Test',
   lastName: 'Buyer',
-  phone: '1234',
+  phone: '0910000000',
   city: 'Tripoli',
   country: 'LY',
   address: 'TEST STREET',

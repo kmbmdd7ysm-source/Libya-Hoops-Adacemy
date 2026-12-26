@@ -1,6 +1,7 @@
 import { normalizeEventLines } from './eventRegistration';
 import { canonicalVariantSku } from './variantSku';
 import { currentCommerceSetting } from '../services/commerceSettings';
+import { managedProgram, managedId } from './managedTraining.js';
 import { validTrainingPeriods } from './trainingLine';
 
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -28,6 +29,12 @@ export function quotedPrice(value) {
 }
 export function trainingPrice(line, offers) {
   if (!(offers instanceof Map) || !currentCommerceSetting(offers)) return null;
+  if (
+    managedId(line.id) &&
+    (!line.publicationRevision ||
+      managedProgram(line.id, offers)?.revision !== line.publicationRevision)
+  )
+    return null;
   const offer = offers.get('LHA-ONLINE-' + line.id.toUpperCase());
   const period = line.purchaseOption ?? 'standard';
   if (

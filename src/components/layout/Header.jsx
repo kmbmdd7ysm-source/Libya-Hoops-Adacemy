@@ -51,6 +51,13 @@ const HeaderView = memo(function HeaderView({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileShopOpen, setMobileShopOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
+  // The desktop menu is hidden on initial visits. Keep its aria-controls target
+  // mounted and create the links on the first hover or keyboard request.
+  const [megaMounted, setMegaMounted] = useState(false);
+  const showMega = () => {
+    setMegaMounted(true);
+    setMegaOpen(true);
+  };
   const [scrolled, setScrolled] = useState(false);
   const headerRef = useRef(null);
   // home-start observes this marker after commit. No React view depends on it.
@@ -151,7 +158,7 @@ const HeaderView = memo(function HeaderView({
                   className="nav-mega-wrap"
                   onMouseEnter={() => {
                     clearTimeout(megaTimer.current);
-                    setMegaOpen(true);
+                    showMega();
                   }}
                   onMouseLeave={() => {
                     clearTimeout(megaTimer.current);
@@ -172,7 +179,7 @@ const HeaderView = memo(function HeaderView({
                       if (event.key === 'Escape') setMegaOpen(false);
                       if (event.key === 'ArrowDown') {
                         event.preventDefault();
-                        setMegaOpen(true);
+                        showMega();
                         requestAnimationFrame(() =>
                           /** @type {HTMLAnchorElement | null} */ (
                             document.querySelector('#shop-mega-menu a')
@@ -309,25 +316,27 @@ const HeaderView = memo(function HeaderView({
             }
           }}
         >
-          <div className="container mega-inner">
-            <div className="mega-col mega-featured">
-              {megaMenu.featured.map((l) => (
-                <Link key={l.to} to={l.to}>
-                  {t.nav[l.key]}
-                </Link>
-              ))}
-            </div>
-            {megaMenu.columns.map((col) => (
-              <div className="mega-col" key={pick(col.title)}>
-                <h3>{pick(col.title)}</h3>
-                {col.links.map((l) => (
+          {megaMounted && (
+            <div className="container mega-inner">
+              <div className="mega-col mega-featured">
+                {megaMenu.featured.map((l) => (
                   <Link key={l.to} to={l.to}>
-                    {pick(l.label)}
+                    {t.nav[l.key]}
                   </Link>
                 ))}
               </div>
-            ))}
-          </div>
+              {megaMenu.columns.map((col) => (
+                <div className="mega-col" key={pick(col.title)}>
+                  <h3>{pick(col.title)}</h3>
+                  {col.links.map((l) => (
+                    <Link key={l.to} to={l.to}>
+                      {pick(l.label)}
+                    </Link>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </header>
       <div

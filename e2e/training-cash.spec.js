@@ -267,6 +267,10 @@ test('Arabic mixed cash checkout keeps a standard plan separate from the physica
   await page.getByRole('button', { name: 'المتابعة كضيف' }).click();
   const form = page.locator('.checkout-form');
   await details(form);
+  const phone = form.locator('[autocomplete=tel]');
+  await expect(phone).toHaveAttribute('required', '');
+  await phone.fill('٠٩١٠٠٠٠٠٠٠');
+  await expect(phone).toHaveValue('0910000000');
   await expect(form.locator('[type=submit]')).toContainText('335');
   await form.locator('[type=submit]').click();
   await expect(page.locator('.order-confirmed')).toContainText('LH-ORD-0000123');
@@ -322,6 +326,14 @@ test('non-Libyan shoppers cannot add a cash-only plan', async ({ page, baseURL }
   await expect(page.getByTestId('training-payment-unavailable')).toBeVisible();
   await expect(page.locator('.training-active-price')).toContainText('18');
   await expect(page.locator('.purchase-primary')).toBeDisabled();
+  expect(await bag(page)).toEqual([]);
+  const notice = page.getByTestId('training-payment-unavailable');
+  await expect(notice).toContainText('address in Libya');
+  await notice.locator('#training-country').click();
+  await notice.getByRole('combobox').fill('LY');
+  await notice.getByRole('combobox').press('Enter');
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator('.purchase-primary')).toBeEnabled();
   expect(await bag(page)).toEqual([]);
 });
 

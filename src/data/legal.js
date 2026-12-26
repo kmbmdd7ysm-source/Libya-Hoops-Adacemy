@@ -141,8 +141,8 @@ export const legal = {
       S(
         'Returns',
         'الإرجاع',
-        'To request a return, contact us with your order number and delivery date before sending anything back. Keep the item unworn with its original tags. We will confirm eligibility and return instructions.',
-        'لطلب الإرجاع، تواصل معنا برقم الطلب وتاريخ الاستلام قبل إرسال المنتج. احتفظ به دون استعمال وببطاقاته الأصلية. سنؤكد لك أهلية الإرجاع وخطواته.',
+        'Contact us within 14 days of delivery to request a return. Include the order number and delivery date. Wait for our instructions before shipping it back. Keep the item unworn with its original tags. We will confirm eligibility. This policy does not limit your statutory rights.',
+        'لطلب الإرجاع، تواصل معنا خلال 14 يومًا من استلام المنتج وأرسل رقم الطلب وتاريخ الاستلام. احتفظ بالمنتج دون استعمال وببطاقاته الأصلية. انتظر تأكيد الأهلية وتعليماتنا قبل إرساله. لا تحدّ هذه السياسة من حقوقك القانونية.',
       ),
       S(
         'Digital & Event Items',
@@ -162,8 +162,8 @@ export const legal = {
       S(
         'Physical Products',
         'المنتجات الفعلية',
-        'Eligible returned items in original condition may be refunded to the original payment method after inspection.',
-        'قد تُسترد قيمة العناصر المؤهلة المعادة بحالتها الأصلية إلى وسيلة الدفع الأصلية بعد الفحص.',
+        'Request a return within 14 days of delivery. After inspection, eligible items in original condition may be refunded to the original payment method. Your statutory rights are unaffected.',
+        'اطلب إرجاع المنتج خلال 14 يومًا من استلامه. بعد الفحص، قد تُرد قيمة المنتجات المؤهلة المعادة بحالتها الأصلية إلى وسيلة الدفع الأصلية. تبقى حقوقك القانونية محفوظة.',
       ),
       S(
         'Digital Programs',

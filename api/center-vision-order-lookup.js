@@ -15,6 +15,36 @@ export default async function handler(req, res) {
   }
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (Object.hasOwn(body, 'guestReminder')) {
+    try {
+      const response = await fetch(`${centerVisionBase()}/v1/public/store/lha/guest-reminder`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(body.guestReminder),
+        signal: AbortSignal.timeout(12000),
+        redirect: 'error',
+        cache: 'no-store',
+      });
+      if (response.status !== 200)
+        return json(res, [400, 404, 409, 429].includes(response.status) ? response.status : 503, {
+          ok: false,
+        });
+      const { revision, enabled, closed, endDate } = await response.json();
+      if (
+        !Number.isSafeInteger(revision) ||
+        revision < 0 ||
+        typeof enabled !== 'boolean' ||
+        typeof closed !== 'boolean' ||
+        (enabled && closed) ||
+        typeof endDate !== 'string' ||
+        !Number.isFinite(Date.parse(endDate))
+      )
+        return json(res, 502, { ok: false });
+      return json(res, 200, { ok: true, revision, enabled, closed, endDate });
+    } catch {
+      return json(res, 503, { ok: false });
+    }
+  }
   const orderNumber =
     typeof body.orderNumber === 'string' ? body.orderNumber.trim().toUpperCase() : '';
   const email = inquiryEmail(body.email);

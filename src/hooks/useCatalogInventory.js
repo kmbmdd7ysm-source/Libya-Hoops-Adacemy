@@ -1,4 +1,4 @@
-import { publicInventory } from '../utils/publicInventory';
+import { publicInventory, rememberEditions } from '../utils/publicInventory';
 import { publicReadRecovery } from '../utils/retryAfter';
 import { useSyncExternalStore } from 'react';
 import { canonicalVariantSku } from '../utils/variantSku';
@@ -75,6 +75,7 @@ async function refresh(isRetry = false) {
         snapshot = Object.freeze(
           Object.fromEntries(data.variants.map((row) => [row.sku, row.available])),
         );
+        rememberEditions(snapshot, data);
         const received = Date.now();
         details.set(snapshot, {
           received,

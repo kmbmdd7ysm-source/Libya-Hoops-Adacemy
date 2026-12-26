@@ -99,11 +99,20 @@ export function normalizeCountryCode(value, fallback = commerceConfig.defaultCou
   return isSupportedCountryCode(code) ? code : fallback;
 }
 
+// Reuse the two region formatters across selectors and searches. Avoid a formatter
+// construction per country on each keystroke, including on mobile checkout.
+const regionNames = new Map();
 export function getCountryName(code, lang = 'en') {
   const safeCode = normalizeCountryCode(code);
   if (!safeCode) return '';
   try {
-    return new Intl.DisplayNames([lang === 'ar' ? 'ar' : 'en'], { type: 'region' }).of(safeCode);
+    const locale = lang === 'ar' ? 'ar' : 'en';
+    let names = regionNames.get(locale);
+    if (!names || names.constructor !== Intl.DisplayNames) {
+      names = new Intl.DisplayNames([locale], { type: 'region' });
+      regionNames.set(locale, names);
+    }
+    return names.of(safeCode);
   } catch {
     return safeCode;
   }

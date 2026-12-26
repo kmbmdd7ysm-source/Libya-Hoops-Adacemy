@@ -1,3 +1,4 @@
+import { managedProgram, managedId } from './managedTraining.js';
 import { onlineTraining } from '../data/onlineTraining';
 import { withTrainingOffer } from '../services/trainingOffers';
 import { FULFILLMENT_TYPES } from './fulfillment';
@@ -34,7 +35,9 @@ export const isPhysicalCodLine = (item) => physicalSku(item) !== null;
 // Resolve against the current catalog, never the default/first option for a
 // restored line. A missing or unknown tier must not buy a different duration.
 export function isQuotedTrainingPlan(id, option, price, offers) {
-  const program = onlineTraining.find((entry) => entry.id === id && entry.available === true);
+  const program =
+    onlineTraining.find((entry) => entry.id === id && entry.available === true) ??
+    managedProgram(id, offers);
   if (
     !program ||
     !(offers instanceof Map) ||
@@ -59,6 +62,8 @@ export function isQuotedTrainingPlan(id, option, price, offers) {
 export { isQuotedTrainingPlan as isCashTrainingPlan };
 
 function isQuotedTrainingLine(item, offers) {
+  if (managedId(item.id) && managedProgram(item.id, offers)?.revision !== item.publicationRevision)
+    return false;
   const line = trainingOrderLine({
     ...item,
     productId: item.id,

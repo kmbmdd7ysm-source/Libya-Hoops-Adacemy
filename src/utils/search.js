@@ -116,9 +116,9 @@ const scoreText = (query, candidate) => {
   return q.split(' ').every((term) => c.includes(term)) ? 80 : -1;
 };
 
-function suggestionCandidates() {
+function suggestionCandidates({ goods = products, programs = onlineTraining } = {}) {
   const out = [];
-  products.forEach((item) => {
+  goods.forEach((item) => {
     out.push({
       id: `product:${item.id}`,
       type: 'product',
@@ -179,7 +179,7 @@ function suggestionCandidates() {
       item,
     }),
   );
-  onlineTraining.forEach((item) =>
+  programs.forEach((item) =>
     out.push({
       id: `training:${item.slug}`,
       type: 'training',
@@ -217,12 +217,14 @@ function suggestionCandidates() {
 }
 
 let cachedCandidates;
-export function getSearchSuggestions(query, limit = 8) {
+export function getSearchSuggestions(query, limit = 8, catalog = undefined) {
   const q = normalizeSearchText(query);
   if (!q) return [];
-  cachedCandidates ||= suggestionCandidates();
+  const candidates = catalog
+    ? suggestionCandidates(catalog)
+    : (cachedCandidates ||= suggestionCandidates());
   const seen = new Set();
-  return cachedCandidates
+  return candidates
     .map((candidate, index) => ({ ...candidate, score: scoreText(q, candidate.searchable), index }))
     .filter((candidate) => candidate.score >= 0)
     .sort((a, b) => b.score - a.score || a.index - b.index)
@@ -275,7 +277,12 @@ function ageMatches(programs, ages) {
   return matches;
 }
 
-export function searchSite(query = '', limit = 999, filters = {}) {
+export function searchSite(
+  query = '',
+  limit = 999,
+  filters = {},
+  { goods = products, programs: trainingPrograms = onlineTraining } = {},
+) {
   const normalized = normalizeSearchText(query);
   const terms = normalized.split(' ');
   const hit = (...values) => {
@@ -288,7 +295,7 @@ export function searchSite(query = '', limit = 999, filters = {}) {
   const colors = filters.colors || [];
   const ages = filters.ages || [];
   const productsR = allow('products')
-    ? products
+    ? goods
         .filter(
           (item) =>
             hit(
@@ -332,7 +339,7 @@ export function searchSite(query = '', limit = 999, filters = {}) {
         .slice(0, limit)
     : [];
   const training = allow('training')
-    ? onlineTraining
+    ? trainingPrograms
         .filter((item) => hit(...localizedValues(item.title), ...localizedValues(item.description)))
         .slice(0, limit)
     : [];

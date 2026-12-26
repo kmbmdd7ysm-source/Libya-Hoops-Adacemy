@@ -18,6 +18,7 @@ export const durationFilters = [
 ];
 
 export const trainingGoal = (program) => {
+  if (program.revision && !program.category) return null;
   if (program.category === 'performance') return 'performance';
   if (program.category === 'strength' || program.category === 'strength-conditioning') {
     return 'strength';

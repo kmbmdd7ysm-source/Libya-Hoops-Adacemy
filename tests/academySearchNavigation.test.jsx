@@ -102,10 +102,12 @@ it('moves focus to the first shop link, cancels mouse timers and returns to the 
   show(<Header />);
   const trigger = pick('.nav-mega-wrap a');
   const menu = pick('#shop-mega-menu');
-  const first = menu.querySelector('a');
-  const second = menu.querySelectorAll('a')[1];
+  expect(menu).toHaveAttribute('hidden');
+  expect(menu.querySelector('a')).toBeNull();
   const wrapper = trigger.parentElement;
   fireEvent.mouseEnter(wrapper);
+  const first = menu.querySelector('a');
+  const second = menu.querySelectorAll('a')[1];
   expect(menu).not.toHaveAttribute('hidden');
   fireEvent.mouseLeave(wrapper);
   fireEvent.mouseEnter(menu);

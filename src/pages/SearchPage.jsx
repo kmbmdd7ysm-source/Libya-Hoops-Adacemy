@@ -13,7 +13,8 @@ import TrainingCard from '../components/training/TrainingCard';
 import CoachCard from '../components/coaches/CoachCard';
 import EmptyState from '../components/common/EmptyState';
 import { searchSite, searchFacets, searchColorLabels, searchColor } from '../utils/search';
-import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers';
+import { useEditionSearch } from '../hooks/useEditionSearch';
+import { withTrainingOffer } from '../services/trainingOffers';
 export default function SearchPage() {
   const { t, pick, lang } = useLanguage();
   const [params, setParams] = useCatalogParams();
@@ -25,12 +26,9 @@ export default function SearchPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterButton = useRef(null);
   const searchInput = useRef(null);
-  const R = searchSite(query, 999, { types, colors, ages });
   const [pending, setPending] = useState(true);
-  const offers = useTrainingOffers(
-    Boolean((query.trim() || filterCount) && R.training.length),
-    setPending,
-  );
+  const { offers, catalog } = useEditionSearch(Boolean(query.trim() || filterCount), setPending);
+  const R = searchSite(query, 999, { types, colors, ages }, catalog);
   // Only physical goods have colors and only on-court programs have age
   // ranges. Keep applied filters accessible even for an empty result set.
   const showAges = ages.length > 0 || R.programs.length > 0;

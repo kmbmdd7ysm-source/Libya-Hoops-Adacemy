@@ -37,5 +37,18 @@ export function trainingOrderLine(item) {
   const programPublicId = 'LHA-ONLINE-' + id.toUpperCase();
   const sku = programPublicId + ':' + period.toUpperCase();
   if (sku.length > 80) return null;
-  return { sku, programPublicId, period, quantity: 1, expectedUnitPrice: String(price) };
+  const revision = item.publicationRevision;
+  if (
+    revision !== undefined &&
+    (!/^ot9\d{12}$/.test(id) || !Number.isSafeInteger(revision) || revision < 1)
+  )
+    return null;
+  return {
+    sku,
+    programPublicId,
+    period,
+    quantity: 1,
+    expectedUnitPrice: String(price),
+    ...(revision ? { expectedRevision: revision } : {}),
+  };
 }

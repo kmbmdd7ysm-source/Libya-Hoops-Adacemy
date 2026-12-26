@@ -70,6 +70,7 @@ export function hostedPayment(body, items, email) {
     if (type === 'training') {
       const line = trainingOrderLine({
         productId: item.id,
+        publicationRevision: body.items[index].publicationRevision,
         purchaseOption: item.purchaseOption,
         quantity: item.quantity,
         type,

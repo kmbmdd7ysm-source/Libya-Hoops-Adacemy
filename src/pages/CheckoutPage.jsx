@@ -1,7 +1,7 @@
 import BankTransfer from '../components/checkout/BankTransfer';
 import { pendingTransfers, startTransfer, transferQuote } from '../services/bankTransfer';
 import { inventoryState } from '../hooks/useCatalogInventory';
-import { checkoutEmailMatches, checkoutErrors } from '../utils/checkoutValidation';
+import { checkoutEmailMatches, checkoutErrors, phoneDigits } from '../utils/checkoutValidation';
 import { currentCommerceSetting } from '../services/commerceSettings';
 import { rememberTrackingEmail } from '../services/orderVerification';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -179,7 +179,7 @@ function CheckoutFlow() {
   useStorefrontView('begin_checkout', items.length && !orderConfirmed ? 'checkout' : null);
 
   const set = (k) => (e) => {
-    const value = e.target.value;
+    const value = k === 'phone' ? phoneDigits(e.target.value) : e.target.value;
     setForm((f) => ({ ...f, [k]: value }));
     setErrors((current) => ({ ...current, [k]: undefined }));
     if (k === 'phone') phoneEdited.current = true;
@@ -715,6 +715,9 @@ function CheckoutFlow() {
           type: i.type,
           sku: i.sku,
           ...(i.type === 'training' ? { purchaseOption: i.purchaseOption ?? null } : {}),
+          ...(i.type === 'training' && i.publicationRevision
+            ? { publicationRevision: i.publicationRevision }
+            : {}),
           name: pick(i.name),
           ...(i.type === 'product' && (i.color || i.size)
             ? {
@@ -738,7 +741,13 @@ function CheckoutFlow() {
             item.fulfillmentType || (item.type === 'product' ? 'physical' : undefined),
           quantity: item.quantity,
           ...(item.type === 'training'
-            ? { purchaseOption: item.purchaseOption, unitPrice: item.unitPrice }
+            ? {
+                purchaseOption: item.purchaseOption,
+                unitPrice: item.unitPrice,
+                ...(item.publicationRevision
+                  ? { publicationRevision: item.publicationRevision }
+                  : {}),
+              }
             : {
                 variantId: item.sku ? `${item.id}:${item.sku}` : `${item.type}:${item.id}`,
                 sku: item.sku || null,
@@ -1134,7 +1143,9 @@ function CheckoutFlow() {
                     <label className="field">
                       <span>
                         {t.checkout.phone}{' '}
-                        <small>{pick({ en: '(optional)', ar: '(اختياري)' })}</small>
+                        {!hasPhysical && (
+                          <small>{pick({ en: '(optional)', ar: '(اختياري)' })}</small>
+                        )}
                       </span>
                       <input
                         type="tel"
@@ -1142,7 +1153,15 @@ function CheckoutFlow() {
                         value={form.phone}
                         onChange={set('phone')}
                         autoComplete="tel"
+                        required={hasPhysical}
+                        aria-invalid={!!errors.phone}
+                        aria-describedby={errors.phone ? 'checkout-phone-error' : undefined}
                       />
+                      {errors.phone && (
+                        <span id="checkout-phone-error" className="form-error">
+                          {errors.phone}
+                        </span>
+                      )}
                     </label>
                   </fieldset>
 

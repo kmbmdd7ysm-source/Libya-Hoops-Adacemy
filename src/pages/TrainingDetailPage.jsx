@@ -18,6 +18,7 @@ import TrainingPlanSelector from '../components/training/TrainingPlanSelector';
 import TrainingOverview from '../components/training/TrainingOverview';
 import useTrainingCatalog, { canChoosePlan } from '../components/training/useTrainingCatalog';
 import TrainingCard from '../components/training/TrainingCard';
+import { managedProgram, managedId } from '../utils/managedTraining';
 import { getTraining, relatedTraining } from '../data/onlineTraining';
 import { trainingDetailPath, trainingOption, trainingSelection } from '../data/trainingDiscovery';
 import NotFoundPage from './NotFoundPage';
@@ -34,7 +35,7 @@ export default function TrainingDetailPage() {
   const userId = useAuth()?.user?.id;
   const { addItem } = useCart();
   const wishlist = useWishlist();
-  const program = withTrainingOffer(getTraining(slug), offers);
+  const program = withTrainingOffer(getTraining(slug) ?? managedProgram(slug, offers), offers);
   const [params, setParams] = useCatalogParams();
   const selectedOptionId = params.get('plan');
   const selectOption = (optionId) => {
@@ -43,15 +44,16 @@ export default function TrainingDetailPage() {
     setParams(next, { replace: true, preventScrollReset: true });
   };
 
+  if (!program && managedId(slug) && pricesPending)
+    return <p role="status">{pick({ en: 'Loading program…', ar: 'جارٍ تحميل البرنامج…' })}</p>;
   if (!program) return <NotFoundPage />;
 
   const comingSoon = program.available === false;
   const selectedOption = trainingOption(program, selectedOptionId);
   const plan = trainingSelection(program, selectedOption);
   const { price: activePrice, duration, sessions, resources } = plan;
-  const paymentsConfigured =
-    isQuotedTrainingPlan(program.id, selectedOption?.id, activePrice, offers) &&
-    canChoosePlan(payment, countryCode, currency);
+  const quoted = isQuotedTrainingPlan(program.id, selectedOption?.id, activePrice, offers);
+  const paymentsConfigured = quoted && canChoosePlan(payment, countryCode, currency);
   const toggleFavorite = () => {
     if (!wishlist.has(program.id))
       writeScoped(`lha.training-plan.${program.id}`, userId, selectedOption?.id || null);
@@ -76,6 +78,7 @@ export default function TrainingDetailPage() {
       type: 'training',
       fulfillmentType: 'digital_training',
       id: program.id,
+      ...(program.revision ? { publicationRevision: program.revision } : {}),
       slug: program.slug,
       name: selectedOption
         ? {
@@ -206,7 +209,11 @@ export default function TrainingDetailPage() {
                   onSelect={selectOption}
                 />
               )}
-              {!comingSoon && !checking && !paymentsConfigured && <TrainingPaymentNotice />}
+              {!comingSoon && !checking && !paymentsConfigured && (
+                <TrainingPaymentNotice
+                  correctCountry={quoted && canChoosePlan(payment, 'LY', currency)}
+                />
+              )}
               {comingSoon ? (
                 <Link to="/online-training" className="btn-primary">
                   {pick({ en: 'Browse available programs', ar: 'تصفح البرامج المتاحة' })}

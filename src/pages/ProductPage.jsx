@@ -24,7 +24,8 @@ import Accordion from '../components/common/Accordion';
 import Modal from '../components/common/Modal';
 import ShareButtons from '../components/common/ShareButtons';
 import { ColorSelector, SizeSelector, sizeLabel } from '../components/shop/VariantSelector';
-import { getProduct, getProductById, relatedProducts } from '../data/products';
+import { storeCatalog } from '../utils/storeCatalog';
+import { products, getProduct, relatedProducts } from '../data/products';
 import { getCategory, getSubcategory } from '../data/categories';
 import { getSizeGuide, sizeUnitNote } from '../data/sizeGuide';
 import NotFoundPage from './NotFoundPage';
@@ -46,7 +47,11 @@ export default function ProductPage() {
   const wishlist = useWishlist();
   const { ids, record } = useRecentlyViewed();
 
-  const product = getProduct(slug);
+  const local = getProduct(slug);
+  const managed = slug?.startsWith('lha-cv-');
+  const stock = useCatalogInventory(Boolean(managed || (local && !isUpcoming(local))));
+  const catalog = storeCatalog(stock);
+  const product = catalog === products ? local : catalog.find((item) => item.slug === slug);
 
   const sizesRef = useRef(null);
   const swipe = useRef(null);
@@ -62,7 +67,6 @@ export default function ProductPage() {
   const { user, loading, sessionConfirmed } = useAuth();
   const canSaveHistory = !loading && sessionConfirmed;
   const userId = user?.id;
-  const stock = useCatalogInventory(Boolean(product && !isUpcoming(product)));
   const pendingStock = useInventoryPending();
   const confirmed = inventoryState(stock) === 'fresh';
   // Keep the local shopping experience, but stop advertising a public
@@ -152,6 +156,7 @@ export default function ProductPage() {
     return vs.reduce((sum, v) => sum + effectiveStock(v), 0);
   };
 
+  if (!product && managed && pendingStock) return <p role="status">{t.badge.checkingStock}</p>;
   if (!product) return <NotFoundPage />;
 
   const comingSoon = isUpcoming(product);
@@ -253,7 +258,7 @@ export default function ProductPage() {
   );
   const recent = ids
     .filter((id) => id !== product.id)
-    .map(getProductById)
+    .map((id) => catalog.find((item) => item.id === id))
     .filter(Boolean)
     .slice(0, 4);
 
