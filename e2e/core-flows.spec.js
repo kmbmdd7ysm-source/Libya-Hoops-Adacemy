@@ -299,7 +299,16 @@ test.describe('mandatory production mobile flows', () => {
         await expect(page.locator('.mobile-menu-integrated-account')).toBeVisible();
         await expect(page.locator('.mobile-account-panel')).toHaveCount(0);
         await expect(page.locator('.mobile-menu-foot')).toBeVisible();
+        const currency = page.locator('.mobile-menu-foot select');
+        await expect(currency).toBeVisible();
+        await expect(page.locator('.mobile-menu-head button')).toBeFocused();
         await page.getByRole('button', { name: /close menu|إغلاق القائمة/i }).click();
+        await expect(page.locator('#mobile-menu')).toHaveAttribute('inert', '');
+        await expect(page.locator('.mobile-more-action')).toBeFocused();
+        await page.locator('.mobile-more-action').click();
+        await expect(currency).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(currency).toBeHidden();
 
         await page.getByRole('button', { name: /open search|فتح البحث/i }).click();
         const overlay = page.locator('.search-overlay');

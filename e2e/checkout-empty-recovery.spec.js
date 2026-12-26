@@ -138,3 +138,158 @@ for (const locale of ['en', 'ar']) {
     },
   );
 }
+
+// Two independently published items. Drive the actual storefront and COD
+// request, replacing only the network boundaries with synthetic API replies.
+for (const type of ['product', 'training']) {
+  test(
+    'published ' + type + ' preserves the reviewed selection through checkout',
+    async ({ page, baseURL }) => {
+      const training = type === 'training';
+      const image = (hash) =>
+        '/api/center-vision-inventory?image=' + hash[0] + '-' + hash[1].repeat(64);
+      const id = 'ot9000000000001';
+      const variants = ['red', 'black'].map((color) => ({
+        sku: 'LHA-CV-SHORT-' + color.toUpperCase() + '-M',
+        size: 'M',
+        color,
+      }));
+      const fields = {
+        nameEn: 'Practice shorts',
+        nameAr: 'شورت التدريب',
+        descriptionEn: 'Light',
+        descriptionAr: 'خفيف',
+        category: 'clothing',
+        subcategory: 'shorts',
+        image: image('ga'),
+        gallery: [
+          { color: 'red', image: image('gb') },
+          { color: 'black', image: image('gc') },
+        ],
+      };
+      const publication = {
+        revision: 3,
+        nameEn: 'Shooting',
+        nameAr: 'تسديد',
+        eligibility: 'All ages',
+        eligibilityAr: 'كل الأعمار',
+        durationDays: 30,
+        coverImage: image('td'),
+        options: [{ period: 'option-c', durationDays: 90, price: 39.95 }],
+      };
+      const offer = {
+        publicId: 'LHA-ONLINE-' + id.toUpperCase(),
+        currency: 'USD',
+        price: 18,
+        publication,
+        tiers: { standard: 18, 'option-c': 39.95 },
+      };
+      const requests = [];
+      await page.route('**/*', (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.origin !== new URL(baseURL).origin) return route.abort();
+        if (!url.pathname.startsWith('/api/')) return route.continue();
+        if (url.pathname === '/api/center-vision-inventory') {
+          if (url.searchParams.has('image'))
+            return route.fulfill({
+              contentType: 'image/png',
+              body: Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEggGAZGtzVwAAAABJRU5ErkJggg==',
+                'base64',
+              ),
+            });
+          return route.fulfill({
+            json: {
+              authority: 'center-vision',
+              editions: [{ slug: 'lha-cv-short', fields, variants }],
+              variants: variants.map(({ sku }, index) => ({
+                sku,
+                available: 3,
+                price: 15 + index,
+                currency: 'USD',
+              })),
+            },
+          });
+        }
+        if (url.pathname === '/api/commerce-settings') {
+          const view = url.searchParams.get('view');
+          if (view === 'payment-methods')
+            return route.fulfill({
+              json: { methods: ['cash_on_delivery'], trainingCashCountries: ['LY'] },
+            });
+          if (view === 'training-offers') return route.fulfill({ json: { offers: [offer] } });
+          return route.fulfill({ json: { ok: true, usdToLydRate: 9 } });
+        }
+        if (url.pathname === '/api/order-notification') {
+          const body = request.postDataJSON();
+          requests.push({ ...JSON.parse(body.syncPayload), subtotal: body.canonicalSubtotal });
+          return route.fulfill({ json: { ...receipt, duplicate: false } });
+        }
+        return route.fulfill({ json: { user: null } });
+      });
+      await page.addInitScript(() => {
+        localStorage.setItem('lha-cookie-consent', '{}');
+        localStorage.setItem('lha-language', 'en');
+        localStorage.setItem('lha-commerce-version-country:guest', '1');
+        localStorage.setItem('lha-checkout-country:guest', '"LY"');
+      });
+      if (training) {
+        await page.goto('/online-training/' + id + '?plan=option-c');
+        await expect(page.locator('img.detail-image')).toHaveAttribute(
+          'src',
+          /^\/api\/center-vision-inventory\?image=t-d{64}(&|$)/,
+        );
+        await expect(
+          page.locator('input[name="training-access-plan"][value="option-c"]'),
+        ).toBeChecked();
+      } else {
+        await page.goto('/products/lha-cv-short?color=red&size=M');
+        const photo = page.locator('img.gallery-image');
+        await expect(photo).toHaveAttribute(
+          'src',
+          /^\/api\/center-vision-inventory\?image=g-b{64}(&|$)/,
+        );
+        await page.locator('.swatch-row [role=radio]').nth(1).click();
+        await expect(photo).toHaveAttribute(
+          'src',
+          /^\/api\/center-vision-inventory\?image=g-c{64}(&|$)/,
+        );
+        await expect(page).toHaveURL(/color=black/);
+      }
+      await page.locator('.purchase-primary').click();
+      await expect(page.locator('.cart-drawer.open .cart-line')).toContainText(
+        training ? '90 days' : fields.nameEn,
+      );
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest')));
+      expect(saved).toMatchObject([
+        training
+          ? { id, quantity: 1, purchaseOption: 'option-c', publicationRevision: 3, price: 39.95 }
+          : { sku: variants[1].sku, color: 'black', size: 'M', quantity: 1, price: 16 },
+      ]);
+      await page.locator('.cart-drawer.open .cart-drawer-foot .btn-primary').click();
+      const form = await customer(page);
+      await form.getByRole('checkbox').check();
+      await form.locator('[type=submit]').click();
+      await expect(page.locator('.order-confirmed')).toContainText(order);
+      expect(requests).toHaveLength(1);
+      expect(Number(requests[0].subtotal)).toBe(training ? 39.95 : 16);
+      expect(requests[0].items).toMatchObject([
+        training
+          ? {
+              type,
+              quantity: 1,
+              purchaseOption: 'option-c',
+              publicationRevision: 3,
+              unitPrice: 39.95,
+            }
+          : {
+              type,
+              quantity: 1,
+              sku: variants[1].sku,
+              variantId: 'lha-cv-short:' + variants[1].sku,
+            },
+      ]);
+    },
+  );
+}

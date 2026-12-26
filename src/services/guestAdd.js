@@ -1,12 +1,26 @@
 import { quantityLimit, validCartLine } from '../utils/cartLines';
+import { trainingOrderLine } from '../utils/trainingLine';
 import { safeRead, safeRemove, safeWrite } from './sync/storage';
 
-// A navigation may discard a pending Web Lock. Keep only guest merchandise
+// A navigation may discard a pending Web Lock. Keep only guest shopping
 // intentions in this tab. A duplicated tab inherits sessionStorage, so require
 // a shared, one-use claim as well. Neither value is a stock or payment grant.
 const queue = 'lha-guest-adds';
 const prefix = 'lha-guest-add:';
 const lifetime = 120_000;
+
+// Event registrations and account actions never enter this browser journal.
+// A training selection must retain its exact period and reviewed edition.
+function recoverable(item) {
+  if (!validCartLine(item) || item.quantity > quantityLimit(item) || item.guestDebits !== undefined)
+    return false;
+  if (item.type === 'product') return true;
+  return (
+    item.type === 'training' &&
+    item.key === `training:${item.id}:${item.purchaseOption ?? 'default'}` &&
+    Boolean(trainingOrderLine({ ...item, productId: item.id, unitPrice: item.price }))
+  );
+}
 
 function entries() {
   try {
@@ -18,10 +32,7 @@ function entries() {
         typeof generation === 'string' &&
         /^[a-zA-Z0-9_-]{1,128}$/.test(generation) &&
         Number.isSafeInteger(expires) &&
-        item?.type === 'product' &&
-        validCartLine(item) &&
-        item.quantity <= quantityLimit(item) &&
-        item.guestDebits === undefined
+        recoverable(item)
       );
     });
   } catch {
@@ -55,6 +66,7 @@ export function pendingGuestAdds(discard = false) {
 }
 
 export function stageGuestAdd({ generation, item }) {
+  if (!recoverable(item)) return false;
   const rows = pendingGuestAdds();
   const expires = Date.now() + lifetime;
   if (rows.length === 16 || !safeWrite(prefix + generation, expires)) return false;
@@ -75,5 +87,6 @@ export function claimGuestAdd(generation) {
   const expires = safeRead(key, null);
   if (!Number.isSafeInteger(expires) || !safeRemove(key)) return false;
   save(entries().filter((row) => row.generation !== generation));
-  return expires > Date.now();
+  const now = Date.now();
+  return expires > now && expires <= now + lifetime;
 }

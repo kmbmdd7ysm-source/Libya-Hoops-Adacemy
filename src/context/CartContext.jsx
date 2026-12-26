@@ -234,8 +234,12 @@ export function CartProvider({ children }) {
     purchased.current = null;
     const actions = early.current.splice(0);
     const next = actions.reduce(reducer, readCheckoutCart(scope));
-    if (actions.length && !writeScoped(STORAGE_KEYS.cart, scope, next) && !scope)
-      unsaved.current = actions;
+    if (actions.length) {
+      const saved = writeScoped(STORAGE_KEYS.cart, scope, next);
+      if (!saved && !scope) unsaved.current = actions;
+      if (saved && actions.some((a) => a.openDrawer && next.some((i) => i.key === a.item.key)))
+        setDrawerOpen(true);
+    }
     show(next);
     setHydratedFor(scope);
   }, [scope, auth.loading, show]);
@@ -288,12 +292,7 @@ export function CartProvider({ children }) {
         return false;
       }
       const locked = !scope && globalThis.navigator?.locks?.request;
-      const staged =
-        replay ||
-        (locked &&
-          action.type === 'ADD' &&
-          action.item.type === 'product' &&
-          stageGuestAdd(action));
+      const staged = replay || (locked && action.type === 'ADD' && stageGuestAdd(action));
       function commit() {
         if (!isCurrent()) return false;
         if (staged && !claimGuestAdd(action.generation)) return false;
@@ -357,7 +356,10 @@ export function CartProvider({ children }) {
         purchased.current = receipt && scope ? next : null;
         const acknowledged = !receipt || acknowledge();
         show(next);
-        if (report && changedCart(action, previous, next)) report();
+        // Do not acknowledge an edit while the browser lock is pending, on
+        // a storage failure or when a navigation replays an earlier gesture.
+        if (saved && !replay && action.openDrawer) setDrawerOpen(true);
+        if (saved && report && changedCart(action, previous, next)) report();
         if (!scope && saved) channel.current?.post('cart', next, { scope: 'guest' });
         if (pending && !acknowledged) return false;
       }
@@ -400,8 +402,12 @@ export function CartProvider({ children }) {
         if (quantityLimit(item) < 1) return;
         const quantity = Math.min(item.quantity, quantityLimit(item));
         if (!validCartLine({ ...item, quantity })) return;
-        dispatch({ type: 'ADD', item: { ...item, quantity }, generation: mutationId() });
-        if (openDrawer) setDrawerOpen(true);
+        dispatch({
+          type: 'ADD',
+          item: { ...item, quantity },
+          generation: mutationId(),
+          openDrawer,
+        });
       },
       [dispatch, isCurrent, stock],
     ),

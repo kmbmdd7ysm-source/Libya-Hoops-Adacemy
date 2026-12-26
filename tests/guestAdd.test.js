@@ -102,3 +102,29 @@ it('does not stage a claim that the current guest cannot read', () => {
   expect(sessionStorage.getItem(queue)).toBeNull();
   expect(localStorage.length).toBe(0);
 });
+
+it('rejects mismatched periods, invalid revisions and event payloads before staging', () => {
+  const plan = {
+    type: 'training',
+    fulfillmentType: 'digital_training',
+    id: 'ot9000000000001',
+    key: 'training:ot9000000000001:option-c',
+    purchaseOption: 'option-c',
+    publicationRevision: 3,
+    price: 30,
+    quantity: 1,
+  };
+  for (const change of [
+    { type: 'event' },
+    { purchaseOption: 'option-a' },
+    { publicationRevision: 0 },
+    { registrationId: 'private' },
+  ]) {
+    expect(stageGuestAdd({ item: { ...plan, ...change }, generation: 'plan' })).toBe(false);
+  }
+  expect(localStorage.length).toBe(0);
+  expect(sessionStorage.length).toBe(0);
+  expect(stageGuestAdd({ item: plan, generation: 'plan' })).toBe(true);
+  vi.setSystemTime(Date.now() - 1000);
+  expect(claimGuestAdd('plan')).toBe(false);
+});

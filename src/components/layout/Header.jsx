@@ -495,19 +495,17 @@ const HeaderView = memo(function HeaderView({
                 <span>{pick({ en: 'Help', ar: 'المساعدة' })}</span>
               </NavLink>
             </div>
-            <div className="mobile-menu-foot">
-              <CurrencySelector />
-              <button
-                className="menu-language"
-                lang={lang === 'ar' ? 'en' : 'ar'}
-                onClick={toggleLang}
-              >
-                <Icon name="globe" size={19} />
-                {lang === 'en' ? 'العربية' : 'English'}
-              </button>
-            </div>
           </>
         )}
+        {/* WebKit can keep a newly inserted native select hidden when the
+            same commit removes inert. Retain the controls in the shell. */}
+        <div className="mobile-menu-foot">
+          <CurrencySelector />
+          <button className="menu-language" lang={lang === 'ar' ? 'en' : 'ar'} onClick={toggleLang}>
+            <Icon name="globe" size={19} />
+            {lang === 'en' ? 'العربية' : 'English'}
+          </button>
+        </div>
       </div>
       {searchOpen && (
         <Suspense fallback={null}>
