@@ -1,4 +1,8 @@
-import { additionalPeriods, managedFields } from '../src/utils/managedOptions.js';
+import {
+  additionalPeriods,
+  managedFields,
+  publicTrainingListing,
+} from '../src/utils/managedOptions.js';
 import { centerVisionBase } from '../server/center-vision.js';
 import { sharePublicRead, indicateBusy } from '../server/public-read.js';
 import { validTrainingPeriods } from '../src/utils/trainingLine.js';
@@ -15,8 +19,11 @@ const publicPeriods = new Set([
 ]);
 const validPrice = (value) => Number.isFinite(value) && value >= 0;
 
-function publishedFields({ publicId, publication, tiers, price }) {
-  if (!/^LHA-ONLINE-OT9\d{12}$/.test(publicId)) return {};
+function publishedFields({ publicId, publication, tiers, price, listing }) {
+  if (!/^LHA-ONLINE-OT9\d{12}$/.test(publicId)) {
+    const approved = publicTrainingListing(publicId, listing);
+    return approved ? { listing: approved } : {};
+  }
   const { nameAr, nameEn, eligibility, durationDays, revision } = publication ?? {};
   const text = (value, limit) =>
     typeof value === 'string' && value.trim() && value.length <= limit && !/[<>\0]/.test(value);

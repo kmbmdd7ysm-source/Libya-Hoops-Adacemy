@@ -1,5 +1,28 @@
 // Only the reviewed public projection may cross the storefront boundary.
 export const additionalPeriods = Array.from('abcdef', (c) => 'option-' + c);
+const trainingCover = (image) =>
+  typeof image === 'string' && /^\/api\/center-vision-inventory\?image=t-[a-f0-9]{64}$/.test(image);
+const publicText = (value, max, language) =>
+  typeof value === 'string' && value.length <= max && !/[<>\0]/.test(value) && language.test(value);
+
+// A listing edits the public copy and cover of an existing plan. Its editorial
+// revision is independent of the purchased course edition and its access terms.
+export function publicTrainingListing(publicId, fields) {
+  if (!/^LHA-ONLINE-OT(?:0[1-5]|1[0-4])$/.test(publicId) || !fields) return null;
+  const { nameAr, nameEn, descriptionAr, descriptionEn, coverImage, revision } = fields;
+  if (
+    !Number.isSafeInteger(revision) ||
+    revision < 1 ||
+    !trainingCover(coverImage) ||
+    !publicText(nameAr, 160, /\p{Script=Arabic}/u) ||
+    !publicText(nameEn, 160, /[a-z]/i) ||
+    !publicText(descriptionAr, 900, /\p{Script=Arabic}/u) ||
+    !publicText(descriptionEn, 900, /[a-z]/i)
+  )
+    return null;
+  return { nameAr, nameEn, descriptionAr, descriptionEn, coverImage, revision };
+}
+
 export function managedFields(publication, tiers) {
   const { eligibilityAr, eligibility, coverImage, durationDays, options = [] } = publication;
   if (
@@ -11,12 +34,7 @@ export function managedFields(publication, tiers) {
       !/[a-z]/i.test(eligibility))
   )
     return null;
-  if (
-    coverImage !== undefined &&
-    (typeof coverImage !== 'string' ||
-      !/^\/api\/center-vision-inventory\?image=t-[a-f0-9]{64}$/.test(coverImage))
-  )
-    return null;
+  if (coverImage !== undefined && !trainingCover(coverImage)) return null;
   if (
     !Array.isArray(options) ||
     options.length > additionalPeriods.length ||

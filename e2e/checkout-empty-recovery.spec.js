@@ -139,16 +139,21 @@ for (const locale of ['en', 'ar']) {
   );
 }
 
-// Two independently published items. Drive the actual storefront and COD
+// Independently published items. Drive the actual storefront and COD
 // request, replacing only the network boundaries with synthetic API replies.
-for (const type of ['product', 'training']) {
+for (const scenario of ['product', 'training', 'original program listing']) {
   test(
-    'published ' + type + ' preserves the reviewed selection through checkout',
+    'published ' + scenario + ' preserves the reviewed selection through checkout',
     async ({ page, baseURL }) => {
-      const training = type === 'training';
+      const original = scenario === 'original program listing';
+      const training = scenario !== 'product';
+      const type = training ? 'training' : 'product';
+      const purchaseOption = original ? 'three-months' : 'option-c';
+      const price = original ? 40 : 39.95;
+      const edition = original ? {} : { publicationRevision: 3 };
       const image = (hash) =>
         '/api/center-vision-inventory?image=' + hash[0] + '-' + hash[1].repeat(64);
-      const id = 'ot9000000000001';
+      const id = original ? 'ot12' : 'ot9000000000001';
       const variants = ['red', 'black'].map((color) => ({
         sku: 'LHA-CV-SHORT-' + color.toUpperCase() + '-M',
         size: 'M',
@@ -177,13 +182,29 @@ for (const type of ['product', 'training']) {
         coverImage: image('td'),
         options: [{ period: 'option-c', durationDays: 90, price: 39.95 }],
       };
-      const offer = {
-        publicId: 'LHA-ONLINE-' + id.toUpperCase(),
-        currency: 'USD',
-        price: 18,
-        publication,
-        tiers: { standard: 18, 'option-c': 39.95 },
+      const listing = {
+        nameAr: 'تدريب منزلي',
+        nameEn: 'Home practice',
+        descriptionAr: 'مهارات وقوة',
+        descriptionEn: 'Skills and strength',
+        revision: 7,
+        coverImage: image('td'),
       };
+      const offer = original
+        ? {
+            publicId: 'LHA-ONLINE-OT12',
+            currency: 'USD',
+            price: 15,
+            listing,
+            tiers: { 'one-month': 15, 'three-months': 40, 'six-months': 65 },
+          }
+        : {
+            publicId: 'LHA-ONLINE-' + id.toUpperCase(),
+            currency: 'USD',
+            price: 18,
+            publication,
+            tiers: { standard: 18, 'option-c': 39.95 },
+          };
       const requests = [];
       await page.route('**/*', (route) => {
         const request = route.request();
@@ -235,13 +256,19 @@ for (const type of ['product', 'training']) {
         localStorage.setItem('lha-checkout-country:guest', '"LY"');
       });
       if (training) {
-        await page.goto('/online-training/' + id + '?plan=option-c');
+        await page.goto(
+          '/online-training/' + (original ? 'bodyweight-work' : id) + '?plan=' + purchaseOption,
+        );
+        if (original) {
+          await expect(page.locator('h1.detail-title')).toHaveText(listing.nameEn);
+          await expect(page.locator('main .lead').first()).toHaveText(listing.descriptionEn);
+        }
         await expect(page.locator('img.detail-image')).toHaveAttribute(
           'src',
           /^\/api\/center-vision-inventory\?image=t-d{64}(&|$)/,
         );
         await expect(
-          page.locator('input[name="training-access-plan"][value="option-c"]'),
+          page.locator('input[name="training-access-plan"][value="' + purchaseOption + '"]'),
         ).toBeChecked();
       } else {
         await page.goto('/products/lha-cv-short?color=red&size=M');
@@ -259,12 +286,12 @@ for (const type of ['product', 'training']) {
       }
       await page.locator('.purchase-primary').click();
       await expect(page.locator('.cart-drawer.open .cart-line')).toContainText(
-        training ? '90 days' : fields.nameEn,
+        original ? '3 Months' : training ? '90 days' : fields.nameEn,
       );
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('lha-cart:guest')));
       expect(saved).toMatchObject([
         training
-          ? { id, quantity: 1, purchaseOption: 'option-c', publicationRevision: 3, price: 39.95 }
+          ? { id, quantity: 1, purchaseOption, ...edition, price }
           : { sku: variants[1].sku, color: 'black', size: 'M', quantity: 1, price: 16 },
       ]);
       await page.locator('.cart-drawer.open .cart-drawer-foot .btn-primary').click();
@@ -273,15 +300,19 @@ for (const type of ['product', 'training']) {
       await form.locator('[type=submit]').click();
       await expect(page.locator('.order-confirmed')).toContainText(order);
       expect(requests).toHaveLength(1);
-      expect(Number(requests[0].subtotal)).toBe(training ? 39.95 : 16);
+      expect(Number(requests[0].subtotal)).toBe(training ? price : 16);
+      if (original) {
+        expect(saved[0]).not.toHaveProperty('publicationRevision');
+        expect(requests[0].items[0]).not.toHaveProperty('publicationRevision');
+      }
       expect(requests[0].items).toMatchObject([
         training
           ? {
               type,
               quantity: 1,
-              purchaseOption: 'option-c',
-              publicationRevision: 3,
-              unitPrice: 39.95,
+              purchaseOption,
+              ...edition,
+              unitPrice: price,
             }
           : {
               type,

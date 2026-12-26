@@ -1,3 +1,4 @@
+import { publicTrainingListing } from '../utils/managedOptions';
 import { validTrainingPeriods } from '../utils/trainingLine';
 import { useCommerceSetting } from '../hooks/useCommerceSetting';
 
@@ -30,6 +31,21 @@ export function useTrainingOffers(enabled = true, onPending) {
   );
 }
 
+export function withTrainingListing(program, offers) {
+  const id = 'LHA-ONLINE-' + program.id.toUpperCase();
+  const offer = currentCommerceSetting(offers) ? offers?.get(id) : null;
+  const entry = offer?.publicId === id && publicTrainingListing(id, offer.listing);
+  if (!entry) return program;
+  const description = { ar: entry.descriptionAr, en: entry.descriptionEn };
+  return {
+    ...program,
+    title: { ar: entry.nameAr, en: entry.nameEn },
+    coverImage: entry.coverImage,
+    description,
+    marketingCaption: description,
+  };
+}
+
 export function withTrainingOffer(program, offers) {
   if (!program || !/^ot\d+$/i.test(program.id) || program.available === false) return program;
   const offer = currentCommerceSetting(offers)
@@ -50,7 +66,7 @@ export function withTrainingOffer(program, offers) {
   // isQuotedTrainingPlan. Never substitute a sample price for a missing quote.
   const price = valid ? offer.price : null;
   return {
-    ...program,
+    ...withTrainingListing(program, offers),
     price,
     centralOffer: valid,
     ...(program.compareAt && price !== program.price ? { compareAt: null } : {}),
