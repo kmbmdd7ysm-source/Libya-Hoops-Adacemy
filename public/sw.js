@@ -75,6 +75,18 @@ async function offlineDocument() {
   return new Response(await shell.arrayBuffer(), { headers });
 }
 
+// A fetch resolves on headers. A broken HTML stream must still be able to
+// reach the bounded second attempt before the browser commits the document.
+// Give WebKit a completed, navigation-local response, independent of the old
+// network load. Normal first visits retain their streaming response.
+async function recoveredPage(response) {
+  if (response.status !== 200 || !/^text\/html\b/i.test(response.headers.get('content-type') || ''))
+    return response;
+  const headers = new Headers(response.headers);
+  for (const name of ['content-length', 'content-encoding', 'etag']) headers.delete(name);
+  return new Response(await response.arrayBuffer(), { headers, statusText: response.statusText });
+}
+
 // WebKit can keep a failed navigation alive across a same-URL retry. Remember
 // only the public path in memory, never a visitor's query or a private URL.
 let lastFallback;
@@ -94,7 +106,7 @@ async function fetchPage(request, url, fresh, timeout) {
       ? fetch(url.href, { signal: controller.signal, credentials: 'omit', mode: 'same-origin',
         redirect: 'error', cache: 'no-store', headers: { Accept: 'text/html' } })
       : fetch(request, { signal: controller.signal, ...(url.search ? {cache:'no-store'} : {}) });
-    const response = await Promise.race([network, deadline]);
+    const response = await Promise.race([fresh ? network.then(recoveredPage) : network, deadline]);
     if (response.type === 'error') throw new Error('Network response unavailable');
     return response;
   } finally { clearTimeout(timer); }

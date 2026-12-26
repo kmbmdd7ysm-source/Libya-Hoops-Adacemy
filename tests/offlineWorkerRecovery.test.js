@@ -236,3 +236,46 @@ it('bounds failed reconnects and never transparently retries private or unrelate
   expect(await (await w.request('/help')).text()).toBe('offline');
   expect(w.fetch).toHaveBeenCalledTimes(5);
 });
+
+it.each(['stalled', 'aborted'])(
+  'keeps a %s public HTML body inside the reconnect deadline after headers arrive',
+  async (kind) => {
+    vi.useFakeTimers();
+    try {
+      const w = fixture();
+      const path = '/faq?offline-check=1';
+      await (await w.cache('STATIC')).put('/offline-fallback', new Response('offline'));
+      expect(await (await w.request(path)).text()).toBe('offline');
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('<html>partial'));
+          if (kind === 'aborted') controller.error(new TypeError('disconnected'));
+        },
+      });
+      const headers = {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': "default-src 'self'",
+        'Content-Encoding': 'gzip',
+        'Content-Length': '12',
+        'Cache-Control': 'no-store',
+      };
+      const fresh = new Response('<html>FAQ</html>', { headers });
+      w.fetch.mockResolvedValueOnce(new Response(stream, { headers })).mockResolvedValueOnce(fresh);
+      const opening = w.request(path);
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(w.fetch).toHaveBeenCalledTimes(3);
+      const page = await opening;
+      expect(page).not.toBe(fresh);
+      expect(await page.text()).toBe('<html>FAQ</html>');
+      expect(page.headers.get('content-security-policy')).toBe("default-src 'self'");
+      expect(page.headers.get('cache-control')).toBe('no-store');
+      expect(page.headers.has('content-length')).toBe(false);
+      expect(page.headers.has('content-encoding')).toBe(false);
+      expect(w.fetch.mock.calls[1][1].signal.aborted).toBe(kind === 'stalled');
+      expect(await (await w.cache('PAGES')).keys()).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
