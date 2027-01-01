@@ -102,7 +102,7 @@ afterEach(() => {
 it('applies a phone filter draft once, using LYD bounds, selected SKU and central stock', async () => {
   session.currency = 'LYD';
   await visit(path + '?instock=1&ref=mail');
-  expect(gallery()).toHaveLength(3);
+  expect(gallery()).toHaveLength(2);
   const opener = button(/Filters/, pills());
   fireEvent.click(opener);
   expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
@@ -121,7 +121,7 @@ it('applies a phone filter draft once, using LYD bounds, selected SKU and centra
   click('Price range', dialog());
   click(/0 LYD.+225 LYD/, dialog());
   expect(params().has('min')).toBe(false);
-  expect(gallery()).toHaveLength(3);
+  expect(gallery()).toHaveLength(2);
   click('1 result', dialog());
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.body.style.overflow).toBe('');
@@ -207,7 +207,7 @@ it('retains query context when switching categories, supports a shared socks pat
   click('Close', dialog());
   click('Clear all filters', within(screen.getByText(translations.en.shop.empty).parentElement));
   expect(Object.fromEntries(params())).toEqual({ ref: 'saved', sort: 'newest' });
-  expect(gallery()).toHaveLength(2);
+  expect(gallery()).toHaveLength(1);
   expect(links().every((href) => href.includes('performance-basketball-socks'))).toBe(true);
   click(
     'All Accessories',
@@ -320,7 +320,7 @@ it('keeps Arabic search and category changes in history while enabling an empty 
   expect(gallery()).toHaveLength(1);
   click('إزالة ' + q, within(document.querySelector('.catalog-applied')));
   expect(params().has('q')).toBe(false);
-  expect(gallery()).toHaveLength(3);
+  expect(gallery()).toHaveLength(2);
   await act(async () => {
     await router.navigate(-1);
   });
@@ -506,11 +506,9 @@ it('keeps the same preview sample and expanded cards through filters, product de
   expect(positions).toHaveLength(2);
   expect(positions[0]).toBeGreaterThanOrEqual(6);
   expect(positions[1] - positions[0]).toBeGreaterThanOrEqual(7);
-  // The two quoted tees have different prices per color, so each keeps both tiles.
+  // A different price on a second colour must never create a second model card.
   for (const p of products.filter((item) => !item.comingSoon)) {
-    expect(expanded.filter((link) => link.startsWith('/products/' + p.slug + '?'))).toHaveLength(
-      [tee.id, other.id].includes(p.id) ? 2 : 1,
-    );
+    expect(expanded.filter((link) => link.startsWith('/products/' + p.slug + '?'))).toHaveLength(1);
   }
   expect(router.state.location.search).toBe('');
   await act(async () => {
@@ -518,4 +516,21 @@ it('keeps the same preview sample and expanded cards through filters, product de
     await router.navigate(-1);
   });
   expect(links()).toEqual(expanded);
+});
+
+it('updates the quote and link on the same card when the shopper switches colours', async () => {
+  await visit(path + '?instock=1');
+  const item = gallery().find((el) => el.textContent.includes(tee.name.en));
+  for (const [color, price] of [
+    ['White', '18'],
+    ['Black', '28.5'],
+  ]) {
+    click(color, within(item));
+    expect(item.querySelector('.price-now').textContent).toBe(price);
+    expect(item.querySelector('[data-catalog-link=name]')).toHaveAttribute(
+      'href',
+      '/products/' + tee.slug + '?color=' + color.toLowerCase(),
+    );
+    expect(gallery()).toHaveLength(2);
+  }
 });
