@@ -121,7 +121,10 @@ test('favorite state is immediate, persistent and reversible', async ({ page }) 
   await page.reload();
   await dismissCookie(page);
   const persisted = page.locator(`[data-catalog-entry="${entry}"] .wishlist-btn`);
-  await page.locator('.catalog-more button').click();
+  // The fixture now fits in one batch. The saved card can change position
+  // after reload, but it must be directly reachable without another click.
+  await expect(page.locator('#shop-products .catalog-tile').nth(12)).toBeAttached();
+  await expect(page.locator('.catalog-more button')).toHaveCount(0);
   await expect(persisted).toHaveAttribute('aria-pressed', 'true');
   await persisted.click();
   await expect(persisted).toHaveAttribute('aria-pressed', 'false');
