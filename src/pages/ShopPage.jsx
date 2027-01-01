@@ -57,7 +57,8 @@ function displayCards(filters, sort, pick, stock, filterPrice, visit) {
   return browseTiles(tiles, visit);
 }
 
-const batch = 12;
+const batch = 36;
+const minimumRemainder = 12;
 
 export default function ShopPage() {
   const { category, subcategory } = useParams();
@@ -248,7 +249,10 @@ export default function ShopPage() {
     () => displayCards(filters, sort, pick, stock, filterPrice, visit),
     [filters, sort, pick, stock, filterPrice, visit],
   );
-  const visible = sort === 'featured' && !filters.q.trim() ? filtered.slice(0, limit) : filtered;
+  const visible =
+    sort === 'featured' && !filters.q.trim() && filtered.length - limit >= minimumRemainder
+      ? filtered.slice(0, limit)
+      : filtered;
   const showNew = filtered.some(({ product }) => !product.newArrival);
   const mobilePreviewFilters = { ...filters, ...mobileDraft };
   const mobilePreviewCount = mobileOpen

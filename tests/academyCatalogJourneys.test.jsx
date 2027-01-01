@@ -487,16 +487,16 @@ it('recovers an empty unfiltered catalog when inventory arrives and the customer
   expect(links()).toContain('/products/' + tee.slug + '?color=white');
 });
 
-it('keeps the same preview sample and expanded cards through filters, product details and Back', async () => {
+it('shows a small collection in full and keeps its preview sample through filters and Back', async () => {
   await visit('/shop');
   const first = links();
-  expect(first).toHaveLength(12);
+  expect(first.length).toBeGreaterThan(12);
+  expect(screen.queryByRole('button', { name: 'Load More' })).toBeNull();
   click(/Filters/, pills());
   expect(links()).toEqual(first);
   click('Close', dialog());
-  click('Load More');
   const expanded = links();
-  expect(expanded.slice(0, 12)).toEqual(first);
+  expect(expanded).toEqual(first);
   expect(new Set(expanded).size).toBe(expanded.length);
   const positions = expanded.flatMap((href, index) =>
     products.some((p) => p.comingSoon && href.startsWith('/products/' + p.slug + '?'))
@@ -516,6 +516,30 @@ it('keeps the same preview sample and expanded cards through filters, product de
     await router.navigate(-1);
   });
   expect(links()).toEqual(expanded);
+});
+
+it('loads 36 at a time, attaches a short last row and retains the full selection on Back', async () => {
+  const saved = products.splice(0);
+  try {
+    for (let i = 0; i < 79; i++) {
+      products.push({ ...tee, id: 'long-' + i, slug: 'long-' + i });
+    }
+    await visit('/shop');
+    const first = links();
+    expect(first).toHaveLength(36);
+    click('Load More');
+    const expanded = links();
+    expect(expanded.slice(0, first.length)).toEqual(first);
+    expect(new Set(expanded).size).toBe(79);
+    expect(screen.queryByRole('button', { name: 'Load More' })).toBeNull();
+    await act(async () => {
+      await router.navigate(expanded.at(-1));
+      await router.navigate(-1);
+    });
+    expect(links()).toEqual(expanded);
+  } finally {
+    products.splice(0, products.length, ...saved);
+  }
 });
 
 it('updates the quote and link on the same card when the shopper switches colours', async () => {
