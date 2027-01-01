@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { products } from '../src/data/products';
 import { isUpcoming } from '../src/data/collectionState';
-import { browseTiles, rotateProducts } from '../src/utils/productRotation';
+import { browseTiles, rotateProducts, productKind } from '../src/utils/productRotation';
 
 const tiles = Object.freeze(
   products.map((product) => ({
@@ -38,4 +38,16 @@ it('keeps complete color tiles, in-stock priority and a single upcoming-only pre
   expect(browseTiles([], 'page')).toEqual([]);
   expect(browseTiles(previews, 'page')).toHaveLength(1);
   expect(browseTiles([sold, available], 'page')).toEqual([available, sold]);
+});
+
+it('mixes different cuts in both the first row and the entire academy collection', () => {
+  const gear = tiles.filter((t) => t.rank === 0).map((t) => t.product);
+  for (let n = 0; n < 100; n++) {
+    const sorted = rotateProducts([...gear, ...gear], 'look-' + n);
+    expect(sorted).toHaveLength(gear.length);
+    const kinds = sorted.map(productKind);
+    expect(new Set(kinds.slice(0, 4)).size).toBe(4);
+    expect(new Set(kinds.slice(0, 8)).size).toBeGreaterThanOrEqual(6);
+    expect(kinds.some((kind, i) => kind === kinds[i - 1])).toBe(false);
+  }
 });

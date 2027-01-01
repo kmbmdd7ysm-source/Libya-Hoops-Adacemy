@@ -32,14 +32,14 @@ import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 
 const validBound = (raw) => (raw && Number.isFinite(Number(raw)) && Number(raw) >= 0 ? raw : '');
 
-// Combine equivalent colourways only after filtering on individual SKUs.
-// A single-model collection can show each photo side by side. Different
-// quotes also stay separate so a price sort always represents the shown SKU.
-function displayCards(filters, sort, pick, stock, filterPrice, singleModel, visit) {
+// Filter by SKU first. Keep every qualifying colour and its own price on
+// one card, except when the shopper explicitly compares prices in order.
+function displayCards(filters, sort, pick, stock, filterPrice, visit) {
+  const priceOrder = sort === 'price-asc' || sort === 'price-desc';
   const cards = catalogCards(storeCatalog(stock), filters, sort, pick, stock, filterPrice);
   const groups = new Map();
   for (const { product, color, choices, price } of cards) {
-    const key = product.id + ':' + (singleModel ? color : price);
+    const key = priceOrder ? product.id + ':' + price : product.id;
     const choice = choices.find((item) => item.key === color);
     const variant = product.variants.find((v) => v.color === color && v.size === choice.quoteSize);
     const rank = isUpcoming(product) ? 2 : stockOf(variant, stock) > 0 ? 0 : 1;
@@ -157,7 +157,6 @@ export default function ShopPage() {
   const collectionProducts = products.filter((item) =>
     matchesCollection(item, category, subcategory),
   );
-  const singleModel = collectionProducts.length === 1;
   const sizes = [...new Set([...allSizes, ...collectionProducts.flatMap((p) => p.sizes)])].filter(
     (size) => collectionProducts.some((item) => item.sizes.includes(size)),
   );
@@ -246,14 +245,14 @@ export default function ShopPage() {
   const filterKeys = ['size', 'color', 'min', 'max', 'new', 'best', 'instock', 'q', 'filter'];
   const onClear = () => updateParams((next) => filterKeys.forEach((key) => next.delete(key)));
   const filtered = useMemo(
-    () => displayCards(filters, sort, pick, stock, filterPrice, singleModel, visit),
-    [filters, sort, pick, stock, filterPrice, singleModel, visit],
+    () => displayCards(filters, sort, pick, stock, filterPrice, visit),
+    [filters, sort, pick, stock, filterPrice, visit],
   );
   const visible = sort === 'featured' && !filters.q.trim() ? filtered.slice(0, limit) : filtered;
   const showNew = filtered.some(({ product }) => !product.newArrival);
   const mobilePreviewFilters = { ...filters, ...mobileDraft };
   const mobilePreviewCount = mobileOpen
-    ? displayCards(mobilePreviewFilters, sort, pick, stock, filterPrice, singleModel, visit).length
+    ? displayCards(mobilePreviewFilters, sort, pick, stock, filterPrice, visit).length
     : 0;
   const collections = new Map([
     ['new', t.nav.newArrivals],
