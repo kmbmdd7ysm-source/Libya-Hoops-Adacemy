@@ -27,6 +27,7 @@ import { stockOf, useCatalogInventory } from '../hooks/useCatalogInventory';
 import { convertPrice, formatMoney } from '../services/money';
 import { resultCount } from '../utils/resultCount';
 import { catalogCards } from '../utils/catalog';
+import { browseTiles, rotationId } from '../utils/productRotation';
 import { breadcrumbSchema } from '../utils/breadcrumbSchema';
 
 const validBound = (raw) => (raw && Number.isFinite(Number(raw)) && Number(raw) >= 0 ? raw : '');
@@ -34,7 +35,7 @@ const validBound = (raw) => (raw && Number.isFinite(Number(raw)) && Number(raw) 
 // Combine equivalent colourways only after filtering on individual SKUs.
 // A single-model collection can show each photo side by side. Different
 // quotes also stay separate so a price sort always represents the shown SKU.
-function displayCards(filters, sort, pick, stock, filterPrice, singleModel) {
+function displayCards(filters, sort, pick, stock, filterPrice, singleModel, visit) {
   const cards = catalogCards(storeCatalog(stock), filters, sort, pick, stock, filterPrice);
   const groups = new Map();
   for (const { product, color, choices, price } of cards) {
@@ -51,8 +52,12 @@ function displayCards(filters, sort, pick, stock, filterPrice, singleModel) {
     }
   }
   const tiles = [...groups.values()];
-  return sort === 'featured' ? tiles.sort((a, b) => a.rank - b.rank) : tiles;
+  if (sort !== 'featured') return tiles;
+  if (filters.q.trim()) return tiles.sort((a, b) => a.rank - b.rank);
+  return browseTiles(tiles, visit);
 }
+
+const batch = 12;
 
 export default function ShopPage() {
   const { category, subcategory } = useParams();
@@ -83,6 +88,20 @@ export default function ShopPage() {
   const stock = useCatalogInventory();
   const products = storeCatalog(stock);
   const location = useLocation();
+  const visit = location.state?.browseKey ?? location.key;
+  const limit =
+    location.state?.rotationId === rotationId ? (location.state.browseLimit ?? batch) : batch;
+  function loadMore() {
+    const { pathname, search, hash } = location;
+    navigate(
+      { pathname, search, hash },
+      {
+        replace: true,
+        preventScrollReset: true,
+        state: { ...location.state, browseKey: visit, rotationId, browseLimit: limit + batch },
+      },
+    );
+  }
   const mobileOpen = location.state?.catalogSheet === 'filter';
   const [mobileGroup, setMobileGroup] = useState('');
   const [mobileDraft, setMobileDraft] = useState(null);
@@ -160,7 +179,7 @@ export default function ShopPage() {
     setMobileDraft({});
     setMobileGroup(group);
     navigate(location.pathname + location.search, {
-      state: { ...location.state, catalogSheet: kind },
+      state: { ...location.state, browseKey: visit, catalogSheet: kind },
       preventScrollReset: true,
     });
   }
@@ -170,9 +189,9 @@ export default function ShopPage() {
       const next = new URLSearchParams(params);
       mutate(next);
       if (!next.has('min') && !next.has('max')) next.delete('priceCurrency');
-      setParams(next, { replace: true, preventScrollReset: true });
+      setParams(next, { replace: true, preventScrollReset: true, state: { browseKey: visit } });
     },
-    [params, setParams],
+    [params, setParams, visit],
   );
 
   const onChange = useCallback(
@@ -227,13 +246,14 @@ export default function ShopPage() {
   const filterKeys = ['size', 'color', 'min', 'max', 'new', 'best', 'instock', 'q', 'filter'];
   const onClear = () => updateParams((next) => filterKeys.forEach((key) => next.delete(key)));
   const filtered = useMemo(
-    () => displayCards(filters, sort, pick, stock, filterPrice, singleModel),
-    [filters, sort, pick, stock, filterPrice, singleModel],
+    () => displayCards(filters, sort, pick, stock, filterPrice, singleModel, visit),
+    [filters, sort, pick, stock, filterPrice, singleModel, visit],
   );
+  const visible = sort === 'featured' && !filters.q.trim() ? filtered.slice(0, limit) : filtered;
   const showNew = filtered.some(({ product }) => !product.newArrival);
   const mobilePreviewFilters = { ...filters, ...mobileDraft };
   const mobilePreviewCount = mobileOpen
-    ? displayCards(mobilePreviewFilters, sort, pick, stock, filterPrice, singleModel).length
+    ? displayCards(mobilePreviewFilters, sort, pick, stock, filterPrice, singleModel, visit).length
     : 0;
   const collections = new Map([
     ['new', t.nav.newArrivals],
@@ -470,19 +490,33 @@ export default function ShopPage() {
                 </div>
               )}
               {filtered.length > 0 ? (
-                <div className="product-grid">
-                  {filtered.map(({ product, color, choices }, i) => (
-                    <ProductCard
-                      key={`${product.id}-${color}`}
-                      product={product}
-                      displayColor={color}
-                      choices={choices}
-                      preferredSize={filters.sizes.length === 1 ? filters.sizes[0] : ''}
-                      showNew={showNew}
-                      eager={i < 4}
-                    />
-                  ))}
-                </div>
+                <>
+                  <div className="product-grid" id="shop-products">
+                    {visible.map(({ product, color, choices }, i) => (
+                      <ProductCard
+                        key={`${product.id}-${color}`}
+                        product={product}
+                        displayColor={color}
+                        choices={choices}
+                        preferredSize={filters.sizes.length === 1 ? filters.sizes[0] : ''}
+                        showNew={showNew}
+                        eager={i < 4}
+                      />
+                    ))}
+                  </div>
+                  {visible.length < filtered.length && (
+                    <div className="catalog-more">
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        aria-controls="shop-products"
+                        onClick={loadMore}
+                      >
+                        {t.common.loadMore}
+                      </button>
+                    </div>
+                  )}
+                </>
               ) : (
                 <EmptyState
                   icon="filter"

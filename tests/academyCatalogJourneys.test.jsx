@@ -486,3 +486,36 @@ it('recovers an empty unfiltered catalog when inventory arrives and the customer
   expect(screen.queryByText(translations.en.shop.empty)).toBeNull();
   expect(links()).toContain('/products/' + tee.slug + '?color=white');
 });
+
+it('keeps the same preview sample and expanded cards through filters, product details and Back', async () => {
+  await visit('/shop');
+  const first = links();
+  expect(first).toHaveLength(12);
+  click(/Filters/, pills());
+  expect(links()).toEqual(first);
+  click('Close', dialog());
+  click('Load More');
+  const expanded = links();
+  expect(expanded.slice(0, 12)).toEqual(first);
+  expect(new Set(expanded).size).toBe(expanded.length);
+  const positions = expanded.flatMap((href, index) =>
+    products.some((p) => p.comingSoon && href.startsWith('/products/' + p.slug + '?'))
+      ? [index]
+      : [],
+  );
+  expect(positions).toHaveLength(2);
+  expect(positions[0]).toBeGreaterThanOrEqual(6);
+  expect(positions[1] - positions[0]).toBeGreaterThanOrEqual(7);
+  // The two quoted tees have different prices per color, so each keeps both tiles.
+  for (const p of products.filter((item) => !item.comingSoon)) {
+    expect(expanded.filter((link) => link.startsWith('/products/' + p.slug + '?'))).toHaveLength(
+      [tee.id, other.id].includes(p.id) ? 2 : 1,
+    );
+  }
+  expect(router.state.location.search).toBe('');
+  await act(async () => {
+    await router.navigate(expanded.at(-1));
+    await router.navigate(-1);
+  });
+  expect(links()).toEqual(expanded);
+});

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import SmartImage from '../components/common/SmartImage';
 import Price from '../components/common/Price';
@@ -7,12 +7,16 @@ import { storyCover } from '../data/academyStory';
 import Icon from '../components/icons/Icon';
 import { trainingDetailPath, trainingOption, trainingSelection } from '../data/trainingDiscovery';
 import ProductCard from '../components/shop/ProductCard';
-import { products, featuredProducts, newArrivals } from '../data/products';
+import { stockOf, useCatalogInventory } from '../hooks/useCatalogInventory';
+import { storeCatalog } from '../utils/storeCatalog';
+import { rotateProducts } from '../utils/productRotation';
 import { featuredTraining, onlineTraining } from '../data/onlineTraining';
 import { useTrainingOffers, withTrainingOffer } from '../services/trainingOffers';
 
 export default function HomeDeferredContent() {
   const { pick } = useLanguage();
+  const { key: visit } = useLocation();
+  const stock = useCatalogInventory();
   const [pending, setPending] = useState(true);
   const offers = useTrainingOffers(true, setPending);
 
@@ -31,18 +35,15 @@ export default function HomeDeferredContent() {
 
   // Homepage shelf must show products visitors can actually order.
   // The featured flag may also be used for upcoming collections.
-  const availableGear = products.filter(
+  const availableGear = storeCatalog(stock).filter(
     (product) =>
       product.available !== false &&
       !product.comingSoon &&
       product.availability === 'in-stock' &&
-      product.price > 0,
+      product.price > 0 &&
+      product.variants.some((variant) => stockOf(variant, stock) > 0),
   );
-  const featuredGear = featuredProducts().filter((product) => availableGear.includes(product));
-  const arrivalGear = newArrivals().filter((product) => availableGear.includes(product));
-  const gear = (
-    featuredGear.length ? featuredGear : arrivalGear.length ? arrivalGear : availableGear
-  ).slice(0, 4);
+  const gear = rotateProducts(availableGear, visit).slice(0, 4);
 
   return (
     <div className="home-edition">

@@ -1,6 +1,8 @@
 import ProductCard from '../shop/ProductCard';
 import { products } from '../../data/products';
 import { recommend } from '../../utils/recommendations';
+import { isUpcoming } from '../../data/collectionState';
+import { rotateProducts } from '../../utils/productRotation';
 import { useRecentlyViewed } from '../../hooks/useRecentlyViewed';
 import { useWishlist } from '../../hooks/useWishlist';
 import { useCart } from '../../context/CartContext';
@@ -18,9 +20,13 @@ export default function Recommendations({ current, related = [], excludedIds = [
     wishlist: w.ids || [],
     cart: items,
   })
-    .filter((item) => !excluded.has(item.id))
-    .slice(0, 4);
-  return <ProductShelf title={t.product.related} items={[...related, ...list]} />;
+    .filter((item) => !excluded.has(item.id) && !isUpcoming(item))
+    .slice(0, 8);
+  const picks = rotateProducts(
+    [...related.filter((item) => !isUpcoming(item)), ...list],
+    current?.id ?? 'related',
+  ).slice(0, 4);
+  return <ProductShelf title={t.product.related} items={picks} />;
 }
 
 export function ProductShelf({ title, items, recent = false }) {
