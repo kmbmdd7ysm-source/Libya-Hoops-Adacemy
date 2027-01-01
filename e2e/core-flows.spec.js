@@ -112,6 +112,7 @@ test('favorite state is immediate, persistent and reversible', async ({ page }) 
   await page.goto('/shop');
   await dismissCookie(page);
   const card = page.locator('.product-card').first();
+  const entry = await card.getAttribute('data-catalog-entry');
   const button = card.locator('.wishlist-btn');
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -119,7 +120,8 @@ test('favorite state is immediate, persistent and reversible', async ({ page }) 
   await expect(button.locator('svg')).toHaveCSS('fill', 'rgb(17, 17, 17)');
   await page.reload();
   await dismissCookie(page);
-  const persisted = page.locator('.product-card').first().locator('.wishlist-btn');
+  const persisted = page.locator(`[data-catalog-entry="${entry}"] .wishlist-btn`);
+  await page.locator('.catalog-more button').click();
   await expect(persisted).toHaveAttribute('aria-pressed', 'true');
   await persisted.click();
   await expect(persisted).toHaveAttribute('aria-pressed', 'false');

@@ -1,3 +1,9 @@
+.catalog-more {
+  display: flex;
+  justify-content: center;
+  margin-block-start: clamp(28px, 4vw, 48px);
+}
+
 /* Collection headings use the same content edge as the product grid. */
 .collection-heading .page-hero--media {
   min-height: clamp(7rem, 13vw, 13rem);

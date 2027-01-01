@@ -80,7 +80,8 @@ export default function ProductCard({
   const userId = useAuth()?.user?.id;
   const remembered = savedList ? savedChoice(savedList, product.id, userId) : {};
   const initialColor = displayColor || remembered.color;
-  const entryKey = useLocation().key;
+  const location = useLocation();
+  const entryKey = location.state?.browseKey ?? location.key;
   const cardId = `${product.id}-${displayColor || 'default'}`;
   const previewKey = `${userId || 'guest'}:${entryKey}:${cardId}`;
   const [localChoice, setLocalChoice] = useState(null);

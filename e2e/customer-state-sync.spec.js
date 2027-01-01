@@ -78,7 +78,7 @@ test('two independent browsers preserve both favorites after a conflicting centr
       clients.map(async (context, i) => {
         await store.connect(context, i);
         const page = await context.newPage();
-        await page.goto('/shop/clothing');
+        await page.goto('/shop/clothing?sort=name-asc');
         return page;
       }),
     );
@@ -108,7 +108,7 @@ test('a favorite selected before the first successful account read survives relo
   const store = shopAccount(baseURL);
   store.unavailable.add('offline');
   await store.connect(context, 'offline');
-  await page.goto('/shop/clothing');
+  await page.goto('/shop/clothing?sort=name-asc');
   await expect.poll(() => store.reads.get('offline')).toBe(1);
   const heart = page.locator('.catalog-tile .wishlist-btn').first();
   await heart.click();
@@ -133,7 +133,7 @@ test('two tabs editing separate favorites converge without reloading either tab'
   const store = shopAccount(baseURL);
   await store.connect(context, 'tabs');
   const pages = await Promise.all([context.newPage(), context.newPage()]);
-  await Promise.all(pages.map((page) => page.goto('/shop/clothing')));
+  await Promise.all(pages.map((page) => page.goto('/shop/clothing?sort=name-asc')));
   await expect.poll(() => store.reads.get('tabs')).toBeGreaterThanOrEqual(2);
   await Promise.all(
     pages.map((page, i) => page.locator('.catalog-tile .wishlist-btn').nth(i).click()),
