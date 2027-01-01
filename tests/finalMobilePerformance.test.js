@@ -10,7 +10,11 @@ describe('final mobile performance hardening', () => {
     expect(home).toContain("lazy(() => import('./HomeDeferredContent'))");
     expect(home).toContain('IntersectionObserver');
     expect(home).not.toContain("from '../data/products'");
-    expect(deferred).toContain("from '../data/products'");
+    expect(home).not.toContain("from '../utils/storeCatalog'");
+    expect(home).not.toContain("from '../hooks/useCatalogInventory'");
+    expect(deferred).toContain("from '../utils/storeCatalog'");
+    expect(deferred).toContain("from '../hooks/useCatalogInventory'");
+    expect(read('src/utils/storeCatalog.js')).toContain("from '../data/products.js'");
   });
 
   it('loads search, cart drawer and footer only when they are needed', () => {
